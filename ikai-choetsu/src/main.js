@@ -3,8 +3,10 @@ import { loadState, saveState } from './core/state.js';
 import { BattleEngine } from './battle/engine.js';
 import { StageCanvasRenderer } from './battle/renderer.js';
 import {
-  buildTowerEncounter, buildRaidEncounter, buildArenaEncounter,
-  buildTrainingEncounter, buildAssaultEncounter
+  NORMAL_STAGES_PER_AREA, TOTAL_NORMAL_STAGES,
+  buildNormalEncounter, buildTowerEncounter, buildRaidEncounter,
+  buildArenaEncounter, buildTrainingEncounter, buildAssaultEncounter,
+  getArenaOpponents, validateTrainingParty
 } from './data/contents.js';
 import { performSummon, applyBattleRewards } from './systems/progression.js';
 import { CHARACTERS } from './data/characters.js';
@@ -31,9 +33,15 @@ class IkaiApp {
     this.lastBattleLoot = [];
     this.autoTimer = null;
 
+    const latestNormalIdx = Math.min(TOTAL_NORMAL_STAGES - 1, this.state.progress.normalCleared || 0);
+    const initAreaIdx = Math.floor(latestNormalIdx / NORMAL_STAGES_PER_AREA);
+    const initStageNum = (latestNormalIdx % NORMAL_STAGES_PER_AREA) + 1;
+
     this.ui = {
       tab: 'sortie',
-      sortieMode: 'tower',
+      sortieMode: 'normal',
+      normalAreaIdx: initAreaIdx,
+      normalStageNum: initStageNum,
       towerId: 'tower_1',
       towerFloor: Math.min(100, (this.state.progress.tower.tower_1 || 0) + 1),
       raidId: 'raid_wyrm',
@@ -47,6 +55,7 @@ class IkaiApp {
       selectedCharId: Object.keys(this.state.roster)[0] || 'kagura',
       selectedPetId: this.state.party.petId || 'p_ember_fox',
       pendingAssignCharId: null,
+      pendingMoveSlot: null,
       activePreset: 0,
       charElFilter: 'all',
       showUnownedChars: false,
@@ -96,11 +105,21 @@ class IkaiApp {
     // 非アクティブ時はループを一時停止しスマホ発熱と電池消費を抑止
     document.addEventListener('visibilitychange', () => {
       this.paused = document.hidden;
-      if (!this.paused) this.lastFrameTs = performance.now();
+      if (!this.paused) {
+        this.lastFrameTs = performance.now();
+        window.scrollTo(0, 0);
+      }
     });
-    window.addEventListener('resize', () => {
+    const syncViewport = () => {
+      window.scrollTo(0, 0);
       this.stageRenderer.resize();
-    });
+    };
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', syncViewport);
+    window.addEventListener('pageshow', syncViewport);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewport);
+    }
     // キーボード誤スクロール抑止
     window.addEventListener('keydown', (e) => {
       if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && !['TEXTAREA', 'INPUT'].includes(document.activeElement?.tagName)) {
@@ -122,7 +141,7 @@ class IkaiApp {
   toast(msg) {
     if (!msg || !this.toastEl) return;
     this.toastActive = true;
-    if (this.horizonTagEl) this.horizonTagEl.textContent = 'INFO';
+    if (this.horizonTagEl) this.horizonTagEl.textContent = '速報';
     this.toastEl.textContent = String(msg);
     if (this.horizonEl) this.horizonEl.classList.add('is-alert');
     if (this.toastTimer) clearTimeout(this.toastTimer);
@@ -135,24 +154,61 @@ class IkaiApp {
 
   _syncIdleTicker() {
     if (this.toastActive || !this.toastEl) return;
-    let tag = 'SYS';
-    let text = '上画面:閲覧専用 ／ 下画面:全操作対応';
+    let tag = '戦況';
+    let text = '星環の狭間、諸界の戦線へ部隊を展開せよ';
     if (this.screen === 'title') {
-      tag = 'READY'; text = '完全フルオート戦術RPG ／ 下画面から開始';
+      tag = '星環';
+      text = '多層世界が交錯する果て、六つの戦線が待つ';
     } else if (this.ui.showTutorial) {
-      tag = 'GUIDE'; text = `基礎手引き ${this.ui.tutorialStep + 1}/4`;
+      tag = '手引';
+      text = `遠征基礎手引き ${this.ui.tutorialStep + 1}/4`;
     } else if (this.battle) {
-      tag = this.battle.finished ? 'RESULT' : 'LIVE';
-      text = this.battle.finished ? '作戦完了 ／ 下画面から再戦または次へ' : '戦闘中ロック有効 ／ 速度1x〜3x・DPS監視中';
+      if (this.battle.finished) {
+        tag = '戦果';
+        text = this.battle.outcome === 'victory'
+          ? `${this.battle.encounter.title} 制圧完了`
+          : `${this.battle.encounter.title} 戦闘終結`;
+      } else {
+        tag = '交戦';
+        const autoLbl = (this.battle.encounter.mode === 'normal' && this.state.settings.autoRepeatNormal)
+          ? ' ／ 自動周回稼働中'
+          : (this.battle.encounter.mode === 'tower' && this.state.settings.autoAdvanceTower)
+            ? ' ／ 連続登塔稼働中'
+            : (this.battle.encounter.mode === 'training' && !this.battle.encounter.isDummy && this.state.settings.autoRepeatTraining)
+              ? ' ／ 自動周回稼働中'
+              : ' ／ 部隊自律戦闘を展開中';
+        text = `${this.battle.encounter.title}${autoLbl}`;
+      }
+    } else if (this.ui.tab === 'sortie') {
+      if (this.ui.sortieMode === 'normal') {
+        tag = '領域'; text = '諸界の領域を踏破し、標準武具と戦果を集めよ';
+      } else if (this.ui.sortieMode === 'tower') {
+        tag = '尖塔'; text = '百層の尖塔を制し、眠れる英霊を呼び覚ませ';
+      } else if (this.ui.sortieMode === 'raid') {
+        tag = '討伐'; text = '強大な巨獣へ挑み、レイド限定武具を掴め';
+      } else if (this.ui.sortieMode === 'arena') {
+        tag = '覇道'; text = '試練隊を打ち破り、一歩ずつ頂点へ昇り詰めよ';
+      } else if (this.ui.sortieMode === 'training') {
+        tag = '試練'; text = '出撃制限の試練を突破し、五系統の鍛錬素材を獲よ';
+      } else {
+        tag = '総力'; text = '複数部隊を束ね、連続戦線を制圧せよ';
+      }
     } else if (this.ui.tab === 'char') {
-      tag = 'UNIT';
-      text = this.ui.charSubTab === 'formation' ? 'ドラッグ＆ドロップ または タップで編成配置' : '下画面を横スワイプで仲間切替';
+      if (this.ui.charSubTab === 'formation') {
+        tag = '編成'; text = '陣形と仲間を整え、属性・種族シナジーを紡げ';
+      } else if (this.ui.charSubTab === 'growth') {
+        tag = '鍛錬'; text = '五系統の秘儀と扉開放で仲間の真価を極めよ';
+      } else if (this.ui.charSubTab === 'equip') {
+        tag = '武具'; text = '品質とセット効果を見極め、部隊を武装せよ';
+      } else {
+        tag = '霊獣'; text = '随伴霊獣の常時加護と支援技で戦線を支えよ';
+      }
     } else if (this.ui.tab === 'codex') {
-      tag = 'DATA'; text = '図鑑限定の紹介記録を閲覧中 ／ 下画面スワイプ対応';
+      tag = '書庫'; text = '諸界の英霊・魔性・霊獣・名品の記録を閲覧中';
     } else if (this.ui.tab === 'summon') {
-      tag = 'STAR'; text = '星環召喚 ／ 40回天井でUR確定・重複は欠片変換';
+      tag = '星環'; text = '星環の祭壇 ／ 40回の祈りで最上位の英霊が降臨';
     } else if (this.ui.tab === 'settings') {
-      tag = 'SAFE'; text = 'HMAC-SHA256改ざん検知・完全オフライン保護稼働中';
+      tag = '記録'; text = '遠征の戦績・環境設定・引き継ぎ記録を管理';
     }
     if (this.horizonTagEl) this.horizonTagEl.textContent = tag;
     this.toastEl.textContent = text;
@@ -207,6 +263,17 @@ class IkaiApp {
     }
   }
 
+  stopAutoRepeat() {
+    this._clearAutoTimer();
+    const enc = this.battle?.encounter || this.lastEncounter;
+    if (enc?.mode === 'normal') this.state.settings.autoRepeatNormal = false;
+    else if (enc?.mode === 'tower') this.state.settings.autoAdvanceTower = false;
+    else if (enc?.mode === 'training') this.state.settings.autoRepeatTraining = false;
+    saveState(this.state);
+    this.toast('自動周回を停止しました');
+    this.renderAll();
+  }
+
   _launchBattle(encounter, options = {}) {
     this._clearAutoTimer();
     const activeSlots = options.slots || this.state.party.slots;
@@ -225,6 +292,19 @@ class IkaiApp {
     this.renderAll();
   }
 
+  startNormalBattle(areaIdx, stageNum) {
+    const enc = buildNormalEncounter(areaIdx, stageNum);
+    const maxAvail = Math.min(TOTAL_NORMAL_STAGES - 1, this.state.progress.normalCleared || 0);
+    if (enc.globalIdx > maxAvail) {
+      sfx.play('error');
+      this.toast('前のステージを踏破すると解放されます');
+      return;
+    }
+    this.ui.normalAreaIdx = areaIdx;
+    this.ui.normalStageNum = stageNum;
+    this._launchBattle(enc);
+  }
+
   startTowerBattle(towerId, floor) {
     const enc = buildTowerEncounter(towerId, floor);
     this._launchBattle(enc);
@@ -240,7 +320,19 @@ class IkaiApp {
     this._launchBattle(enc);
   }
 
+  startNextArenaBattle(tierIdx = 1) {
+    const opps = getArenaOpponents(this.state.progress.arenaRank);
+    const pick = opps[Math.max(0, Math.min(opps.length - 1, tierIdx))] || opps[0];
+    this.startArenaBattle(pick);
+  }
+
   startTrainingBattle(courseId) {
+    const check = validateTrainingParty(courseId, this.state.party.slots);
+    if (!check.ok) {
+      sfx.play('error');
+      this.toast(check.reason || '出撃制限を満たしていません');
+      return;
+    }
     const enc = buildTrainingEncounter(courseId);
     this._launchBattle(enc);
   }
@@ -256,6 +348,10 @@ class IkaiApp {
 
   retryCurrentBattle() {
     if (!this.lastEncounter) return;
+    if (this.lastEncounter.mode === 'training') {
+      this.startTrainingBattle(this.lastEncounter.courseId);
+      return;
+    }
     this._launchBattle(this.lastEncounter, this.lastBattleOptions || {});
   }
 
@@ -273,21 +369,35 @@ class IkaiApp {
       const report = b.getDpsReport();
       this.lastBattleLoot = applyBattleRewards(this.state, b.encounter, report);
 
-      // 自動連続登塔 or 訓練自動周回
-      if (b.encounter.mode === 'tower' && this.state.settings.autoAdvanceTower && b.encounter.floor < 100) {
+      // 通常エリア：回数指定なし自動周回
+      if (b.encounter.mode === 'normal' && this.state.settings.autoRepeatNormal) {
+        const aIdx = b.encounter.areaIdx;
+        const stNum = b.encounter.stageNum;
+        this.toast(`${aIdx + 1}-${stNum} を自動周回します...`);
+        this.autoTimer = setTimeout(() => {
+          if (this.battle && this.battle.finished && this.state.settings.autoRepeatNormal) {
+            this.startNormalBattle(aIdx, stNum);
+          }
+        }, 1050);
+      } else if (b.encounter.mode === 'tower' && this.state.settings.autoAdvanceTower && b.encounter.floor < 100) {
         const nextF = b.encounter.floor + 1;
         this.ui.towerFloor = nextF;
         this.toast(`${nextF}Fへ自動進軍します...`);
         this.autoTimer = setTimeout(() => {
-          if (this.battle && this.battle.finished) this.startTowerBattle(b.encounter.towerId, nextF);
-        }, 1250);
+          if (this.battle && this.battle.finished && this.state.settings.autoAdvanceTower) {
+            this.startTowerBattle(b.encounter.towerId, nextF);
+          }
+        }, 1150);
       } else if (b.encounter.mode === 'training' && !b.encounter.isDummy && this.state.settings.autoRepeatTraining) {
-        this.toast('訓練場へ自動再戦します...');
+        this.toast('訓練試練へ自動再戦します...');
         this.autoTimer = setTimeout(() => {
-          if (this.battle && this.battle.finished) this.startTrainingBattle(b.encounter.courseId);
-        }, 1250);
+          if (this.battle && this.battle.finished && this.state.settings.autoRepeatTraining) {
+            this.startTrainingBattle(b.encounter.courseId);
+          }
+        }, 1150);
       }
     } else {
+      this._clearAutoTimer();
       saveState(this.state);
     }
     this.renderLower();
@@ -302,7 +412,6 @@ class IkaiApp {
       return;
     }
     this.ui.summonResults = null;
-    // 最高レアリティに応じて召喚演出色とSEを変更
     let bestOrder = 9;
     let topRarity = 'N';
     for (const r of res.results) {

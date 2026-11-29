@@ -5,15 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="異界超越">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0b0d12">
+  <meta name="theme-color" content="#07080d">
   <meta name="format-detection" content="telephone=no">
   <title>異界超越</title>
   <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon-180.png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon-192.svg">
-  <link rel="apple-touch-icon" href="./assets/icons/icon-192.svg">
   <link rel="stylesheet" href="./styles/main.css">
 </head>
 <body>
@@ -24,8 +26,8 @@
       <main id="game-viewport">
         <section id="upper-stage" aria-label="表示ステージ"></section>
         <div id="horizon-divider" aria-live="polite" role="status">
-          <span class="horizon-tag" id="horizon-tag">SYS</span>
-          <span class="horizon-msg" id="stage-toast">上画面:閲覧専用 ／ 下画面:全操作対応</span>
+          <span class="horizon-tag" id="horizon-tag">戦況</span>
+          <span class="horizon-msg" id="stage-toast">星環の狭間、諸界の戦線へ部隊を展開せよ</span>
         </div>
         <section id="lower-console" aria-label="操作コンソール"></section>
       </main>

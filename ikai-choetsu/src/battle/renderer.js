@@ -208,7 +208,7 @@ export class StageCanvasRenderer {
     const elColor = ELEMENT_MAP[u.element]?.color || '#b8c0cc';
     const roleShort = ROLE_MAP[u.role]?.short || '戦';
     const r = u.isBoss ? 22 : 14;
-    const lunge = u.lungeTimer > 0 ? (u.side === 'ally' ? 10 : -10) * (u.lungeTimer / 0.24) : 0;
+    const lunge = u.lungeTimer > 0 ? (u.side === 'ally' ? 12 : -12) * Math.min(1, u.lungeTimer / 0.14) : 0;
     const x = pos.x + lunge;
     const y = pos.y;
 

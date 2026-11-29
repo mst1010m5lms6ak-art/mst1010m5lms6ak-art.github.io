@@ -1,6 +1,6 @@
 // ゲーム全体バランス・定義定数（後から一言で調整できるよう一元管理）
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 export const SAVE_VERSION = 1;
 
 // レアリティ定義（高→低順：ソート基準）
@@ -86,16 +86,26 @@ export const TARGET_SCOPES = Object.freeze({
   self: { id: 'self', label: '自身', color: '#8ea8d8' }
 });
 
-// 装備品質（高品質ほど低確率・オプション厳選なし）
+// 装備品質（高品質ほど低確率）
 export const EQUIP_QUALITIES = [
-  { id: 'common', label: '並', order: 4, weight: 50, mul: 1.00, color: '#9ba3b0', salvage: 10 },
-  { id: 'fine', label: '良', order: 3, weight: 29, mul: 1.18, color: '#53b87a', salvage: 24 },
-  { id: 'superior', label: '優', order: 2, weight: 14, mul: 1.38, color: '#4ea7f0', salvage: 55 },
-  { id: 'master', label: '極', order: 1, weight: 5.5, mul: 1.64, color: '#b474ff', salvage: 130 },
-  { id: 'mythic', label: '神工', order: 0, weight: 1.5, mul: 1.98, color: '#f2b84b', salvage: 320 }
+  { id: 'common', label: '並', order: 4, weight: 50, mul: 1.00, color: '#9ba3b0', salvage: 10, sellGold: 60 },
+  { id: 'fine', label: '良', order: 3, weight: 29, mul: 1.18, color: '#53b87a', salvage: 24, sellGold: 140 },
+  { id: 'superior', label: '優', order: 2, weight: 14, mul: 1.38, color: '#4ea7f0', salvage: 55, sellGold: 320 },
+  { id: 'master', label: '極', order: 1, weight: 5.5, mul: 1.64, color: '#b474ff', salvage: 130, sellGold: 720 },
+  { id: 'mythic', label: '神工', order: 0, weight: 1.5, mul: 1.98, color: '#f2b84b', salvage: 320, sellGold: 1600 }
 ];
 
 export const QUALITY_MAP = Object.freeze(Object.fromEntries(EQUIP_QUALITIES.map((q) => [q.id, q])));
+
+// 自動売却モード（ドロップ時即売却・神工は誤売却防止のため常に保護）
+export const AUTO_SELL_MODES = [
+  { id: 'off', label: 'OFF', maxOrder: 99 },
+  { id: 'common', label: '並のみ', maxOrder: 4 },
+  { id: 'fine', label: '良以下', maxOrder: 3 },
+  { id: 'superior', label: '優以下', maxOrder: 2 },
+  { id: 'master', label: '極以下', maxOrder: 1 }
+];
+export const AUTO_SELL_MAP = Object.freeze(Object.fromEntries(AUTO_SELL_MODES.map((m) => [m.id, m])));
 
 // 装備スロット3部位
 export const EQUIP_SLOTS = [
@@ -124,14 +134,14 @@ export const STATUS_DEFS = Object.freeze({
   broken: { id: 'broken', label: '崩壊', type: 'cc', color: '#ff4f47' }
 });
 
-// 戦闘速度（4倍速は禁止のため1x/2x/3xのみ）
-export const BATTLE_SPEEDS = Object.freeze([1, 2, 3]);
-
-// 戦闘定数（1戦25〜55秒を目安としたテンポ調整）
+// 戦闘定数（旧3倍速を標準速度として固定・同時攻撃防止排他ロック搭載）
 export const BATTLE_CONFIG = Object.freeze({
   MAX_DT: 0.05,
+  DEFAULT_TIME_SCALE: 3,
+  ACTION_LOCK_SEC: 0.145,
+  REACTION_LOCK_SEC: 0.095,
   ATB_MAX: 1000,
-  ATB_BASE_RATE: 115,
+  ATB_BASE_RATE: 118,
   ATB_SPD_SCALE: 1.08,
   ATB_SPD_CAP: 420,
   LOG_LINES: 4,
@@ -139,8 +149,8 @@ export const BATTLE_CONFIG = Object.freeze({
   PARTY_SIZE: 6,
   GRID_COLS: 3,
   GRID_ROWS: 2,
-  WAVE_TRANSITION_SEC: 0.9,
-  MAX_BATTLE_SEC: 120,
+  WAVE_TRANSITION_SEC: 0.72,
+  MAX_BATTLE_SEC: 180,
   DUMMY_BATTLE_SEC: 30,
   SUMMON_COST_1: 150,
   SUMMON_COST_10: 1400,
@@ -157,10 +167,16 @@ export const SUMMON_RATES = Object.freeze([
   { rarity: 'N', weight: 23.0 }
 ]);
 
-// 扉の解放上限（5段階・転生なし）
+// 扉の解放上限（扉Ⅰ〜扉Ⅴの5段階）
 export const MAX_DOOR_STAGE = 5;
+export const DOOR_ROMANS = Object.freeze(['未開放', '扉Ⅰ', '扉Ⅱ', '扉Ⅲ', '扉Ⅳ', '扉Ⅴ']);
 export const DOOR_SHARD_COSTS = Object.freeze([15, 25, 40, 60, 90]);
 export const DOOR_KEY_COSTS = Object.freeze([1, 2, 3, 5, 8]);
+
+export function formatDoorStage(stage) {
+  const n = Math.max(0, Math.min(MAX_DOOR_STAGE, Math.floor(Number(stage) || 0)));
+  return DOOR_ROMANS[n] || '未開放';
+}
 
 // 大きな数値も枠からはみ出さない統一フォーマッタ
 export function formatNum(val) {

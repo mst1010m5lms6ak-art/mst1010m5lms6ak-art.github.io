@@ -1,6 +1,6 @@
 // ゲーム状態管理・戦力計算・シナジー判定・改ざん検知セーブ/ロード
 import {
-  RARITY_MAP, QUALITY_MAP, BATTLE_CONFIG, MAX_DOOR_STAGE, clamp
+  RARITY_MAP, QUALITY_MAP, AUTO_SELL_MAP, BATTLE_CONFIG, MAX_DOOR_STAGE, clamp
 } from '../config/constants.js';
 import { CHARACTERS, CHARACTER_MAP } from '../data/characters.js';
 import { PET_MAP } from '../data/pets.js';
@@ -102,6 +102,8 @@ export function createInitialState() {
       [...starterParty]
     ],
     progress: {
+      normalCleared: 0,
+      normalFirstCleared: {},
       tower: { tower_1: 0, tower_2: 0, tower_3: 0 },
       towerClaimed: {},
       arenaRank: BATTLE_CONFIG.ARENA_START_RANK,
@@ -123,9 +125,10 @@ export function createInitialState() {
     settings: {
       seEnabled: true,
       seVolume: 0.65,
-      battleSpeed: 1,
+      autoRepeatNormal: false,
       autoAdvanceTower: false,
       autoRepeatTraining: false,
+      autoSellMode: 'off',
       reduceParticles: false,
       safeAreaPreview: false
     }
@@ -258,6 +261,8 @@ export function sanitizeLoadedState(raw) {
   // 進行状況
   if (src.progress && typeof src.progress === 'object') {
     const pr = src.progress;
+    base.progress.normalCleared = clamp(Math.floor(Number(pr.normalCleared) || 0), 0, 60);
+    base.progress.normalFirstCleared = (pr.normalFirstCleared && typeof pr.normalFirstCleared === 'object') ? pr.normalFirstCleared : {};
     for (const tid of ['tower_1', 'tower_2', 'tower_3']) {
       base.progress.tower[tid] = clamp(Math.floor(Number(pr.tower?.[tid]) || 0), 0, 100);
     }
@@ -284,10 +289,10 @@ export function sanitizeLoadedState(raw) {
   if (src.settings && typeof src.settings === 'object') {
     base.settings.seEnabled = src.settings.seEnabled !== false;
     base.settings.seVolume = clamp(Number(src.settings.seVolume ?? 0.65), 0, 1);
-    const sp = Number(src.settings.battleSpeed);
-    base.settings.battleSpeed = [1, 2, 3].includes(sp) ? sp : 1;
+    base.settings.autoRepeatNormal = Boolean(src.settings.autoRepeatNormal);
     base.settings.autoAdvanceTower = Boolean(src.settings.autoAdvanceTower);
     base.settings.autoRepeatTraining = Boolean(src.settings.autoRepeatTraining);
+    base.settings.autoSellMode = AUTO_SELL_MAP[src.settings.autoSellMode] ? src.settings.autoSellMode : 'off';
     base.settings.reduceParticles = Boolean(src.settings.reduceParticles);
     base.settings.safeAreaPreview = Boolean(src.settings.safeAreaPreview);
   }
@@ -307,7 +312,7 @@ export function loadState() {
       if (bak) {
         const bres = verifySavePayload(bak);
         if (bres.ok) {
-          integrityNotice = 'セーブ整合性異常を検知しバックアップから復元しました。';
+          integrityNotice = '記録の不整合を検知したため、控え記録から復元しました。';
           return { state: sanitizeLoadedState(bres.data), integrityNotice };
         }
       }

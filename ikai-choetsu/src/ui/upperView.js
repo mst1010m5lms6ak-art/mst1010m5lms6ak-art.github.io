@@ -1,8 +1,8 @@
 // 画面上半分（完全閲覧専用：pointer-events: none、高密度ビジュアル＆空白ゼロ設計）
 import {
   RARITY_MAP, ELEMENT_MAP, ELEMENTS, RACE_MAP, ROLE_MAP, OBTAIN_SOURCES,
-  TARGET_SCOPES, QUALITY_MAP, EQUIP_QUALITIES, BATTLE_CONFIG,
-  getElementMultiplier, formatNum, formatRank
+  TARGET_SCOPES, QUALITY_MAP, EQUIP_QUALITIES, AUTO_SELL_MAP, BATTLE_CONFIG,
+  getElementMultiplier, formatNum, formatRank, formatDoorStage
 } from '../config/constants.js';
 import { CHARACTER_MAP } from '../data/characters.js';
 import { ENEMY_MAP } from '../data/enemies.js';
@@ -12,14 +12,17 @@ import {
   FORMATION_MAP, ENGRAVING_MAP, TATTOO_MAP, GENERIC_ABILITY_MAP
 } from '../data/growth.js';
 import {
-  TOWERS, RAIDS, TRAINING_COURSES, ASSAULT_OPERATIONS,
-  buildTowerEncounter, getArenaOpponents
+  NORMAL_AREAS, NORMAL_STAGES_PER_AREA, TOTAL_NORMAL_STAGES,
+  TOWERS, RAIDS, ARENA_MILESTONES, TRAINING_COURSES, ASSAULT_OPERATIONS,
+  buildNormalEncounter, buildTowerEncounter, getArenaOpponents, validateTrainingParty
 } from '../data/contents.js';
 import {
   computePartySummary, computeCharacterStats, computeEquipStats, getCharMaxLv
 } from '../core/state.js';
 import { el, clearNode } from '../security/integrity.js';
 import { createUnitEmblem, createEquipEmblem, createStatRadarSvg } from './emblem.js';
+
+const STAT_LABEL_MAP = Object.freeze({ hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD' });
 
 function tag(text, cls = '', colorVar = null) {
   return el('span', {
@@ -49,6 +52,21 @@ function progressBarRow(label, cur, max, valText, color = '#d4af68') {
   );
 }
 
+// 紹介文（図鑑限定・全件厳密2行出力）
+function renderLoreBlock(headerText, loreText) {
+  const rawLines = String(loreText || '').split('\n').map((s) => s.trim()).filter(Boolean);
+  const line1 = rawLines[0] || '';
+  const line2 = rawLines[1] || '';
+  return el('div', { className: 'u-codex-lore' },
+    el('div', { className: 'u-lore-hdr', text: headerText }),
+    el('div', { className: 'u-lore-txt' },
+      el('div', { className: 'u-lore-line', text: line1 }),
+      el('div', { className: 'u-lore-line', text: line2 })
+    )
+  );
+}
+
+// 技詳細（全件必ず1行）
 function skillRow(sk, idx, isEnemy = false) {
   const sc = TARGET_SCOPES[sk.scope] || TARGET_SCOPES.single;
   let powerStr = '';
@@ -128,34 +146,39 @@ function renderEnemyPreviewStrip(state, enemyIds) {
 // ===== タイトル画面 上半分（タイトルロゴ表示専用箇所） =====
 function renderTitleUpper(container, app) {
   const ownedCount = Object.keys(app.state.roster).length;
+  const normalCleared = app.state.progress.normalCleared || 0;
   const topTower = app.state.progress.tower.tower_1 || 0;
   const wrap = el('div', { className: 'u-title-stage' },
     el('div', { className: 'u-title-crest' },
       createUnitEmblem({ element: 'light', race: 'god', role: 'dealer', rarity: 'UR', size: 76 })
     ),
-    el('div', { className: 'u-title-sub', text: 'CROSS-REALM TACTICAL AUTO RPG' }),
+    el('div', { className: 'u-title-sub', text: 'CHRONICLES BEYOND THE RIFT' }),
     el('h1', { className: 'u-title-logo', text: '異界超越' }),
     el('div', { className: 'u-title-rule' }),
     el('div', { className: 'u-title-meta' },
       tag(`仲間 ${ownedCount}/30`),
+      tag(`領域 ${normalCleared}/${TOTAL_NORMAL_STAGES}`),
       tag(`塔Ⅰ ${topTower}F`),
       tag(`闘技場 ${formatRank(app.state.progress.arenaRank)}`)
     ),
-    el('div', { className: 'u-title-note', text: '上画面:閲覧専用 ／ 下画面のみで全操作完結' })
+    el('div', { className: 'u-title-note', text: '星環が交わる果て、六つの戦線が待つ' })
   );
   container.appendChild(wrap);
 }
 
-// ===== 戦闘中 上半分 =====
+// ===== 戦闘中 上半分（倍速UI廃止・標準高速進行） =====
 export function renderBattleUpperStructure(container, app) {
   const b = app.battle;
   const wrap = el('div', { className: 'u-battle-wrap' });
+  const isAuto = (b.encounter.mode === 'normal' && app.state.settings.autoRepeatNormal)
+    || (b.encounter.mode === 'tower' && app.state.settings.autoAdvanceTower)
+    || (b.encounter.mode === 'training' && !b.encounter.isDummy && app.state.settings.autoRepeatTraining);
 
   const head = el('div', { className: 'u-b-head' },
     el('span', { className: 'u-b-title', text: b.encounter.title }),
     el('span', { className: 'u-b-wave num', dataset: { bind: 'wave' }, text: `WAVE 1/${b.totalWaves}` }),
     el('span', { className: 'u-b-time num', dataset: { bind: 'time' }, text: '00.0s' }),
-    el('span', { className: 'u-b-spd num', dataset: { bind: 'spd' }, text: `${b.speed}x` })
+    isAuto ? el('span', { className: 'u-b-auto', dataset: { bind: 'autoTag' }, text: '自動' }) : null
   );
 
   const bossBar = el('div', { className: 'u-boss-bar is-hidden', dataset: { bind: 'bossWrap' } },
@@ -202,8 +225,6 @@ export function updateBattleUpperDynamic(container, app) {
     const rem = b.isDummy ? Math.max(0, BATTLE_CONFIG.DUMMY_BATTLE_SEC - b.elapsed) : b.elapsed;
     timeEl.textContent = b.isDummy ? `残${rem.toFixed(1)}s` : `${b.elapsed.toFixed(1)}s`;
   }
-  const spdEl = q('spd');
-  if (spdEl) spdEl.textContent = `${b.speed}x`;
 
   const bossWrap = q('bossWrap');
   const boss = b.activeBoss;
@@ -277,7 +298,7 @@ export function updateBattleUpperDynamic(container, app) {
   }
 }
 
-// ===== 出撃タブ 上半分（敵プレビュー＋相性判定＋報酬見通しで高密度化） =====
+// ===== 出撃タブ 上半分（6戦線ブリーフィング＋敵プレビュー＋相性判定） =====
 function renderSortieUpper(container, app) {
   const { state, ui } = app;
   const summary = computePartySummary(state);
@@ -320,7 +341,27 @@ function renderSortieUpper(container, app) {
   // モード別詳細ブリーフィング＋出現敵プレビュー
   const mode = ui.sortieMode;
   const brief = el('div', { className: 'u-card is-grow' });
-  if (mode === 'tower') {
+
+  if (mode === 'normal') {
+    const area = NORMAL_AREAS[ui.normalAreaIdx] || NORMAL_AREAS[0];
+    const stNum = Math.max(1, Math.min(NORMAL_STAGES_PER_AREA, ui.normalStageNum || 1));
+    const enc = buildNormalEncounter(area.idx, stNum);
+    const enemyIds = enc.isBossStage ? [area.bossId, ...area.enemyPool] : enc.waves.flat().map((x) => x.id);
+    const clearedTotal = state.progress.normalCleared || 0;
+    const areaCleared = Math.max(0, Math.min(NORMAL_STAGES_PER_AREA, clearedTotal - area.idx * NORMAL_STAGES_PER_AREA));
+    const sellLbl = AUTO_SELL_MAP[state.settings.autoSellMode || 'off']?.label || 'OFF';
+
+    brief.appendChild(el('div', { className: 'u-card-head' },
+      el('span', { className: 'u-card-title', text: `${area.name}・${area.idx + 1}-${stNum}` }),
+      el('span', { className: 'u-accent num', text: `全制覇 ${clearedTotal}/${TOTAL_NORMAL_STAGES}` })
+    ));
+    brief.appendChild(renderEnemyPreviewStrip(state, enemyIds));
+    brief.appendChild(el('div', { className: 'u-brief-body' },
+      el('div', { text: `構成: ${enc.subtitle} ／ 自動周回: ${state.settings.autoRepeatNormal ? 'ON' : 'OFF'}` }),
+      el('div', { className: 'u-accent', text: `主狙い武具: ${enc.focusSetName}（標準武具ドロップ） ／ 自動売却:${sellLbl}` })
+    ));
+    brief.appendChild(progressBarRow(`${area.short} 踏破状況`, areaCleared, NORMAL_STAGES_PER_AREA, `${areaCleared}/${NORMAL_STAGES_PER_AREA}`, ELEMENT_MAP[area.themeEl]?.color || '#d4af68'));
+  } else if (mode === 'tower') {
     const t = TOWERS.find((x) => x.id === ui.towerId) || TOWERS[0];
     const cleared = state.progress.tower[t.id] || 0;
     const enc = buildTowerEncounter(t.id, ui.towerFloor || 1);
@@ -347,35 +388,39 @@ function renderSortieUpper(container, app) {
     ));
     brief.appendChild(renderEnemyPreviewStrip(state, [r.bossId, ...r.escort]));
     brief.appendChild(el('div', { className: 'u-brief-body' },
-      el('div', { text: `標的: ${boss.name}（ブレイク値 ${boss.breakMax}・フェーズ2段階）` }),
+      el('div', { text: `標的: ${boss.name}（ブレイク値 ${boss.breakMax}・形態変化2段階）` }),
       el('div', { className: 'u-accent', text: r.desc }),
-      el('div', { className: 'u-dim', text: 'レイド限定装備確定ドロップ・高難度ほど神工品質率上昇' })
+      el('div', { className: 'u-dim', text: 'レイド限定武具確定獲得・高難度ほど神工品質率上昇' })
     ));
   } else if (mode === 'arena') {
     const opps = getArenaOpponents(state.progress.arenaRank);
     const midOpp = opps[1] || opps[0];
-    const rankProg = Math.round((1 - Math.log10(Math.max(1, state.progress.arenaBestRank)) / 6) * 100);
+    const nextMs = ARENA_MILESTONES.find((m) => state.progress.arenaBestRank > m.rank);
+    const climbed = Math.max(0, BATTLE_CONFIG.ARENA_START_RANK - state.progress.arenaBestRank);
+    const rankProg = Math.min(100, Math.round((climbed / BATTLE_CONFIG.ARENA_START_RANK) * 100));
+
     brief.appendChild(el('div', { className: 'u-card-head' },
       el('span', { className: 'u-card-title', text: '覇道闘技場（試練隊戦）' }),
       el('span', { className: 'u-accent num', text: formatRank(state.progress.arenaRank) })
     ));
     brief.appendChild(renderEnemyPreviewStrip(state, midOpp.members.map((m) => m.id)));
     brief.appendChild(el('div', { className: 'u-brief-body' },
-      el('div', { text: `最高到達: ${formatRank(state.progress.arenaBestRank)} ／ 1,000,000位から1位へ` }),
-      el('div', { className: 'u-accent', text: '節目到達で闘技場限定キャラ・ペット加入＆限定装備ドロップ' })
+      el('div', { text: `最高順位: ${formatRank(state.progress.arenaBestRank)} ／ 1勝で50〜150位昇格` }),
+      el('div', { className: 'u-accent', text: nextMs ? `次節目 ${nextMs.label}` : '闘技場頂点・1位制覇達成！' })
     ));
-    brief.appendChild(progressBarRow('頂点到達度', rankProg, 100, `${rankProg}%`, '#f2b84b'));
+    brief.appendChild(progressBarRow('頂点到達度', climbed, BATTLE_CONFIG.ARENA_START_RANK, `${rankProg}%`, '#f2b84b'));
   } else if (mode === 'training') {
     const c = TRAINING_COURSES.find((x) => x.id === ui.trainingId) || TRAINING_COURSES[0];
+    const check = validateTrainingParty(c.id, state.party.slots);
     brief.appendChild(el('div', { className: 'u-card-head' },
       el('span', { className: 'u-card-title', text: `特殊訓練場・${c.name}` }),
-      tag(c.rewardLabel, 'is-syn')
+      tag(c.ruleTag, c.isDummy ? 'is-syn' : 'is-warn')
     ));
     brief.appendChild(renderEnemyPreviewStrip(state, c.enemies));
     brief.appendChild(el('div', { className: 'u-brief-body' },
-      el('div', { text: c.isDummy ? '30秒間で部隊の総与ダメ・実戦DPS・スキル内訳を計測します。' : `育成素材「${c.rewardLabel}」と金貨・装備を安定獲得できます。` }),
-      el('div', { className: 'u-accent num', text: `直近木人DPS: ${formatNum(state.progress.lastDummyDps)}/s ／ 最高: ${formatNum(state.progress.bestDummyDps)}/s` }),
-      el('div', { className: 'u-dim', text: `所持素材: 刻印石${state.currencies.engraveMat} / 紋章片${state.currencies.crestMat} / 聖脈露${state.currencies.veinMat} / 朱墨${state.currencies.tattooMat}` })
+      el('div', { text: `出撃規定: ${c.ruleDesc} ／ 報酬: ${c.rewardLabel}` }),
+      el('div', { className: check.ok ? 'u-ok-txt' : 'u-warn-txt', text: check.ok ? '現在部隊: 出撃規定クリア（出撃可能）' : `現在部隊: 規定未達（${check.reason}）` }),
+      el('div', { className: 'u-dim num', text: `木人最高DPS: ${formatNum(state.progress.bestDummyDps)}/s ／ 刻印${state.currencies.engraveMat} 紋章${state.currencies.crestMat} 聖脈${state.currencies.veinMat} 朱墨${state.currencies.tattooMat}` })
     ));
   } else {
     const op = ASSAULT_OPERATIONS.find((x) => x.id === ui.assaultId) || ASSAULT_OPERATIONS[0];
@@ -394,7 +439,7 @@ function renderSortieUpper(container, app) {
   container.appendChild(wrap);
 }
 
-// ===== キャラタブ 上半分（5軸SVGレーダー・実差分装備比較・ペット部隊増強試算） =====
+// ===== キャラタブ 上半分（陣形図・5軸SVGレーダー・実差分装備比較・ペット比較） =====
 function renderCharUpper(container, app) {
   const { state, ui } = app;
   const wrap = el('div', { className: 'u-panel-col' });
@@ -499,6 +544,7 @@ function renderCharUpper(container, app) {
   const st = computeCharacterStats(state, cid);
   const maxLv = getCharMaxLv(cid, cs?.door || 0);
   const shards = state.shards[cid] || 0;
+  const doorLabel = cs && cs.door > 0 ? formatDoorStage(cs.door) : '扉未';
 
   const card = el('div', { className: 'u-card is-grow' });
   card.appendChild(el('div', { className: 'u-char-hero' },
@@ -514,7 +560,7 @@ function renderCharUpper(container, app) {
         tag(elDef.label, '', elDef.color),
         tag(RACE_MAP[def.race].label),
         tag(roleDef.label, '', roleDef.color),
-        tag(`扉${cs ? cs.door : 0}/5`),
+        tag(doorLabel, cs?.door > 0 ? 'is-syn' : ''),
         tag(`欠片${shards}`)
       )
     )
@@ -563,7 +609,7 @@ function renderCharUpper(container, app) {
     }
     card.appendChild(eqRow);
 
-    // 選択中装備の差分比較パネル（自身装備中は差分ゼロとして正しく表示）
+    // 選択中装備の差分比較パネル
     const selEq = ui.selectedEquipUid ? state.equipment.find((e) => e.uid === ui.selectedEquipUid) : null;
     if (selEq) {
       const tpl = EQUIP_TEMPLATE_MAP[selEq.templateId];
@@ -597,13 +643,13 @@ function renderCharUpper(container, app) {
     if (st.activeSets.length > 0) {
       st.activeSets.forEach((as) => setWrap.appendChild(tag(`発動:${as.name}(${as.count}点)`, 'is-syn')));
     } else {
-      setWrap.appendChild(el('span', { className: 'u-dim', text: '同セット2点/3点でセット効果発動（星鉄:' + state.currencies.forgeDust + '）' }));
+      setWrap.appendChild(el('span', { className: 'u-dim', text: `同セット2点/3点で効果発動（星鉄:${state.currencies.forgeDust}）` }));
     }
     card.appendChild(setWrap);
   } else {
-    // 育成タブ上半分：5軸SVGレーダー + 実数値 + 副能力グリッド + 技構成 + 5系統要約
+    // 育成タブ上半分：5軸SVGレーダー + 実数値 + 副能力グリッド + 技構成(1行) + 5系統要約
     const radarRow = el('div', { className: 'u-radar-row' },
-      createStatRadarSvg(st, elDef.color, 94),
+      createStatRadarSvg(st, elDef.color, 90),
       el('div', { className: 'u-radar-stats' },
         el('div', { className: 'u-stat-grid is-compact' },
           statCell('HP', formatNum(st.hp)),
@@ -665,7 +711,7 @@ function makeDioramaSlot(state, summary, slotIdx) {
   return box;
 }
 
-// ===== 召喚タブ 上半分（レアリティ集計帯＋NEWリボン＋UR/SSR二重金枠演出） =====
+// ===== 召喚タブ 上半分 =====
 function renderSummonUpper(container, app) {
   const wrap = el('div', { className: 'u-panel-col' });
   wrap.appendChild(renderResourceBar(app.state));
@@ -716,11 +762,11 @@ function renderSummonUpper(container, app) {
   container.appendChild(wrap);
 }
 
-// ===== 図鑑タブ 上半分（紹介文はここ図鑑のみ！＋空白ゼロ高密度表示） =====
+// ===== 図鑑タブ 上半分（紹介文はここ図鑑のみ厳密2行・固有アビ＆愛用品詳細記載） =====
 function renderCodexUpper(container, app) {
   const { state, ui } = app;
   const wrap = el('div', { className: 'u-panel-col' });
-  const card = el('div', { className: 'u-card is-grow' });
+  const card = el('div', { className: 'u-card is-grow is-codex-card' });
 
   if (ui.codexTab === 'char') {
     const def = CHARACTER_MAP[ui.codexItemId] || CHARACTER_MAP.kagura;
@@ -728,8 +774,11 @@ function renderCodexUpper(container, app) {
     const elDef = ELEMENT_MAP[def.element];
     const roleDef = ROLE_MAP[def.role];
     const owned = Boolean(state.roster[def.id]);
-    card.appendChild(el('div', { className: 'u-char-hero' },
-      createUnitEmblem({ element: def.element, race: def.race, role: def.role, rarity: def.rarity, size: 46 }),
+    const ksStatLbl = STAT_LABEL_MAP[def.keepsake.stat] || '能力';
+    const ksBonusPct = Math.round((def.keepsake.bonus || 0) * 100);
+
+    card.appendChild(el('div', { className: 'u-char-hero is-tight' },
+      createUnitEmblem({ element: def.element, race: def.race, role: def.role, rarity: def.rarity, size: 38 }),
       el('div', { className: 'u-hero-info' },
         el('div', { className: 'u-hero-name-row' },
           tag(def.rarity, 'is-rar', rar.color),
@@ -744,27 +793,36 @@ function renderCodexUpper(container, app) {
         )
       )
     ));
-    // 図鑑限定紹介文
-    card.appendChild(el('div', { className: 'u-codex-lore' },
-      el('div', { className: 'u-lore-hdr', text: `【記録】入手: ${def.obtainDetail}` }),
-      el('div', { className: 'u-lore-txt', text: def.codexLore })
-    ));
-    // 基礎能力＋固有アビ＋愛用品（上半分余白を価値あるデータで満たす）
-    card.appendChild(el('div', { className: 'u-stat-grid' },
+    // 図鑑限定紹介文（厳密2行）
+    card.appendChild(renderLoreBlock(`【記録】入手: ${def.obtainDetail}`, def.codexLore));
+    // 基礎能力
+    card.appendChild(el('div', { className: 'u-stat-grid is-compact' },
       statCell('基礎HP', def.stats.hp),
       statCell('基礎ATK', def.stats.atk),
       statCell('基礎DEF', def.stats.def),
       statCell('基礎SPD', def.stats.spd),
       statCell('基礎会心', `${def.stats.crit}%`)
     ));
-    const skBox = el('div', { className: 'u-skills-list' });
+    // 技（必ず1行詳細）＋固有アビリティ詳細＋愛用品詳細
+    const skBox = el('div', { className: 'u-skills-list is-codex-skills' });
     def.skills.forEach((sk, idx) => skBox.appendChild(skillRow(sk, idx, false)));
     if (def.passive) skBox.appendChild(passiveRow(def.passive));
-    card.appendChild(skBox);
-    card.appendChild(el('div', { className: 'u-growth-foot' },
-      tag(`固有:${def.uniqueAbility.name}`),
-      tag(`愛用品:${def.keepsake.name}`, 'is-syn')
+    skBox.appendChild(el('div', { className: 'u-skill-row is-unique' },
+      el('div', { className: 'u-skill-head' },
+        tag('固有アビ', 'is-syn'),
+        el('span', { className: 'u-skill-name', text: def.uniqueAbility.name })
+      ),
+      el('div', { className: 'u-skill-desc', text: def.uniqueAbility.desc })
     ));
+    skBox.appendChild(el('div', { className: 'u-skill-row is-keepsake' },
+      el('div', { className: 'u-skill-head' },
+        tag('愛用品', 'is-tier'),
+        el('span', { className: 'u-skill-name', text: def.keepsake.name }),
+        el('span', { className: 'u-skill-mul num', text: `扉Ⅱ/${ksStatLbl}+${ksBonusPct}%` })
+      ),
+      el('div', { className: 'u-skill-desc', text: `特効: ${def.keepsake.perk}` })
+    ));
+    card.appendChild(skBox);
   } else if (ui.codexTab === 'enemy') {
     const def = ENEMY_MAP[ui.codexItemId] || ENEMY_MAP.e_ash_knight;
     const elDef = ELEMENT_MAP[def.element];
@@ -774,7 +832,7 @@ function renderCodexUpper(container, app) {
     const resEls = ELEMENTS.filter((e) => getElementMultiplier(e.id, def.element) <= 0.85).map((e) => e.label).join('・') || 'なし';
 
     card.appendChild(el('div', { className: 'u-char-hero' },
-      createUnitEmblem({ element: def.element, race: def.race, role: def.role, isBoss: def.isBoss, size: 48 }),
+      createUnitEmblem({ element: def.element, race: def.race, role: def.role, isBoss: def.isBoss, size: 46 }),
       el('div', { className: 'u-hero-info' },
         el('div', { className: 'u-hero-name-row' },
           tag(def.isBoss ? 'BOSS' : '通常', def.isBoss ? 'is-warn' : ''),
@@ -790,12 +848,9 @@ function renderCodexUpper(container, app) {
         )
       )
     ));
-    card.appendChild(el('div', { className: 'u-codex-lore' },
-      el('div', { className: 'u-lore-hdr', text: '【敵性記録】レアリティなし・固有技2種' }),
-      el('div', { className: 'u-lore-txt', text: def.codexLore })
-    ));
+    card.appendChild(renderLoreBlock('【敵性記録】固有戦技2種', def.codexLore));
     card.appendChild(el('div', { className: 'u-radar-row' },
-      createStatRadarSvg(def.stats, elDef.color, 84),
+      createStatRadarSvg(def.stats, elDef.color, 80),
       el('div', { className: 'u-radar-stats' },
         el('div', { className: 'u-stat-grid is-compact' },
           statCell('HP', formatNum(def.stats.hp)),
@@ -804,7 +859,7 @@ function renderCodexUpper(container, app) {
           statCell('SPD', def.stats.spd),
           statCell('会心', `${def.stats.crit}%`)
         ),
-        el('div', { className: 'u-dim', text: def.isBoss ? `ボス特性: ブレイク値${def.breakMax} ／ HP65%・30%で形態強化` : '通常敵: CC(凍結・気絶・沈黙)が通常通り有効' })
+        el('div', { className: 'u-dim', text: def.isBoss ? `ボス特性: ブレイク値${def.breakMax} ／ HP65%・30%で形態強化` : '通常敵性: 凍結・気絶・沈黙などの行動阻害が有効' })
       )
     ));
     const skBox = el('div', { className: 'u-skills-list' });
@@ -816,7 +871,7 @@ function renderCodexUpper(container, app) {
     const elDef = ELEMENT_MAP[pet.element];
     const owned = state.ownedPets.includes(pet.id);
     card.appendChild(el('div', { className: 'u-char-hero' },
-      createUnitEmblem({ element: pet.element, race: pet.race, rarity: pet.rarity, size: 54 }),
+      createUnitEmblem({ element: pet.element, race: pet.race, rarity: pet.rarity, size: 50 }),
       el('div', { className: 'u-hero-info' },
         el('div', { className: 'u-hero-name-row' },
           tag(pet.rarity, 'is-rar', rar.color),
@@ -830,13 +885,10 @@ function renderCodexUpper(container, app) {
         )
       )
     ));
-    card.appendChild(el('div', { className: 'u-codex-lore' },
-      el('div', { className: 'u-lore-hdr', text: '【随伴記録】' }),
-      el('div', { className: 'u-lore-txt', text: pet.codexLore })
-    ));
+    card.appendChild(renderLoreBlock('【随伴記録】', pet.codexLore));
     card.appendChild(el('div', { className: 'u-skill-row' },
       el('div', { className: 'u-skill-head' }, tag('常時オーラ', 'is-syn'), el('span', { className: 'u-skill-name', text: pet.aura.label })),
-      el('div', { className: 'u-skill-desc', text: '編成へ同行させている間、味方全員に常時適用されます。' })
+      el('div', { className: 'u-skill-desc', text: '編成へ同行させている間、味方全員に常時適用。' })
     ));
     card.appendChild(el('div', { className: 'u-skill-row' },
       el('div', { className: 'u-skill-head' },
@@ -848,15 +900,15 @@ function renderCodexUpper(container, app) {
     ));
     card.appendChild(progressBarRow('ペット図鑑収集', state.ownedPets.length, 12, `${state.ownedPets.length}/12体`, rar.color));
   } else {
-    // 装備図鑑（5品質スケーリング比較表＋セット詳細＋紹介文）
+    // 装備図鑑（5品質スケーリング比較表＋セット詳細＋厳密2行紹介文）
     const tpl = EQUIP_TEMPLATE_MAP[ui.codexItemId] || EQUIP_TEMPLATE_MAP.eq_crimson_blade;
     const setDef = tpl.setId ? EQUIP_SETS[tpl.setId] : null;
     const srcColor = tpl.source === 'raid' ? '#e04f47' : tpl.source === 'arena' ? '#f2b84b' : '#4ea7f0';
     const found = Boolean(state.progress.discoveredEquip?.[tpl.id]);
     const foundCount = Object.keys(state.progress.discoveredEquip || {}).length;
 
-    card.appendChild(el('div', { className: 'u-char-hero' },
-      createEquipEmblem(tpl.slot, srcColor, 46),
+    card.appendChild(el('div', { className: 'u-char-hero is-tight' },
+      createEquipEmblem(tpl.slot, srcColor, 42),
       el('div', { className: 'u-hero-info' },
         el('div', { className: 'u-hero-name-row' },
           el('span', { className: 'u-hero-name', text: tpl.name }),
@@ -869,10 +921,7 @@ function renderCodexUpper(container, app) {
         )
       )
     ));
-    card.appendChild(el('div', { className: 'u-codex-lore' },
-      el('div', { className: 'u-lore-hdr', text: '【武具記録】品質別性能（ランダム厳選なし）' }),
-      el('div', { className: 'u-lore-txt', text: tpl.codexLore })
-    ));
+    card.appendChild(renderLoreBlock('【武具記録】品質別性能一覧', tpl.codexLore));
 
     // 5品質スケーリング表
     const qTable = el('div', { className: 'u-q-table' });
@@ -905,7 +954,7 @@ function renderCodexUpper(container, app) {
   container.appendChild(wrap);
 }
 
-// ===== 設定タブ 上半分（5コンテンツ制覇ダッシュボード＋改行崩れゼロ） =====
+// ===== 設定タブ 上半分（戦績ダッシュボード：闘技場1行独立レイアウト＆メタ表記ゼロ） =====
 function renderSettingsUpper(container, app) {
   const { state, ui } = app;
   const wrap = el('div', { className: 'u-panel-col' });
@@ -914,29 +963,29 @@ function renderSettingsUpper(container, app) {
   if (ui.settingsSubTab === 'help') {
     card.appendChild(el('div', { className: 'u-card-head' },
       el('span', { className: 'u-card-title', text: '戦術早見表・属性相性' }),
-      tag('閲覧専用', 'is-syn')
+      tag('戦術書', 'is-syn')
     ));
     card.appendChild(el('div', { className: 'u-help-diagram' },
       el('div', { className: 'u-match-line', text: '炎 ▶(1.3倍)▶ 風 ▶(1.3倍)▶ 水 ▶(1.3倍)▶ 炎' }),
       el('div', { className: 'u-match-line is-gold', text: '光 ◀▶(相互1.25倍)◀▶ 闇 ／ 無(常時1.05倍)' })
     ));
-    card.appendChild(el('div', { className: 'u-stat-grid' },
-      statCell('タップ', '基本選択'),
-      statCell('ドラッグ', '編成配置'),
-      statCell('スワイプ', '詳細送り'),
-      statCell('戦闘速度', '1x〜3x'),
-      statCell('上半分', '閲覧専用')
+    card.appendChild(el('div', { className: 'u-stat-grid is-4' },
+      statCell('属性有利', '1.30倍'),
+      statCell('光闇相克', '1.25倍'),
+      statCell('ボス崩壊', '1.50倍'),
+      statCell('扉上限', '扉Ⅴ')
     ));
     card.appendChild(el('div', { className: 'u-brief-body' },
       el('div', { text: '・弱点攻撃やCC技でボスのブレイク値を削ると2.6秒崩壊(被ダメ1.5倍)' }),
-      el('div', { text: '・装備は品質(並<良<優<極<神工)で基礎性能が上昇。サブ厳選不要' }),
-      el('div', { text: '・キャラ・敵・ペット・武具の背景記録は「図鑑」タブ限定掲載' }),
-      el('div', { className: 'u-accent', text: '・戦闘中は編成保護のため下部5タブ移動を自動ロックします' })
+      el('div', { text: '・通常領域の周回で標準武具が集まり、自動売却で金貨と星鉄へ還元可能' }),
+      el('div', { text: '・訓練場は出撃規定を満たす部隊編成で各種鍛錬素材を効率よく獲得可能' }),
+      el('div', { className: 'u-accent', text: '・闘技場は1勝毎に50〜150位ずつ昇格し、節目で限定英霊や霊獣が加入' })
     ));
   } else {
     const ownedChars = Object.keys(state.roster).length;
     const seenEnemies = Object.keys(state.progress.discoveredEnemies).length;
     const seenEquip = Object.keys(state.progress.discoveredEquip || {}).length;
+    const normalCleared = state.progress.normalCleared || 0;
     const totalTower = (state.progress.tower.tower_1 || 0) + (state.progress.tower.tower_2 || 0) + (state.progress.tower.tower_3 || 0);
     const totalRaid = Object.values(state.progress.raidClears || {}).reduce((s, v) => s + v, 0);
     const totalAssault = Object.keys(state.progress.assaultClears || {}).length;
@@ -944,26 +993,39 @@ function renderSettingsUpper(container, app) {
     const codexMax = 30 + 24 + 12 + EQUIP_TEMPLATES.length;
 
     card.appendChild(el('div', { className: 'u-card-head' },
-      el('span', { className: 'u-card-title', text: '遠征戦績・データ保護状態' }),
-      tag('HMAC保護正常', 'is-syn')
+      el('span', { className: 'u-card-title', text: '遠征戦績・踏破台帳' }),
+      tag('記録正常', 'is-syn')
     ));
-    card.appendChild(el('div', { className: 'u-stat-grid' },
+    // 4列基本戦績（全セル確実に1行）
+    card.appendChild(el('div', { className: 'u-stat-grid is-4' },
       statCell('総戦闘', formatNum(state.progress.totalBattles)),
       statCell('総勝利', formatNum(state.progress.totalWins)),
       statCell('木人計測', formatNum(state.progress.dummyRuns || 0)),
-      statCell('最高DPS', formatNum(state.progress.bestDummyDps)),
-      statCell('闘技場', formatRank(state.progress.arenaBestRank))
+      statCell('最高DPS', formatNum(state.progress.bestDummyDps))
+    ));
+    // 闘技場順位は横長1行専用帯（1,000,000位でも絶対に2行化しない）
+    card.appendChild(el('div', { className: 'u-arena-rank-strip' },
+      el('div', { className: 'u-rank-pill' },
+        el('span', { className: 'u-stat-lbl', text: '闘技場 最高' }),
+        el('span', { className: 'u-rank-val num is-gold', text: formatRank(state.progress.arenaBestRank) })
+      ),
+      el('div', { className: 'u-rank-pill' },
+        el('span', { className: 'u-stat-lbl', text: '闘技場 現在' }),
+        el('span', { className: 'u-rank-val num', text: formatRank(state.progress.arenaRank) })
+      )
     ));
     card.appendChild(el('div', { className: 'u-prog-group' },
+      progressBarRow('通常領域 踏破 (Ⅰ〜Ⅹ)', normalCleared, TOTAL_NORMAL_STAGES, `${normalCleared}/${TOTAL_NORMAL_STAGES}`, '#4ea7f0'),
       progressBarRow('塔 踏破進行 (Ⅰ〜Ⅲ)', totalTower, 300, `${totalTower}/300F`, '#e04f47'),
       progressBarRow('レイド討伐進度', totalRaid, 20, `${totalRaid}/20段階`, '#ff8a5b'),
       progressBarRow('総力戦 制圧作戦', totalAssault, 3, `${totalAssault}/3作戦`, '#b474ff'),
       progressBarRow('総合図鑑 収集率', codexCur, codexMax, `${codexCur}/${codexMax}`, '#d4af68')
     ));
     card.appendChild(el('div', { className: 'u-sec-foot' },
-      tag('HMAC-SHA256署名'),
-      tag('自動バックアップ'),
-      tag('オフラインPWA対応')
+      tag(`仲間 ${ownedChars}/30`),
+      tag(`霊獣 ${state.ownedPets.length}/12`),
+      tag(`武具 ${seenEquip}/${EQUIP_TEMPLATES.length}`),
+      tag('自動記録済', 'is-syn')
     ));
     if (app.integrityNotice) {
       card.appendChild(el('div', { className: 'u-warn-txt', text: app.integrityNotice }));
@@ -973,24 +1035,24 @@ function renderSettingsUpper(container, app) {
   container.appendChild(wrap);
 }
 
-// ===== チュートリアル上半分 =====
+// ===== チュートリアル上半分（世界観に沿った遠征基礎手引き） =====
 function renderTutorialUpper(container, app) {
   const steps = [
     {
-      title: '片手完結の二層インターフェース',
-      body: '画面の上半分は戦場と情報の閲覧専用です。編成・育成・出撃・図鑑など、すべての操作は画面の下半分だけで完結します。'
+      title: '遠征部隊と陣形の布陣',
+      body: '「キャラ」では前衛3枠・後衛3枠の計6枠へ仲間を配置できます。陣形を切り替えて前衛の守りと後衛の火力を引き出し、同属性・同種族の共鳴シナジーを発動させましょう。'
     },
     {
-      title: '陣形ドラッグ＆シナジー構築',
-      body: '「キャラ」タブでは編成と育成を一体で行えます。前衛・後衛の6枠へドラッグ＆ドロップまたはタップで配置し、属性・種族シナジーを発動させましょう。'
+      title: '属性相性とボスブレイク',
+      body: '炎は風に、風は水に、水は炎に1.3倍の有利を持ち、光と闇は互いに1.25倍の弱点を突きます。弱点攻撃や行動阻害でボスのブレイク値を削り切ると、2.6秒間崩壊して大ダメージの好機が生まれます。'
     },
     {
-      title: '5系統の自由育成と完全フルオート',
-      body: '刻印・紋章・聖脈・刺青・扉の5系統で同じ仲間でも全く異なる役割へ育成可能。戦闘は完全フルオート（1x〜3x）で進行し、詳細DPSメーターで成果を分析できます。'
+      title: '五系統の秘儀と武具鍛錬',
+      body: '刻印・紋章・聖脈・刺青・扉（扉Ⅰ〜扉Ⅴ）の五系統で同じ仲間も自在に特化できます。通常領域で手に入る武具は品質とセット効果で部隊を底上げし、不要品は自動売却で金貨と星鉄に還元できます。'
     },
     {
-      title: '5つのやり込み戦線へ',
-      body: '100F制の塔・限定装備のレイド・100万位から頂点を目指す闘技場・素材と木人検証の訓練場・複数部隊で挑む総力戦。まずは星晶で召喚し、塔Ⅰから踏み出しましょう。'
+      title: '六つの戦線へ踏み出せ',
+      body: '武具収集の通常領域、百層の尖塔、限定武具の巨獣レイド、一歩ずつ頂点を目指す闘技場、出撃規定に挑む特殊訓練場、複数部隊の総力戦。まずは星環召喚で仲間を迎え、領域Ⅰから進軍しましょう。'
     }
   ];
   const idx = Math.max(0, Math.min(steps.length - 1, app.ui.tutorialStep || 0));
@@ -999,7 +1061,7 @@ function renderTutorialUpper(container, app) {
     el('div', { className: 'u-card is-grow is-tutorial' },
       el('div', { className: 'u-card-head' },
         el('span', { className: 'u-card-title', text: `案内 ${idx + 1}/${steps.length}・${st.title}` }),
-        tag('基礎手引き', 'is-syn')
+        tag('遠征手引き', 'is-syn')
       ),
       el('div', { className: 'u-tut-body', text: st.body }),
       el('div', { className: 'u-tut-dots' },

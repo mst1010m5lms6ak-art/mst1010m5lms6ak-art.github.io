@@ -25,13 +25,15 @@ export class BattleEngine {
     this.slots = options.slots || state.party.slots;
     this.formationId = options.formationId || state.party.formationId;
     this.petId = options.petId || state.party.petId;
-    this.speed = state.settings.battleSpeed || 1;
+    this.speed = BATTLE_CONFIG.DEFAULT_TIME_SCALE;
     this.isDummy = Boolean(encounter.isDummy);
 
     this.elapsed = 0;
     this.waveIndex = 0;
     this.totalWaves = encounter.waves.length;
     this.waveTransition = 0;
+    this.actionLock = 0;
+    this.reactionQueue = [];
     this.finished = false;
     this.outcome = null; // 'victory' | 'defeat' | 'retreat'
     this.logs = []; // 最新4行（固定幅・固定行）
@@ -118,8 +120,9 @@ export class BattleEngine {
     this._applyBattleStartEffects();
   }
 
-  setSpeed(sp) {
-    if ([1, 2, 3].includes(sp)) this.speed = sp;
+  _clearAllLunges() {
+    for (const u of this.allies) u.lungeTimer = 0;
+    for (const u of this.enemies) u.lungeTimer = 0;
   }
 
   _pushLog(tag, actor, action, targetInfo, valText = '') {
@@ -196,6 +199,8 @@ export class BattleEngine {
     });
 
     this.activeBoss = this.enemies.find((e) => e.isBoss) || null;
+    this.reactionQueue = [];
+    this.actionLock = 0.08;
     this._pushLog('[波]', `WAVE${idx + 1}`, '接敵開始', `敵${this.enemies.length}体`);
 
     // WAVE開始時効果（味方）
@@ -234,15 +239,10 @@ export class BattleEngine {
     if (this.allies.some((a) => a.defId === 'solana' && a.keepsakeActive)) {
       for (const a of this.allies) a.atb = Math.min(950, a.atb + 180);
     }
-    // クロウ固有パッシブ：開始時先制奇襲
+    // クロウ固有パッシブ：開始時先制奇襲（同時攻撃を防ぐため逐次キューへ登録）
     for (const u of this.allies) {
       if (u.alive && u.passive?.trigger === 'onFirstStrike') {
-        const target = this._pickLowestHpEnemy() || this.enemies[0];
-        if (target) {
-          this._addStatus(u, 'critUp', 4.5);
-          this._dealDamage(u, target, 1.35, 'atk', '鴉の死角', { canTriggerPassive: false });
-          this._setLiveState(u, '奇襲発動', 1.0);
-        }
+        this.reactionQueue.push({ type: 'firstStrike', actor: u });
       }
     }
   }
@@ -312,9 +312,15 @@ export class BattleEngine {
     if (!target.alive) return;
     for (const a of this.allies) {
       if (a.alive && a.passive?.trigger === 'onEnemyCC') {
-        const mul = a.keepsakeActive ? 1.40 : 1.10;
-        this._setLiveState(a, '白狼追撃', 0.8);
-        this._dealDamage(a, target, mul, 'atk', '白狼追撃', { canTriggerPassive: false });
+        this.reactionQueue.push({
+          type: 'followup',
+          actor: a,
+          target,
+          mul: a.keepsakeActive ? 1.40 : 1.10,
+          statKey: 'atk',
+          skillName: '白狼追撃',
+          liveState: '白狼追撃'
+        });
       }
     }
   }
@@ -396,9 +402,17 @@ export class BattleEngine {
         this._setLiveState(guard, '迎撃守護', 0.85);
         this._pushLog('[護]', guard.name, '自動迎撃', target.name);
         target = guard;
-        // 反撃実行
+        // 反撃は同時攻撃を避けるため逐次キューへ登録
         if (attacker.alive) {
-          this._dealDamage(guard, attacker, 1.30, 'def', '迎撃反撃', { canTriggerPassive: false });
+          this.reactionQueue.push({
+            type: 'counter',
+            actor: guard,
+            target: attacker,
+            mul: 1.30,
+            statKey: 'def',
+            skillName: '迎撃反撃',
+            liveState: '迎撃反撃'
+          });
         }
       }
     }
@@ -520,7 +534,15 @@ export class BattleEngine {
     }
     if (target.alive && target.statuses.counter && attacker.alive && opts.canTriggerPassive !== false) {
       const cmul = target.keepsakeActive ? 1.15 : 0.80;
-      this._dealDamage(target, attacker, cmul, 'def', '反撃', { canTriggerPassive: false });
+      this.reactionQueue.push({
+        type: 'counter',
+        actor: target,
+        target: attacker,
+        mul: cmul,
+        statKey: 'def',
+        skillName: '反撃',
+        liveState: '反撃発動'
+      });
     }
 
     // HP吸収
@@ -655,7 +677,8 @@ export class BattleEngine {
 
     const skill = this._chooseSkill(unit);
     if (skill.cd > 0) skill.curCd = skill.cd;
-    unit.lungeTimer = 0.24;
+    this._clearAllLunges();
+    unit.lungeTimer = 0.14;
 
     // パッシブによる範囲拡張
     let scope = skill.scope;
@@ -854,11 +877,37 @@ export class BattleEngine {
     this._emitFx({ type: 'pet', element: this.petDef.element });
   }
 
-  _tickStatuses(unit, dt) {
+  _executeNextReaction() {
+    while (this.reactionQueue.length > 0) {
+      const rx = this.reactionQueue.shift();
+      if (!rx || !rx.actor || !rx.actor.alive) continue;
+      if (rx.type === 'firstStrike') {
+        const target = this._pickLowestHpEnemy() || this.enemies.find((e) => e.alive);
+        if (!target) continue;
+        this._clearAllLunges();
+        rx.actor.lungeTimer = 0.14;
+        this._addStatus(rx.actor, 'critUp', 4.5);
+        const dmg = this._dealDamage(rx.actor, target, 1.35, 'atk', '鴉の死角', { canTriggerPassive: false });
+        this._setLiveState(rx.actor, '奇襲発動', 1.0);
+        this._pushLog('[奇]', rx.actor.name, '鴉の死角', shortName(target.name, 5), formatNum(dmg));
+        return true;
+      }
+      if (!rx.target || !rx.target.alive) continue;
+      this._clearAllLunges();
+      rx.actor.lungeTimer = 0.13;
+      this._setLiveState(rx.actor, rx.liveState || '追撃発動', 0.8);
+      const dmg = this._dealDamage(rx.actor, rx.target, rx.mul, rx.statKey || 'atk', rx.skillName, { canTriggerPassive: false });
+      this._pushLog('[追]', rx.actor.name, rx.skillName, shortName(rx.target.name, 5), formatNum(dmg));
+      return true;
+    }
+    return false;
+  }
+
+  _tickStatuses(unit, dt, realDt) {
     if (!unit.alive) return;
     if (unit.stateTimer > 0) unit.stateTimer = Math.max(0, unit.stateTimer - dt);
-    if (unit.flashTimer > 0) unit.flashTimer = Math.max(0, unit.flashTimer - dt);
-    if (unit.lungeTimer > 0) unit.lungeTimer = Math.max(0, unit.lungeTimer - dt);
+    if (unit.flashTimer > 0) unit.flashTimer = Math.max(0, unit.flashTimer - realDt);
+    if (unit.lungeTimer > 0) unit.lungeTimer = Math.max(0, unit.lungeTimer - realDt);
 
     for (const [k, rem] of Object.entries(unit.statuses)) {
       const next = rem - dt;
@@ -892,8 +941,12 @@ export class BattleEngine {
 
   step(rawDt) {
     if (this.finished) return;
-    const dt = Math.min(rawDt, BATTLE_CONFIG.MAX_DT) * this.speed;
+    const realDt = Math.min(rawDt, BATTLE_CONFIG.MAX_DT);
+    const dt = realDt * this.speed;
     this.elapsed += dt;
+    if (this.actionLock > 0) {
+      this.actionLock = Math.max(0, this.actionLock - realDt);
+    }
 
     // 木人30秒制限
     if (this.isDummy && this.elapsed >= BATTLE_CONFIG.DUMMY_BATTLE_SEC) {
@@ -913,20 +966,16 @@ export class BattleEngine {
       return;
     }
 
-    // 状態タイマー更新
-    for (const u of this.allies) this._tickStatuses(u, dt);
-    for (const u of this.enemies) this._tickStatuses(u, dt);
+    // 状態タイマー更新（踏み込み・ヒット発光は実時間でキレよく制御）
+    for (const u of this.allies) this._tickStatuses(u, dt, realDt);
+    for (const u of this.enemies) this._tickStatuses(u, dt, realDt);
 
-    // ペットスキルタイマー
+    // ペットスキルゲージ蓄積
     if (this.petDef) {
       this.petTimer += dt;
-      if (this.petTimer >= this.petDef.skill.interval) {
-        this.petTimer = 0;
-        this._executePetSkill();
-      }
     }
 
-    // ATB蓄積＆行動発火
+    // ATB蓄積（排他待機中もオーバーフロー保持しテンポと行動順精度を完全維持）
     const allUnits = [...this.allies, ...this.enemies].filter((u) => u.alive);
     for (const u of allUnits) {
       if (u.statuses.broken || u.statuses.freeze || u.statuses.stun) continue;
@@ -938,12 +987,30 @@ export class BattleEngine {
       u.atb += rate * dt;
     }
 
+    // 同時攻撃防止：actionLock解除時のみ、1フレーム最大1行動（リアクション→ペット→ATB最上位1体）を排他実行
+    if (this.actionLock > 0) return;
+
+    if (this.reactionQueue.length > 0 && this._executeNextReaction()) {
+      this.actionLock = BATTLE_CONFIG.REACTION_LOCK_SEC;
+      this._checkEndOrNextWave();
+      return;
+    }
+
+    if (this.petDef && this.petTimer >= this.petDef.skill.interval) {
+      this.petTimer = 0;
+      this._clearAllLunges();
+      this._executePetSkill();
+      this.actionLock = BATTLE_CONFIG.ACTION_LOCK_SEC;
+      this._checkEndOrNextWave();
+      return;
+    }
+
     const ready = allUnits.filter((u) => u.alive && u.atb >= BATTLE_CONFIG.ATB_MAX);
-    ready.sort((a, b) => b.atb - a.atb);
-    for (const actor of ready) {
-      if (!actor.alive) continue;
-      this._executeTurn(actor);
-      if (this._checkEndOrNextWave()) break;
+    if (ready.length > 0) {
+      ready.sort((a, b) => (b.atb - a.atb) || (b.spd - a.spd));
+      this._executeTurn(ready[0]);
+      this.actionLock = BATTLE_CONFIG.ACTION_LOCK_SEC;
+      this._checkEndOrNextWave();
     }
   }
 

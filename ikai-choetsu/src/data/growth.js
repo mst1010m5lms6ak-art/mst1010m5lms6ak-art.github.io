@@ -150,11 +150,11 @@ export const TATTOOS = [
 ];
 export const TATTOO_MAP = Object.freeze(Object.fromEntries(TATTOOS.map((t) => [t.id, t])));
 
-// ===== やり込み育成5：扉（第1〜第5の扉：欠片＋扉の鍵で開放・転生なし） =====
+// ===== やり込み育成5：扉（扉Ⅰ〜扉Ⅴ：欠片＋扉の鍵で開放） =====
 export const DOORS = [
-  { stage: 1, name: '第1の扉・開眼', desc: 'Lv上限+10 / 全ステータス+10%', lvCap: 10, allStatPct: 0.10 },
-  { stage: 2, name: '第2の扉・覚醒', desc: 'Lv上限+10 / 技倍率+12% / 愛用品解放', lvCap: 10, allStatPct: 0.10, skillMulAdd: 0.12, unlockKeepsake: true },
-  { stage: 3, name: '第3の扉・双極', desc: 'Lv上限+10 / 汎用アビリティ枠+1（計2枠）', lvCap: 10, allStatPct: 0.12, extraGenericSlot: true },
-  { stage: 4, name: '第4の扉・深化', desc: 'Lv上限+10 / 技倍率さらに+15% / 開始ATB+15%', lvCap: 10, allStatPct: 0.14, skillMulAdd: 0.15, startAtb: 150 },
-  { stage: 5, name: '第5の扉・到達', desc: 'Lv上限+10 / 全能力+20% / 固有特性極致', lvCap: 10, allStatPct: 0.20, skillMulAdd: 0.18 }
+  { stage: 1, roman: '扉Ⅰ', name: '扉Ⅰ・開眼', desc: 'Lv上限+10 / 全ステータス+10%', lvCap: 10, allStatPct: 0.10 },
+  { stage: 2, roman: '扉Ⅱ', name: '扉Ⅱ・覚醒', desc: 'Lv上限+10 / 技倍率+12% / 愛用品解放', lvCap: 10, allStatPct: 0.10, skillMulAdd: 0.12, unlockKeepsake: true },
+  { stage: 3, roman: '扉Ⅲ', name: '扉Ⅲ・双極', desc: 'Lv上限+10 / 汎用アビリティ枠+1（計2枠）', lvCap: 10, allStatPct: 0.12, extraGenericSlot: true },
+  { stage: 4, roman: '扉Ⅳ', name: '扉Ⅳ・深化', desc: 'Lv上限+10 / 技倍率さらに+15% / 開始ATB+15%', lvCap: 10, allStatPct: 0.14, skillMulAdd: 0.15, startAtb: 150 },
+  { stage: 5, roman: '扉Ⅴ', name: '扉Ⅴ・到達', desc: 'Lv上限+10 / 全能力+20% / 固有特性極致', lvCap: 10, allStatPct: 0.20, skillMulAdd: 0.18 }
 ];

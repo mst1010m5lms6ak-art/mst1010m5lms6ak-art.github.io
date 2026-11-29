@@ -1,8 +1,9 @@
-// 画面下半分（全操作・D&D編成・スワイプ詳細・DPSメーター・育成5系統・図鑑・設定・戦闘中タブロック）
+// 画面下半分（タップ完結操作・横スクロールキャラ/領域選択・自動売却・出撃制限訓練・DPSメーター・戦闘中タブロック）
 import {
   RARITY_MAP, ELEMENT_MAP, ELEMENTS, RACE_MAP, ROLE_MAP, QUALITY_MAP,
-  STATUS_DEFS, BATTLE_SPEEDS, BATTLE_CONFIG, DOOR_SHARD_COSTS, DOOR_KEY_COSTS,
-  MAX_DOOR_STAGE, formatNum, formatRank
+  AUTO_SELL_MODES, AUTO_SELL_MAP, STATUS_DEFS, BATTLE_CONFIG,
+  DOOR_SHARD_COSTS, DOOR_KEY_COSTS, MAX_DOOR_STAGE,
+  formatNum, formatRank
 } from '../config/constants.js';
 import { CHARACTERS, CHARACTER_MAP } from '../data/characters.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -13,16 +14,18 @@ import {
   MAX_ENGRAVING_LV, MAX_CREST_LV
 } from '../data/growth.js';
 import {
+  NORMAL_AREAS, NORMAL_STAGES_PER_AREA, TOTAL_NORMAL_STAGES, getNormalGlobalIndex,
   TOWERS, RAIDS, RAID_TIERS, getArenaOpponents, ARENA_SHOP,
-  TRAINING_COURSES, ASSAULT_OPERATIONS, ASSAULT_SHOP
+  TRAINING_COURSES, validateTrainingParty, buildAutoTrainingParty,
+  ASSAULT_OPERATIONS, ASSAULT_SHOP
 } from '../data/contents.js';
-import { sortCharacters, sortEnemies, sortPets } from '../core/sort.js';
+import { sortCharacters, sortPets } from '../core/sort.js';
 import {
   computeEquipStats, getEquippedByMap, getCharMaxLv, saveState,
   exportSignedState, importSignedState, resetAllSaveData
 } from '../core/state.js';
 import {
-  performSummon, unlockCharacterByShards, levelUpCharacter,
+  unlockCharacterByShards, levelUpCharacter,
   setCharEngraving, upgradeCharEngraving, setCharCrest, upgradeCharCrest,
   unlockSacredVein, resetSacredVeins, setCharTattoo, openNextDoor,
   upgradeKeepsake, setGenericAbility, equipItemToChar, unequipSlot,
@@ -31,15 +34,15 @@ import {
 } from '../systems/progression.js';
 import { el, clearNode, sanitizePlainText } from '../security/integrity.js';
 import { createUnitEmblem, createEquipEmblem } from './emblem.js';
-import { createScrollArea } from './scrollbar.js';
-import { attachDraggable, attachHorizontalSwipe } from './gestures.js';
+import { createScrollArea, createHorizontalScrollArea } from './scrollbar.js';
 import { sfx } from '../audio/sfx.js';
 
-function btn(text, cls, onClick, disabled = false) {
+function btn(text, cls, onClick, disabled = false, extra = null) {
   return el('button', {
     type: 'button',
     className: `c-btn ${cls || ''}`.trim(),
     disabled,
+    dataset: extra?.dataset || null,
     onClick: (e) => {
       e.stopPropagation();
       sfx.unlock();
@@ -54,7 +57,8 @@ function chip(text, active, onClick, colorVar = null) {
     type: 'button',
     className: `c-chip ${active ? 'is-active' : ''}`,
     cssVars: colorVar ? { '--chip-c': colorVar } : null,
-    onClick: () => {
+    onClick: (e) => {
+      e.stopPropagation();
       sfx.unlock();
       sfx.play('switch');
       onClick();
@@ -63,11 +67,26 @@ function chip(text, active, onClick, colorVar = null) {
   });
 }
 
+function cycleAutoSellMode(state, app) {
+  const curId = state.settings.autoSellMode || 'off';
+  const idx = AUTO_SELL_MODES.findIndex((m) => m.id === curId);
+  const next = AUTO_SELL_MODES[(idx + 1) % AUTO_SELL_MODES.length];
+  state.settings.autoSellMode = next.id;
+  saveState(state);
+  app.toast(`自動売却: ${next.label}`);
+  app.renderAll();
+}
+
 // ===== タイトル画面 下半分 =====
 function renderTitleLower(container, app) {
+  const p = app.state.progress;
+  const footText = p.totalBattles > 0
+    ? `遠征記録: 勝利${formatNum(p.totalWins)}回 ／ 領域踏破 ${p.normalCleared || 0}/${TOTAL_NORMAL_STAGES}`
+    : '星環の彼方へ、遠征部隊を出撃させよ';
+
   const wrap = el('div', { className: 'l-title-console' },
     el('div', { className: 'l-title-cta-box' },
-      btn(app.state.progress.totalBattles > 0 ? '作戦を再開する' : '新たな遠征を開始する', 'is-primary is-xl', () => {
+      btn(p.totalBattles > 0 ? '作戦を再開する' : '新たな遠征を開始する', 'is-primary is-xl', () => {
         sfx.play('upgrade');
         app.enterGame();
       }),
@@ -84,7 +103,7 @@ function renderTitleLower(container, app) {
         })
       )
     ),
-    el('div', { className: 'l-title-foot', text: '完全オフライン動作対応 ／ HMACセーブ保護有効' })
+    el('div', { className: 'l-title-foot', text: footText })
   );
   container.appendChild(wrap);
 }
@@ -94,7 +113,7 @@ function renderTutorialLower(container, app) {
   const step = app.ui.tutorialStep || 0;
   const isLast = step >= 3;
   const wrap = el('div', { className: 'l-tut-console' },
-    el('div', { className: 'l-tut-note', text: '※手引きはいつでも「設定」タブから再確認できます。' }),
+    el('div', { className: 'l-tut-note', text: '※手引きはいつでも「設定」から再確認できます。' }),
     el('div', { className: 'l-tut-actions' },
       btn('戻る', 'is-ghost', () => {
         sfx.play('switch');
@@ -124,25 +143,15 @@ function renderTutorialLower(container, app) {
   container.appendChild(wrap);
 }
 
-// ===== 戦闘中 下半分（速度1x〜3x・詳細DPSメーター・リアルタイム状態・履歴・撤退・ロック中タブバー） =====
+// ===== 戦闘中 下半分（倍速廃止・DPSメーター・リアルタイム状態・履歴・自動周回切替・撤退・ロック中タブバー） =====
 function renderBattleLower(container, app) {
   const b = app.battle;
   const ui = app.ui;
+  const enc = b.encounter;
   const body = el('div', { className: 'l-body' });
 
-  // 制御バー（速度1x/2x/3x、表示切替、撤退）
+  // 制御バー（表示切替、自動周回トグル、撤退）
   const ctrlBar = el('div', { className: 'l-ctrl-bar' });
-  const spdGroup = el('div', { className: 'l-btn-group' });
-  for (const sp of BATTLE_SPEEDS) {
-    spdGroup.appendChild(chip(`${sp}x`, b.speed === sp, () => {
-      b.setSpeed(sp);
-      app.state.settings.battleSpeed = sp;
-      saveState(app.state);
-      app.renderLower();
-    }));
-  }
-  ctrlBar.appendChild(spdGroup);
-
   const viewGroup = el('div', { className: 'l-btn-group' },
     chip('DPS', ui.battleView === 'dps', () => { ui.battleView = 'dps'; app.renderLower(); }),
     chip('状態', ui.battleView === 'status', () => { ui.battleView = 'status'; app.renderLower(); }),
@@ -150,9 +159,33 @@ function renderBattleLower(container, app) {
   );
   ctrlBar.appendChild(viewGroup);
 
+  const rightGroup = el('div', { className: 'l-btn-group' });
+  if (enc.mode === 'normal') {
+    rightGroup.appendChild(chip(`自動周回:${app.state.settings.autoRepeatNormal ? 'ON' : 'OFF'}`, app.state.settings.autoRepeatNormal, () => {
+      app.state.settings.autoRepeatNormal = !app.state.settings.autoRepeatNormal;
+      if (!app.state.settings.autoRepeatNormal) app._clearAutoTimer();
+      saveState(app.state);
+      app.renderAll();
+    }));
+  } else if (enc.mode === 'tower') {
+    rightGroup.appendChild(chip(`連続登塔:${app.state.settings.autoAdvanceTower ? 'ON' : 'OFF'}`, app.state.settings.autoAdvanceTower, () => {
+      app.state.settings.autoAdvanceTower = !app.state.settings.autoAdvanceTower;
+      if (!app.state.settings.autoAdvanceTower) app._clearAutoTimer();
+      saveState(app.state);
+      app.renderAll();
+    }));
+  } else if (enc.mode === 'training' && !enc.isDummy) {
+    rightGroup.appendChild(chip(`自動周回:${app.state.settings.autoRepeatTraining ? 'ON' : 'OFF'}`, app.state.settings.autoRepeatTraining, () => {
+      app.state.settings.autoRepeatTraining = !app.state.settings.autoRepeatTraining;
+      if (!app.state.settings.autoRepeatTraining) app._clearAutoTimer();
+      saveState(app.state);
+      app.renderAll();
+    }));
+  }
+
   if (!b.finished) {
     const rLabel = ui.retreatArmed ? '撤退確定' : '撤退';
-    ctrlBar.appendChild(btn(rLabel, ui.retreatArmed ? 'is-danger' : 'is-ghost is-sm', () => {
+    rightGroup.appendChild(btn(rLabel, ui.retreatArmed ? 'is-danger is-sm' : 'is-ghost is-sm', () => {
       if (!ui.retreatArmed) {
         ui.retreatArmed = true;
         app.toast('もう一度押すと撤退します');
@@ -164,6 +197,7 @@ function renderBattleLower(container, app) {
       }
     }));
   }
+  ctrlBar.appendChild(rightGroup);
   body.appendChild(ctrlBar);
 
   // メイン領域（リストスクロール可能・位置保持）
@@ -175,8 +209,24 @@ function renderBattleLower(container, app) {
   // 戦闘終了時アクションフッター
   if (b.finished) {
     const foot = el('div', { className: 'l-battle-finish-bar' });
-    const enc = b.encounter;
-    if (b.outcome === 'victory' && enc.mode === 'assault' && enc.phaseIdx + 1 < enc.totalPhases) {
+    const autoPending = Boolean(app.autoTimer);
+
+    if (autoPending) {
+      foot.appendChild(btn('自動停止', 'is-danger', () => {
+        sfx.play('switch');
+        app.stopAutoRepeat();
+      }));
+    } else if (b.outcome === 'victory' && enc.mode === 'normal') {
+      const nextIdx = (enc.globalIdx ?? 0) + 1;
+      if (nextIdx < TOTAL_NORMAL_STAGES) {
+        const na = Math.floor(nextIdx / NORMAL_STAGES_PER_AREA);
+        const ns = (nextIdx % NORMAL_STAGES_PER_AREA) + 1;
+        foot.appendChild(btn(`次へ (${na + 1}-${ns})`, 'is-primary', () => {
+          sfx.play('tap');
+          app.startNormalBattle(na, ns);
+        }));
+      }
+    } else if (b.outcome === 'victory' && enc.mode === 'assault' && enc.phaseIdx + 1 < enc.totalPhases) {
       foot.appendChild(btn(`次部隊出撃 (${enc.phaseIdx + 2}/${enc.totalPhases})`, 'is-primary', () => {
         sfx.play('upgrade');
         app.startAssaultPhase(enc.opId, enc.phaseIdx + 1);
@@ -187,11 +237,19 @@ function renderBattleLower(container, app) {
         ui.towerFloor = enc.floor + 1;
         app.startTowerBattle(enc.towerId, enc.floor + 1);
       }));
+    } else if (b.outcome === 'victory' && enc.mode === 'arena') {
+      foot.appendChild(btn('次の試練隊へ', 'is-primary', () => {
+        sfx.play('upgrade');
+        app.startNextArenaBattle(enc.tierIdx ?? 1);
+      }));
     }
-    foot.appendChild(btn('即再戦', 'is-accent', () => {
-      sfx.play('tap');
-      app.retryCurrentBattle();
-    }));
+
+    if (enc.mode !== 'arena') {
+      foot.appendChild(btn('即再戦', 'is-accent', () => {
+        sfx.play('tap');
+        app.retryCurrentBattle();
+      }));
+    }
     foot.appendChild(btn('出撃へ戻る', 'is-ghost', () => {
       sfx.play('switch');
       app.exitBattle();
@@ -295,19 +353,20 @@ export function fillBattleMonitorList(viewport, app) {
   }
 }
 
-// ===== 出撃タブ 下半分（5やり込みコンテンツ） =====
+// ===== 出撃タブ 下半分（通常エリア＋やり込み5戦線＝全6戦線） =====
 function renderSortieLower(container, app) {
   const { state, ui } = app;
   const body = el('div', { className: 'l-body' });
 
   const modes = [
+    ['normal', '通常'],
     ['tower', '塔'],
     ['raid', 'レイド'],
     ['arena', '闘技場'],
     ['training', '訓練場'],
     ['assault', '総力戦']
   ];
-  body.appendChild(el('div', { className: 'l-subtabs' },
+  body.appendChild(el('div', { className: 'l-subtabs is-tight' },
     ...modes.map(([id, label]) => chip(label, ui.sortieMode === id, () => {
       ui.sortieMode = id;
       ui.arenaShopOpen = false;
@@ -315,6 +374,93 @@ function renderSortieLower(container, app) {
       app.renderAll();
     }))
   ));
+
+  if (ui.sortieMode === 'normal') {
+    // 10領域の横スクロール選択帯（極細カスタム横スクロールバー＆位置記憶）
+    const hArea = createHorizontalScrollArea('normal_area_strip', 'l-area-hwrap');
+    const clearedTotal = state.progress.normalCleared || 0;
+    for (const area of NORMAL_AREAS) {
+      const unlocked = area.idx * NORMAL_STAGES_PER_AREA <= clearedTotal;
+      const areaCleared = Math.max(0, Math.min(NORMAL_STAGES_PER_AREA, clearedTotal - area.idx * NORMAL_STAGES_PER_AREA));
+      const active = ui.normalAreaIdx === area.idx;
+      hArea.viewport.appendChild(el('button', {
+        type: 'button',
+        className: `l-area-pill ${active ? 'is-active' : ''} ${unlocked ? '' : 'is-locked'}`,
+        cssVars: { '--el-c': ELEMENT_MAP[area.themeEl]?.color || '#d4af68' },
+        onClick: () => {
+          sfx.unlock();
+          if (!unlocked) {
+            sfx.play('error');
+            app.toast(`領域${NORMAL_AREAS[area.idx - 1]?.roman}の最終ステージ踏破で解放`);
+            return;
+          }
+          sfx.play('switch');
+          ui.normalAreaIdx = area.idx;
+          const availInArea = Math.min(NORMAL_STAGES_PER_AREA, areaCleared + 1);
+          ui.normalStageNum = availInArea;
+          app.renderAll();
+        }
+      },
+        el('span', { className: 'l-area-pill-name', text: unlocked ? area.short : `${area.short}(鍵)` }),
+        el('span', { className: 'l-area-pill-sub num', text: unlocked ? `${areaCleared}/6` : '未解放' })
+      ));
+    }
+    body.appendChild(hArea.wrapper);
+
+    // 自動周回（回数無制限）＆自動売却の1行操作バー
+    const sellLbl = AUTO_SELL_MAP[state.settings.autoSellMode || 'off']?.label || 'OFF';
+    body.appendChild(el('div', { className: 'l-row-between' },
+      chip(`自動周回: ${state.settings.autoRepeatNormal ? 'ON' : 'OFF'}`, state.settings.autoRepeatNormal, () => {
+        state.settings.autoRepeatNormal = !state.settings.autoRepeatNormal;
+        saveState(state);
+        app.renderAll();
+      }),
+      chip(`自動売却: ${sellLbl}`, (state.settings.autoSellMode || 'off') !== 'off', () => {
+        cycleAutoSellMode(state, app);
+      })
+    ));
+
+    // 選択領域の6ステージ縦リスト
+    const sc = createScrollArea(`sortie_normal_${ui.normalAreaIdx}`, 'l-scroll-flex');
+    const area = NORMAL_AREAS[ui.normalAreaIdx] || NORMAL_AREAS[0];
+    const maxGlobalAvail = Math.min(TOTAL_NORMAL_STAGES - 1, clearedTotal);
+    for (let st = 1; st <= NORMAL_STAGES_PER_AREA; st++) {
+      const gIdx = getNormalGlobalIndex(area.idx, st);
+      const isBoss = st === NORMAL_STAGES_PER_AREA;
+      const unlocked = gIdx <= maxGlobalAvail;
+      const cleared = gIdx < clearedTotal;
+      const sel = ui.normalStageNum === st;
+      const setLbl = EQUIP_SETS[area.focusSetId]?.name || '標準武具';
+
+      sc.viewport.appendChild(el('div', {
+        className: `l-card-item ${sel ? 'is-selected' : ''} ${unlocked ? '' : 'is-unowned'}`,
+        onClick: () => {
+          if (!unlocked) { app.toast('前ステージ踏破で解放されます'); return; }
+          sfx.play('switch');
+          ui.normalStageNum = st;
+          app.renderAll();
+        }
+      },
+        el('div', { className: 'l-item-main' },
+          el('div', { className: 'l-item-title' },
+            el('span', { className: 'num', text: `${area.idx + 1}-${st}` }),
+            el('span', { text: area.stageNames[st - 1] }),
+            isBoss ? el('span', { className: 'q-badge', cssVars: { '--q-c': '#e04f47' }, text: '5W BOSS単独' }) : el('span', { className: 'q-badge', cssVars: { '--q-c': '#4ea7f0' }, text: '4W' }),
+            cleared ? el('span', { className: 'u-accent', text: '済' }) : null
+          ),
+          el('div', { className: 'l-item-sub', text: isBoss ? `標準武具確定ドロップ（${setLbl}狙い）` : `標準武具ドロップ（${setLbl}狙い）` })
+        ),
+        btn(unlocked ? '出撃' : '未解放', unlocked ? 'is-primary is-sm' : 'is-ghost is-sm', () => {
+          sfx.play('upgrade');
+          app.startNormalBattle(area.idx, st);
+        }, !unlocked)
+      ));
+    }
+    body.appendChild(sc.wrapper);
+    container.appendChild(body);
+    container.appendChild(renderMainNavBar(app, false));
+    return;
+  }
 
   const sc = createScrollArea(`sortie_${ui.sortieMode}`, 'l-scroll-flex');
   const vp = sc.viewport;
@@ -407,10 +553,11 @@ function renderSortieLower(container, app) {
     if (!ui.arenaShopOpen) {
       const opps = getArenaOpponents(state.progress.arenaRank);
       for (const opp of opps) {
+        const gainTxt = opp.gain > 0 ? `+${opp.gain}位 → ${formatRank(opp.targetRank)}` : '1位防衛戦';
         vp.appendChild(el('div', { className: 'l-card-item' },
           el('div', { className: 'l-item-main' },
             el('div', { className: 'l-item-title', text: `${opp.label}・${opp.squadName}` }),
-            el('div', { className: 'l-item-sub num', text: `勝利で ${formatRank(opp.targetRank)} へ ／ 勲章+${opp.medalReward}・限定装備抽選` })
+            el('div', { className: 'l-item-sub num', text: `勝利で ${gainTxt} ／ 勲章+${opp.medalReward}` })
           ),
           btn('挑戦', 'is-primary is-sm', () => {
             sfx.play('upgrade');
@@ -435,26 +582,54 @@ function renderSortieLower(container, app) {
       }
     }
   } else if (ui.sortieMode === 'training') {
+    const selCourse = TRAINING_COURSES.find((c) => c.id === ui.trainingId) || TRAINING_COURSES[0];
+    const selCheck = validateTrainingParty(selCourse.id, state.party.slots);
+
     vp.appendChild(el('div', { className: 'l-row-between' },
       chip(`自動周回: ${state.settings.autoRepeatTraining ? 'ON' : 'OFF'}`, state.settings.autoRepeatTraining, () => {
         state.settings.autoRepeatTraining = !state.settings.autoRepeatTraining;
         saveState(state);
         app.renderLower();
       }),
-      el('span', { className: 'u-dim', text: '全育成素材＋30秒DPS検証' })
+      selCheck.ok
+        ? el('span', { className: 'u-ok-txt', text: '現在部隊: 出撃規定達成' })
+        : btn('適合編成を組む', 'is-accent is-sm', () => {
+          const autoSlots = buildAutoTrainingParty(selCourse.id, state);
+          if (!autoSlots) {
+            sfx.play('error');
+            app.toast('規定を満たせる仲間が不足しています');
+            return;
+          }
+          state.party.slots = autoSlots;
+          saveState(state);
+          sfx.play('drop');
+          app.toast(`「${selCourse.ruleTag}」適合編成へ切替（P1等で復元可）`);
+          app.renderAll();
+        })
     ));
 
     for (const c of TRAINING_COURSES) {
       const sel = ui.trainingId === c.id;
+      const chk = validateTrainingParty(c.id, state.party.slots);
       vp.appendChild(el('div', {
         className: `l-card-item ${sel ? 'is-selected' : ''}`,
         onClick: () => { sfx.play('switch'); ui.trainingId = c.id; app.renderAll(); }
       },
         el('div', { className: 'l-item-main' },
-          el('div', { className: 'l-item-title', text: c.name }),
-          el('div', { className: 'l-item-sub', text: `獲得: ${c.rewardLabel}` })
+          el('div', { className: 'l-item-title' },
+            el('span', { text: c.name }),
+            el('span', { className: 'q-badge', cssVars: { '--q-c': c.isDummy ? '#d4af68' : (chk.ok ? '#53c987' : '#e04f47') }, text: c.ruleTag })
+          ),
+          el('div', { className: 'l-item-sub', text: `獲得: ${c.rewardLabel}${chk.ok ? '' : ' ／ 規定未達'}` })
         ),
-        btn(c.isDummy ? '計測' : '開始', 'is-primary is-sm', () => {
+        btn(c.isDummy ? '計測' : (chk.ok ? '開始' : '不可'), chk.ok ? 'is-primary is-sm' : 'is-ghost is-sm', () => {
+          ui.trainingId = c.id;
+          if (!chk.ok) {
+            sfx.play('error');
+            app.toast(chk.reason);
+            app.renderAll();
+            return;
+          }
           sfx.play('upgrade');
           app.startTrainingBattle(c.id);
         })
@@ -513,7 +688,7 @@ function renderSortieLower(container, app) {
 
 // ===== キャラタブ 下半分（編成・育成・装備・ペット統合） =====
 function renderCharLower(container, app) {
-  const { state, ui } = app;
+  const { ui } = app;
   const body = el('div', { className: 'l-body' });
 
   const subTabs = [
@@ -525,6 +700,8 @@ function renderCharLower(container, app) {
   body.appendChild(el('div', { className: 'l-subtabs' },
     ...subTabs.map(([id, label]) => chip(label, ui.charSubTab === id, () => {
       ui.charSubTab = id;
+      ui.pendingAssignCharId = null;
+      ui.pendingMoveSlot = null;
       app.renderAll();
     }))
   ));
@@ -543,10 +720,10 @@ function renderCharLower(container, app) {
   container.appendChild(renderMainNavBar(app, false));
 }
 
+// タップ完結編成画面（D&D完全廃止）
 function renderFormationSubView(body, app) {
   const { state, ui } = app;
 
-  // 陣形・プリセット・自動編成の1行バー
   const topCtrl = el('div', { className: 'l-form-bar' });
   const formIdx = FORMATIONS.findIndex((f) => f.id === state.party.formationId);
   topCtrl.appendChild(btn(`陣:${FORMATIONS[Math.max(0, formIdx)].name}`, 'is-accent is-sm', () => {
@@ -557,11 +734,12 @@ function renderFormationSubView(body, app) {
     app.renderAll();
   }));
 
-  // プリセットP1〜P5
   const pWrap = el('div', { className: 'l-btn-group' });
   state.presets.forEach((pr, idx) => {
     pWrap.appendChild(chip(`P${idx + 1}`, ui.activePreset === idx, () => {
       ui.activePreset = idx;
+      ui.pendingAssignCharId = null;
+      ui.pendingMoveSlot = null;
       if (pr.slots.some(Boolean)) {
         state.party.slots = [...pr.slots];
         state.party.formationId = pr.formationId;
@@ -591,7 +769,6 @@ function renderFormationSubView(body, app) {
     const owned = sortCharacters(Object.keys(state.roster).map((id) => CHARACTER_MAP[id]));
     const pick = owned.slice(0, 6).map((c) => c.id);
     while (pick.length < 6) pick.push(null);
-    // タンクを前衛先頭へ寄せる
     pick.sort((a, c) => {
       if (!a) return 1;
       if (!c) return -1;
@@ -600,6 +777,8 @@ function renderFormationSubView(body, app) {
       return ra - rc;
     });
     state.party.slots = pick;
+    ui.pendingAssignCharId = null;
+    ui.pendingMoveSlot = null;
     saveState(state);
     sfx.play('drop');
     app.toast('推奨メンバーを自動配置しました');
@@ -607,73 +786,88 @@ function renderFormationSubView(body, app) {
   }));
   body.appendChild(topCtrl);
 
-  // インタラクティブ 3×2 ドラッグ＆ドロップ編成盤（下半分内に完結！）
-  const dropOnSlot = ({ charId, fromSlot, targetSlot }) => {
+  const assignToSlot = (charId, targetSlot) => {
     const slots = state.party.slots;
     const prevIdx = slots.indexOf(charId);
     const existing = slots[targetSlot];
-    if (fromSlot >= 0) {
-      slots[targetSlot] = charId;
-      slots[fromSlot] = existing || null;
-    } else {
-      if (prevIdx >= 0) slots[prevIdx] = existing || null;
-      slots[targetSlot] = charId;
-    }
+    if (prevIdx >= 0) slots[prevIdx] = existing || null;
+    slots[targetSlot] = charId;
     if (!slots.some(Boolean)) slots[targetSlot] = charId;
     saveState(state);
+    sfx.play('drop');
     app.renderAll();
   };
 
-  const removeFromSlot = ({ fromSlot }) => {
-    const count = state.party.slots.filter(Boolean).length;
-    if (count <= 1) { app.toast('最低1体は出撃枠に必要です'); return; }
-    state.party.slots[fromSlot] = null;
+  const swapSlots = (fromSlot, targetSlot) => {
+    const slots = state.party.slots;
+    const tmp = slots[targetSlot];
+    slots[targetSlot] = slots[fromSlot];
+    slots[fromSlot] = tmp;
     saveState(state);
+    sfx.play('drop');
     app.renderAll();
   };
 
-  const board = el('div', { className: 'l-dnd-board' });
+  const removeFromSlot = (fromSlot) => {
+    const count = state.party.slots.filter(Boolean).length;
+    if (count <= 1) {
+      sfx.play('error');
+      app.toast('最低1体は出撃枠に必要です');
+      return;
+    }
+    const removedName = CHARACTER_MAP[state.party.slots[fromSlot]]?.name || '';
+    state.party.slots[fromSlot] = null;
+    ui.pendingMoveSlot = null;
+    saveState(state);
+    sfx.play('switch');
+    app.toast(`${removedName}を編成から外しました`);
+    app.renderAll();
+  };
+
+  // タップ操作 3×2 編成盤
+  const board = el('div', { className: 'l-form-board' });
   const mkRow = (label, indices) => {
-    const r = el('div', { className: 'l-dnd-row' }, el('span', { className: 'l-dnd-lbl', text: label }));
+    const r = el('div', { className: 'l-form-row' }, el('span', { className: 'l-form-lbl', text: label }));
     for (const idx of indices) {
       const cid = state.party.slots[idx];
       const def = cid ? CHARACTER_MAP[cid] : null;
-      const isTargetReady = Boolean(ui.pendingAssignCharId);
-      const cell = el('div', {
-        className: `l-dnd-slot ${def ? 'is-filled' : ''} ${isTargetReady ? 'is-assign-hint' : ''}`,
-        dataset: { dropSlot: idx }
+      const isMoveSrc = ui.pendingMoveSlot === idx;
+      const isTargetHint = Boolean(ui.pendingAssignCharId) || (ui.pendingMoveSlot !== null && ui.pendingMoveSlot !== idx);
+      const cell = el('button', {
+        type: 'button',
+        className: `l-form-slot ${def ? 'is-filled' : ''} ${isMoveSrc ? 'is-move-src' : ''} ${isTargetHint ? 'is-assign-hint' : ''}`,
+        onClick: () => {
+          sfx.unlock();
+          if (ui.pendingAssignCharId) {
+            const targetCid = ui.pendingAssignCharId;
+            ui.pendingAssignCharId = null;
+            ui.pendingMoveSlot = null;
+            assignToSlot(targetCid, idx);
+            return;
+          }
+          if (ui.pendingMoveSlot !== null) {
+            if (ui.pendingMoveSlot === idx) {
+              removeFromSlot(idx);
+            } else {
+              const src = ui.pendingMoveSlot;
+              ui.pendingMoveSlot = null;
+              swapSlots(src, idx);
+            }
+            return;
+          }
+          if (def) {
+            sfx.play('tap');
+            ui.selectedCharId = def.id;
+            ui.pendingMoveSlot = idx;
+            app.renderLower();
+          }
+        }
       });
       if (def) {
         cell.appendChild(createUnitEmblem({ element: def.element, race: def.race, role: def.role, rarity: def.rarity, size: 22 }));
-        cell.appendChild(el('span', { className: 'l-dnd-name', text: def.name }));
-        attachDraggable(cell, {
-          charId: def.id,
-          label: def.name,
-          accentColor: ELEMENT_MAP[def.element].color,
-          sourceType: 'slot',
-          fromSlot: idx,
-          onTap: () => {
-            if (ui.pendingAssignCharId) {
-              dropOnSlot({ charId: ui.pendingAssignCharId, fromSlot: -1, targetSlot: idx });
-              ui.pendingAssignCharId = null;
-            } else {
-              sfx.play('tap');
-              ui.selectedCharId = def.id;
-              app.toast(`${def.name}を選択（外す時は下リストへドラッグ）`);
-            }
-          },
-          onDropSlot: dropOnSlot,
-          onDropRemove: removeFromSlot
-        });
+        cell.appendChild(el('span', { className: 'l-form-name', text: def.name }));
       } else {
         cell.appendChild(el('span', { className: 'u-dim', text: `枠${idx + 1}` }));
-        cell.addEventListener('click', () => {
-          if (ui.pendingAssignCharId) {
-            sfx.play('drop');
-            dropOnSlot({ charId: ui.pendingAssignCharId, fromSlot: -1, targetSlot: idx });
-            ui.pendingAssignCharId = null;
-          }
-        });
       }
       r.appendChild(cell);
     }
@@ -683,23 +877,33 @@ function renderFormationSubView(body, app) {
   board.appendChild(mkRow('後衛', [3, 4, 5]));
   body.appendChild(board);
 
-  // フィルター帯（属性切替＋所持/未所持）
-  const fBar = el('div', { className: 'l-filter-bar', dataset: { dropRemove: '1' } });
-  fBar.appendChild(chip(ui.charElFilter === 'all' ? '全属性' : ELEMENT_MAP[ui.charElFilter].label, ui.charElFilter !== 'all', () => {
-    const order = ['all', ...ELEMENTS.map((e) => e.id)];
-    ui.charElFilter = order[(order.indexOf(ui.charElFilter) + 1) % order.length];
-    app.renderLower();
-  }));
-  fBar.appendChild(chip(ui.showUnownedChars ? '全キャラ' : '所持のみ', ui.showUnownedChars, () => {
-    ui.showUnownedChars = !ui.showUnownedChars;
-    app.renderLower();
-  }));
-  fBar.appendChild(el('span', { className: 'l-hint-txt', text: ui.pendingAssignCharId ? `配置先タップ:${CHARACTER_MAP[ui.pendingAssignCharId].name}` : 'ドラッグまたはタップで配置' }));
+  // フィルター＆操作ガイド帯
+  const fBar = el('div', { className: 'l-filter-bar' });
+  const leftF = el('div', { className: 'l-btn-group' },
+    chip(ui.charElFilter === 'all' ? '全属性' : ELEMENT_MAP[ui.charElFilter].label, ui.charElFilter !== 'all', () => {
+      const order = ['all', ...ELEMENTS.map((e) => e.id)];
+      ui.charElFilter = order[(order.indexOf(ui.charElFilter) + 1) % order.length];
+      app.renderLower();
+    }),
+    chip(ui.showUnownedChars ? '全キャラ' : '所持のみ', ui.showUnownedChars, () => {
+      ui.showUnownedChars = !ui.showUnownedChars;
+      app.renderLower();
+    })
+  );
+  fBar.appendChild(leftF);
+
+  if (ui.pendingMoveSlot !== null && state.party.slots[ui.pendingMoveSlot]) {
+    fBar.appendChild(btn('枠から外す', 'is-danger is-xs', () => removeFromSlot(ui.pendingMoveSlot)));
+  } else {
+    const hint = ui.pendingAssignCharId
+      ? `配置先タップ: ${CHARACTER_MAP[ui.pendingAssignCharId].name}`
+      : '仲間選択→枠タップで配置/入替';
+    fBar.appendChild(el('span', { className: 'l-hint-txt', text: hint }));
+  }
   body.appendChild(fBar);
 
   // 厳密ソート済み控えキャラリスト（スクロール位置保持）
   const sc = createScrollArea('char_bench', 'l-scroll-flex');
-  sc.wrapper.dataset.dropRemove = '1';
   const sorted = sortCharacters(CHARACTERS).filter((c) => {
     if (!ui.showUnownedChars && !state.roster[c.id]) return false;
     if (ui.charElFilter !== 'all' && c.element !== ui.charElFilter) return false;
@@ -712,10 +916,24 @@ function renderFormationSubView(body, app) {
     const inSlot = state.party.slots.indexOf(c.id);
     const shards = state.shards[c.id] || 0;
     const need = RARITY_MAP[c.rarity].unlockShards;
-    const isSel = ui.selectedCharId === c.id || ui.pendingAssignCharId === c.id;
+    const isSel = ui.pendingAssignCharId === c.id;
 
     const item = el('div', {
-      className: `l-char-tile ${owned ? '' : 'is-unowned'} ${inSlot >= 0 ? 'is-deployed' : ''} ${isSel ? 'is-selected' : ''}`
+      className: `l-char-tile ${owned ? '' : 'is-unowned'} ${inSlot >= 0 ? 'is-deployed' : ''} ${isSel ? 'is-selected' : ''}`,
+      onClick: () => {
+        sfx.unlock();
+        if (!owned) {
+          sfx.play('tap');
+          ui.selectedCharId = c.id;
+          app.toast(`${c.name} (${c.obtainDetail})`);
+          return;
+        }
+        sfx.play('tap');
+        ui.selectedCharId = c.id;
+        ui.pendingMoveSlot = null;
+        ui.pendingAssignCharId = (ui.pendingAssignCharId === c.id) ? null : c.id;
+        app.renderAll();
+      }
     },
       createUnitEmblem({ element: c.element, race: c.race, role: c.role, rarity: c.rarity, size: 28 }),
       el('div', { className: 'l-tile-info' },
@@ -723,72 +941,59 @@ function renderFormationSubView(body, app) {
         el('div', { className: 'l-tile-sub num', text: owned ? `${c.rarity} Lv${state.roster[c.id].lv}` : `欠片${shards}/${need}` })
       ),
       inSlot >= 0 ? el('span', { className: 'l-deploy-tag', text: inSlot < 3 ? '前' : '後' }) : null,
-      (!owned && shards >= need) ? btn('解放', 'is-primary is-xs no-drag', () => {
+      (!owned && shards >= need) ? btn('解放', 'is-primary is-xs', () => {
         const res = unlockCharacterByShards(state, c.id);
         sfx.play(res.ok ? 'upgrade' : 'error');
         app.toast(res.message);
         app.renderAll();
       }) : null
     );
-
-    if (owned) {
-      attachDraggable(item, {
-        charId: c.id,
-        label: c.name,
-        accentColor: ELEMENT_MAP[c.element].color,
-        sourceType: 'bench',
-        onTap: () => {
-          sfx.play('tap');
-          ui.selectedCharId = c.id;
-          ui.pendingAssignCharId = (ui.pendingAssignCharId === c.id) ? null : c.id;
-          app.renderAll();
-        },
-        onDropSlot: dropOnSlot
-      });
-    } else {
-      item.addEventListener('click', () => {
-        sfx.play('tap');
-        ui.selectedCharId = c.id;
-        app.toast(`${c.name} (${c.obtainDetail})`);
-      });
-    }
     grid.appendChild(item);
   }
   sc.viewport.appendChild(grid);
   body.appendChild(sc.wrapper);
 }
 
-// キャラ詳細スワイプ切替バー（育成・装備共通）
-function makeOwnedCharSwiper(app) {
-  const ownedSorted = sortCharacters(Object.keys(app.state.roster).map((id) => CHARACTER_MAP[id]));
-  if (ownedSorted.length === 0) return { bar: el('div'), shift: () => {} };
-  let idx = ownedSorted.findIndex((c) => c.id === app.ui.selectedCharId);
-  if (idx < 0) {
-    idx = 0;
-    app.ui.selectedCharId = ownedSorted[0].id;
+// 育成・装備共通：所持キャラ横スクロールリスト（厳密多段ソート＋極細カスタム横スクロールバー＋位置記憶）
+function renderOwnedCharHStrip(app, scrollKey = 'char_hstrip') {
+  const { state, ui } = app;
+  const ownedSorted = sortCharacters(Object.keys(state.roster).map((id) => CHARACTER_MAP[id]));
+  if (ownedSorted.length > 0 && !state.roster[ui.selectedCharId]) {
+    ui.selectedCharId = ownedSorted[0].id;
   }
-  const cur = ownedSorted[idx];
-  const shift = (delta) => {
-    const nextIdx = (idx + delta + ownedSorted.length) % ownedSorted.length;
-    app.ui.selectedCharId = ownedSorted[nextIdx].id;
-    app.renderAll();
-  };
-  const bar = el('div', { className: 'l-swipe-bar' },
-    btn('◀', 'is-ghost is-sm', () => { sfx.play('switch'); shift(-1); }),
-    el('div', { className: 'l-swipe-center' },
-      el('span', { className: 'l-swipe-name', text: `${cur.name}（${idx + 1}/${ownedSorted.length}）` }),
-      el('span', { className: 'l-swipe-hint', text: '◀ 横スワイプで仲間切替 ▶' })
-    ),
-    btn('▶', 'is-ghost is-sm', () => { sfx.play('switch'); shift(1); })
-  );
-  return { bar, shift };
+
+  const hsc = createHorizontalScrollArea(scrollKey, 'l-char-hwrap');
+  for (const c of ownedSorted) {
+    const cs = state.roster[c.id];
+    const inParty = state.party.slots.includes(c.id);
+    const active = ui.selectedCharId === c.id;
+    const rar = RARITY_MAP[c.rarity];
+    hsc.viewport.appendChild(el('button', {
+      type: 'button',
+      className: `l-char-hcard ${active ? 'is-active' : ''} ${inParty ? 'is-deployed' : ''}`,
+      cssVars: { '--rar-c': rar.color },
+      onClick: () => {
+        sfx.unlock();
+        if (ui.selectedCharId !== c.id) {
+          sfx.play('switch');
+          ui.selectedCharId = c.id;
+          app.renderAll();
+        }
+      }
+    },
+      createUnitEmblem({ element: c.element, race: c.race, role: c.role, rarity: c.rarity, size: 22 }),
+      el('div', { className: 'l-char-hmeta' },
+        el('div', { className: 'l-char-hname', text: c.name }),
+        el('div', { className: 'l-char-hsub num', text: `Lv${cs.lv}` })
+      )
+    ));
+  }
+  return hsc.wrapper;
 }
 
 function renderGrowthSubView(body, app) {
   const { state, ui } = app;
-  const { bar, shift } = makeOwnedCharSwiper(app);
-  attachHorizontalSwipe(body, { onPrev: () => shift(-1), onNext: () => shift(1) });
-  body.appendChild(bar);
+  body.appendChild(renderOwnedCharHStrip(app, 'char_hstrip_growth'));
 
   const cid = ui.selectedCharId;
   const def = CHARACTER_MAP[cid];
@@ -823,12 +1028,12 @@ function renderGrowthSubView(body, app) {
       btn('MAX強化', 'is-ghost', () => { const r = levelUpCharacter(state, cid, 'max'); sfx.play(r.ok ? 'upgrade' : 'error'); app.toast(r.message); app.renderAll(); }, cs.lv >= maxLv)
     ));
 
-    // 汎用アビリティ枠1・枠2（扉3解放）
+    // 汎用アビリティ枠1・枠2（扉Ⅲ解放）
     vp.appendChild(el('div', { className: 'l-sec-hdr', text: `汎用アビリティ装着（枠切替：現在 枠${ui.gaSlotIdx + 1}）` }));
     vp.appendChild(el('div', { className: 'l-row-gap' },
       chip('汎用枠1', ui.gaSlotIdx === 0, () => { ui.gaSlotIdx = 0; app.renderLower(); }),
-      chip(cs.door >= 3 ? '汎用枠2' : '汎用枠2(扉3解放)', ui.gaSlotIdx === 1, () => {
-        if (cs.door < 3) { app.toast('第3の扉開放で2枠目が使えます'); return; }
+      chip(cs.door >= 3 ? '汎用枠2' : '汎用枠2(扉Ⅲ解放)', ui.gaSlotIdx === 1, () => {
+        if (cs.door < 3) { app.toast('扉Ⅲ開放で2枠目が使えます'); return; }
         ui.gaSlotIdx = 1;
         app.renderLower();
       })
@@ -947,15 +1152,15 @@ function renderGrowthSubView(body, app) {
       ));
     }
   } else {
-    // 扉・愛用品
+    // 扉Ⅰ〜扉Ⅴ・愛用品
     const nextDoor = cs.door < MAX_DOOR_STAGE ? DOORS[cs.door] : null;
     const haveShards = state.shards[cid] || 0;
     vp.appendChild(el('div', { className: 'l-card-item' },
       el('div', { className: 'l-item-main' },
-        el('div', { className: 'l-item-title', text: nextDoor ? `次: ${nextDoor.name}` : '全5つの扉を開放完了！' }),
-        el('div', { className: 'l-item-sub', text: nextDoor ? `${nextDoor.desc}（欠片${haveShards}/${DOOR_SHARD_COSTS[cs.door]}・鍵${state.currencies.doorKey}/${DOOR_KEY_COSTS[cs.door]}）` : '最高段階に到達しています' })
+        el('div', { className: 'l-item-title', text: nextDoor ? `次: ${nextDoor.name}` : '扉Ⅴまで全開放完了！' }),
+        el('div', { className: 'l-item-sub', text: nextDoor ? `${nextDoor.desc}（欠片${haveShards}/${DOOR_SHARD_COSTS[cs.door]}・鍵${state.currencies.doorKey}/${DOOR_KEY_COSTS[cs.door]}）` : '最高段階へ到達しています' })
       ),
-      nextDoor ? btn('扉開放', 'is-primary is-sm', () => {
+      nextDoor ? btn(`${nextDoor.roman}開放`, 'is-primary is-sm', () => {
         const r = openNextDoor(state, cid);
         sfx.play(r.ok ? 'summonUR' : 'error');
         app.toast(r.message);
@@ -963,11 +1168,10 @@ function renderGrowthSubView(body, app) {
       }) : null
     ));
 
-    // 愛用品セクション
     const ksCost = 3 + cs.keepsakeLv * 2;
     vp.appendChild(el('div', { className: 'l-card-item' },
       el('div', { className: 'l-item-main' },
-        el('div', { className: 'l-item-title', text: `愛用品: ${def.keepsake.name} ${cs.keepsakeUnlocked ? `Lv.${cs.keepsakeLv}/10` : '(扉2で解放)'}` }),
+        el('div', { className: 'l-item-title', text: `愛用品: ${def.keepsake.name} ${cs.keepsakeUnlocked ? `Lv.${cs.keepsakeLv}/10` : '(扉Ⅱで解放)'}` }),
         el('div', { className: 'l-item-sub', text: `特効: ${def.keepsake.perk}（所持素材:${state.currencies.keepsakeMat}）` })
       ),
       btn(cs.keepsakeUnlocked ? `強化(${ksCost})` : '未解放', cs.keepsakeUnlocked ? 'is-accent is-sm' : 'is-ghost is-sm', () => {
@@ -992,10 +1196,10 @@ function renderGrowthSubView(body, app) {
 
 function renderEquipSubView(body, app) {
   const { state, ui } = app;
-  const { bar, shift } = makeOwnedCharSwiper(app);
-  attachHorizontalSwipe(body, { onPrev: () => shift(-1), onNext: () => shift(1) });
-  body.appendChild(bar);
+  body.appendChild(renderOwnedCharHStrip(app, 'char_hstrip_equip'));
   const cid = ui.selectedCharId;
+  const sellMode = state.settings.autoSellMode || 'off';
+  const sellDef = AUTO_SELL_MAP[sellMode] || AUTO_SELL_MODES[0];
 
   const ctrl = el('div', { className: 'l-row-between' },
     el('div', { className: 'l-btn-group' },
@@ -1005,14 +1209,16 @@ function renderEquipSubView(body, app) {
       chip('装飾', ui.equipSlotFilter === 'accessory', () => { ui.equipSlotFilter = 'accessory'; app.renderLower(); })
     ),
     el('div', { className: 'l-btn-group' },
-      btn('最適', 'is-primary is-sm', () => {
+      chip(`自売:${sellDef.label}`, sellMode !== 'off', () => cycleAutoSellMode(state, app)),
+      btn('最適', 'is-primary is-xs', () => {
         const r = autoOptimizeCharEquipment(state, cid);
         sfx.play('upgrade');
         app.toast(r.message);
         app.renderAll();
       }),
-      btn('並良分解', 'is-ghost is-sm', () => {
-        const r = bulkSalvageEquipment(state, 3);
+      btn('一括売', 'is-ghost is-xs', () => {
+        const order = sellMode === 'off' ? 3 : sellDef.maxOrder;
+        const r = bulkSalvageEquipment(state, order);
         sfx.play(r.ok ? 'switch' : 'error');
         app.toast(r.message);
         app.renderAll();
@@ -1035,7 +1241,7 @@ function renderEquipSubView(body, app) {
   });
 
   if (list.length === 0) {
-    sc.viewport.appendChild(el('div', { className: 'u-dim', text: '該当する装備がありません（塔・レイド・闘技場で獲得）' }));
+    sc.viewport.appendChild(el('div', { className: 'u-dim', text: '該当する装備がありません（通常領域・レイド・闘技場で獲得）' }));
   }
 
   for (const eq of list) {
@@ -1095,21 +1301,10 @@ function renderPetSubView(body, app) {
   const { state, ui } = app;
   const sorted = sortPets(PETS);
   if (!ui.selectedPetId) ui.selectedPetId = state.party.petId || sorted[0].id;
-  const curIdx = Math.max(0, sorted.findIndex((p) => p.id === ui.selectedPetId));
-  const shiftPet = (delta) => {
-    const next = sorted[(curIdx + delta + sorted.length) % sorted.length];
-    ui.selectedPetId = next.id;
-    app.renderAll();
-  };
-  attachHorizontalSwipe(body, { onPrev: () => shiftPet(-1), onNext: () => shiftPet(1) });
 
-  body.appendChild(el('div', { className: 'l-swipe-bar' },
-    btn('◀', 'is-ghost is-sm', () => { sfx.play('switch'); shiftPet(-1); }),
-    el('div', { className: 'l-swipe-center' },
-      el('span', { className: 'l-swipe-name', text: `ペット ${curIdx + 1}/${PETS.length}（所持 ${state.ownedPets.length}）` }),
-      el('span', { className: 'l-swipe-hint', text: '◀ 下画面スワイプでペット切替 ▶' })
-    ),
-    btn('▶', 'is-ghost is-sm', () => { sfx.play('switch'); shiftPet(1); })
+  body.appendChild(el('div', { className: 'l-row-between' },
+    el('span', { className: 'l-sec-hdr', text: `随伴ペット一覧（所持 ${state.ownedPets.length}/${PETS.length}体）` }),
+    el('span', { className: 'u-dim', text: '選択で詳細確認' })
   ));
 
   const sc = createScrollArea('pet_list', 'l-scroll-flex');
@@ -1191,7 +1386,7 @@ function renderSummonLower(container, app) {
   container.appendChild(renderMainNavBar(app, false));
 }
 
-// ===== 図鑑タブ 下半分（厳密ソート＋フィルター＋横スワイプ） =====
+// ===== 図鑑タブ 下半分（厳密ソート＋フィルター・横スワイプ廃止） =====
 function renderCodexLower(container, app) {
   const { state, ui } = app;
   const body = el('div', { className: 'l-body' });
@@ -1208,26 +1403,16 @@ function renderCodexLower(container, app) {
 
   const list = app.ensureCodexSelection();
   const curIdx = Math.max(0, list.findIndex((x) => x.id === ui.codexItemId));
-  const shift = (delta) => {
-    if (list.length === 0) return;
-    ui.codexItemId = list[(curIdx + delta + list.length) % list.length].id;
-    app.renderAll();
-  };
-  attachHorizontalSwipe(body, { onPrev: () => shift(-1), onNext: () => shift(1) });
 
-  const navRow = el('div', { className: 'l-swipe-bar' },
-    btn('◀', 'is-ghost is-sm', () => { sfx.play('switch'); shift(-1); }),
-    el('div', { className: 'l-swipe-center' },
-      el('span', { className: 'l-swipe-name', text: `${curIdx + 1}/${list.length} ◀ 下画面スワイプ切替 ▶` })
-    ),
-    ui.codexTab !== 'equip' ? chip(ui.codexElFilter === 'all' ? '全属性' : ELEMENT_MAP[ui.codexElFilter].label, ui.codexElFilter !== 'all', () => {
+  const filterRow = el('div', { className: 'l-row-between' },
+    el('span', { className: 'l-sec-hdr num', text: `収録一覧 (${curIdx + 1}/${list.length})` }),
+    ui.codexTab !== 'equip' ? chip(ui.codexElFilter === 'all' ? '全属性' : `${ELEMENT_MAP[ui.codexElFilter].label}属性`, ui.codexElFilter !== 'all', () => {
       const order = ['all', ...ELEMENTS.map((e) => e.id)];
       ui.codexElFilter = order[(order.indexOf(ui.codexElFilter) + 1) % order.length];
       app.renderAll();
-    }) : null,
-    btn('▶', 'is-ghost is-sm', () => { sfx.play('switch'); shift(1); })
+    }) : el('span', { className: 'u-dim', text: '全24名品収録' })
   );
-  body.appendChild(navRow);
+  body.appendChild(filterRow);
 
   const sc = createScrollArea(`codex_${ui.codexTab}`, 'l-scroll-flex');
   for (const item of list) {
@@ -1277,7 +1462,7 @@ function renderCodexLower(container, app) {
   container.appendChild(renderMainNavBar(app, false));
 }
 
-// ===== 設定（＆ヘルプ・データ保護）タブ 下半分 =====
+// ===== 設定（＆ヘルプ・記録保全）タブ 下半分 =====
 function renderSettingsLower(container, app) {
   const { state, ui } = app;
   const body = el('div', { className: 'l-body' });
@@ -1285,7 +1470,7 @@ function renderSettingsLower(container, app) {
   body.appendChild(el('div', { className: 'l-subtabs' },
     chip('設定', ui.settingsSubTab === 'config', () => { ui.settingsSubTab = 'config'; app.renderAll(); }),
     chip('ヘルプ', ui.settingsSubTab === 'help', () => { ui.settingsSubTab = 'help'; app.renderAll(); }),
-    chip('データ保護', ui.settingsSubTab === 'data', () => { ui.settingsSubTab = 'data'; app.renderAll(); })
+    chip('記録保全', ui.settingsSubTab === 'data', () => { ui.settingsSubTab = 'data'; app.renderAll(); })
   ));
 
   const sc = createScrollArea(`settings_${ui.settingsSubTab}`, 'l-scroll-flex');
@@ -1317,14 +1502,10 @@ function renderSettingsLower(container, app) {
     ));
 
     vp.appendChild(el('div', { className: 'l-list-row' },
-      el('span', { className: 'l-grow', text: '標準戦闘速度（1x〜3x）' }),
-      el('div', { className: 'l-btn-group' },
-        ...BATTLE_SPEEDS.map((sp) => chip(`${sp}x`, s.battleSpeed === sp, () => {
-          s.battleSpeed = sp;
-          saveState(state);
-          app.renderLower();
-        }))
-      )
+      el('span', { className: 'l-grow', text: 'ドロップ装備の自動売却' }),
+      chip(AUTO_SELL_MAP[s.autoSellMode || 'off']?.label || 'OFF', (s.autoSellMode || 'off') !== 'off', () => {
+        cycleAutoSellMode(state, app);
+      })
     ));
 
     vp.appendChild(el('div', { className: 'l-list-row' },
@@ -1337,17 +1518,17 @@ function renderSettingsLower(container, app) {
     ));
 
     vp.appendChild(el('div', { className: 'l-list-row' },
-      el('span', { className: 'l-grow', text: 'SafeArea境界プレビュー（PC確認用）' }),
+      el('span', { className: 'l-grow', text: '安全領域ガイド表示' }),
       btn(s.safeAreaPreview ? 'ON' : 'OFF', s.safeAreaPreview ? 'is-accent is-sm' : 'is-ghost is-sm', () => {
         s.safeAreaPreview = !s.safeAreaPreview;
         saveState(state);
         app.syncSafeAreaClass();
         app.renderAll();
-      })
+      }, false, { dataset: { setting: 'safeAreaPreview' } })
     ));
 
     vp.appendChild(el('div', { className: 'l-list-row' },
-      el('span', { className: 'l-grow', text: '基礎チュートリアル再表示' }),
+      el('span', { className: 'l-grow', text: '遠征基礎手引きを再確認' }),
       btn('開く', 'is-accent is-sm', () => {
         ui.tutorialStep = 0;
         ui.showTutorial = true;
@@ -1356,12 +1537,12 @@ function renderSettingsLower(container, app) {
     ));
   } else if (ui.settingsSubTab === 'help') {
     const items = [
-      ['画面操作と配置', '上半分は閲覧専用、下半分で全操作を行います。編成はドラッグ＆ドロップまたはタップ配置、詳細画面は横スワイプで仲間を切替できます。'],
-      ['戦闘とフルオート', '複数WAVEを完全フルオートで戦います。速度は1x/2x/3x対応。戦闘中は誤操作による部隊解体防止のため他タブ移動をロックします。'],
+      ['部隊編成と陣形', '前衛3枠・後衛3枠へ仲間をタップで配置・入替します。陣形ボーナスと同属性・同種族シナジーを組み合わせて戦力を伸ばしましょう。'],
+      ['自律戦闘と戦果分析', '戦闘は各ユニットの行動順に従い1体ずつ自律進行します。戦闘中もDPS内訳・状態・行動履歴をリアルタイムに確認できます。'],
       ['属性相性とブレイク', '炎＞風＞水＞炎(1.3倍)、光⇔闇(相互1.25倍)、無は常時1.05倍。ボスへ弱点攻撃やCC技を当てるとブレイク値が減り、0で2.6秒崩壊します。'],
-      ['育成5系統', '刻印(基礎型)・紋章(2枠特化)・聖脈(無料リセット可能な分岐ツリー)・刺青(個性契約)・扉(欠片による5段階覚醒)。'],
-      ['装備品質とセット', '並・良・優・極・神工の5品質があり高品質ほど低確率かつ強力です。不要装備は星鉄へ一括分解でき、強化へ無駄なく還元できます。'],
-      ['5つの戦線', '塔(各100F制)・レイド(限定装備)・闘技場(100万位開始・限定キャラ/装備)・特殊訓練場(素材/木人DPS)・総力戦(複数部隊連戦・限定キャラ)。']
+      ['五系統の鍛錬と扉', '刻印(基礎型)・紋章(2枠特化)・聖脈(無料リセット可能な分岐ツリー)・刺青(個性契約)・扉(扉Ⅰ〜扉Ⅴの段階覚醒)で自在に育成できます。'],
+      ['武具品質と自動売却', '並・良・優・極・神工の5品質があり高品質ほど強力です。自動売却を設定すると不要品質を自動で金貨と星鉄へ変換できます。'],
+      ['六つの戦線', '通常領域(全10領域・標準武具＆自動周回)・塔(各100F)・レイド(限定武具)・闘技場(50〜150位昇格)・訓練場(出撃規定試練＆木人)・総力戦(部隊リレー)。']
     ];
     for (const [hdr, txt] of items) {
       vp.appendChild(el('div', { className: 'l-help-card' },
@@ -1370,8 +1551,8 @@ function renderSettingsLower(container, app) {
       ));
     }
   } else {
-    // データ保護（署名付きバックアップ出力/復元・非スクロール暗色単行インプット）
-    vp.appendChild(el('div', { className: 'l-sec-hdr', text: '署名付きセーブコード（HMAC改ざん検知対応）' }));
+    // 記録保全（引き継ぎコード出力/復元・非スクロール暗色単行インプット）
+    vp.appendChild(el('div', { className: 'l-sec-hdr', text: '遠征引き継ぎコード（出力・復元）' }));
     const codeInput = el('input', {
       type: 'text',
       className: 'l-code-input',
@@ -1386,7 +1567,7 @@ function renderSettingsLower(container, app) {
         ui.exportCodeBuffer = exportSignedState(state);
         sfx.play('upgrade');
         if (navigator.clipboard?.writeText) navigator.clipboard.writeText(ui.exportCodeBuffer).catch(() => {});
-        app.toast('署名付きセーブコードを生成しました');
+        app.toast('引き継ぎコードを出力しました');
         app.renderLower();
       }),
       btn('コード復元', 'is-primary', () => {
@@ -1394,13 +1575,13 @@ function renderSettingsLower(container, app) {
         const res = importSignedState(clean);
         if (!res.ok) {
           sfx.play('error');
-          app.toast('無効または改ざんされたコードのため拒否しました');
+          app.toast('無効な引き継ぎコードのため復元できませんでした');
           return;
         }
         app.state = res.state;
         sfx.configure(app.state.settings);
         sfx.play('upgrade');
-        app.toast('セーブデータを安全に復元しました');
+        app.toast('遠征記録を復元しました');
         app.renderAll();
       }),
       btn('クリア', 'is-ghost is-sm', () => {
@@ -1410,8 +1591,8 @@ function renderSettingsLower(container, app) {
       })
     ));
 
-    vp.appendChild(el('div', { className: 'l-sec-hdr', text: 'セーブ初期化' }));
-    vp.appendChild(btn(ui.resetArmed ? '本当に初期化する（再タップ）' : 'セーブデータを初期化', ui.resetArmed ? 'is-danger' : 'is-ghost', () => {
+    vp.appendChild(el('div', { className: 'l-sec-hdr', text: '遠征記録の初期化' }));
+    vp.appendChild(btn(ui.resetArmed ? '本当に初期化する（再タップ）' : '遠征記録を初期化', ui.resetArmed ? 'is-danger' : 'is-ghost', () => {
       if (!ui.resetArmed) {
         ui.resetArmed = true;
         app.toast('確認のためもう一度押すと初期化されます');
@@ -1420,7 +1601,7 @@ function renderSettingsLower(container, app) {
         ui.resetArmed = false;
         app.state = resetAllSaveData();
         sfx.play('switch');
-        app.toast('データを初期化しました');
+        app.toast('遠征記録を初期化しました');
         app.renderAll();
       }
     }));
@@ -1448,13 +1629,14 @@ function renderMainNavBar(app, locked) {
         sfx.unlock();
         if (locked) {
           sfx.play('error');
-          app.toast('戦闘中は他タブへ移動できません');
+          app.toast('交戦中は他メニューへ移動できません');
           return;
         }
         if (app.ui.tab !== id) {
           sfx.play('switch');
           app.ui.tab = id;
           app.ui.pendingAssignCharId = null;
+          app.ui.pendingMoveSlot = null;
           app.ui.resetArmed = false;
           app.renderAll();
         }

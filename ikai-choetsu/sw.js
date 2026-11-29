@@ -1,11 +1,15 @@
-const CACHE_NAME = 'ikai-choetsu-cache-v1';
+const CACHE_NAME = 'ikai-choetsu-cache-v2';
 
 const APP_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './apple-touch-icon.png',
   './styles/main.css',
   './assets/fonts/DotGothic16-Regular.ttf',
+  './assets/icons/apple-touch-icon-180.png',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
   './assets/icons/icon-192.svg',
   './assets/icons/icon-512.svg',
   './src/main.js',
@@ -25,7 +29,6 @@ const APP_ASSETS = [
   './src/systems/progression.js',
   './src/ui/emblem.js',
   './src/ui/scrollbar.js',
-  './src/ui/gestures.js',
   './src/ui/upperView.js',
   './src/ui/lowerView.js'
 ];
@@ -54,7 +57,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     (async () => {
-      const isImmutable = url.pathname.endsWith('.ttf') || url.pathname.endsWith('.svg');
+      const isImmutable = url.pathname.endsWith('.ttf') || url.pathname.endsWith('.svg') || url.pathname.endsWith('.png');
       if (isImmutable) {
         const cached = await caches.match(req);
         if (cached) return cached;

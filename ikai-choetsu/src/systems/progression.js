@@ -1,7 +1,7 @@
 // 召喚・欠片解放・育成5系統・装備品質抽選/自動最適化/一括分解・報酬支給ロジック
 import {
-  RARITY_MAP, EQUIP_QUALITIES, QUALITY_MAP, SUMMON_RATES,
-  BATTLE_CONFIG, MAX_DOOR_STAGE, DOOR_SHARD_COSTS, DOOR_KEY_COSTS
+  RARITY_MAP, EQUIP_QUALITIES, QUALITY_MAP, AUTO_SELL_MAP, SUMMON_RATES,
+  BATTLE_CONFIG, MAX_DOOR_STAGE, DOOR_ROMANS, DOOR_SHARD_COSTS, DOOR_KEY_COSTS
 } from '../config/constants.js';
 import { CHARACTERS, CHARACTER_MAP } from '../data/characters.js';
 import { PETS, PET_MAP } from '../data/pets.js';
@@ -10,7 +10,10 @@ import {
   ENGRAVING_MAP, CREST_MAP, SACRED_VEIN_MAP, TATTOO_MAP, GENERIC_ABILITY_MAP,
   MAX_ENGRAVING_LV, MAX_CREST_LV
 } from '../data/growth.js';
-import { TOWERS, ARENA_MILESTONES, ARENA_SHOP, ASSAULT_OPERATIONS, ASSAULT_SHOP } from '../data/contents.js';
+import {
+  TOWERS, ARENA_MILESTONES, ARENA_SHOP, ASSAULT_OPERATIONS, ASSAULT_SHOP,
+  TOTAL_NORMAL_STAGES
+} from '../data/contents.js';
 import {
   createDefaultCharState, getCharMaxLv, computeEquipStats, getEquippedByMap, saveState
 } from '../core/state.js';
@@ -47,18 +50,38 @@ export function rollEquipQuality(qualityBoost = 1.0) {
   return picked.id;
 }
 
-export function grantEquipment(state, templateId, qualityBoost = 1.0, forcedQuality = null) {
+export function grantEquipment(state, templateId, qualityBoost = 1.0, forcedQuality = null, opts = {}) {
   const tpl = EQUIP_TEMPLATE_MAP[templateId];
   if (!tpl) return null;
+  const quality = forcedQuality && QUALITY_MAP[forcedQuality] ? forcedQuality : rollEquipQuality(qualityBoost);
+  const qDef = QUALITY_MAP[quality];
+
+  // 自動売却対象であっても図鑑の発見履歴は確実に記録する
+  if (state.progress && state.progress.discoveredEquip) {
+    state.progress.discoveredEquip[templateId] = true;
+  }
+
+  // 自動売却判定（ドロップ獲得時のみ・神工および確定報酬は常に保護）
+  if (opts.allowAutoSell && !forcedQuality && quality !== 'mythic') {
+    const modeDef = AUTO_SELL_MAP[state.settings?.autoSellMode || 'off'];
+    if (modeDef && qDef && qDef.order >= modeDef.maxOrder) {
+      const sellGold = qDef.sellGold || 60;
+      const salvage = qDef.salvage || 10;
+      state.currencies.gold += sellGold;
+      state.currencies.forgeDust += salvage;
+      return { autoSold: true, templateId, quality, sellGold, salvage };
+    }
+  }
+
   if (state.equipment.length >= 220) {
-    // 空き確保のため未ロック並装備を自動分解
+    // 空き確保のため未ロック並装備を自動売却
     const idx = state.equipment.findIndex((e) => !e.locked && e.quality === 'common' && !getEquippedByMap(state)[e.uid]);
     if (idx >= 0) {
       state.equipment.splice(idx, 1);
-      state.currencies.forgeDust += 10;
+      state.currencies.gold += QUALITY_MAP.common.sellGold;
+      state.currencies.forgeDust += QUALITY_MAP.common.salvage;
     }
   }
-  const quality = forcedQuality && QUALITY_MAP[forcedQuality] ? forcedQuality : rollEquipQuality(qualityBoost);
   const item = {
     uid: `eq_${state.nextEquipSeq++}`,
     templateId,
@@ -67,9 +90,6 @@ export function grantEquipment(state, templateId, qualityBoost = 1.0, forcedQual
     locked: quality === 'mythic' || quality === 'master'
   };
   state.equipment.push(item);
-  if (state.progress && state.progress.discoveredEquip) {
-    state.progress.discoveredEquip[templateId] = true;
-  }
   return item;
 }
 
@@ -268,11 +288,11 @@ export function setCharTattoo(state, charId, tattooId) {
   return { ok: true, message: `刺青「${tat.name}」を刻んだ` };
 }
 
-// ===== やり込み育成5：扉（第1〜第5の扉） =====
+// ===== やり込み育成5：扉（扉Ⅰ〜扉Ⅴ） =====
 export function openNextDoor(state, charId) {
   const cs = state.roster[charId];
   if (!cs) return { ok: false };
-  if (cs.door >= MAX_DOOR_STAGE) return { ok: false, message: '全5つの扉を開放済みです' };
+  if (cs.door >= MAX_DOOR_STAGE) return { ok: false, message: '扉Ⅴまで全開放済みです' };
   const shardCost = DOOR_SHARD_COSTS[cs.door];
   const keyCost = DOOR_KEY_COSTS[cs.door];
   const haveShards = state.shards[charId] || 0;
@@ -283,14 +303,14 @@ export function openNextDoor(state, charId) {
   cs.door += 1;
   if (cs.door >= 2) cs.keepsakeUnlocked = true;
   saveState(state);
-  return { ok: true, message: `第${cs.door}の扉を開放！` };
+  return { ok: true, message: `${DOOR_ROMANS[cs.door]}を開放！` };
 }
 
 // ===== 愛用品強化 & 汎用アビリティ切替 =====
 export function upgradeKeepsake(state, charId) {
   const cs = state.roster[charId];
   if (!cs) return { ok: false };
-  if (!cs.keepsakeUnlocked) return { ok: false, message: '第2の扉開放で愛用品が解放されます' };
+  if (!cs.keepsakeUnlocked) return { ok: false, message: '扉Ⅱ開放で愛用品が解放されます' };
   if (cs.keepsakeLv >= 10) return { ok: false, message: '愛用品Lv最大です' };
   const matCost = 3 + cs.keepsakeLv * 2;
   if (state.currencies.keepsakeMat < matCost) return { ok: false, message: `愛用素材が不足(${matCost}必要)` };
@@ -303,7 +323,7 @@ export function upgradeKeepsake(state, charId) {
 export function setGenericAbility(state, charId, slotIdx, abilityId) {
   const cs = state.roster[charId];
   if (!cs || !GENERIC_ABILITY_MAP[abilityId]) return { ok: false };
-  if (slotIdx === 1 && cs.door < 3) return { ok: false, message: '第3の扉で2枠目が開放されます' };
+  if (slotIdx === 1 && cs.door < 3) return { ok: false, message: '扉Ⅲ開放で2枠目が解放されます' };
   const other = slotIdx === 0 ? 1 : 0;
   if (cs.genericAbilities[other] === abilityId) return { ok: false, message: '同一アビリティは重複不可' };
   cs.genericAbilities[slotIdx] = abilityId;
@@ -361,23 +381,26 @@ export function toggleEquipLock(state, eqUid) {
 }
 
 export function bulkSalvageEquipment(state, maxQualityOrder = 3) {
-  // order: 4=並, 3=良, 2=優 ... 指定order以上(低品質)の未装備＆未ロックを一括分解
+  // order: 4=並, 3=良, 2=優 ... 指定order以上(低品質)の未装備＆未ロックを一括売却（金貨＋星鉄）
   const owners = getEquippedByMap(state);
   let count = 0;
   let dust = 0;
+  let gold = 0;
   state.equipment = state.equipment.filter((eq) => {
     const q = QUALITY_MAP[eq.quality];
     if (!eq.locked && !owners[eq.uid] && q && q.order >= maxQualityOrder) {
       count += 1;
       dust += q.salvage + (eq.lv - 1) * 5;
+      gold += (q.sellGold || 60) + (eq.lv - 1) * 35;
       return false;
     }
     return true;
   });
-  if (count === 0) return { ok: false, message: '分解対象の未装備品がありません' };
+  if (count === 0) return { ok: false, message: '売却対象の未装備品がありません' };
   state.currencies.forgeDust += dust;
+  state.currencies.gold += gold;
   saveState(state);
-  return { ok: true, message: `${count}個分解 → 星鉄+${dust}` };
+  return { ok: true, message: `${count}個売却 → 金貨+${gold}/星鉄+${dust}` };
 }
 
 export function autoOptimizeCharEquipment(state, charId) {
@@ -411,13 +434,14 @@ export function autoOptimizeCharEquipment(state, charId) {
   return { ok: true, message: changed > 0 ? '最適装備を自動装着しました' : 'すでに最適装備です' };
 }
 
-// ===== 戦闘勝利報酬適用（塔・レイド・闘技場・訓練場・総力戦） =====
+// ===== 戦闘勝利報酬適用（通常エリア・塔・レイド・闘技場・訓練場・総力戦） =====
 export function applyBattleRewards(state, encounter, summary) {
   const r = encounter.rewards || {};
   const lootLog = [];
 
   if (r.gold) { state.currencies.gold += r.gold; lootLog.push(`金貨+${r.gold}`); }
   if (r.gems) { state.currencies.gems += r.gems; lootLog.push(`星晶+${r.gems}`); }
+  if (r.forgeDust) { state.currencies.forgeDust += r.forgeDust; lootLog.push(`星鉄+${r.forgeDust}`); }
   if (r.arenaMedal) { state.currencies.arenaMedal += r.arenaMedal; lootLog.push(`闘技勲章+${r.arenaMedal}`); }
   if (r.assaultToken) { state.currencies.assaultToken += r.assaultToken; lootLog.push(`総力戦証+${r.assaultToken}`); }
   if (r.engraveMat) { state.currencies.engraveMat += r.engraveMat; lootLog.push(`刻印石+${r.engraveMat}`); }
@@ -427,18 +451,39 @@ export function applyBattleRewards(state, encounter, summary) {
   if (r.doorKey) { state.currencies.doorKey += r.doorKey; lootLog.push(`扉の鍵+${r.doorKey}`); }
   if (r.keepsakeMat) { state.currencies.keepsakeMat += r.keepsakeMat; lootLog.push(`愛用素材+${r.keepsakeMat}`); }
 
-  // 装備ドロップ＆品質抽選
+  // 通常エリア進行＆初回クリアボーナス
+  if (encounter.mode === 'normal') {
+    const stageKey = `${encounter.areaIdx + 1}-${encounter.stageNum}`;
+    const nextCleared = Math.min(TOTAL_NORMAL_STAGES, (encounter.globalIdx ?? 0) + 1);
+    if (nextCleared > (state.progress.normalCleared || 0)) {
+      state.progress.normalCleared = nextCleared;
+    }
+    if (!state.progress.normalFirstCleared) state.progress.normalFirstCleared = {};
+    if (!state.progress.normalFirstCleared[stageKey]) {
+      state.progress.normalFirstCleared[stageKey] = true;
+      if (r.firstClearGems) {
+        state.currencies.gems += r.firstClearGems;
+        lootLog.push(`初回星晶+${r.firstClearGems}`);
+      }
+    }
+  }
+
+  // 装備ドロップ＆品質抽選（自動売却対応）
   if (r.equipDropChance && Math.random() <= r.equipDropChance) {
     let pool = r.specificDrops;
     if (!pool || pool.length === 0) {
       pool = EQUIP_TEMPLATES.filter((e) => e.source === (r.equipPool || 'standard')).map((e) => e.id);
     }
     const tplId = pool[Math.floor(Math.random() * pool.length)];
-    const dropped = grantEquipment(state, tplId, encounter.qualityBoost || 1.0);
+    const dropped = grantEquipment(state, tplId, encounter.qualityBoost || 1.0, null, { allowAutoSell: true });
     if (dropped) {
       const tpl = EQUIP_TEMPLATE_MAP[dropped.templateId];
       const ql = QUALITY_MAP[dropped.quality].label;
-      lootLog.push(`装備[${ql}]${tpl.name}`);
+      if (dropped.autoSold) {
+        lootLog.push(`自動売却[${ql}]${tpl.name}(金+${dropped.sellGold}/鉄+${dropped.salvage})`);
+      } else {
+        lootLog.push(`装備[${ql}]${tpl.name}`);
+      }
     }
   }
 
@@ -534,12 +579,18 @@ export function purchaseArenaShop(state, itemId) {
   if (!item) return { ok: false };
   if (state.currencies.arenaMedal < item.cost) return { ok: false, message: '闘技勲章が不足しています' };
   state.currencies.arenaMedal -= item.cost;
+  if (item.type === 'charOrShard') {
+    const res = grantCharacterOrShards(state, item.targetId, item.qty);
+    saveState(state);
+    return { ok: true, message: res.isNew ? `${res.char.name}が加入！` : `${res.char.name}の欠片+${res.shardsGained}` };
+  }
   if (item.type === 'shard') {
     state.shards[item.targetId] = (state.shards[item.targetId] || 0) + item.qty;
     saveState(state);
     return { ok: true, message: `${item.label}を獲得` };
   }
-  const eq = grantEquipment(state, item.targetId, 2.2);
+  // ショップ交換品は自動売却対象外
+  const eq = grantEquipment(state, item.targetId, 2.2, null, { allowAutoSell: false });
   saveState(state);
   return { ok: true, message: `[${QUALITY_MAP[eq.quality].label}]${EQUIP_TEMPLATE_MAP[eq.templateId].name}を獲得` };
 }

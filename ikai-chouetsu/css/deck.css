@@ -1,0 +1,450 @@
+/* ================= タイトル画面（下半分操作部） ================= */
+.title-lower {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px 10px;
+  gap: 8px;
+}
+
+.title-brief-card {
+  padding: 8px 11px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-subtle);
+  border-left: 2px solid var(--aspect-cyber);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.title-brief-line { font-size: 11.5px; color: var(--text-sub); }
+.title-actions { display: flex; flex-direction: column; gap: 8px; }
+
+.btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, rgba(34, 229, 255, 0.24), rgba(192, 132, 252, 0.24));
+  border: 1px solid var(--aspect-cyber);
+  color: var(--text-main);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  transition: transform 90ms ease, border-color 140ms ease;
+}
+
+.btn-primary:active { transform: scale(0.97); border-color: var(--gold); }
+.btn-start-hero { flex-direction: column; gap: 2px; padding: 12px 16px; border-width: 1.5px; }
+.btn-hero-main { font-size: 16px; letter-spacing: 0.14em; color: #fff; text-shadow: 0 1px 0 #000; }
+.btn-hero-sub { font-size: 10px; color: var(--aspect-cyber); }
+
+.title-sub-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.btn-ghost {
+  min-height: 40px;
+  padding: 8px 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-subtle);
+  color: var(--text-sub);
+  font-size: 12px;
+  text-align: center;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+
+.btn-ghost:active { transform: scale(0.97); border-color: var(--aspect-cyber); color: var(--text-main); }
+
+.title-save-info {
+  font-size: 10.5px;
+  color: var(--text-sub);
+  text-align: center;
+  min-height: 16px;
+}
+
+/* ================= クイック戦術コマンドバー ================= */
+.quick-bar {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px 5px;
+  background: #0b101d;
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.qbtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 36px;
+  padding: 3px 2px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-subtle);
+  min-width: 0;
+  transition: transform 80ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.qbtn:active { transform: scale(0.94); }
+.qbtn-k { font-size: 8.5px; color: var(--text-muted); white-space: nowrap; }
+.qbtn-v { font-size: 11px; color: var(--text-main); white-space: nowrap; }
+
+.qbtn-accent { border-color: rgba(34, 229, 255, 0.52); }
+.qbtn-accent .qbtn-v { color: var(--aspect-cyber); }
+
+.qbtn.is-on { border-color: rgba(60, 227, 157, 0.6); background: rgba(60, 227, 157, 0.09); }
+.qbtn.is-on .qbtn-v { color: var(--ok); }
+
+.qbtn-burst.is-ready {
+  border-color: var(--gold);
+  background: rgba(245, 196, 81, 0.22);
+}
+.qbtn-burst.is-ready .qbtn-v { color: var(--gold); }
+
+.qbtn-ico { width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; color: var(--aspect-cyber); }
+
+/* ================= 最下部6タブバー ================= */
+.deck-tab-bar {
+  flex: 0 0 46px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  background: #070a12;
+  border-top: 1px solid var(--line-bright);
+}
+
+.tab-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 2px;
+  color: var(--text-muted);
+  border-right: 1px solid rgba(174, 185, 212, 0.08);
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.tab-btn:last-child { border-right: none; }
+.tab-btn.is-active { color: var(--aspect-cyber); background: rgba(34, 229, 255, 0.11); }
+.tab-btn.is-active::before { content: ''; position: absolute; top: 0; left: 4px; right: 4px; height: 2px; background: var(--aspect-cyber); }
+
+.tab-ico { width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; }
+.tab-txt { font-size: 10px; white-space: nowrap; }
+
+.tab-dot {
+  position: absolute;
+  top: 5px;
+  right: 10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+/* ================= パネル共通構造 ================= */
+.panel-root {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 5px 3px;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.panel-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.panel-toolbar-2row {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pill-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+
+.mini-btn {
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 11px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-subtle);
+  color: var(--text-sub);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 80ms ease, border-color 120ms ease;
+}
+
+.mini-btn.is-active { color: var(--text-dark); background: var(--aspect-cyber); border-color: var(--aspect-cyber); }
+.mini-btn.btn-gold { color: var(--gold); border-color: rgba(245, 196, 81, 0.65); background: rgba(245, 196, 81, 0.11); }
+.mini-btn.btn-danger { color: var(--danger); border-color: rgba(255, 71, 94, 0.65); }
+.mini-btn:active { transform: scale(0.95); }
+
+.hint-strip {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  background: rgba(34, 229, 255, 0.07);
+  border-left: 2px solid var(--aspect-cyber);
+  font-size: 10px;
+  color: var(--text-sub);
+}
+
+/* ================= 戦術タブ ================= */
+.tactics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.tactic-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-subtle);
+  border-left-width: 3px;
+  min-width: 0;
+}
+
+.tactic-card.aspect-cyber { border-left-color: var(--aspect-cyber); }
+.tactic-card.aspect-spirit { border-left-color: var(--aspect-spirit); }
+.tactic-card.aspect-arcane { border-left-color: var(--aspect-arcane); }
+.tactic-card.aspect-astral { border-left-color: var(--aspect-astral); }
+
+.tc-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.tc-name { font-size: 12px; color: var(--text-main); }
+.tc-lv { font-size: 10px; color: var(--gold); }
+.tc-sub { font-size: 10px; color: var(--text-sub); }
+
+.tc-actions { display: grid; grid-template-columns: 1.55fr 0.8fr 0.95fr; gap: 3px; margin-top: 2px; }
+.tc-actions .mini-btn { min-height: 28px; padding: 2px 3px; font-size: 10px; }
+
+.preset-row { display: flex; align-items: center; gap: 4px; }
+.preset-row .mini-btn { flex: 1 1 0; }
+
+/* ================= 編成タブ（コンパクト高効率陣形スロット＋リスト広々） ================= */
+.formation-board {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.form-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 46px;
+  padding: 3px 2px;
+  background: var(--bg-well);
+  border: 1px dashed var(--line-bright);
+  text-align: center;
+  touch-action: none;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+
+.form-slot.has-unit { border-style: solid; background: var(--bg-panel); }
+.form-slot.slot-front { border-top: 2px solid var(--aspect-spirit); }
+.form-slot.slot-back { border-top: 2px solid var(--aspect-cyber); }
+
+.form-slot.drop-target {
+  border-color: var(--gold) !important;
+  background: rgba(245, 196, 81, 0.22) !important;
+  transform: scale(1.04);
+}
+
+.slot-role-tag { font-size: 8.5px; color: var(--text-muted); }
+.slot-unit-name { font-size: 11px; color: var(--text-main); }
+.slot-unit-meta { font-size: 8.5px; color: var(--text-sub); }
+
+/* リストアイテム */
+.roster-list { display: flex; flex-direction: column; gap: 5px; padding-bottom: 6px; }
+
+.list-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 7px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-subtle);
+  border-left-width: 3px;
+  min-width: 0;
+}
+
+.list-card.is-equipped,
+.list-card.is-in-party { border-color: rgba(34, 229, 255, 0.45); background: rgba(22, 30, 48, 0.96); }
+.list-card.is-selected { border-color: var(--gold); }
+
+.list-card.aspect-cyber { border-left-color: var(--aspect-cyber); }
+.list-card.aspect-spirit { border-left-color: var(--aspect-spirit); }
+.list-card.aspect-arcane { border-left-color: var(--aspect-arcane); }
+.list-card.aspect-astral { border-left-color: var(--aspect-astral); }
+
+.list-card.rar-1 { border-left-color: var(--rar-1); }
+.list-card.rar-2 { border-left-color: var(--rar-2); }
+.list-card.rar-3 { border-left-color: var(--rar-3); }
+.list-card.rar-4 { border-left-color: var(--rar-4); }
+.list-card.rar-5 { border-left-color: var(--rar-5); }
+
+.card-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.card-title-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.card-name { font-size: 12px; color: var(--text-main); }
+.card-tag { font-size: 9px; padding: 0 4px; border: 1px solid var(--line-subtle); background: var(--bg-well); color: var(--text-sub); }
+.card-tag.tag-cond { color: var(--gold); border-color: rgba(245, 196, 81, 0.45); }
+.card-desc { font-size: 10px; color: var(--text-sub); word-break: break-word; }
+.card-controls { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
+
+/* 高感度ドラッググリップ（4px移動で即ドラッグ開始） */
+.drag-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 30px;
+  background: var(--bg-well);
+  border: 1px solid var(--line-bright);
+  color: var(--aspect-cyber);
+  touch-action: none;
+  cursor: grab;
+  flex: 0 0 auto;
+}
+
+.drag-grip:active { border-color: var(--gold); color: var(--gold); }
+
+/* ================= 遺物・刻印のコンパクトドロップバー ================= */
+.unit-drop-strip {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.unit-drop-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: 34px;
+  padding: 2px 3px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-subtle);
+  min-width: 0;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+
+.unit-drop-chip.is-active { border-color: var(--aspect-cyber); background: rgba(34, 229, 255, 0.14); }
+.unit-drop-chip.drop-target { border-color: var(--gold) !important; background: rgba(245, 196, 81, 0.24) !important; transform: scale(1.04); }
+
+.udc-name { font-size: 11px; color: var(--text-main); line-height: 1.2; }
+.udc-sub { font-size: 8.5px; color: var(--text-sub); line-height: 1.2; }
+
+/* 刻印スロット3枠（高さを34pxに圧縮して下のチップ一覧を広々確保） */
+.circuit-slots-row {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.circuit-slot-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 36px;
+  padding: 3px;
+  background: var(--bg-well);
+  border: 1px dashed var(--line-bright);
+  text-align: center;
+  touch-action: none;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+
+.circuit-slot-box.is-filled { border-style: solid; border-color: var(--aspect-arcane); background: rgba(192, 132, 252, 0.12); }
+.circuit-slot-box.drop-target { border-color: var(--gold) !important; background: rgba(245, 196, 81, 0.24) !important; transform: scale(1.04); }
+
+/* ================= 探索・昇華カード ================= */
+.realm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-subtle);
+  border-left: 3px solid var(--aspect-cyber);
+}
+
+.realm-card.is-current { border-color: var(--gold); background: rgba(245, 196, 81, 0.08); }
+.realm-card.is-locked { opacity: 0.52; }
+.realm-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.realm-title { font-size: 12px; color: var(--text-main); }
+.realm-meta { font-size: 10px; color: var(--text-sub); }
+
+/* ================= ドラッグゴースト ================= */
+.drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  padding: 6px 12px;
+  background: #141d31;
+  border: 1.5px solid var(--gold);
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+  transform: translate3d(-999px, -999px, 0);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+
+/* ================= シート内汎用ブロック ================= */
+.sheet-block {
+  padding: 8px 9px;
+  background: var(--bg-well);
+  border: 1px solid var(--line-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sheet-block-title {
+  font-size: 11px;
+  color: var(--aspect-cyber);
+  border-bottom: 1px solid var(--line-subtle);
+  padding-bottom: 3px;
+}
+
+.stat-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
+.stat-kv { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 11px; }
+.stat-k { color: var(--text-sub); }
+.stat-v { color: var(--text-main); }
+
+.sheet-textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 6px;
+  background: #05070c;
+  border: 1px solid var(--line-bright);
+  color: var(--text-main);
+  font-size: 11px;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}

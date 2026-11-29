@@ -1,0 +1,216 @@
+@font-face {
+  font-family: 'DotGothic16';
+  src: url('../assets/fonts/DotGothic16-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* SafeArea制御（iPhone実機ではenv値が自動適用、余白ゼロで境界接合） */
+  --sim-safe-top: 0px;
+  --sim-safe-bottom: 0px;
+  --sim-safe-left: 0px;
+  --sim-safe-right: 0px;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--sim-safe-top));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--sim-safe-bottom));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--sim-safe-left));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--sim-safe-right));
+
+  /* ベース80%：漆黒スレート＆濃紺 */
+  --bg-void: #05070c;
+  --bg-deep: #090d16;
+  --bg-panel: #101624;
+  --bg-panel-2: #161e30;
+  --bg-well: #080b13;
+  --bg-elevated: #1c263c;
+
+  /* テキスト高コントラスト */
+  --text-main: #f3f6ff;
+  --text-sub: #b6c2de;
+  --text-muted: #7f8cae;
+  --text-dark: #070a12;
+
+  /* 4位相アクセントカラー */
+  --aspect-cyber: #22e5ff;
+  --aspect-cyber-dim: rgba(34, 229, 255, 0.16);
+  --aspect-spirit: #ff4d6d;
+  --aspect-spirit-dim: rgba(255, 77, 109, 0.16);
+  --aspect-arcane: #c084fc;
+  --aspect-arcane-dim: rgba(192, 132, 252, 0.16);
+  --aspect-astral: #34d399;
+  --aspect-astral-dim: rgba(52, 211, 153, 0.16);
+  --gold: #f5c451;
+  --gold-dim: rgba(245, 196, 81, 0.18);
+  --danger: #ff475e;
+  --ok: #3ce39d;
+
+  /* 境界線＆1pxヘアライン */
+  --line-subtle: rgba(174, 185, 212, 0.2);
+  --line-bright: rgba(243, 246, 255, 0.4);
+  --safe-boundary-top: #22e5ff;
+  --safe-boundary-bottom: #ff4d6d;
+
+  /* レアリティ色 */
+  --rar-1: #cbd5e1;
+  --rar-2: #38bdf8;
+  --rar-3: #c084fc;
+  --rar-4: #f5c451;
+  --rar-5: #ff5ea8;
+
+  --font-dot: 'DotGothic16', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--bg-void);
+  color: var(--text-main);
+  font-family: var(--font-dot);
+  font-size: 13px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  outline: none;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 1px solid var(--aspect-cyber);
+  outline-offset: -1px;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+/* デバイスフレーム（サブピクセル超過ゼロ・スマホ全画面・PC縦中央） */
+.device-stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  background: radial-gradient(circle at 50% 20%, #101728 0%, #05070c 72%);
+  overflow: hidden;
+}
+
+.app-shell {
+  position: relative;
+  width: 100%;
+  max-width: min(440px, 100%);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-deep);
+  overflow: hidden;
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+
+@media (min-width: 460px) {
+  .app-shell {
+    border-left: 1px solid var(--line-subtle);
+    border-right: 1px solid var(--line-subtle);
+  }
+}
+
+/* SafeArea専用ゾーン（ゲーム画面との間に余白ゼロ・明示サイズ保持） */
+.safe-zone {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.035) 0px,
+      rgba(255, 255, 255, 0.035) 4px,
+      transparent 4px,
+      transparent 10px
+    ),
+    #03050a;
+  pointer-events: none;
+}
+
+.safe-zone-top {
+  flex-basis: var(--safe-top);
+  height: var(--safe-top);
+  min-height: var(--safe-top);
+}
+
+.safe-zone-bottom {
+  flex-basis: var(--safe-bottom);
+  height: var(--safe-bottom);
+  min-height: var(--safe-bottom);
+}
+
+/* ゲーム画面本体：SafeAreaとの境界線を明瞭に引きズレ＆余白を完全防止 */
+.game-viewport {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  display: grid;
+  grid-template-rows: 50% 50%;
+  overflow: hidden;
+  background: var(--bg-deep);
+  border-top: 2px solid var(--safe-boundary-top);
+  border-bottom: 2px solid var(--safe-boundary-bottom);
+}
+
+.game-viewport::before,
+.game-viewport::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.game-viewport::before {
+  top: 0;
+  background: linear-gradient(90deg, var(--aspect-cyber), var(--gold) 50%, var(--aspect-spirit));
+}
+
+.game-viewport::after {
+  bottom: 0;
+  background: linear-gradient(90deg, var(--aspect-spirit), var(--aspect-arcane) 50%, var(--aspect-astral));
+}

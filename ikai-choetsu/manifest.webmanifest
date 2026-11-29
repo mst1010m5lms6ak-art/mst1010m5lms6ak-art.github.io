@@ -1,0 +1,20 @@
+{
+  "name": "異界超越",
+  "short_name": "異界超越",
+  "description": "星図・魔術・機鋼が交差する完全自動戦術RPG",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#121110",
+  "theme_color": "#121110",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

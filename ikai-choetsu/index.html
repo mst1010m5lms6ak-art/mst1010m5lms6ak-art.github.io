@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="異界超越">
+  <meta name="theme-color" content="#121110">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';">
+  <title>異界超越</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="apple-touch-icon" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./styles/base.css">
+  <link rel="stylesheet" href="./styles/theme.css">
+  <link rel="stylesheet" href="./styles/components.css">
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- SafeArea外周フレーム（隙間ゼロで端末端まで密着） -->
+    <div class="safe-band safe-band-top" aria-hidden="true"></div>
+    <div class="safe-band safe-band-bottom" aria-hidden="true"></div>
+    <div class="safe-band safe-band-left" aria-hidden="true"></div>
+    <div class="safe-band safe-band-right" aria-hidden="true"></div>
+
+    <!-- SafeAreaとゲーム画面の厳密境界フレーム -->
+    <main id="game-viewport" class="game-viewport" role="application" aria-label="異界超越">
+      <div class="safe-corner safe-corner-tl" aria-hidden="true"></div>
+      <div class="safe-corner safe-corner-tr" aria-hidden="true"></div>
+      <div class="safe-corner safe-corner-bl" aria-hidden="true"></div>
+      <div class="safe-corner safe-corner-br" aria-hidden="true"></div>
+
+      <!-- 画面上半分：完全閲覧専用（一切操作しない） -->
+      <section id="upper-viewport" class="upper-viewport" aria-live="off">
+        <canvas id="stage-canvas" class="stage-canvas"></canvas>
+        <div id="upper-hud" class="upper-hud"></div>
+      </section>
+
+      <!-- 上下半分の測量境界線 -->
+      <div class="horizon-divider" aria-hidden="true">
+        <span class="horizon-tick"></span>
+        <span id="horizon-status-label" class="horizon-label">戦況観測</span>
+        <span class="horizon-tick"></span>
+      </div>
+
+      <!-- 画面下半分：全操作完結エリア（タップ・スワイプ・D&D） -->
+      <section id="lower-console" class="lower-console">
+        <div id="console-body" class="console-body"></div>
+        <nav id="bottom-nav" class="bottom-nav" aria-label="メインメニュー"></nav>
+      </section>
+
+      <!-- 下半分内完結モーダル・トースト・D&Dゴースト -->
+      <div id="lower-modal-host" class="lower-modal-host" hidden></div>
+      <div id="lower-toast-host" class="lower-toast-host" aria-live="polite"></div>
+      <div id="drag-ghost" class="drag-ghost" hidden></div>
+
+      <!-- タイトル画面（下半分に開始操作を配置し、上半分は観賞専用） -->
+      <div id="title-overlay" class="title-overlay">
+        <div class="title-upper">
+          <div class="title-astrolabe" aria-hidden="true"></div>
+          <div class="title-emblem-wrap">
+            <div class="title-subtag">CHRONICLE // ASTROLABE</div>
+            <h1 class="title-logo">異界超越</h1>
+            <div class="title-ornament-line"></div>
+            <p class="title-caption">星図と機鋼と禁忌が交差する戦術録</p>
+          </div>
+        </div>
+        <div class="title-lower">
+          <div id="title-save-summary" class="title-save-summary"></div>
+          <button id="btn-title-start" type="button" class="btn-primary-seal title-start-btn">
+            <span class="seal-tag">開門</span>
+            <span class="seal-label">観測を開始する</span>
+          </button>
+          <div class="title-hint-row">
+            <span>片手下半分操作</span>
+            <span>完全自動戦闘</span>
+            <span>オフライン記録</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

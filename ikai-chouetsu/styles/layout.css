@@ -1,0 +1,440 @@
+/* ==========================================================================
+   厳格レイアウトアーキテクチャ（改修版）
+   1. SafeArea境界線を明示し、余計な余白を一切差し込まない
+   2. 画面上半分(0〜50%)を完全非操作(pointer-events: none)に固定
+   3. 画面全体の縦横スクロール完全禁止（リスト系のみ専用ガター付きスクロール）
+   4. 小型端末(360x667)〜大型iPhone全機種まで見切れ・はみ出しゼロ
+   ========================================================================== */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.32;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+#device-shell {
+  width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bg-safe);
+  position: relative;
+}
+
+@media (min-width: 540px) and (min-aspect-ratio: 3/4) {
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 25%, var(--bg-surface-2) 0%, var(--bg-void) 72%);
+  }
+  #device-shell {
+    width: min(430px, 100vw);
+    height: min(932px, 100dvh);
+    box-shadow: 0 0 0 1px var(--line-strong), 0 24px 64px rgba(0, 0, 0, 0.65);
+  }
+}
+
+/* ================= SafeArea 専用帯＆境界線（余白ゼロ密着） ================= */
+.safe-area-band {
+  flex: 0 0 auto;
+  width: 100%;
+  background: var(--bg-safe);
+  pointer-events: none;
+}
+.safe-top { height: var(--sa-top); }
+.safe-bottom { height: var(--sa-bottom); }
+
+.safe-boundary {
+  flex: 0 0 2px;
+  width: 100%;
+  position: relative;
+  background: linear-gradient(90deg, var(--accent-main) 0%, var(--safe-line) 50%, var(--accent-crimson) 100%);
+  box-shadow: 0 0 6px var(--safe-line-glow);
+  pointer-events: none;
+  z-index: 50;
+}
+.safe-tick {
+  position: absolute;
+  top: -1px;
+  width: 18px;
+  height: 4px;
+  background: var(--text-primary);
+}
+.safe-tick-l { left: 0; }
+.safe-tick-r { right: 0; }
+
+#safe-middle-row {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+.safe-area-side {
+  flex: 0 0 auto;
+  height: 100%;
+  background: var(--bg-safe);
+  pointer-events: none;
+}
+.safe-left { width: var(--sa-left); }
+.safe-right { width: var(--sa-right); }
+
+.safe-boundary-v {
+  flex: 0 0 1px;
+  height: 100%;
+  background: var(--line-strong);
+  pointer-events: none;
+  z-index: 50;
+}
+
+/* ================= ゲーム画面本体（厳密上下50% / 50%） ================= */
+#game-root {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 22px minmax(0, 1fr);
+  overflow: hidden;
+  position: relative;
+  background: var(--bg-surface-0);
+}
+
+/* タイトル画面純化モード：本編HUDや空クイックバーを非表示にして没入感を極限化 */
+#game-root.is-title-mode #upper-telemetry,
+#game-root.is-title-mode #upper-party-hud,
+#game-root.is-title-mode #lower-quickbar {
+  display: none !important;
+}
+
+/* 画面上半分：完全非操作エリア */
+#upper-stage {
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  pointer-events: none !important;
+  background: var(--bg-surface-0);
+}
+#upper-stage * {
+  pointer-events: none !important;
+}
+
+.upper-telemetry {
+  flex: 0 0 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 5px;
+  background: var(--bg-surface-1);
+  border-bottom: 1px solid var(--line-hair);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tele-block {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.tele-stage { flex: 0 1 auto; }
+.tele-resources { flex: 1 1 auto; justify-content: center; gap: 4px; }
+.tele-flags { flex: 0 0 auto; gap: 2px; }
+
+#upper-viewport {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-surface-0);
+}
+
+#battle-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.upper-context-overlay,
+.upper-title-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 味方全員リアルタイム状態帯（縦3段レイアウトで360px幅でも全文字見切れゼロ！） */
+.upper-party-hud {
+  flex: 0 0 64px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px 4px;
+  background: var(--bg-surface-1);
+  border-top: 1px solid var(--line-hair);
+  overflow: hidden;
+}
+
+/* 中央水平境界線 */
+.horizon-divider {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px;
+  background: var(--bg-surface-2);
+  border-top: 1px solid var(--horizon-line);
+  border-bottom: 1px solid var(--line-strong);
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+}
+.horizon-deco-l,
+.horizon-deco-r {
+  flex: 1 1 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
+}
+.horizon-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+.horizon-swipe-hint {
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  transition: color 120ms ease, transform 120ms ease;
+}
+.horizon-swipe-hint.is-swiping {
+  color: var(--accent-main);
+  font-weight: 800;
+}
+
+/* ================= 画面下半分：完全操作コンソール ================= */
+#lower-stage {
+  grid-row: 3;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  background: var(--bg-surface-0);
+}
+
+.lower-quickbar {
+  flex: 0 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 2px 5px;
+  background: var(--bg-surface-1);
+  border-bottom: 1px solid var(--line-hair);
+  overflow: hidden;
+}
+
+.lower-body {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  touch-action: pan-y;
+}
+
+.lower-tab-stage {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 4px 5px 3px;
+  gap: 4px;
+  will-change: transform;
+  transition: transform 160ms var(--ease-sharp);
+}
+
+.lower-nav {
+  flex: 0 0 44px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px 4px;
+  background: var(--bg-surface-1);
+  border-top: 1px solid var(--line-strong);
+  overflow: hidden;
+}
+
+/* 下半分専用モーダルドロワー（360x667でも内部スクロール完備で絶対にはみ出さない） */
+.lower-sheet {
+  position: absolute;
+  inset: 0;
+  max-height: 100%;
+  z-index: 30;
+  background: var(--bg-surface-0);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-top: 2px solid var(--accent-gold);
+  animation: sheetRise var(--dur-med) var(--ease-sharp);
+}
+
+@keyframes sheetRise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.sheet-header {
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  background: var(--bg-surface-2);
+  border-bottom: 1px solid var(--line-hair);
+}
+.sheet-content {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  gap: 5px;
+  overflow: hidden;
+}
+
+/* ================= 専用ガター付き極細カスタム連動スクロールバー ================= */
+/* 見た目は極細（レール2px・ツマミ4px）のまま、透明ヒットエリア20pxで親指操作性抜群＋枠被りゼロ */
+.custom-scroll-wrap {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 3px;
+  overflow: hidden;
+}
+
+.custom-scroll-viewport {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-right: 1px;
+}
+.custom-scroll-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.custom-scroll-gutter {
+  flex: 0 0 20px;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  touch-action: none;
+  cursor: pointer;
+}
+.custom-scroll-gutter.is-disabled {
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.custom-scroll-rail {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--scroll-track);
+  border-radius: 1px;
+}
+
+.custom-scroll-thumb {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 4px;
+  min-height: 28px;
+  transform: translateX(-50%);
+  background: var(--scroll-thumb);
+  border-radius: 2px;
+  transition: background-color 120ms ease, width 120ms ease;
+}
+.custom-scroll-thumb::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  background: var(--scroll-thumb);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.custom-scroll-gutter.is-dragging .custom-scroll-thumb,
+.custom-scroll-gutter:active .custom-scroll-thumb {
+  width: 6px;
+  background: var(--scroll-thumb-active);
+}
+.custom-scroll-gutter.is-dragging .custom-scroll-thumb::after,
+.custom-scroll-gutter:active .custom-scroll-thumb::after {
+  background: var(--scroll-thumb-active);
+}
+
+/* 小型画面（高さ700px以下：360x667等）での緻密な高さ最適化 */
+@media (max-height: 700px) {
+  .upper-telemetry { flex: 0 0 24px; }
+  .upper-party-hud { flex: 0 0 56px; padding: 2px 3px; }
+  #game-root { grid-template-rows: minmax(0, 1fr) 20px minmax(0, 1fr); }
+  .lower-quickbar { flex: 0 0 28px; }
+  .lower-nav { flex: 0 0 40px; }
+  .lower-tab-stage { padding: 3px 4px 2px; gap: 3px; }
+  .sheet-header { flex: 0 0 30px; }
+}
+
+.is-hidden {
+  display: none !important;
+}

@@ -910,6 +910,7 @@ export class BattleEngine {
     if (skill.slot === 3 || (actor.isBoss && skill.slot === 2)) {
       this.emit({
         type: 'cutin',
+        actorUid: actor.uid,
         actorName: actor.name,
         skillName: skill.name,
         isEnemy: actor.isEnemy,

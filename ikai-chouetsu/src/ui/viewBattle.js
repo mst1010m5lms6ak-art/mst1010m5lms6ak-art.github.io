@@ -458,13 +458,13 @@ export class BattleView {
         this.buildWaveLinesNode(cfg.wavesSnap)
       ]));
 
-      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', gap: '4px' } }, [
         el('div', { class: 'stage-detail-head' }, [
           el('span', { text: '出現敵の主要技・警戒要素' }),
           el('span', { style: { color: '#60c095' }, text: threatInfo.advantageText })
         ]),
-        this.buildEnemyDetailRowsNode(cfg.wavesSnap, bossUnit ? 2 : 3),
-        el('div', { class: 'stage-note-text', text: threatInfo.threats.length ? `警戒効果：${threatInfo.threats.join('・')}` : '警戒効果：標準物理・属性攻撃' })
+        this.buildEnemyDetailRowsNode(cfg.wavesSnap, bossUnit ? 3 : 4),
+        el('div', { class: 'stage-note-text', style: { marginTop: 'auto', borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: threatInfo.threats.length ? `警戒効果：${threatInfo.threats.join('・')}` : '警戒効果：標準物理・属性攻撃' })
       ]));
 
       body.appendChild(el('div', { class: 'stage-detail-card' }, [
@@ -490,13 +490,13 @@ export class BattleView {
         this.buildWaveLinesNode(cfg.wavesSnap)
       ]));
 
-      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', gap: '4px' } }, [
         el('div', { class: 'stage-detail-head' }, [
           el('span', { text: '出現敵の主要技・攻略指針' }),
           el('span', { style: { color: '#60c095' }, text: threatInfo.advantageText })
         ]),
-        this.buildEnemyDetailRowsNode(cfg.wavesSnap, bossUnit ? 2 : 3),
-        el('div', { class: 'stage-note-text', text: tower.themeDesc })
+        this.buildEnemyDetailRowsNode(cfg.wavesSnap, bossUnit ? 3 : 4),
+        el('div', { class: 'stage-note-text', style: { marginTop: 'auto', borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: tower.themeDesc })
       ]));
 
       body.appendChild(el('div', { class: 'stage-detail-card' }, [
@@ -522,7 +522,7 @@ export class BattleView {
         this.buildWaveLinesNode(cfg.wavesSnap)
       ]));
 
-      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', gap: '4px' } }, [
         el('div', { class: 'stage-detail-head' }, [
           el('span', { text: '首領能力・使用技詳細' }),
           el('span', { style: { color: '#60c095' }, text: threatInfo.advantageText })
@@ -530,7 +530,7 @@ export class BattleView {
         bossUnit
           ? el('div', { class: 'stage-note-text num', style: { color: '#adc4de' }, text: `${bossUnit.name}（${RACE_META[bossUnit.race].label}/${ROLE_META[bossUnit.role].label}）：HP ${fmtNum(bossUnit.stats.hp)} / 攻 ${fmtNum(bossUnit.stats.atk)} / 防 ${fmtNum(bossUnit.stats.def)} / 速 ${bossUnit.stats.spd}` })
           : null,
-        this.buildEnemyDetailRowsNode(cfg.wavesSnap, 2)
+        this.buildEnemyDetailRowsNode(cfg.wavesSnap, 3)
       ]));
 
       body.appendChild(el('div', { class: 'stage-detail-card' }, [
@@ -592,12 +592,12 @@ export class BattleView {
         this.buildWaveLinesNode(cfg.wavesSnap)
       ]));
 
-      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', gap: '4px' } }, [
         el('div', { class: 'stage-detail-head' }, [
           el('span', { text: '出現敵の主要技・対策' }),
           el('span', { style: { color: '#60c095' }, text: threatInfo.advantageText })
         ]),
-        this.buildEnemyDetailRowsNode(cfg.wavesSnap, bossUnit ? 2 : 2)
+        this.buildEnemyDetailRowsNode(cfg.wavesSnap, bossUnit ? 3 : 3)
       ]));
 
       body.appendChild(el('div', { class: 'stage-detail-card' }, [
@@ -1812,6 +1812,10 @@ export class BattleView {
     const isBossWave = this.engine.enemies.length === 1 && this.engine.enemies[0].isBoss;
     for (const ev of evs) {
       if (ev.type === 'act') {
+        // Dismiss any previous actor's cut-in cleanly when the next actor moves so damage popups never clash
+        if (this.cutinTimer > 0 && this.cutinData && this.cutinData.actorUid !== ev.actorUid) {
+          this.cutinTimer = 0;
+        }
         const refs = this.liveDom && this.liveDom.unitNodes.get(ev.actorUid);
         if (refs) triggerPulse(refs.root, 'anim-act');
       } else if (ev.type === 'hit') {
@@ -1837,7 +1841,7 @@ export class BattleView {
         sound.play('wave');
       } else if (ev.type === 'cutin') {
         this.cutinData = ev;
-        this.cutinTimer = 0.62;
+        this.cutinTimer = 0.44;
       }
     }
 

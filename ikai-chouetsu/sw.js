@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ikai-chouetsu-v6.0.1';
+const CACHE_NAME = 'ikai-chouetsu-v6.0.2';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -51,12 +51,14 @@ import {
   clearNode,
   fmtNum,
   createScrollList,
+  createHorizontalScrollStrip,
   showToast,
   openSplitOverlay,
   resetScrollPos
 } from './dom.js';
 import {
   makeIcon,
+  makeElementGlyph,
   makeCrestSigil,
   makeVeinsDiagram,
   makeGatesDiagram
@@ -550,14 +552,38 @@ export class RosterView {
     );
   }
 
-  // ---- Compact Growth Subtab (Maximum Vertical List Breathing Room!) ----
+  // Shared Horizontal Scroll Character Selector (Used by both Growth & Equipment subtabs; preserves scrollLeft!)
+  buildHorizontalCharStrip(scrollKey) {
+    const st = store.state;
+    const ownedSorted = CHARACTERS.filter((x) => Boolean(st.ownedChars[x.id])).sort(compareCharacters);
+    const partySet = new Set(st.party.filter(Boolean));
+    const chips = ownedSorted.map((ch) => {
+      const sel = ch.id === this.selectedCharId;
+      const dep = partySet.has(ch.id);
+      return el('button', {
+        type: 'button',
+        class: `char-hchip${sel ? ' is-selected' : ''}${dep ? ' is-deployed' : ''}`,
+        onclick: () => {
+          if (this.selectedCharId === ch.id) return;
+          sound.play('tap');
+          this.selectedCharId = ch.id;
+          this.app.renderCurrentTab();
+        }
+      }, [
+        el('span', { class: `char-hchip-rar rar-${ch.rarity}` }),
+        makeElementGlyph(ch.element, 11),
+        el('span', { text: ch.name })
+      ]);
+    });
+    return createHorizontalScrollStrip(scrollKey, chips).wrap;
+  }
+
+  // ---- Compact Growth Subtab (Horizontal Scroll Character Selector + Maximum List Room) ----
   buildGrowthLower(root) {
     const st = store.state;
     const prog = st.ownedChars[this.selectedCharId];
     const c = CHARACTER_MAP[this.selectedCharId];
     const ref = this.getActivePartyRef();
-    const ownedSorted = CHARACTERS.filter((x) => Boolean(st.ownedChars[x.id])).sort(compareCharacters);
-    const curIdx = ownedSorted.findIndex((x) => x.id === this.selectedCharId);
 
     const measureDelta = (mutator) => {
       const before = computeCharacterBuild(st, c.id, ref.chars, this.getActivePetId()).power;
@@ -566,18 +592,7 @@ export class RosterView {
       this.app.fx.spawnPowerDelta(after - before);
     };
 
-    // Ultra-compact 1-line character switcher + 7 growth pills
-    root.appendChild(el('div', { class: 'row-between', style: { flex: '0 0 auto' } }, [
-      el('button', {
-        type: 'button', class: 'btn-ceremonial btn-xs', style: { minHeight: '24px', padding: '2px 7px' }, text: '◀ 前',
-        onclick: () => { sound.play('tap'); this.selectedCharId = ownedSorted[(curIdx - 1 + ownedSorted.length) % ownedSorted.length].id; this.app.renderCurrentTab(); }
-      }),
-      el('span', { class: 'slab-title', style: { fontSize: '12px' }, text: `${c.name}（${c.rarity}・${ELEMENT_META[c.element].label}）` }),
-      el('button', {
-        type: 'button', class: 'btn-ceremonial btn-xs', style: { minHeight: '24px', padding: '2px 7px' }, text: '次 ▶',
-        onclick: () => { sound.play('tap'); this.selectedCharId = ownedSorted[(curIdx + 1) % ownedSorted.length].id; this.app.renderCurrentTab(); }
-      })
-    ]));
+    root.appendChild(this.buildHorizontalCharStrip('roster_growth_char_strip'));
 
     root.appendChild(el('div', { class: 'subtab-row', style: { marginBottom: '1px' } }, [
       { id: 'gate', label: '扉' },
@@ -608,7 +623,7 @@ export class RosterView {
             el('div', { class: 'entity-info' }, [
               el('div', { class: 'entity-head-line' }, [
                 el('span', { class: `tag-pill ${open ? 'tag-rar-SSR' : isNext ? 'tag-rar-UR' : 'tag-rar-N'}`, text: `扉${g.roman}` }),
-                el('span', { class: 'entity-name', text: g.name })
+                el('span', { class: 'entity-name', text: g.title || g.name })
               ]),
               el('div', { class: 'entity-meta-line num', text: `${g.summary}（欠${g.shards}/鍵${g.gateStones}/金${g.gold}）` })
             ]),
@@ -888,33 +903,24 @@ export class RosterView {
     root.appendChild(createScrollList('growth_generic_list', listInner).wrap);
   }
 
-  // ---- Subtab 3: Equipment Management + Instant Transfer + Bulk Sell ----
+  // ---- Subtab 3: Equipment Management + Horizontal Character Selector + Instant Transfer + Bulk Sell ----
   buildEquipLower(root) {
-    const st = store.state;
-    const c = CHARACTER_MAP[this.selectedCharId];
-    const ownedSorted = CHARACTERS.filter((x) => Boolean(st.ownedChars[x.id])).sort(compareCharacters);
-    const curIdx = ownedSorted.findIndex((x) => x.id === this.selectedCharId);
+    root.appendChild(this.buildHorizontalCharStrip('roster_equip_char_strip'));
 
-    root.appendChild(el('div', { class: 'row-between', style: { flex: '0 0 auto' } }, [
-      el('div', { class: 'row-gap' }, [
-        el('button', { type: 'button', class: 'btn-ceremonial btn-xs', style: { minHeight: '24px' }, text: '◀', onclick: () => { sound.play('tap'); this.selectedCharId = ownedSorted[(curIdx - 1 + ownedSorted.length) % ownedSorted.length].id; this.app.renderCurrentTab(); } }),
-        el('span', { class: 'slab-title', style: { fontSize: '11.5px' }, text: `${c.name}の装備` }),
-        el('button', { type: 'button', class: 'btn-ceremonial btn-xs', style: { minHeight: '24px' }, text: '▶', onclick: () => { sound.play('tap'); this.selectedCharId = ownedSorted[(curIdx + 1) % ownedSorted.length].id; this.app.renderCurrentTab(); } })
-      ]),
+    root.appendChild(el('div', { class: 'row-gap', style: { flex: '0 0 auto', marginBottom: '1px' } }, [
+      el('div', { class: 'subtab-row', style: { flex: '1 1 auto', marginBottom: '0' } },
+        EQUIP_KINDS.map((k) =>
+          el('button', {
+            type: 'button',
+            class: `subtab-btn${this.selectedEquipSlot === k ? ' is-active' : ''}`,
+            style: { minHeight: '26px' },
+            text: EQUIP_KIND_META[k].label,
+            onclick: () => { sound.play('tap'); this.selectedEquipSlot = k; this.app.renderCurrentTab(); }
+          })
+        )
+      ),
       el('button', { type: 'button', class: 'btn-ceremonial btn-xs btn-danger', text: '一括売却', onclick: () => { sound.play('tap'); this.openBulkSellOverlay(); } })
     ]));
-
-    root.appendChild(el('div', { class: 'subtab-row', style: { marginBottom: '1px' } },
-      EQUIP_KINDS.map((k) =>
-        el('button', {
-          type: 'button',
-          class: `subtab-btn${this.selectedEquipSlot === k ? ' is-active' : ''}`,
-          style: { minHeight: '27px' },
-          text: EQUIP_KIND_META[k].label,
-          onclick: () => { sound.play('tap'); this.selectedEquipSlot = k; this.app.renderCurrentTab(); }
-        })
-      )
-    ));
 
     root.appendChild(el('div', { class: 'filter-bar' }, [
       el('input', {

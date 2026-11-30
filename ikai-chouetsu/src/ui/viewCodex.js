@@ -67,7 +67,7 @@ export class CodexView {
 
     if (this.cat === 'guide') {
       wrap.appendChild(el('div', { class: 'row-between' }, [
-        el('span', { class: 'slab-title', style: { fontSize: '14px' }, text: '戦記辞典' }),
+        el('span', { class: 'slab-title', style: { fontSize: '14px' }, text: '理の辞典' }),
         el('span', { class: 'tag-pill tag-rar-SSR', text: '相性・品質・戦闘規則' })
       ]));
       wrap.appendChild(el('div', { class: 'slab-panel col-gap', style: { gap: '3px' } }, [
@@ -87,7 +87,7 @@ export class CodexView {
       ]));
       wrap.appendChild(el('div', { class: 'slab-panel col-gap', style: { flex: '1 1 auto', justifyContent: 'space-between', gap: '3px' } }, [
         el('div', { style: { fontSize: '10.5px', color: '#dfc082', fontWeight: '700' }, text: '戦闘・状態命中・ボス波の基本規則' }),
-        el('div', { style: { fontSize: '10px', color: '#efe6d5', lineHeight: '1.38' }, text: '・行動速度に応じゲージが満ちた順に行動し、状態異常は命中率と抵抗率の差で判定されます。' }),
+        el('div', { style: { fontSize: '10px', color: '#eee8dc', lineHeight: '1.38' }, text: '・攻撃中も行動ゲージは進み続け、満ちた順に行動順へ並んで1体ずつ技を放ちます。状態異常は命中率と抵抗率の差で判定されます。' }),
         el('div', { style: { fontSize: '10px', color: '#c2b6a0', lineHeight: '1.38' }, text: '・首領ステージは通常波の後に最終ボス波が1波追加され、強大な首領1体が立ち塞がります。' }),
         el('div', { style: { fontSize: '10px', color: '#8c8170' }, text: this.guideSub === 'synergy' ? '下段表示中：全19種シナジーの発動条件と効果' : '下段表示中：強化8種・弱体7種・阻害3種の全18状態変化' })
       ]));

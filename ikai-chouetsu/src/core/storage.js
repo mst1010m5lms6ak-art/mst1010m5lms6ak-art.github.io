@@ -106,12 +106,12 @@ export async function exportSignedBackup(stateObj) {
 
 export async function importSignedBackup(encoded) {
   const trimmed = String(encoded || '').trim();
-  if (!trimmed || trimmed.length > 2_000_000) throw new Error('戦記符号が空または過大です');
+  if (!trimmed || trimmed.length > 2_000_000) throw new Error('記録符号が空または過大です');
   let raw;
   try {
     raw = decodeURIComponent(escape(atob(trimmed)));
   } catch {
-    throw new Error('戦記符号の形式が正しくありません');
+    throw new Error('記録符号の形式が正しくありません');
   }
   const data = await decodeEnvelope(raw);
   if (!data) throw new Error('署名検証または整合性確認に失敗しました');

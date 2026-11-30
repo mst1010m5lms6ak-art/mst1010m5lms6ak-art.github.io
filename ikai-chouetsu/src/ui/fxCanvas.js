@@ -261,7 +261,7 @@ export class FxCanvas {
       ctx.globalAlpha = Math.max(0, alpha);
       ctx.font = `800 ${f.size}px "Hiragino Sans", "Yu Gothic UI", sans-serif`;
       ctx.lineWidth = 3;
-      ctx.strokeStyle = '#0d0c0b';
+      ctx.strokeStyle = '#0d0e11';
       ctx.strokeText(f.text, f.x, f.y);
       ctx.fillStyle = f.color;
       ctx.fillText(f.text, f.x, f.y);

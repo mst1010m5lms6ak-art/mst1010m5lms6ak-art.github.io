@@ -158,6 +158,86 @@ export function createScrollList(scrollKey, contentNode) {
   return { wrap, scroller, syncThumb, restore };
 }
 
+// Horizontal List-Only Scroll Strip with Slim Slideable Bottom Gutter Track & ScrollLeft Retention
+export function createHorizontalScrollStrip(scrollKey, items = []) {
+  const wrap = el('div', { class: 'hstrip-wrap' });
+  const scroller = el('div', { class: 'hstrip-scroll', dataset: { scrollKey: scrollKey || '' } }, items);
+  const track = el('div', { class: 'slim-htrack', ariaHidden: 'true' });
+  const thumb = el('div', { class: 'slim-hthumb' });
+  track.appendChild(thumb);
+  wrap.appendChild(scroller);
+  wrap.appendChild(track);
+
+  function syncThumb() {
+    const cw = scroller.clientWidth;
+    const sw = scroller.scrollWidth;
+    if (sw <= cw + 2 || cw <= 0) {
+      track.classList.add('is-disabled');
+      return;
+    }
+    track.classList.remove('is-disabled');
+    const trackW = track.clientWidth || cw;
+    const thumbW = Math.max(24, Math.round((cw / sw) * trackW));
+    const maxScroll = Math.max(1, sw - cw);
+    const ratio = Math.max(0, Math.min(1, scroller.scrollLeft / maxScroll));
+    const leftPx = Math.round(ratio * Math.max(0, trackW - thumbW));
+    thumb.style.width = `${thumbW}px`;
+    thumb.style.transform = `translate3d(${leftPx}px, -50%, 0)`;
+  }
+
+  scroller.addEventListener('scroll', () => {
+    if (scrollKey) scrollMemory.set(scrollKey, scroller.scrollLeft);
+    syncThumb();
+  }, { passive: true });
+
+  let dragging = false;
+  function jumpToClientX(clientX) {
+    const rect = track.getBoundingClientRect();
+    const sw = scroller.scrollWidth;
+    const cw = scroller.clientWidth;
+    if (sw <= cw || rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    scroller.scrollLeft = ratio * (sw - cw);
+    if (scrollKey) scrollMemory.set(scrollKey, scroller.scrollLeft);
+    syncThumb();
+  }
+
+  track.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    dragging = true;
+    track.classList.add('is-dragging');
+    if (track.setPointerCapture) {
+      try { track.setPointerCapture(ev.pointerId); } catch {}
+    }
+    jumpToClientX(ev.clientX);
+  });
+
+  track.addEventListener('pointermove', (ev) => {
+    if (!dragging) return;
+    ev.preventDefault();
+    jumpToClientX(ev.clientX);
+  });
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    track.classList.remove('is-dragging');
+  };
+  track.addEventListener('pointerup', endDrag);
+  track.addEventListener('pointercancel', endDrag);
+
+  const restore = () => {
+    const saved = scrollKey ? scrollMemory.get(scrollKey) : 0;
+    if (saved && saved > 0) {
+      scroller.scrollLeft = saved;
+    }
+    syncThumb();
+  };
+  requestAnimationFrame(restore);
+
+  return { wrap, scroller, syncThumb, restore };
+}
+
 // Toast feedback
 let toastTimer = null;
 export function showToast(message) {

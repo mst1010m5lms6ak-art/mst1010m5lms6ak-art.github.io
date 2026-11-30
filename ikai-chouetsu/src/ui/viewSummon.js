@@ -45,10 +45,10 @@ export class SummonView {
   resetRitualVisual() {
     this.ritualRunning = false;
     this.ritualActive = false;
-    this.ritualColor = '#dfc082';
+    this.ritualColor = '#e2c484';
     this.ritualLabel = this.subTab === 'pet'
-      ? '封石へ召喚素材を注ぎ、新たな相棒を呼び寄せる'
-      : '封石へ召喚素材を注ぎ、新たな英霊と契りを結ぶ';
+      ? '星晶へ召喚素材を注ぎ、異なる理の相棒を呼び寄せる'
+      : '星晶へ召喚素材を注ぎ、異なる理の仲間を呼び寄せる';
     this.skipRitualCb = null;
   }
 
@@ -73,7 +73,7 @@ export class SummonView {
         : PETS.filter((p) => p.acquire === 'summon' && p.rarity === 'UR');
 
       wrap.appendChild(el('div', { class: 'row-between' }, [
-        el('span', { class: 'slab-title', text: isChar ? '英霊召喚の儀' : '相棒召喚の儀' }),
+        el('span', { class: 'slab-title', text: isChar ? '境界召喚・仲間' : '境界召喚・ペット' }),
         el('span', { class: 'tag-pill tag-rar-UR num', text: `UR確定まで あと${pityRem}回` })
       ]));
 
@@ -100,8 +100,8 @@ export class SummonView {
       ]));
     } else if (this.subTab === 'craft') {
       wrap.appendChild(el('div', { class: 'col-gap', style: { height: '100%', justifyContent: 'space-between' } }, [
-        el('span', { class: 'slab-title', style: { fontSize: '15px' }, text: 'レイド鍛冶工房' }),
-        el('div', { class: 'slab-panel text-muted', text: 'レイド討伐で集めた希少素材と金貨220から専用セット装備を鍛造します。各レイドの到達LVが高いほど名品・逸品・神話の鍛造率が上昇します。' }),
+        el('span', { class: 'slab-title', style: { fontSize: '15px' }, text: '討伐工房（精錬・機巧）' }),
+        el('div', { class: 'slab-panel text-muted', text: 'レイド討伐で集めた希少素材と金貨220から専用セット装備を制作します。各レイドの到達LVが高いほど名品・逸品・神話の生成率が上昇します。' }),
         el('div', { class: 'grid-2', style: { flex: '1 1 auto', alignContent: 'center' } },
           RAIDS.map((r) =>
             el('div', { class: 'slab-panel col-gap', style: { padding: '5px 7px', gap: '2px' } }, [
@@ -218,7 +218,7 @@ export class SummonView {
     }
     const maxStep = RARITY_RANK[topRar];
     const stepOrder = ['N', 'R', 'SR', 'SSR', 'UR'].slice(0, maxStep + 1);
-    const stepLabels = { N: '封石共鳴…', R: '翡翠光昇格！', SR: '蒼鋼共鳴！！', SSR: '黄金昇華！！！', UR: '極稀・紅玉開門！！！！' };
+    const stepLabels = { N: '星晶共鳴…', R: '翡翠光昇格！', SR: '蒼鋼共鳴！！', SSR: '黄金昇華！！！', UR: '極稀・紅玉開門！！！！' };
 
     this.ritualRunning = true;
     this.ritualActive = true;

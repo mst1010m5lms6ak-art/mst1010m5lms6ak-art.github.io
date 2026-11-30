@@ -210,10 +210,15 @@ export class BattleEngine {
     this.actionLock = 0;
     this.waveLock = 0.25;
     this.actingUid = null;
+    this.actingEntity = null;
+    this.actionQueue = []; // Strict single-actor FIFO queue preventing simultaneous attacks
     this.petAtb = 0;
     this.enemyPetAtb = 0;
     this.logs = [];
     this.pendingEvents = [];
+    this.logVersion = 0;
+    this.statsVersion = 0;
+    this.waveVersion = 0;
 
     this.allies = this.partySnap.map((s, i) => hydrateUnit(s, `a_${i}`));
     this.enemies = [];
@@ -241,6 +246,7 @@ export class BattleEngine {
       kind
     });
     if (this.logs.length > 240) this.logs.shift();
+    this.logVersion += 1;
   }
 
   hasStatus(unit, id) {
@@ -297,6 +303,7 @@ export class BattleEngine {
       }
     }
     this.updateUnitStateText(target);
+    this.statsVersion += 1;
     return true;
   }
 
@@ -306,6 +313,7 @@ export class BattleEngine {
     target.shield = Math.min(target.maxHp * 0.85, target.shield + val);
     if (source) source.dps.shieldGiven += val;
     this.updateUnitStateText(target);
+    this.statsVersion += 1;
   }
 
   applyHeal(target, amount, source = null) {
@@ -352,6 +360,7 @@ export class BattleEngine {
       this.addStatus(target, 'regen', source.mods.uniqueAwaken ? 2 : 1, source, true);
       if (source.mods.uniqueAwaken) this.addStatus(target, 'atkUp', 1, source, true);
     }
+    if (healed > 0) this.statsVersion += 1;
     return healed;
   }
 
@@ -372,7 +381,12 @@ export class BattleEngine {
       }
     }
     this.updateUnitStateText(target);
+    if (removed > 0) this.statsVersion += 1;
     return removed;
+  }
+
+  isUnitQueued(uid) {
+    return this.actionQueue.some((q) => q.type === 'unit' && q.uid === uid);
   }
 
   updateUnitStateText(u) {
@@ -380,14 +394,20 @@ export class BattleEngine {
     if (this.actingUid === u.uid) return;
     if (this.hasStatus(u, 'stun')) { u.stateText = '気絶中'; return; }
     if (this.hasStatus(u, 'freeze')) { u.stateText = '凍結中'; return; }
+    if (this.isUnitQueued(u.uid)) { u.stateText = '行動待機'; return; }
     if (this.hasStatus(u, 'silence')) { u.stateText = '沈黙中'; return; }
     if (this.hasStatus(u, 'taunt')) { u.stateText = '挑発中'; return; }
-    if (u.shield > 0) { u.stateText = '防壁展開'; return; }
-    u.stateText = u.atb >= 78 ? '行動準備' : '待機';
+    if (u.shield > 0) { u.stateText = '防壁'; return; }
+    u.stateText = u.atb >= 78 ? '準備' : '待機';
   }
 
   spawnWave(idx, isInitial = false) {
     this.waveIndex = idx;
+    this.waveVersion += 1;
+    this.actionQueue = [];
+    this.actingUid = null;
+    this.actingEntity = null;
+    this.actionLock = 0;
     const raw = this.wavesSnap[idx] || [];
     this.enemies = raw.map((s, i) => {
       const carry = (this.bossCarryHp !== null && s.isBoss) ? this.bossCarryHp : null;
@@ -395,14 +415,15 @@ export class BattleEngine {
     });
 
     const isBossWave = this.enemies.length === 1 && this.enemies[0].isBoss;
-    this.pushLog('戦場', false, `WAVE ${idx + 1}/${this.totalWaves}`, isBossWave ? 'ボス出現' : `敵${this.enemies.length}体`, 'sys');
+    this.pushLog('領域', false, `WAVE ${idx + 1}/${this.totalWaves}`, isBossWave ? '首領出現' : `敵${this.enemies.length}体`, 'sys');
     this.emit({ type: isBossWave ? 'bossWave' : 'wave', wave: idx + 1 });
 
     // Apply wave-start effects to allies
-    for (const u of this.allies) {
+    for (let ai = 0; ai < this.allies.length; ai++) {
+      const u = this.allies[ai];
       if (!u.alive) continue;
       if (isInitial) {
-        u.atb = Math.min(85, (u.mods.startAtb || 0) + this.rng() * 10);
+        u.atb = Math.min(82, (u.mods.startAtb || 0) + (this.allies.length - ai) * 2.5 + this.rng() * 8);
         if (u.mods.activeCrest) {
           if (u.mods.activeCrest.trigger === 'battleStartAtkUp') this.addStatus(u, 'atkUp', 2, u, true);
           if (u.mods.activeCrest.trigger === 'battleStartShield') this.addShield(u, u.maxHp * 0.18, u);
@@ -415,7 +436,7 @@ export class BattleEngine {
           this.addStatus(u, 'atkUp', 2, u, true);
         }
       } else {
-        u.atb = Math.min(80, u.atb * 0.5 + 15);
+        u.atb = Math.min(78, u.atb * 0.55 + 14);
       }
       if (u.mods.waveShieldPct) {
         this.addShield(u, u.maxHp * u.mods.waveShieldPct, u);
@@ -431,10 +452,12 @@ export class BattleEngine {
       this.updateUnitStateText(u);
     }
 
-    for (const e of this.enemies) {
-      e.atb = Math.min(55, this.rng() * 14);
+    for (let ei = 0; ei < this.enemies.length; ei++) {
+      const e = this.enemies[ei];
+      e.atb = Math.min(52, ei * 3 + this.rng() * 12);
       this.updateUnitStateText(e);
     }
+    this.statsVersion += 1;
   }
 
   getEffectiveSpeed(u) {
@@ -684,6 +707,7 @@ export class BattleEngine {
       }
     }
 
+    if (rem > 0 || hadShield) this.statsVersion += 1;
     target.hp -= rem;
     if (target.hp <= 0) {
       // Zorugu unique: undying once
@@ -811,7 +835,19 @@ export class BattleEngine {
     actor.turnsTaken += 1;
     actor.atb = 0;
     this.actingUid = actor.uid;
-    actor.actionFlash = 0.28;
+    this.actingEntity = {
+      type: 'unit',
+      key: actor.uid,
+      uid: actor.uid,
+      name: actor.name,
+      isEnemy: actor.isEnemy,
+      isBoss: actor.isBoss,
+      isPet: false,
+      element: actor.element
+    };
+    actor.actionFlash = 0.24;
+    this.emit({ type: 'act', actorUid: actor.uid });
+    this.statsVersion += 1;
 
     // Tick start-of-turn DoTs & Regen
     const furei = foes.find((f) => f.alive && f.unique && f.unique.id === 'uq_furei');
@@ -843,16 +879,19 @@ export class BattleEngine {
 
     if (!actor.alive) {
       this.actingUid = null;
+      this.actingEntity = null;
+      this.statsVersion += 1;
       return;
     }
 
     // Check CC (Stun / Freeze)
     if (this.hasStatus(actor, 'stun') || this.hasStatus(actor, 'freeze')) {
       const label = this.hasStatus(actor, 'stun') ? '気絶' : '凍結';
-      actor.stateText = `${label}で行動不可`;
+      actor.stateText = `${label}で不可`;
       this.pushLog(actor.name, actor.isEnemy, `${label}中`, '行動不能', 'cc');
       this.tickStatusesAndCd(actor, foes);
-      this.actionLock = BALANCE.ACTION_LOCK_SEC * 0.65;
+      this.actionLock = Math.max(0.18, BALANCE.ACTION_LOCK_SEC * 0.62);
+      this.statsVersion += 1;
       return;
     }
 
@@ -985,6 +1024,7 @@ export class BattleEngine {
 
     this.tickStatusesAndCd(actor, foes);
     this.actionLock = BALANCE.ACTION_LOCK_SEC;
+    this.statsVersion += 1;
   }
 
   tickStatusesAndCd(actor, foes) {
@@ -1065,6 +1105,135 @@ export class BattleEngine {
     }
   }
 
+  pruneActionQueue() {
+    if (this.actionQueue.length === 0) return;
+    const unitMap = new Map([...this.allies, ...this.enemies].map((u) => [u.uid, u]));
+    this.actionQueue = this.actionQueue.filter((item) => {
+      if (item.type === 'unit') {
+        const u = unitMap.get(item.uid);
+        return Boolean(u && u.alive && u.atb >= BALANCE.BATTLE_ATB_MAX);
+      }
+      if (item.type === 'pet') {
+        const team = item.isEnemy ? this.enemies : this.allies;
+        const foes = item.isEnemy ? this.allies : this.enemies;
+        return team.some((u) => u.alive) && foes.some((u) => u.alive);
+      }
+      return false;
+    });
+  }
+
+  // Real-time Action Order Projection (Exact match with actingEntity -> actionQueue -> ETA sorted units)
+  getActionOrder(limit = 5) {
+    const out = [];
+    const seen = new Set();
+
+    if (this.actingEntity) {
+      out.push({ ...this.actingEntity, state: 'acting' });
+      seen.add(this.actingEntity.key);
+    }
+
+    const unitMap = new Map([...this.allies, ...this.enemies].map((u) => [u.uid, u]));
+    for (const q of this.actionQueue) {
+      if (out.length >= limit) break;
+      if (q.type === 'unit') {
+        const u = unitMap.get(q.uid);
+        if (!u || !u.alive || seen.has(u.uid)) continue;
+        seen.add(u.uid);
+        out.push({
+          key: u.uid,
+          uid: u.uid,
+          name: u.name,
+          isEnemy: u.isEnemy,
+          isBoss: u.isBoss,
+          isPet: false,
+          element: u.element,
+          state: 'queued'
+        });
+      } else if (q.type === 'pet') {
+        const pDef = q.isEnemy ? this.enemyPetSnap : this.petSnap;
+        const pKey = q.isEnemy ? 'epet' : 'apet';
+        if (!pDef || seen.has(pKey)) continue;
+        seen.add(pKey);
+        out.push({
+          key: pKey,
+          uid: pKey,
+          name: pDef.name,
+          isEnemy: q.isEnemy,
+          isBoss: false,
+          isPet: true,
+          element: pDef.element,
+          state: 'queued'
+        });
+      }
+    }
+
+    if (out.length < limit) {
+      const candidates = [];
+      for (const u of [...this.allies, ...this.enemies]) {
+        if (!u.alive || seen.has(u.uid)) continue;
+        const rate = Math.max(1, this.getEffectiveSpeed(u) * BALANCE.ATB_SPEED_FACTOR);
+        const eta = Math.max(0, (BALANCE.BATTLE_ATB_MAX - u.atb) / rate);
+        candidates.push({
+          eta,
+          spd: u.spd,
+          isEnemy: u.isEnemy,
+          entry: {
+            key: u.uid,
+            uid: u.uid,
+            name: u.name,
+            isEnemy: u.isEnemy,
+            isBoss: u.isBoss,
+            isPet: false,
+            element: u.element,
+            state: 'upcoming'
+          }
+        });
+      }
+      if (this.petSnap && !seen.has('apet') && this.allies.some((u) => u.alive)) {
+        candidates.push({
+          eta: Math.max(0, (100 - this.petAtb) / 15.5),
+          spd: 90,
+          isEnemy: false,
+          entry: {
+            key: 'apet',
+            uid: 'apet',
+            name: this.petSnap.name,
+            isEnemy: false,
+            isBoss: false,
+            isPet: true,
+            element: this.petSnap.element,
+            state: 'upcoming'
+          }
+        });
+      }
+      if (this.enemyPetSnap && !seen.has('epet') && this.enemies.some((u) => u.alive)) {
+        candidates.push({
+          eta: Math.max(0, (100 - this.enemyPetAtb) / 14.5),
+          spd: 88,
+          isEnemy: true,
+          entry: {
+            key: 'epet',
+            uid: 'epet',
+            name: this.enemyPetSnap.name,
+            isEnemy: true,
+            isBoss: false,
+            isPet: true,
+            element: this.enemyPetSnap.element,
+            state: 'upcoming'
+          }
+        });
+      }
+
+      candidates.sort((a, b) => (a.eta - b.eta) || (b.spd - a.spd) || (a.isEnemy ? 1 : -1));
+      for (const c of candidates) {
+        if (out.length >= limit) break;
+        out.push(c.entry);
+      }
+    }
+
+    return out;
+  }
+
   step(rawDt) {
     if (this.status !== 'running') return;
     const dt = Math.min(0.05, Math.max(0, rawDt));
@@ -1097,24 +1266,18 @@ export class BattleEngine {
       return;
     }
 
-    if (this.actionLock > 0) {
-      this.actionLock -= dt;
-      if (this.actionLock <= 0 && this.actingUid) {
-        const prev = [...this.allies, ...this.enemies].find((u) => u.uid === this.actingUid);
-        this.actingUid = null;
-        if (prev) this.updateUnitStateText(prev);
-      }
-      return;
-    }
-
-    // Check battle end / wave transition
+    // Check battle end / wave transition immediately when a side falls
     const aliveAllies = this.allies.filter((u) => u.alive);
     const aliveEnemies = this.enemies.filter((u) => u.alive);
 
     if (aliveAllies.length === 0) {
       this.status = 'defeat';
-      this.pushLog('戦果', false, '部隊全滅', '敗北', 'sys');
+      this.actingUid = null;
+      this.actingEntity = null;
+      this.actionQueue = [];
+      this.pushLog('結果', false, '部隊全滅', '敗北', 'sys');
       this.emit({ type: 'defeat' });
+      this.statsVersion += 1;
       return;
     }
     if (aliveEnemies.length === 0) {
@@ -1124,49 +1287,122 @@ export class BattleEngine {
         return;
       }
       this.status = 'victory';
-      this.pushLog('戦果', false, '全波制圧', '勝利', 'sys');
+      this.actingUid = null;
+      this.actingEntity = null;
+      this.actionQueue = [];
+      this.pushLog('結果', false, '全波制圧', '勝利', 'sys');
       this.emit({ type: 'victory' });
+      this.statsVersion += 1;
       return;
     }
     if (this.elapsed >= this.maxTimeSec) {
       this.status = this.mode === 'totalWar' ? 'victory' : 'defeat';
-      this.pushLog('戦果', false, '制限時間到達', this.status === 'victory' ? '集計へ' : '時間切れ', 'sys');
+      this.actingUid = null;
+      this.actingEntity = null;
+      this.actionQueue = [];
+      this.pushLog('結果', false, '制限時間到達', this.status === 'victory' ? '集計へ' : '時間切れ', 'sys');
       this.emit({ type: this.status });
+      this.statsVersion += 1;
       return;
     }
 
-    // Advance ATB gauges smoothly at 60fps
+    // ALWAYS advance all living ATB & Pet gauges continuously at 60fps — EVEN DURING ATTACKS!
+    this.pruneActionQueue();
     const allUnits = [...aliveAllies, ...aliveEnemies];
+    const queuedUnitUids = new Set(this.actionQueue.filter((q) => q.type === 'unit').map((q) => q.uid));
+    const newlyReady = [];
+
     for (const u of allUnits) {
+      if (queuedUnitUids.has(u.uid)) {
+        u.atb = BALANCE.BATTLE_ATB_MAX;
+        continue;
+      }
       u.atb += this.getEffectiveSpeed(u) * BALANCE.ATB_SPEED_FACTOR * dt;
+      if (u.atb >= BALANCE.BATTLE_ATB_MAX && this.actingUid !== u.uid) {
+        newlyReady.push(u);
+      }
+    }
+
+    if (newlyReady.length > 0) {
+      newlyReady.sort((a, b) => (b.atb - a.atb) || (b.spd - a.spd) || (a.isEnemy ? 1 : -1));
+      for (const u of newlyReady) {
+        u.atb = BALANCE.BATTLE_ATB_MAX;
+        this.actionQueue.push({ type: 'unit', uid: u.uid });
+      }
+      this.statsVersion += 1;
+    }
+
+    // Advance Pets continuously into the same single-actor queue (zero overlap!)
+    const allyPetQueued = this.actionQueue.some((q) => q.type === 'pet' && !q.isEnemy);
+    if (this.petSnap) {
+      if (!allyPetQueued) {
+        this.petAtb += 15.5 * dt;
+        if (this.petAtb >= 100 && !(this.actingEntity && this.actingEntity.key === 'apet')) {
+          this.petAtb = 100;
+          this.actionQueue.push({ type: 'pet', isEnemy: false });
+          this.statsVersion += 1;
+        }
+      }
+    }
+    const enemyPetQueued = this.actionQueue.some((q) => q.type === 'pet' && q.isEnemy);
+    if (this.enemyPetSnap) {
+      if (!enemyPetQueued) {
+        this.enemyPetAtb += 14.5 * dt;
+        if (this.enemyPetAtb >= 100 && !(this.actingEntity && this.actingEntity.key === 'epet')) {
+          this.enemyPetAtb = 100;
+          this.actionQueue.push({ type: 'pet', isEnemy: true });
+          this.statsVersion += 1;
+        }
+      }
+    }
+
+    for (const u of allUnits) {
       this.updateUnitStateText(u);
     }
 
-    // Advance Pets
-    if (this.petSnap) {
-      this.petAtb += 16.5 * dt;
-      if (this.petAtb >= 100) {
-        this.petAtb = 0;
-        this.triggerPetAction(this.petSnap, this.allies, this.enemies, false);
-        this.actionLock = 0.24;
-        return;
+    // Single-actor cadence gate: keeps attacks strictly sequential while gauges above stay fluid!
+    if (this.actionLock > 0) {
+      this.actionLock -= dt;
+      if (this.actionLock <= 0) {
+        this.actionLock = 0;
+        const prevUid = this.actingUid;
+        this.actingUid = null;
+        this.actingEntity = null;
+        if (prevUid) {
+          const prev = allUnits.find((u) => u.uid === prevUid);
+          if (prev) this.updateUnitStateText(prev);
+        }
+        this.statsVersion += 1;
       }
-    }
-    if (this.enemyPetSnap) {
-      this.enemyPetAtb += 15.5 * dt;
-      if (this.enemyPetAtb >= 100) {
-        this.enemyPetAtb = 0;
-        this.triggerPetAction(this.enemyPetSnap, this.enemies, this.allies, true);
-        this.actionLock = 0.24;
-        return;
-      }
+      return;
     }
 
-    // Pick highest ATB >= 100 unit to act
-    const ready = allUnits.filter((u) => u.atb >= BALANCE.BATTLE_ATB_MAX);
-    if (ready.length > 0) {
-      ready.sort((a, b) => b.atb - a.atb || b.spd - a.spd);
-      this.executeUnitTurn(ready[0]);
+    // Pop strictly ONE ready entry from the queue (guarantees zero simultaneous attacks!)
+    this.pruneActionQueue();
+    if (this.actionQueue.length > 0) {
+      const next = this.actionQueue.shift();
+      if (next.type === 'unit') {
+        const actor = allUnits.find((u) => u.uid === next.uid);
+        if (actor && actor.alive) {
+          this.executeUnitTurn(actor);
+        }
+      } else if (next.type === 'pet') {
+        if (!next.isEnemy && this.petSnap) {
+          this.petAtb = 0;
+          this.actingUid = null;
+          this.actingEntity = { type: 'pet', key: 'apet', uid: 'apet', name: this.petSnap.name, isEnemy: false, isBoss: false, isPet: true, element: this.petSnap.element };
+          this.triggerPetAction(this.petSnap, this.allies, this.enemies, false);
+          this.actionLock = 0.24;
+          this.statsVersion += 1;
+        } else if (next.isEnemy && this.enemyPetSnap) {
+          this.enemyPetAtb = 0;
+          this.actingUid = null;
+          this.actingEntity = { type: 'pet', key: 'epet', uid: 'epet', name: this.enemyPetSnap.name, isEnemy: true, isBoss: false, isPet: true, element: this.enemyPetSnap.element };
+          this.triggerPetAction(this.enemyPetSnap, this.enemies, this.allies, true);
+          this.actionLock = 0.24;
+          this.statsVersion += 1;
+        }
+      }
     }
   }
 

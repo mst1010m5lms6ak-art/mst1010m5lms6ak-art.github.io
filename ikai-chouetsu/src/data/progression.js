@@ -116,13 +116,13 @@ export const TATTOOS = [
 
 // 扉Ⅰ〜Ⅶ (Seven Gates milestone progression using Character Shards & PvE Gate Stones)
 export const GATES = [
-  { gate: 1, roman: 'Ⅰ', name: '第一の扉・覚醒', shards: 5, gateStones: 3, gold: 200, summary: '基礎能力+12%', bonus: { allPct: 0.12 } },
-  { gate: 2, roman: 'Ⅱ', name: '第二の扉・研鑽', shards: 10, gateStones: 6, gold: 450, summary: '技1・技2の倍率+15%', bonus: { skill12Bonus: 0.15 } },
-  { gate: 3, roman: 'Ⅲ', name: '第三の扉・拡張', shards: 15, gateStones: 10, gold: 800, summary: '汎用アビリティ枠+1・基礎+10%', bonus: { allPct: 0.10, genericSlots: 1 } },
-  { gate: 4, roman: 'Ⅳ', name: '第四の扉・共鳴', shards: 20, gateStones: 15, gold: 1300, summary: '愛用品の真価解放(1.5倍)・速度+8', bonus: { relicBoost: 0.5, spdFlat: 8 } },
-  { gate: 5, roman: 'Ⅴ', name: '第五の扉・極致', shards: 28, gateStones: 22, gold: 2000, summary: '技3またはパッシブ強化・基礎+15%', bonus: { allPct: 0.15, skill3Bonus: 0.22 } },
-  { gate: 6, roman: 'Ⅵ', name: '第六の扉・円環', shards: 36, gateStones: 30, gold: 3000, summary: '汎用アビリティ枠+1・会心率+10%', bonus: { genericSlots: 1, crit: 10 } },
-  { gate: 7, roman: 'Ⅶ', name: '第七の扉・開門', shards: 50, gateStones: 45, gold: 5000, summary: '固有アビリティ覚醒・基礎+20%', bonus: { allPct: 0.20, uniqueAwaken: true } }
+  { gate: 1, roman: 'Ⅰ', title: '覚醒', name: '扉Ⅰ・覚醒', shards: 5, gateStones: 3, gold: 200, summary: '基礎能力+12%', bonus: { allPct: 0.12 } },
+  { gate: 2, roman: 'Ⅱ', title: '研鑽', name: '扉Ⅱ・研鑽', shards: 10, gateStones: 6, gold: 450, summary: '技1・技2の倍率+15%', bonus: { skill12Bonus: 0.15 } },
+  { gate: 3, roman: 'Ⅲ', title: '拡張', name: '扉Ⅲ・拡張', shards: 15, gateStones: 10, gold: 800, summary: '汎用アビリティ枠+1・基礎+10%', bonus: { allPct: 0.10, genericSlots: 1 } },
+  { gate: 4, roman: 'Ⅳ', title: '共鳴', name: '扉Ⅳ・共鳴', shards: 20, gateStones: 15, gold: 1300, summary: '愛用品の真価解放(1.5倍)・速度+8', bonus: { relicBoost: 0.5, spdFlat: 8 } },
+  { gate: 5, roman: 'Ⅴ', title: '極致', name: '扉Ⅴ・極致', shards: 28, gateStones: 22, gold: 2000, summary: '技3またはパッシブ強化・基礎+15%', bonus: { allPct: 0.15, skill3Bonus: 0.22 } },
+  { gate: 6, roman: 'Ⅵ', title: '円環', name: '扉Ⅵ・円環', shards: 36, gateStones: 30, gold: 3000, summary: '汎用アビリティ枠+1・会心率+10%', bonus: { genericSlots: 1, crit: 10 } },
+  { gate: 7, roman: 'Ⅶ', title: '開門', name: '扉Ⅶ・開門', shards: 50, gateStones: 45, gold: 5000, summary: '固有アビリティ覚醒・基礎+20%', bonus: { allPct: 0.20, uniqueAwaken: true } }
 ];
 
 // Party Synergies (Element, Race, Role combinations with real mechanical rules)

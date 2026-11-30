@@ -1,3 +1,51 @@
+/* iOS 26+ Standalone PWA Forced Top-Edge Blur Neutralizer (Zero painted pixels, zero pointer blocking) */
+.ios-pwa-blur-fix {
+  display: none;
+}
+
+html[data-display-mode="standalone"] .ios-pwa-blur-fix {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 11px;
+  z-index: 2147483647;
+  pointer-events: none;
+  background-color: #0d0e11;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+@media (display-mode: standalone) {
+  .ios-pwa-blur-fix {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 11px;
+    z-index: 2147483647;
+    pointer-events: none;
+    background-color: #0d0e11;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+}
+
+/* Invisible SafeArea Measurement Probe for boot.js */
+.safe-area-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  pointer-events: none;
+  visibility: hidden;
+}
+
 /* Root App Shell: Exact 4-layer SafeArea separation with zero double padding */
 #app {
   width: 100%;
@@ -15,8 +63,8 @@
 
 @media (min-width: 461px) {
   #app {
-    border-left: 1px solid var(--brass-dark);
-    border-right: 1px solid var(--brass-dark);
+    border-left: 1px solid var(--steel-dark);
+    border-right: 1px solid var(--steel-dark);
   }
 }
 
@@ -28,24 +76,26 @@
 }
 
 .safe-zone-top {
-  height: env(safe-area-inset-top, 0px);
+  height: calc(max(env(safe-area-inset-top, 0px), var(--safe-top-fallback, 0px)) + var(--safe-top-extra, 0px));
 }
 
 .safe-zone-bottom {
-  height: env(safe-area-inset-bottom, 0px);
+  height: max(env(safe-area-inset-bottom, 0px), var(--safe-bottom-fallback, 0px));
 }
 
-/* Explicit forged-brass boundary lines separating SafeAreas from the game screen */
+/* Explicit Multiverse Brass-and-Steel Boundary Lines separating SafeAreas from the game screen */
 .safe-boundary {
   flex: 0 0 1px;
   width: 100%;
   background: linear-gradient(
     90deg,
-    var(--brass-dark) 0%,
-    var(--brass) 20%,
+    var(--steel-dark) 0%,
+    var(--steel-dim) 16%,
+    var(--brass) 35%,
     var(--brass-bright) 50%,
-    var(--brass) 80%,
-    var(--brass-dark) 100%
+    var(--brass) 65%,
+    var(--steel-dim) 84%,
+    var(--steel-dark) 100%
   );
 }
 
@@ -80,8 +130,8 @@
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 50% 24%, rgba(184, 147, 82, 0.08) 0%, transparent 66%),
-    linear-gradient(180deg, #171411 0%, #110f0d 100%);
+    linear-gradient(125deg, rgba(123, 147, 176, 0.06) 0%, transparent 40%, rgba(190, 152, 84, 0.05) 100%),
+    linear-gradient(180deg, #161920 0%, #101216 100%);
 }
 
 .fx-canvas {
@@ -100,7 +150,7 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 6px 8px;
+  padding: 6px 8px 5px;
   overflow: hidden;
 }
 
@@ -113,8 +163,8 @@
   justify-content: space-between;
   gap: 6px;
   padding: 0 8px;
-  background: linear-gradient(180deg, #211d18 0%, #151310 100%);
-  border-top: 1px solid var(--brass-dim);
+  background: linear-gradient(180deg, #20242d 0%, #14171d 100%);
+  border-top: 1px solid var(--steel-dim);
   border-bottom: 1px solid var(--brass);
   pointer-events: none;
   overflow: hidden;
@@ -128,7 +178,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: linear-gradient(180deg, #181512 0%, #12100e 100%);
+  background: linear-gradient(180deg, #16181e 0%, #101216 100%);
 }
 
 .lower-work {
@@ -148,8 +198,8 @@
   width: 100%;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  background: #13110f;
-  border-top: 1px solid var(--brass-dim);
+  background: #121419;
+  border-top: 1px solid var(--steel-dim);
   position: relative;
 }
 
@@ -160,7 +210,7 @@
   z-index: 30;
   display: flex;
   flex-direction: column;
-  background: rgba(13, 12, 11, 0.94);
+  background: rgba(13, 14, 17, 0.95);
   overflow: hidden;
 }
 
@@ -173,12 +223,14 @@
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(ellipse at 50% 35%, rgba(184, 147, 82, 0.08) 0%, rgba(16, 14, 12, 0.96) 72%);
+  background:
+    linear-gradient(135deg, rgba(123, 147, 176, 0.07) 0%, transparent 48%, rgba(190, 152, 84, 0.06) 100%),
+    rgba(16, 18, 23, 0.97);
 }
 
 .overlay-mid-line {
   flex: 0 0 2px;
-  background: linear-gradient(90deg, var(--brass-dark), var(--brass-bright) 50%, var(--brass-dark));
+  background: linear-gradient(90deg, var(--steel-dark), var(--brass-bright) 50%, var(--steel-dark));
 }
 
 .overlay-lower {
@@ -189,7 +241,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #161311;
+  background: #14161b;
 }
 
 /* Toast Notification: Anchored cleanly inside upper-stage bottom edge (NEVER overlaps lower tabs or buttons!) */
@@ -208,7 +260,7 @@
 }
 
 .toast-item {
-  background: linear-gradient(180deg, #2a231b 0%, #1b1712 100%);
+  background: linear-gradient(180deg, #272b35 0%, #181b22 100%);
   border: 1px solid var(--brass-bright);
   color: var(--brass-pale);
   padding: 5px 14px;
@@ -226,8 +278,8 @@
   flex-direction: column;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 28%, rgba(184, 147, 82, 0.14) 0%, transparent 62%),
-    linear-gradient(180deg, #171411 0%, #0e0d0c 100%);
+    linear-gradient(145deg, rgba(123, 147, 176, 0.09) 0%, transparent 45%, rgba(190, 152, 84, 0.08) 100%),
+    linear-gradient(180deg, #161921 0%, #0e1014 100%);
 }
 
 .title-upper {
@@ -243,8 +295,8 @@
 }
 
 .title-crest-host {
-  width: 128px;
-  height: 128px;
+  width: 126px;
+  height: 126px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -258,26 +310,27 @@
 }
 
 .title-ornament-line {
-  width: 180px;
+  width: 196px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--brass-bright) 50%, transparent);
+  background: linear-gradient(90deg, transparent, var(--steel-bright) 24%, var(--brass-bright) 50%, var(--steel-bright) 76%, transparent);
 }
 
 .title-logo {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 32px;
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  padding-left: 0.22em;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.20em;
+  padding-left: 0.20em;
   color: var(--brass-pale);
 }
 
 .title-sub {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--ink-secondary);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
+  text-align: center;
 }
 
 .title-mid-divider {
@@ -296,8 +349,9 @@
 .anchor-caption {
   font-family: var(--font-display);
   font-size: 11px;
-  color: var(--brass-bright);
-  letter-spacing: 0.18em;
+  font-weight: 700;
+  color: var(--steel-bright);
+  letter-spacing: 0.16em;
 }
 
 .title-lower {
@@ -313,15 +367,16 @@
 
 .title-save-summary {
   width: 100%;
-  max-width: 300px;
-  min-height: 46px;
+  max-width: 310px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
   padding: 8px 12px;
   background: var(--bg-slab);
-  border: 1px solid var(--brass-dark);
+  border: 1px solid var(--steel-dim);
+  border-top-color: var(--brass-dim);
   color: var(--ink-secondary);
   font-size: 12px;
 }
@@ -332,7 +387,7 @@
   color: var(--ink-muted);
 }
 
-/* List-Only Scroll Containers with Slim Slideable Inner Scrollbar Track */
+/* List-Only Vertical Scroll Containers with Slim Slideable Inner Scrollbar Track */
 .list-scroll-wrap {
   flex: 1 1 auto;
   min-height: 0;
@@ -358,7 +413,7 @@
   display: none;
 }
 
-/* Custom Slim Slideable Scrollbar Track (strictly inside gutter, never overlaps borders) */
+/* Custom Slim Slideable Vertical Scrollbar Track (strictly inside gutter, never overlaps borders) */
 .slim-track {
   position: absolute;
   top: 4px;
@@ -380,7 +435,7 @@
   left: 50%;
   width: 1.5px;
   transform: translateX(-50%);
-  background: rgba(120, 96, 55, 0.25);
+  background: rgba(123, 147, 176, 0.28);
   border-radius: 2px;
 }
 
@@ -395,7 +450,7 @@
   width: 3px;
   min-height: 22px;
   transform: translateX(-50%);
-  background: rgba(184, 147, 82, 0.78);
+  background: rgba(190, 152, 84, 0.82);
   border-radius: 2px;
   transition: background-color 120ms ease;
 }
@@ -403,4 +458,77 @@
 .slim-track.is-dragging .slim-thumb {
   background: var(--brass-bright);
   width: 4px;
+}
+
+/* Horizontal List-Only Scroll Strip (Growth & Equipment Character Selector) */
+.hstrip-wrap {
+  flex: 0 0 auto;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding-bottom: 9px;
+}
+
+.hstrip-scroll {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 1px 2px 2px;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.hstrip-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Custom Slim Slideable Horizontal Track (strictly inside bottom gutter, never overlaps cards) */
+.slim-htrack {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  height: 8px;
+  z-index: 5;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.slim-htrack::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.5px;
+  transform: translateY(-50%);
+  background: rgba(123, 147, 176, 0.26);
+  border-radius: 2px;
+}
+
+.slim-htrack.is-disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.slim-hthumb {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 3px;
+  min-width: 24px;
+  transform: translateY(-50%);
+  background: rgba(190, 152, 84, 0.82);
+  border-radius: 2px;
+  transition: background-color 120ms ease;
+}
+
+.slim-htrack.is-dragging .slim-hthumb {
+  background: var(--brass-bright);
+  height: 4px;
 }

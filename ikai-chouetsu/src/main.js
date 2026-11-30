@@ -15,23 +15,23 @@ import { SettingsView } from './ui/viewSettings.js';
 const TUTORIAL_STEPS = [
   {
     short: '操作構成',
-    title: '① 見渡す戦場、親指で完結する操作盤',
-    body: '戦況・キャラ詳細・ダメージ予測はすべて視認領域へ集約され、編成・育成・出撃などの操作はすべて親指の届く下段の操作盤で完結します。'
+    title: '① 見渡す観測盤、親指で完結する操作盤',
+    body: '戦闘状況・キャラ詳細・ステージ詳細はすべて上段の視認領域へ集約され、編成・育成・出撃などの操作はすべて親指の届く下段の操作盤で完結します。'
   },
   {
     short: '自動指揮',
-    title: '② 戦術方針と完全自動指揮・ダメージ予測',
-    body: '戦闘は状況と選んだ戦術方針（均衡・猛攻・堅守・制圧）に応じ最適な技を放つ完全自動指揮です。出撃前の戦況見立てと与ダメージ予測を確認し、通常エリアやレイドでは自動周回も活用できます。'
+    title: '② 連続ゲージ・行動順と完全自動指揮',
+    body: '戦闘は選んだ戦術方針（均衡・猛攻・堅守・制圧）に応じ最適な技を放つ完全自動指揮です。行動中もゲージは途切れず進み、行動順に沿って1体ずつ技を繰り出します。'
   },
   {
     short: '七つの鍛錬',
     title: '③ 七つの鍛錬と扉Ⅰ〜Ⅶで自在に構築',
-    body: '「キャラ」タブに編成と育成を統合しています。扉Ⅰ〜Ⅶ・刻印・紋章・聖脈・刺青・愛用品・汎用アビリティと装備セットを自在に組み替え、自分だけの最強構成を編み出せます。'
+    body: '「キャラ」タブに編成・育成・装備を統合しています。扉Ⅰ〜Ⅶ・刻印・紋章・聖脈・刺青・愛用品・汎用アビリティと装備セットを自在に組み替え、多様な種族の力を引き出せます。'
   },
   {
-    short: '六つの戦場',
-    title: '④ 確定ドロップの召喚素材と六つの戦場',
-    body: '勝利のたびに召喚素材が確定で手に入ります。通常エリア・塔Ⅰ〜Ⅴ(各100F)・レイド(LV1〜10)・闘技場・特殊訓練場・総力戦の六つの戦場へ挑み、限定仲間や希少装備を集めましょう。'
+    short: '六つの領域',
+    title: '④ 確定ドロップの召喚素材と六つの領域',
+    body: '勝利のたびに召喚素材が確定で手に入ります。通常エリア・塔Ⅰ〜Ⅴ(各100F)・レイド(LV1〜10)・闘技場・特殊訓練場・総力戦(ダメージ予測対応)の六つの領域へ挑みましょう。'
   }
 ];
 
@@ -92,7 +92,7 @@ class AppController {
     window.addEventListener('pointerdown', () => sound.unlock(), { once: true });
 
     if (recovered) {
-      showToast('破損を検知したため直前の正常戦記から復旧しました');
+      showToast('破損を検知したため直前の正常記録から復旧しました');
     }
   }
 
@@ -227,7 +227,7 @@ class AppController {
       clearNode(up);
       up.appendChild(el('div', { class: 'col-gap', style: { height: '100%', justifyContent: 'space-between' } }, [
         el('div', { class: 'row-between' }, [
-          el('span', { class: 'slab-title', style: { fontSize: '14.5px' }, text: 'はじめに（戦記の手引き）' }),
+          el('span', { class: 'slab-title', style: { fontSize: '14.5px' }, text: 'はじめに（越境の手引き）' }),
           el('span', { class: 'tag-pill tag-rar-SSR num', text: `${stepIdx + 1} / ${TUTORIAL_STEPS.length}` })
         ]),
         el('div', { class: 'slab-panel', style: { display: 'flex', justifyContent: 'center', padding: '6px' } }, [
@@ -268,7 +268,7 @@ class AppController {
               }),
           el('button', {
             type: 'button', class: 'btn-ceremonial btn-primary',
-            text: isLast ? '戦記を始める' : '次へ',
+            text: isLast ? '旅を始める' : '次へ',
             onclick: () => {
               sound.play('confirm');
               if (!isLast) {

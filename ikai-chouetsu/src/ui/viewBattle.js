@@ -1,5 +1,8 @@
-// Battle Tab View (v2 Overhaul: Tactical Doctrine, Spear-Tipped Skill Cut-In Ribbon,
-// Floating Damage/Heal Numbers, Non-Spoiler Tactical Verdict Forecast, Zero Empty Voids)
+// Battle Tab View (v3 Overhaul:
+// - Damage Forecast strictly scoped to Total War; all other 5 modes display rich Stage & Enemy Details
+// - 60fps Persistent-DOM + GPU scaleX Live Battle Sync (Zero jitter, zero DOM thrashing)
+// - Live Action Order Bar + Single-Actor Queue sync (Zero simultaneous attacks)
+// - Strictly Fixed-Height 4-Row Combat Lanes + Single-Line Priority Buff Strip (3 + "+N") + Lower "状態一覧" Inspector)
 
 import {
   ELEMENT_META,
@@ -7,6 +10,7 @@ import {
   ROLE_META,
   STATUS_META,
   QUALITIES,
+  SCOPE_META,
   TACTICAL_DOCTRINES
 } from '../config/constants.js';
 import { CHARACTER_MAP } from '../data/characters.js';
@@ -63,11 +67,74 @@ const BATTLE_MODES = [
 ];
 
 const VERDICT_COLORS = {
-  good: '#60ba8e',
-  mid: '#dfc082',
-  warn: '#eab95f',
-  danger: '#e06154'
+  good: '#60c095',
+  mid: '#e2c484',
+  warn: '#edb95e',
+  danger: '#e36559'
 };
+
+const ADVANTAGE_HINT = {
+  fire: '水属性が有利(+25%)',
+  water: '風属性が有利(+25%)',
+  wind: '炎属性が有利(+25%)',
+  light: '闇属性が相互弱点(+25%)',
+  dark: '光属性が相互弱点(+25%)',
+  none: '全属性等倍（編成火力重視）'
+};
+
+const STATUS_KIND_PRIORITY = { cc: 0, debuff: 1, buff: 2 };
+
+function sortStatusesForDisplay(statuses) {
+  if (!statuses || statuses.length <= 1) return statuses || [];
+  return [...statuses].sort((a, b) => {
+    const ma = STATUS_META[a.id];
+    const mb = STATUS_META[b.id];
+    const pa = ma ? (STATUS_KIND_PRIORITY[ma.kind] ?? 3) : 3;
+    const pb = mb ? (STATUS_KIND_PRIORITY[mb.kind] ?? 3) : 3;
+    return pa - pb || a.turns - b.turns;
+  });
+}
+
+function summarizeStageThreats(wavesSnap) {
+  const tags = [];
+  const seen = new Set();
+  const elemCounts = {};
+  for (const w of wavesSnap || []) {
+    for (const e of w) {
+      elemCounts[e.element] = (elemCounts[e.element] || 0) + (e.isBoss ? 3 : 1);
+      for (const sk of e.skills || []) {
+        if (sk.scope === 'all' && !seen.has('all')) { seen.add('all'); tags.push('全体技'); }
+        if (sk.kind === 'heal' && !seen.has('heal')) { seen.add('heal'); tags.push('敵回復'); }
+        if (sk.kind === 'shield' && !seen.has('shield')) { seen.add('shield'); tags.push('敵防壁'); }
+        if (sk.status && STATUS_META[sk.status] && !seen.has(sk.status)) {
+          seen.add(sk.status);
+          tags.push(STATUS_META[sk.status].label);
+        }
+      }
+    }
+  }
+  const topElem = Object.entries(elemCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'none';
+  return {
+    topElem,
+    advantageText: ADVANTAGE_HINT[topElem] || ADVANTAGE_HINT.none,
+    threats: tags.slice(0, 6)
+  };
+}
+
+function describeEnemySkillShort(sk) {
+  const sc = SCOPE_META[sk.scope]?.label || '単体';
+  const stLabel = sk.status && STATUS_META[sk.status] ? `・${STATUS_META[sk.status].label}` : '';
+  const selfLabel = sk.selfStatus && STATUS_META[sk.selfStatus] ? `・自${STATUS_META[sk.selfStatus].label}` : '';
+  const pct = sk.mult > 0 ? `${Math.round(sk.mult * 100)}%` : '補助';
+  return `${sk.name}（${sc}/${pct}${stLabel}${selfLabel}）`;
+}
+
+function triggerPulse(node, cls) {
+  if (!node) return;
+  node.classList.remove(cls);
+  void node.offsetWidth;
+  node.classList.add(cls);
+}
 
 export class BattleView {
   constructor(app) {
@@ -94,7 +161,7 @@ export class BattleView {
     this.isReplay = false;
     this.replayPaused = false;
     this.replayRecordSource = null;
-    this.lowerBattlePanel = 'dps';
+    this.lowerBattlePanel = 'dps'; // 'dps' | 'status' | 'detail' | 'log'
     this.totalWarQueue = null;
 
     this.cutinTimer = 0;
@@ -103,7 +170,6 @@ export class BattleView {
     this.forecastCacheKey = '';
     this.forecastCache = null;
     this.liveDom = null;
-    this.lastUiSync = 0;
   }
 
   isBusy() {
@@ -195,9 +261,10 @@ export class BattleView {
     };
   }
 
-  getForecast(cfg) {
+  // Damage Forecast strictly for Total War mode
+  getTotalWarForecast(cfg) {
     const doc = store.state.doctrine || 'balanced';
-    const key = `${cfg.mode}|${cfg.title}|${doc}|${cfg.partyIds.join(',')}|${cfg.petId}|${store.state.rank}|${computePartyPower(store.state, cfg.partyIds, cfg.petId)}`;
+    const key = `tw|${cfg.title}|${doc}|${cfg.partyIds.join(',')}|${cfg.petId}|${store.state.rank}|${computePartyPower(store.state, cfg.partyIds, cfg.petId)}`;
     if (this.forecastCacheKey === key && this.forecastCache) return this.forecastCache;
     this.forecastCacheKey = key;
     this.forecastCache = computeBattleForecast(
@@ -206,7 +273,7 @@ export class BattleView {
       cfg.petId,
       cfg.wavesSnap,
       cfg.enemyPetId,
-      cfg.mode
+      'totalWar'
     );
     return this.forecastCache;
   }
@@ -227,7 +294,7 @@ export class BattleView {
     this.renderPreBattleUpper(upperHost, this.getCurrentSelectionConfig());
   }
 
-  // ==================== UPPER HALF: PRE-BATTLE PREVIEW + DAMAGE FORECAST ====================
+  // ==================== UPPER HALF: STAGE DETAIL (5 MODES) / DAMAGE FORECAST (TOTAL WAR ONLY) ====================
   renderPreBattleUpper(host, cfg) {
     clearNode(host);
     const wrap = el('div', { class: 'col-gap anim-enter', style: { height: '100%', gap: '4px' } });
@@ -235,59 +302,48 @@ export class BattleView {
     const waveCount = cfg.wavesSnap.length;
     const hasBoss = cfg.wavesSnap.some((w) => w.some((e) => e.isBoss));
     wrap.appendChild(el('div', { class: 'row-between' }, [
-      el('div', { class: 'row-gap' }, [
+      el('div', { class: 'row-gap', style: { minWidth: '0' } }, [
         el('span', { class: 'slab-title', text: cfg.title }),
         hasBoss ? el('span', { class: 'boss-seal', text: 'BOSS' }) : null
       ]),
-      el('span', { class: `wave-pill${hasBoss ? ' is-boss-wave' : ''}`, text: `全${waveCount}WAVE` })
+      el('span', { class: `wave-pill num${hasBoss ? ' is-boss-wave' : ''}`, text: `全${waveCount}WAVE` })
     ]));
 
-    // Enemy Preview Strip
-    const flatEnemies = [];
-    const seenIds = new Set();
-    for (const w of cfg.wavesSnap) {
-      for (const e of w) {
-        if (!seenIds.has(e.id) || e.isBoss) {
-          seenIds.add(e.id);
-          flatEnemies.push(e);
-        }
-      }
+    if (cfg.mode === 'totalWar') {
+      this.renderTotalWarForecastUpper(wrap, cfg);
+    } else {
+      this.renderStageDetailUpper(wrap, cfg);
     }
-    wrap.appendChild(el('div', { class: 'slab-panel', style: { padding: '4px 6px' } }, [
-      el('div', { class: 'row-gap', style: { flexWrap: 'wrap', gap: '4px' } },
-        flatEnemies.slice(0, 4).map((e) =>
-          el('div', {
-            class: 'row-gap',
-            style: {
-              background: e.isBoss ? 'rgba(184,66,55,0.22)' : '#141210',
-              border: `1px solid ${e.isBoss ? '#e06154' : '#332e28'}`,
-              padding: '2px 5px',
-              borderRadius: '2px'
-            }
-          }, [
-            makeElementGlyph(e.element, 12),
-            el('span', { style: { fontSize: '11px', fontWeight: '700', color: e.isBoss ? '#ffd3cb' : '#efe6d5' }, text: e.name }),
-            e.isBoss ? el('span', { class: 'tag-pill tag-rar-UR', text: '首領' }) : null
-          ])
-        )
-      )
-    ]));
 
-    // Damage Forecast & Tactical Verdict Panel (fills remaining upper half gracefully!)
-    const fc = this.getForecast(cfg);
+    host.appendChild(wrap);
+  }
+
+  renderTotalWarForecastUpper(wrap, cfg) {
+    const boss = cfg.wavesSnap[0][0];
+    const fc = this.getTotalWarForecast(cfg);
     const syns = evaluateSynergies(cfg.partyIds);
     const docObj = TACTICAL_DOCTRINES.find((d) => d.id === (store.state.doctrine || 'balanced')) || TACTICAL_DOCTRINES[0];
 
+    wrap.appendChild(el('div', { class: 'slab-panel', style: { padding: '4px 6px' } }, [
+      el('div', { class: 'row-between' }, [
+        el('div', { class: 'row-gap' }, [
+          makeElementGlyph(boss.element, 12),
+          el('span', { style: { fontSize: '11px', fontWeight: '700', color: '#ffd6ce' }, text: `${boss.name}（${RACE_META[boss.race].label}・制限45s/部隊）` })
+        ]),
+        el('span', { class: 'tag-pill tag-rar-UR num', text: `HP ${fmtCompact(boss.stats.hp)}` })
+      ])
+    ]));
+
     const fcBox = el('div', { class: 'forecast-box', style: { flex: '1 1 auto', minHeight: '0', justifyContent: 'space-between' } });
     fcBox.appendChild(el('div', { class: 'row-between' }, [
-      el('span', { style: { fontSize: '11px', fontWeight: '700', color: '#dfc082' }, text: `ダメージ予測［${docObj.label}］` }),
-      el('span', { class: 'num', style: { fontSize: '10px', color: '#c2b6a0' }, text: `シナジー ${syns.length}件` })
+      el('span', { style: { fontSize: '11px', fontWeight: '700', color: '#e2c484' }, text: `総力戦ダメージ予測［${docObj.label}］` }),
+      el('span', { class: 'num', style: { fontSize: '10px', color: '#c0b9ab' }, text: `第1部隊シナジー ${syns.length}件` })
     ]));
 
     if (fc) {
       fcBox.appendChild(el('div', { class: 'forecast-summary' }, [
         el('div', { class: 'forecast-kpi' }, [
-          el('span', { class: 'forecast-kpi-label', text: '戦況見立て' }),
+          el('span', { class: 'forecast-kpi-label', text: '予測評価' }),
           el('span', { class: 'forecast-kpi-val', style: { color: VERDICT_COLORS[fc.verdictTone] }, text: fc.verdict })
         ]),
         el('div', { class: 'forecast-kpi' }, [
@@ -295,7 +351,7 @@ export class BattleView {
           el('span', { class: 'forecast-kpi-val num', text: `${fc.elemLabel} / ${fc.estDuration}s` })
         ]),
         el('div', { class: 'forecast-kpi' }, [
-          el('span', { class: 'forecast-kpi-label', text: '予想総与ダメ' }),
+          el('span', { class: 'forecast-kpi-label', text: '第1部隊予想与ダメ' }),
           el('span', { class: 'forecast-kpi-val num', text: fmtCompact(fc.estTeamDmg) })
         ])
       ]));
@@ -307,19 +363,194 @@ export class BattleView {
           return el('div', { class: 'dps-row', style: { height: '20px', gridTemplateColumns: '64px 1fr 56px 52px' } }, [
             el('div', { class: 'dps-bg-bar', style: { width: `${pct}%`, background: `${ELEMENT_META[u.element].color}36` } }),
             el('span', { style: { fontWeight: '700' }, text: u.name }),
-            el('span', { style: { fontSize: '9.5px', color: '#c2b6a0' }, text: `被${fmtCompact(u.estTaken)}` }),
-            el('span', { class: 'num', style: { textAlign: 'right', color: '#f2e2bc' }, text: `与${fmtCompact(u.estDmg)}` }),
-            el('span', { class: 'num', style: { textAlign: 'right', color: '#60ba8e' }, text: u.estSupport > 0 ? `癒${fmtCompact(u.estSupport)}` : '' })
+            el('span', { style: { fontSize: '9.5px', color: '#c0b9ab' }, text: `被${fmtCompact(u.estTaken)}` }),
+            el('span', { class: 'num', style: { textAlign: 'right', color: '#f3e4c0' }, text: `与${fmtCompact(u.estDmg)}` }),
+            el('span', { class: 'num', style: { textAlign: 'right', color: '#60c095' }, text: u.estSupport > 0 ? `癒${fmtCompact(u.estSupport)}` : '' })
           ]);
         })
       ));
-      fcBox.appendChild(el('div', { style: { fontSize: '9.5px', color: '#8c8170', borderTop: '1px solid #2a241e', paddingTop: '2px' }, text: `方針効果：${docObj.desc}` }));
+      fcBox.appendChild(el('div', { style: { fontSize: '9.5px', color: '#8a867d', borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `方針効果：${docObj.desc}` }));
     } else {
-      fcBox.appendChild(el('div', { class: 'empty-state', text: 'パーティーに1体以上編成すると予測が表示されます' }));
+      fcBox.appendChild(el('div', { class: 'empty-state', text: '総力戦の部隊を1体以上編成するとダメージ予測が表示されます' }));
     }
 
     wrap.appendChild(fcBox);
-    host.appendChild(wrap);
+  }
+
+  buildWaveLinesNode(wavesSnap) {
+    return el('div', { class: 'col-gap', style: { gap: '2.5px' } },
+      wavesSnap.map((wave, idx) => {
+        const isBoss = wave.length === 1 && wave[0].isBoss;
+        // Group duplicate enemy names within the same wave (e.g. 灰狼×2) for clean legibility
+        const grouped = [];
+        for (const e of wave) {
+          const prev = grouped.find((g) => g.enemy.id === e.id && g.enemy.isBoss === e.isBoss);
+          if (prev) prev.count += 1;
+          else grouped.push({ enemy: e, count: 1 });
+        }
+        return el('div', { class: 'stage-wave-line' }, [
+          el('span', { class: `stage-wave-tag num${isBoss ? ' is-boss' : ''}`, text: isBoss ? `W${idx + 1} 首領` : `W${idx + 1}` }),
+          ...grouped.map((g) =>
+            el('span', { class: `stage-enemy-mini${g.enemy.isBoss ? ' is-boss' : ''}` }, [
+              makeElementGlyph(g.enemy.element, 10),
+              el('span', { text: `${g.enemy.name}${g.count > 1 ? `×${g.count}` : ''}` }),
+              g.enemy.isBoss ? el('span', { class: 'num', style: { color: '#e2c484', fontSize: '9px' }, text: `HP${fmtCompact(g.enemy.stats.hp)}` }) : null
+            ])
+          )
+        ]);
+      })
+    );
+  }
+
+  renderStageDetailUpper(wrap, cfg) {
+    const st = store.state;
+    const body = el('div', { class: 'stage-detail-body' });
+    const threatInfo = summarizeStageThreats(cfg.wavesSnap);
+    const bossUnit = cfg.wavesSnap.flat().find((e) => e.isBoss) || null;
+
+    if (cfg.mode === 'normal') {
+      const s = cfg.stage;
+      const setDef = EQUIP_SETS[s.dropSetId];
+      const cleared = st.progress.clearedNormal.includes(s.id);
+
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: `${s.chapterName} ／ WAVE構成` }),
+          el('span', { style: { color: cleared ? '#60c095' : '#e2c484' }, text: cleared ? '踏破済' : '未踏破' })
+        ]),
+        this.buildWaveLinesNode(cfg.wavesSnap),
+        bossUnit
+          ? el('div', { class: 'stage-note-text', style: { color: '#ffd6ce', borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `首領技：${bossUnit.skills.map(describeEnemySkillShort).join(' ／ ')}` })
+          : el('div', { class: 'stage-note-text', style: { borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `傾向：${threatInfo.advantageText}${threatInfo.threats.length ? ` ／ 警戒：${threatInfo.threats.join('・')}` : ''}` })
+      ]));
+
+      body.appendChild(el('div', { class: 'stage-detail-card' }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: `獲得装備【${setDef.name}セット】＆確定報酬` }),
+          el('span', { class: 'num', style: { color: '#e2c484' }, text: `敵倍率 ×${s.scale.toFixed(2)}` })
+        ]),
+        el('div', { class: 'stage-note-text', style: { color: '#eee8dc' }, text: `2揃：${setDef.bonus2Desc} ／ 3揃：${setDef.bonus3Desc}` }),
+        el('div', { class: 'stage-note-text num', style: { color: '#e2c484' }, text: `確定：召喚+${s.summonDrop} ・ 金貨${s.gold} ・ 聖脈晶+${s.veinMat}${s.gateStone ? ` ・ 鍵石+${s.gateStone}` : ''}（装備${s.isBoss ? '確定' : '72%'} / 欠片${s.isBoss ? '確定+2' : '30%+1'}）` })
+      ]));
+    } else if (cfg.mode === 'tower') {
+      const s = cfg.stage;
+      const tower = TOWERS.find((t) => t.id === s.towerId);
+      const cleared = st.progress.towerCleared[s.towerId] || 0;
+      const isFirst = s.floor > cleared;
+      const rewardChar = CHARACTER_MAP[tower.rewardCharId];
+
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: `階層構成（${s.floor === 100 ? '塔主決戦' : s.isBoss ? '10F区切り首領階' : '通常階'}）` }),
+          el('span', { class: 'num', style: { color: '#e2c484' }, text: `敵倍率 ×${s.scale.toFixed(2)}` })
+        ]),
+        this.buildWaveLinesNode(cfg.wavesSnap),
+        bossUnit
+          ? el('div', { class: 'stage-note-text', style: { color: '#ffd6ce', borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `首領技：${bossUnit.skills.map(describeEnemySkillShort).join(' ／ ')}` })
+          : el('div', { class: 'stage-note-text', style: { borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: tower.themeDesc })
+      ]));
+
+      body.appendChild(el('div', { class: 'stage-detail-card' }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: isFirst ? '初回突破報酬' : '再挑戦報酬（突破済）' }),
+          el('span', { style: { color: '#adc4de' }, text: `100F報酬：${rewardChar.name}(${rewardChar.rarity})` })
+        ]),
+        el('div', { class: 'stage-note-text num', style: { color: '#e2c484' }, text: isFirst
+          ? `召喚+${s.summonDrop} ・ 金貨${fmtNum(s.gold)} ・ 聖脈晶+${s.veinMat} ・ 鍵石+${s.gateStone}${s.floor === 100 ? ` ・ 【${rewardChar.name}】加入` : ''}`
+          : `召喚+1 ・ 金貨${fmtNum(Math.round(s.gold * 0.45))} ・ 聖脈晶+1${s.isBoss ? ' ・ 鍵石+2' : ''}`
+        }),
+        el('div', { class: 'stage-note-text', text: `対策：${threatInfo.advantageText}${threatInfo.threats.length ? ` ／ 警戒：${threatInfo.threats.join('・')}` : ''}` })
+      ]));
+    } else if (cfg.mode === 'raid') {
+      const s = cfg.stage;
+      const raid = RAIDS.find((r) => r.id === s.raidId);
+      const setDef = EQUIP_SETS[raid.setId];
+
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: `首領詳細・前哨3波＋最終決戦` }),
+          el('span', { class: 'num', style: { color: '#e2c484' }, text: `LV${s.raidLv} / 倍率 ×${s.scale.toFixed(2)}` })
+        ]),
+        this.buildWaveLinesNode(cfg.wavesSnap),
+        bossUnit
+          ? el('div', { class: 'col-gap', style: { gap: '1.5px', borderTop: '1px solid #2b303c', paddingTop: '2px' } }, [
+              el('div', { class: 'stage-note-text num', style: { color: '#adc4de' }, text: `${bossUnit.name}（${RACE_META[bossUnit.race].label}/${ROLE_META[bossUnit.role].label}）：HP ${fmtNum(bossUnit.stats.hp)} / 攻 ${fmtNum(bossUnit.stats.atk)} / 防 ${fmtNum(bossUnit.stats.def)} / 速 ${bossUnit.stats.spd}` }),
+              el('div', { class: 'stage-note-text', style: { color: '#ffd6ce' }, text: `技：${bossUnit.skills.map(describeEnemySkillShort).join(' ／ ')}` })
+            ])
+          : null
+      ]));
+
+      body.appendChild(el('div', { class: 'stage-detail-card' }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: `討伐素材＆鍛造【${setDef.name}セット】` }),
+          el('span', { style: { color: '#60c095' }, text: threatInfo.advantageText })
+        ]),
+        el('div', { class: 'stage-note-text num', style: { color: '#e2c484' }, text: `${raid.matName} ${s.raidMatMin}〜${s.raidMatMax}個 ・ 召喚+${s.summonDrop} ・ 金貨${fmtNum(s.gold)} ・ 聖脈晶+${s.veinMat} ・ 鍵石+${s.gateStone}` }),
+        el('div', { class: 'stage-note-text', text: `2揃：${setDef.bonus2Desc} ／ 3揃：${setDef.bonus3Desc}` })
+      ]));
+    } else if (cfg.mode === 'arena') {
+      const opp = cfg.opp;
+      const pet = opp.petId ? PET_MAP[opp.petId] : null;
+      const setDef = EQUIP_SETS[opp.equipSetId];
+      const myPw = computePartyPower(st, st.party, st.partyPet);
+      const diff = myPw - opp.power;
+      const mySyns = evaluateSynergies(st.party);
+
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: `対戦相手編成（${opp.tierName}）` }),
+          el('span', { class: 'num', style: { color: diff >= 0 ? '#60c095' : '#e36559' }, text: `相手戦力 ${fmtNum(opp.power)}（差 ${diff >= 0 ? '+' : ''}${fmtNum(diff)}）` })
+        ]),
+        el('div', { class: 'grid-2', style: { gap: '3px' } },
+          opp.chars.map((cid) => {
+            const c = CHARACTER_MAP[cid];
+            return el('div', { style: { display: 'flex', alignItems: 'center', gap: '3px', background: '#111419', border: '1px solid #2b303c', padding: '2px 5px', fontSize: '10px' } }, [
+              makeElementGlyph(c.element, 11),
+              el('span', { class: `tag-rar-${c.rarity}`, style: { fontSize: '9px', fontWeight: '800' }, text: c.rarity }),
+              el('span', { style: { fontWeight: '700', color: '#eee8dc' }, text: c.name }),
+              el('span', { style: { marginLeft: 'auto', color: '#8a867d', fontSize: '9px' }, text: ROLE_META[c.role].short })
+            ]);
+          })
+        ),
+        el('div', { class: 'stage-note-text', style: { borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `同行ペット：${pet ? `${pet.name}（${pet.auraDesc}）` : 'なし'} ／ 装備統一：${setDef.name}（${setDef.bonus2Desc}）` }),
+        el('div', { class: 'stage-note-text', text: `相手シナジー：${opp.synergies.length ? opp.synergies.map((s) => `【${s.name}】`).join('') : 'なし'}（自部隊シナジー ${mySyns.length}件）` })
+      ]));
+
+      body.appendChild(el('div', { class: 'stage-detail-card' }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: '勝利報酬・闘技場規則' }),
+          el('span', { class: 'num', style: { color: '#e2c484' }, text: `メダル+${opp.medalReward} ・ 召喚+${opp.summonDrop} ・ 金貨+${opp.goldReward}` })
+        ]),
+        el('div', { class: 'stage-note-text', text: '登録戦力に応じた3隊から選択。勝利後は相手候補が自動更新され、メダルは召喚タブの交換所で使用できます。' })
+      ]));
+    } else {
+      // Special Training Ground
+      const tr = cfg.stage;
+      const chk = checkTrainingRule(tr, st.party);
+      const cleared = st.progress.clearedTraining.includes(tr.id);
+
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: `試練規則・WAVE構成` }),
+          el('span', { style: { color: chk.ok ? '#60c095' : '#e36559' }, text: chk.ok ? '編成条件 達成' : '編成条件 未達' })
+        ]),
+        el('div', { style: { background: chk.ok ? 'rgba(60,152,112,0.14)' : 'rgba(188,69,59,0.16)', border: `1px solid ${chk.ok ? '#3c9870' : '#bc453b'}`, padding: '2px 6px', fontSize: '10.5px', fontWeight: '700', color: chk.ok ? '#9ce6c1' : '#f4aea6' }, text: `条件：${tr.desc}${chk.ok ? '' : `（${chk.reason}）`}` }),
+        this.buildWaveLinesNode(cfg.wavesSnap),
+        bossUnit
+          ? el('div', { class: 'stage-note-text', style: { color: '#ffd6ce', borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `首領技：${bossUnit.skills.map(describeEnemySkillShort).join(' ／ ')}` })
+          : el('div', { class: 'stage-note-text', style: { borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `対策：${threatInfo.advantageText}${threatInfo.threats.length ? ` ／ 警戒：${threatInfo.threats.join('・')}` : ''}` })
+      ]));
+
+      body.appendChild(el('div', { class: 'stage-detail-card' }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: `試練突破報酬（${cleared ? '突破済・再挑戦可' : '未突破'}）` }),
+          el('span', { class: 'num', style: { color: '#e2c484' }, text: `敵倍率 ×${tr.scale.toFixed(2)}` })
+        ]),
+        el('div', { class: 'stage-note-text num', style: { color: '#e2c484' }, text: `召喚+${tr.summonDrop} ・ 金貨${tr.gold} ・ 聖脈晶+${tr.veinMat} ・ 鍵石+${tr.gateStone}（育成素材効率が高い特訓領域）` })
+      ]));
+    }
+
+    wrap.appendChild(body);
   }
 
   // ==================== LOWER HALF: PRE-BATTLE CONTROLS ====================
@@ -392,7 +623,7 @@ export class BattleView {
             el('div', { class: 'entity-head-line' }, [
               el('span', { class: 'entity-name', style: { fontSize: '11.5px' }, text: `${s.code} ${s.name}` }),
               s.isBoss ? el('span', { class: 'boss-seal', text: 'BOSS' }) : null,
-              cleared ? el('span', { class: 'tag-pill tag-rar-R', text: '制圧済' }) : null
+              cleared ? el('span', { class: 'tag-pill tag-rar-R', text: '踏破済' }) : null
             ]),
             el('div', { class: 'entity-meta-line num', style: { fontSize: '9.5px' } }, [
               el('span', { text: `${setName}装備` }),
@@ -446,11 +677,11 @@ export class BattleView {
         el('div', { class: 'progress-track' }, [el('div', { class: 'progress-fill', style: { width: `${cleared}%` } })]),
         el('div', { class: 'text-muted', text: tower.themeDesc })
       ]),
-      el('div', { class: 'row-between', style: { background: '#13110f', padding: '5px 7px', border: '1px solid #2e2822' } }, [
+      el('div', { class: 'row-between', style: { background: '#111419', padding: '5px 7px', border: '1px solid #2b303c' } }, [
         el('div', { class: 'row-gap' }, [
           makeCrestSigil(rewardChar, false),
           el('div', { class: 'col-gap', style: { gap: '1px' } }, [
-            el('span', { style: { fontSize: '11px', fontWeight: '700', color: '#f2e2bc' }, text: `100F制覇報酬：${rewardChar.name}(${rewardChar.rarity})` }),
+            el('span', { style: { fontSize: '11px', fontWeight: '700', color: '#f3e4c0' }, text: `100F制覇報酬：${rewardChar.name}(${rewardChar.rarity})` }),
             el('span', { class: 'text-muted', text: '10F毎に中ボス・100Fで塔主と決戦' })
           ])
         ]),
@@ -514,8 +745,8 @@ export class BattleView {
         el('span', { class: 'tag-pill tag-rar-SSR num', text: `獲得 ${stage.raidMatMin}〜${stage.raidMatMax}個` })
       ]),
       lvGrid,
-      el('div', { style: { background: '#13110f', border: '1px solid #2e2822', padding: '4px 6px', fontSize: '10px', color: '#c2b6a0' } }, [
-        el('div', { style: { color: '#dfc082', fontWeight: '700' }, text: `制作可能【${setDef.name}セット】2揃:${setDef.bonus2Desc}` }),
+      el('div', { style: { background: '#111419', border: '1px solid #2b303c', padding: '4px 6px', fontSize: '10px', color: '#c0b9ab' } }, [
+        el('div', { style: { color: '#e2c484', fontWeight: '700' }, text: `制作可能【${setDef.name}セット】2揃:${setDef.bonus2Desc}` }),
         el('div', { text: `3揃:${setDef.bonus3Desc}（召喚タブの工房で制作）` })
       ])
     ]));
@@ -527,7 +758,7 @@ export class BattleView {
     const st = store.state;
     const regPower = computePartyPower(st, st.arenaRegParty, st.arenaRegPet);
     root.appendChild(el('div', { class: 'row-between', style: { flex: '0 0 auto' } }, [
-      el('span', { class: 'num', style: { fontSize: '11px', color: '#dfc082' }, text: `登録戦力 ${fmtNum(regPower)} ／ メダル ${fmtNum(st.resources.arenaMedal)}` }),
+      el('span', { class: 'num', style: { fontSize: '11px', color: '#e2c484' }, text: `登録戦力 ${fmtNum(regPower)} ／ メダル ${fmtNum(st.resources.arenaMedal)}` }),
       el('button', {
         type: 'button', class: 'btn-ceremonial btn-xs', text: '相手更新',
         onclick: () => {
@@ -552,7 +783,7 @@ export class BattleView {
             el('div', { class: 'entity-head-line' }, [
               el('span', { class: `tag-pill ${idx === 2 ? 'tag-rar-UR' : idx === 1 ? 'tag-rar-SSR' : 'tag-rar-R'}`, text: opp.tierName }),
               el('span', { class: 'entity-name', text: opp.squadName }),
-              el('span', { class: 'num', style: { fontSize: '11px', color: '#dfc082' }, text: `戦力 ${fmtNum(opp.power)}` })
+              el('span', { class: 'num', style: { fontSize: '11px', color: '#e2c484' }, text: `戦力 ${fmtNum(opp.power)}` })
             ]),
             el('div', { class: 'entity-meta-line num' }, [
               el('span', { text: `メダル+${opp.medalReward}` }),
@@ -611,8 +842,8 @@ export class BattleView {
           el('div', { class: 'slab-panel col-gap' }, [
             el('span', { class: 'slab-title', text: '相手シナジー＆勝利報酬' }),
             el('div', { class: 'text-muted', text: opp.synergies.length ? opp.synergies.map((s) => `【${s.name}】`).join(' ') : '発動シナジーなし' }),
-            el('div', { style: { fontSize: '11px', color: '#c2b6a0' }, text: `セット効果：${setDef.bonus2Desc} ／ ${setDef.bonus3Desc}` }),
-            el('div', { class: 'num', style: { fontSize: '12px', color: '#dfc082', fontWeight: '700' }, text: `勝利報酬：メダル+${opp.medalReward} ／ 金貨+${opp.goldReward} ／ 召喚素材+${opp.summonDrop}` })
+            el('div', { style: { fontSize: '11px', color: '#c0b9ab' }, text: `セット効果：${setDef.bonus2Desc} ／ ${setDef.bonus3Desc}` }),
+            el('div', { class: 'num', style: { fontSize: '12px', color: '#e2c484', fontWeight: '700' }, text: `勝利報酬：メダル+${opp.medalReward} ／ 金貨+${opp.goldReward} ／ 召喚素材+${opp.summonDrop}` })
           ]),
           el('div', { class: 'grid-2' }, [
             el('button', { type: 'button', class: 'btn-ceremonial', text: '閉じる', onclick: () => { sound.play('tap'); close(); } }),
@@ -643,7 +874,7 @@ export class BattleView {
               cleared ? el('span', { class: 'tag-pill tag-rar-R', text: '突破済' }) : null
             ]),
             el('div', { class: 'entity-meta-line' }, [
-              el('span', { style: { color: chk.ok ? '#60ba8e' : '#e06154' }, text: chk.ok ? `達成：${tr.desc}` : `未達：${chk.reason}` })
+              el('span', { style: { color: chk.ok ? '#60c095' : '#e36559' }, text: chk.ok ? `達成：${tr.desc}` : `未達：${chk.reason}` })
             ])
           ]),
           el('div', { class: 'entity-right num' }, [
@@ -672,15 +903,15 @@ export class BattleView {
         st.totalWarTeams.map((t, i) => {
           const names = t.chars.filter(Boolean).map((id) => CHARACTER_MAP[id].name);
           const pw = computePartyPower(st, t.chars, t.pet);
-          return el('div', { class: 'row-between', style: { background: '#13110f', padding: '4px 6px', border: '1px solid #2b2620', fontSize: '11px' } }, [
+          return el('div', { class: 'row-between', style: { background: '#111419', padding: '4px 6px', border: '1px solid #2b303c', fontSize: '11px' } }, [
             el('span', { text: `第${i + 1}部隊：${names.length ? names.join('・') : '未編成（キャラタブで編成）'}` }),
             el('span', { class: 'num text-accent', text: names.length ? fmtNum(pw) : '-' })
           ]);
         })
       ),
-      el('div', { class: 'col-gap', style: { gap: '3px', borderTop: '1px solid #2d2721', paddingTop: '4px' } }, [
+      el('div', { class: 'col-gap', style: { gap: '3px', borderTop: '1px solid #2b303c', paddingTop: '4px' } }, [
         el('div', { class: 'row-between', style: { fontSize: '10.5px' } }, [
-          el('span', { style: { color: '#dfc082' }, text: nextMil ? `次報酬(${fmtNum(nextMil.score)})：${nextMil.label}` : '全スコア報酬を獲得済！' }),
+          el('span', { style: { color: '#e2c484' }, text: nextMil ? `次報酬(${fmtNum(nextMil.score)})：${nextMil.label}` : '全スコア報酬を獲得済！' }),
           el('button', { type: 'button', class: 'btn-ceremonial btn-xs', text: '報酬一覧', onclick: () => { sound.play('tap'); this.openTotalWarRewardsOverlay(); } })
         ]),
         el('div', { class: 'progress-track' }, [el('div', { class: 'progress-fill', style: { width: `${nextPct}%` } })])
@@ -696,7 +927,7 @@ export class BattleView {
       (up) => {
         up.appendChild(el('div', { class: 'col-gap', style: { justifyContent: 'center', height: '100%' } }, [
           el('span', { class: 'slab-title', style: { fontSize: '15px' }, text: '総力戦スコア報酬' }),
-          el('p', { class: 'text-muted', text: '最大3部隊（キャラ・ペット重複不可）で古神機・天穹へ連続出撃し、累計ダメージと撃破戦果がスコアになります。キャラタブの「編成→総力1〜3」から各部隊を編成できます。' }),
+          el('p', { class: 'text-muted', text: '最大3部隊（キャラ・ペット重複不可）で古神機・天穹へ連続出撃し、累計ダメージと撃破実績がスコアになります。キャラタブの「編成→総力1〜3」から各部隊を編成できます。' }),
           el('div', { class: 'slab-panel row-between num' }, [
             el('span', { text: '現在の最高記録' }),
             el('strong', { class: 'text-accent', style: { fontSize: '15px' }, text: `${fmtNum(st.progress.totalWarBestScore)} 点` })
@@ -731,7 +962,6 @@ export class BattleView {
     const maxRuns = getMaxAutoRuns(st.rank);
     const curDoc = st.doctrine || 'balanced';
 
-    // Compact Tactical Doctrine Bar (Instantly updates Utility AI & Damage Forecast!)
     root.appendChild(el('div', { class: 'subtab-row', style: { marginBottom: '0' } },
       TACTICAL_DOCTRINES.map((d) =>
         el('button', {
@@ -856,7 +1086,7 @@ export class BattleView {
       petSnap,
       enemyPetSnap,
       wavesSnap: cfg.wavesSnap,
-      maxTimeSec: cfg.mode === 'totalWar' ? 45 : 90,
+      maxTimeSec: cfg.mode === 'totalWar' ? 45 : 95,
       bossCarryHp
     });
 
@@ -884,7 +1114,7 @@ export class BattleView {
       petSnap: record.petSnap,
       enemyPetSnap: record.enemyPetSnap,
       wavesSnap: record.wavesSnap,
-      maxTimeSec: record.maxTimeSec || 90,
+      maxTimeSec: record.maxTimeSec || 95,
       bossCarryHp: record.bossCarryHp ?? null
     });
     this.liveDom = null;
@@ -905,25 +1135,34 @@ export class BattleView {
     showToast('撤退しました（この戦闘は無効となります）');
   }
 
-  // ==================== LIVE BATTLE RENDERING ====================
+  // ==================== LIVE BATTLE RENDERING (PERSISTENT DOM + 60FPS GPU BARS) ====================
   renderActiveBattle(upperHost, lowerHost) {
     clearNode(upperHost);
     clearNode(lowerHost);
 
     const stageGrid = el('div', { class: 'battle-stage-grid' });
     const topBar = el('div', { class: 'battle-top-bar' });
-    const titleSpan = el('span', { style: { fontWeight: '700', color: '#f2e2bc' }, text: this.engine.title });
+    const titleSpan = el('span', { class: 'slab-title', style: { fontSize: '11.5px' }, text: this.engine.title });
     const rightStatus = el('div', { class: 'row-gap' });
     const timerSpan = el('span', { class: 'num', text: '0.0s' });
-    const wavePill = el('span', { class: 'wave-pill num', text: 'W1/1' });
+    const wavePill = el('span', { class: 'wave-pill num', text: 'WAVE 1/1' });
     rightStatus.append(timerSpan, wavePill);
     topBar.append(titleSpan, rightStatus);
     stageGrid.appendChild(topBar);
 
+    // Live Action Order Timeline Bar
+    const orderTrack = el('div', { class: 'order-track' });
+    const orderBar = el('div', { class: 'order-bar' }, [
+      el('span', { class: 'order-label', text: '行動順' }),
+      orderTrack
+    ]);
+    stageGrid.appendChild(orderBar);
+
     // Spear-Tipped Skill Cut-In Ribbon
+    const cutinText = el('span', { class: 'skill-cutin-text', text: '' });
     const cutinEl = el('div', { class: 'skill-cutin-banner' }, [
       el('span', { class: 'anchor-diamond' }),
-      el('span', { class: 'skill-cutin-text', text: '' }),
+      cutinText,
       el('span', { class: 'anchor-diamond' })
     ]);
     stageGrid.appendChild(cutinEl);
@@ -937,7 +1176,17 @@ export class BattleView {
     lanes.append(allyCol, enemyCol);
     stageGrid.appendChild(lanes);
 
-    const petBar = el('div', { class: 'pet-battle-bar is-hidden' });
+    // Persistent Pet Bar with 60fps GPU mini gauge
+    const petNameSpan = el('span', { text: '' });
+    const petFill = el('div', { class: 'pet-gauge-fill' });
+    const petPctSpan = el('span', { class: 'num text-accent', style: { minWidth: '30px', textAlign: 'right' }, text: '0%' });
+    const petBar = el('div', { class: 'pet-battle-bar is-hidden' }, [
+      petNameSpan,
+      el('div', { class: 'row-gap' }, [
+        el('div', { class: 'pet-gauge-mini' }, [petFill]),
+        petPctSpan
+      ])
+    ]);
     stageGrid.appendChild(petBar);
 
     const logBox = el('div', { class: 'fixed-log-box' });
@@ -954,21 +1203,95 @@ export class BattleView {
     stageGrid.appendChild(logBox);
     upperHost.appendChild(stageGrid);
 
-    // Lower Controls
+    // Lower Controls (4 subtabs including full Buff/Debuff Status Inspector!)
     const lowerRoot = el('div', { class: 'col-gap', style: { height: '100%', gap: '5px' } });
-    lowerRoot.appendChild(el('div', { class: 'subtab-row' }, [
-      el('button', { type: 'button', class: `subtab-btn${this.lowerBattlePanel === 'dps' ? ' is-active' : ''}`, text: 'DPSメーター', onclick: () => { sound.play('tap'); this.lowerBattlePanel = 'dps'; this.renderActiveBattle(upperHost, lowerHost); } }),
-      el('button', { type: 'button', class: `subtab-btn${this.lowerBattlePanel === 'detail' ? ' is-active' : ''}`, text: '詳細内訳', onclick: () => { sound.play('tap'); this.lowerBattlePanel = 'detail'; this.renderActiveBattle(upperHost, lowerHost); } }),
-      el('button', { type: 'button', class: `subtab-btn${this.lowerBattlePanel === 'log' ? ' is-active' : ''}`, text: '戦闘履歴', onclick: () => { sound.play('tap'); this.lowerBattlePanel = 'log'; this.renderActiveBattle(upperHost, lowerHost); } })
-    ]));
+    const subTabs = [
+      { id: 'dps', label: 'DPSメーター' },
+      { id: 'status', label: '状態一覧' },
+      { id: 'detail', label: '詳細内訳' },
+      { id: 'log', label: '戦闘履歴' }
+    ];
+    const subtabBtns = subTabs.map((t) =>
+      el('button', {
+        type: 'button',
+        class: `subtab-btn${this.lowerBattlePanel === t.id ? ' is-active' : ''}`,
+        style: { fontSize: '10.5px' },
+        text: t.label,
+        onclick: () => {
+          sound.play('tap');
+          this.lowerBattlePanel = t.id;
+          for (let i = 0; i < subtabBtns.length; i++) {
+            subtabBtns[i].classList.toggle('is-active', subTabs[i].id === t.id);
+          }
+          if (this.liveDom) {
+            this.liveDom.lastLowerPanelMode = '';
+            this.liveDom.lastLowerStatsVer = -1;
+            this.liveDom.lastLowerLogCount = 0;
+            this.liveDom.logListInner = null;
+          }
+          this.syncLowerBattlePanel(true);
+        }
+      })
+    );
+    lowerRoot.appendChild(el('div', { class: 'subtab-row' }, subtabBtns));
 
     const panelHost = el('div', { class: 'slab-panel col-gap', style: { flex: '1 1 auto', minHeight: '0', overflow: 'hidden' } });
     lowerRoot.appendChild(panelHost);
 
     const actionBar = el('div', { class: 'row-between', style: { flex: '0 0 auto' } });
+    this.buildBattleActionBar(actionBar, upperHost, lowerHost);
+    lowerRoot.appendChild(actionBar);
+    lowerHost.appendChild(lowerRoot);
+
+    this.liveDom = {
+      timerSpan,
+      wavePill,
+      orderTrack,
+      cutinEl,
+      cutinText,
+      bossHost,
+      lanes,
+      allyCol,
+      enemyCol,
+      petBar,
+      petNameSpan,
+      petFill,
+      petPctSpan,
+      logRows,
+      panelHost,
+      actionBar,
+      unitNodes: new Map(),
+      bossRefs: null,
+      renderedWaveVer: -1,
+      lastTimerText: '',
+      lastOrderSig: '',
+      lastLogVer: -1,
+      lastStatsVer: -1,
+      lastCutinVis: false,
+      lastCutinTxt: '',
+      lastLowerPanelMode: '',
+      lastLowerStatsVer: -1,
+      lastLowerSyncMs: 0,
+      lastLowerLogCount: 0,
+      logListInner: null
+    };
+
+    this.syncLiveBattleDom(true);
+  }
+
+  buildBattleActionBar(actionBar, upperHost, lowerHost) {
+    clearNode(actionBar);
     if (this.isReplay) {
       actionBar.append(
-        el('button', { type: 'button', class: 'btn-ceremonial btn-sm', text: this.replayPaused ? '再生再開' : '一時停止', onclick: () => { sound.play('tap'); this.replayPaused = !this.replayPaused; this.renderActiveBattle(upperHost, lowerHost); } }),
+        el('button', {
+          type: 'button', class: 'btn-ceremonial btn-sm',
+          text: this.replayPaused ? '再生再開' : '一時停止',
+          onclick: () => {
+            sound.play('tap');
+            this.replayPaused = !this.replayPaused;
+            this.buildBattleActionBar(actionBar, upperHost, lowerHost);
+          }
+        }),
         el('button', { type: 'button', class: 'btn-ceremonial btn-sm', text: '最初から', onclick: () => { sound.play('tap'); this.startReplay(this.replayRecordSource); } }),
         el('button', { type: 'button', class: 'btn-ceremonial btn-primary btn-sm', text: 'リプレイ終了', onclick: () => { sound.play('tap'); this.engine = null; this.isReplay = false; store.inBattle = false; this.app.fx.clear(); this.app.updateTabLock(); this.app.renderCurrentTab(); } })
       );
@@ -976,7 +1299,7 @@ export class BattleView {
       actionBar.append(
         el('span', {
           class: 'num',
-          style: { fontSize: '11.5px', fontWeight: '700', color: this.autoRepeatStopRequested ? '#eab95f' : '#dfc082' },
+          style: { fontSize: '11px', fontWeight: '700', color: this.autoRepeatStopRequested ? '#edb95e' : '#e2c484' },
           text: this.autoRepeatStopRequested
             ? `この戦闘の完了後に終了（${this.autoRepeatCount + 1}/${this.autoRepeatMax}）`
             : `自動周回中：${this.autoRepeatCount + 1} / ${this.autoRepeatMax} 周目`
@@ -984,7 +1307,11 @@ export class BattleView {
         el('button', {
           type: 'button', class: 'btn-ceremonial btn-brass btn-sm', disabled: this.autoRepeatStopRequested,
           text: this.autoRepeatStopRequested ? '終了予約済' : 'この戦闘で周回終了',
-          onclick: () => { sound.play('confirm'); this.autoRepeatStopRequested = true; this.renderActiveBattle(upperHost, lowerHost); }
+          onclick: () => {
+            sound.play('confirm');
+            this.autoRepeatStopRequested = true;
+            this.buildBattleActionBar(actionBar, upperHost, lowerHost);
+          }
         })
       );
     } else {
@@ -994,99 +1321,101 @@ export class BattleView {
         el('button', { type: 'button', class: 'btn-ceremonial btn-danger btn-sm', text: '撤退する', onclick: () => this.retreatBattle() })
       );
     }
-    lowerRoot.appendChild(actionBar);
-    lowerHost.appendChild(lowerRoot);
-
-    this.liveDom = { timerSpan, wavePill, cutinEl, bossHost, lanes, allyCol, enemyCol, petBar, logRows, panelHost };
-    this.syncLiveBattleDom(true);
   }
 
-  buildUnitPlateNode(u) {
-    const pct = Math.max(0, Math.min(100, (u.hp / u.maxHp) * 100));
-    const shPct = Math.max(0, Math.min(100, (u.shield / u.maxHp) * 100));
-    const atbPct = Math.max(0, Math.min(100, u.atb));
-    const isActing = this.engine && this.engine.actingUid === u.uid;
-    const isCC = u.statuses.some((s) => STATUS_META[s.id] && STATUS_META[s.id].kind === 'cc');
+  createPersistentUnitPlate(u) {
+    const stateSpan = el('span', { class: 'unit-state-label', text: u.stateText });
+    const hpFill = el('div', { class: `hp-bar-fill${u.isEnemy ? ' is-enemy' : ''}` });
+    const shieldFill = el('div', { class: 'hp-bar-shield' });
+    const atbFill = el('div', { class: 'atb-bar-fill' });
+    const statusStrip = el('div', { class: 'status-strip' });
 
-    return el('div', {
-      class: `unit-plate${isActing ? ' is-acting anim-act' : ''}${!u.alive ? ' is-dead' : ''}${u.hitFlash > 0.12 ? ' anim-hit' : ''}`
-    }, [
+    const root = el('div', { class: 'unit-plate' }, [
       el('div', { class: 'unit-row-top' }, [
         el('div', { class: 'unit-name-group' }, [
-          makeElementGlyph(u.element, 11),
+          makeElementGlyph(u.element, 10),
           el('span', { class: 'unit-name', text: u.name })
         ]),
-        el('span', { class: `unit-state-label${isCC ? ' is-cc' : ''}`, text: u.stateText })
+        stateSpan
       ]),
       el('div', { class: 'unit-bars' }, [
-        el('div', { class: 'hp-bar-track' }, [
-          el('div', { class: `hp-bar-fill${u.isEnemy ? ' is-enemy' : pct < 30 ? ' is-low' : ''}`, style: { width: `${pct}%` } }),
-          shPct > 0 ? el('div', { class: 'hp-bar-shield', style: { width: `${shPct}%` } }) : null
-        ]),
-        el('div', { class: 'atb-bar-track' }, [
-          el('div', { class: 'atb-bar-fill', style: { width: `${atbPct}%` } })
-        ])
+        el('div', { class: 'hp-bar-track' }, [hpFill, shieldFill]),
+        el('div', { class: 'atb-bar-track' }, [atbFill])
       ]),
-      el('div', { class: 'status-strip' },
-        u.statuses.slice(0, 6).map((s) => {
-          const m = STATUS_META[s.id];
-          return el('span', { class: `st-chip is-${m.kind} num`, text: `${m.label}${s.turns}` });
-        })
-      )
+      statusStrip
     ]);
+
+    return {
+      root,
+      stateSpan,
+      hpFill,
+      shieldFill,
+      atbFill,
+      statusStrip,
+      lastStatusSig: '',
+      lastStateText: '',
+      lastFlags: ''
+    };
   }
 
-  syncLiveBattleDom(force = false) {
-    if (!this.engine || !this.liveDom) return;
-    const now = performance.now();
-    if (!force && now - this.lastUiSync < 70) return;
-    this.lastUiSync = now;
+  createPersistentBossPlate(boss) {
+    const stateSpan = el('span', { class: 'unit-state-label', text: boss.stateText });
+    const hpFill = el('div', { class: 'boss-hp-fill' });
+    const shieldFill = el('div', { class: 'boss-shield-fill' });
+    const hpText = el('div', { class: 'boss-hp-text num', text: '' });
+    const atbFill = el('div', { class: 'atb-bar-fill' });
+    const statusStrip = el('div', { class: 'status-strip', style: { marginTop: '2px' } });
 
+    const root = el('div', { class: 'boss-banner' }, [
+      el('div', { class: 'boss-banner-head' }, [
+        el('div', { class: 'boss-title-wrap' }, [
+          el('span', { class: 'boss-seal', text: 'BOSS' }),
+          makeElementGlyph(boss.element, 13),
+          el('span', { class: 'boss-name', text: boss.name })
+        ]),
+        stateSpan
+      ]),
+      el('div', { class: 'boss-hp-track' }, [hpFill, shieldFill, hpText]),
+      el('div', { class: 'atb-bar-track', style: { marginTop: '2px' } }, [atbFill]),
+      statusStrip
+    ]);
+
+    return {
+      root,
+      stateSpan,
+      hpFill,
+      shieldFill,
+      hpText,
+      atbFill,
+      statusStrip,
+      lastStatusSig: '',
+      lastHpText: '',
+      lastStateText: ''
+    };
+  }
+
+  rebuildWaveNodes() {
     const eng = this.engine;
     const d = this.liveDom;
-    d.timerSpan.textContent = `${eng.elapsed.toFixed(1)}s`;
+    if (!eng || !d) return;
+
+    d.unitNodes.clear();
+    d.bossRefs = null;
+    clearNode(d.bossHost);
+    clearNode(d.allyCol);
+    clearNode(d.enemyCol);
+
     const isBossWave = eng.enemies.length === 1 && eng.enemies[0].isBoss;
     d.wavePill.textContent = isBossWave ? `BOSS WAVE ${eng.waveIndex + 1}/${eng.totalWaves}` : `WAVE ${eng.waveIndex + 1}/${eng.totalWaves}`;
     d.wavePill.className = `wave-pill num${isBossWave ? ' is-boss-wave' : ''}`;
 
-    // Cut-in Banner visibility
-    if (this.cutinTimer > 0 && this.cutinData) {
-      d.cutinEl.className = `skill-cutin-banner is-visible${this.cutinData.isEnemy ? ' is-enemy-cutin' : ''}`;
-      d.cutinEl.children[1].textContent = `${this.cutinData.actorName} ▸ ${this.cutinData.skillName}`;
-    } else {
-      d.cutinEl.className = 'skill-cutin-banner';
-    }
-
     if (isBossWave) {
       const boss = eng.enemies[0];
       d.bossHost.classList.remove('is-hidden');
-      clearNode(d.bossHost);
-      const hpPct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
-      const shPct = Math.max(0, Math.min(100, (boss.shield / boss.maxHp) * 100));
-      d.bossHost.appendChild(el('div', { class: `boss-banner${boss.hitFlash > 0.12 ? ' anim-hit' : ''}` }, [
-        el('div', { class: 'boss-banner-head' }, [
-          el('div', { class: 'boss-title-wrap' }, [
-            el('span', { class: 'boss-seal', text: 'BOSS' }),
-            makeElementGlyph(boss.element, 14),
-            el('span', { class: 'boss-name', text: boss.name })
-          ]),
-          el('span', { class: 'unit-state-label', text: boss.stateText })
-        ]),
-        el('div', { class: 'boss-hp-track' }, [
-          el('div', { class: 'boss-hp-fill', style: { width: `${hpPct}%` } }),
-          shPct > 0 ? el('div', { class: 'boss-shield-fill', style: { width: `${shPct}%` } }) : null,
-          el('div', { class: 'boss-hp-text num', text: `${fmtCompact(boss.hp)} / ${fmtCompact(boss.maxHp)} (${Math.ceil(hpPct)}%)` })
-        ]),
-        el('div', { class: 'atb-bar-track', style: { marginTop: '2px' } }, [
-          el('div', { class: 'atb-bar-fill', style: { width: `${Math.min(100, boss.atb)}%` } })
-        ]),
-        el('div', { class: 'status-strip', style: { marginTop: '2px' } },
-          boss.statuses.slice(0, 8).map((s) => {
-            const m = STATUS_META[s.id];
-            return el('span', { class: `st-chip is-${m.kind} num`, text: `${m.label}${s.turns}` });
-          })
-        )
-      ]));
+      const refs = this.createPersistentBossPlate(boss);
+      d.bossRefs = refs;
+      d.unitNodes.set(boss.uid, refs);
+      d.bossHost.appendChild(refs.root);
       d.lanes.classList.add('is-boss-layout');
       d.allyCol.className = 'lane-col allies-grid-2x2';
       d.enemyCol.classList.add('is-hidden');
@@ -1095,51 +1424,248 @@ export class BattleView {
       d.lanes.classList.remove('is-boss-layout');
       d.allyCol.className = 'lane-col';
       d.enemyCol.classList.remove('is-hidden');
-      clearNode(d.enemyCol);
-      for (const e of eng.enemies) d.enemyCol.appendChild(this.buildUnitPlateNode(e));
+      for (const e of eng.enemies) {
+        const refs = this.createPersistentUnitPlate(e);
+        d.unitNodes.set(e.uid, refs);
+        d.enemyCol.appendChild(refs.root);
+      }
     }
 
-    clearNode(d.allyCol);
-    for (const a of eng.allies) d.allyCol.appendChild(this.buildUnitPlateNode(a));
+    for (const a of eng.allies) {
+      const refs = this.createPersistentUnitPlate(a);
+      d.unitNodes.set(a.uid, refs);
+      d.allyCol.appendChild(refs.root);
+    }
 
     if (eng.petSnap) {
       d.petBar.classList.remove('is-hidden');
-      clearNode(d.petBar);
-      d.petBar.append(
-        el('span', { text: `ペット：${eng.petSnap.name}（${eng.petSnap.skill.name}）` }),
-        el('span', { class: 'num text-accent', text: `支援 ${Math.min(100, Math.round(eng.petAtb))}%` })
-      );
+      d.petNameSpan.textContent = `ペット：${eng.petSnap.name}（${eng.petSnap.skill.name}）`;
     } else {
       d.petBar.classList.add('is-hidden');
     }
 
-    const recent = eng.logs.slice(-5);
-    for (let i = 0; i < 5; i++) {
-      const row = d.logRows[i];
-      const entry = recent[i];
-      if (!entry) {
-        row.children[0].textContent = '';
-        row.children[1].textContent = '';
-        row.children[2].textContent = '';
-        row.children[3].textContent = '';
+    d.renderedWaveVer = eng.waveVersion;
+  }
+
+  patchStatusStrip(stripNode, statuses, maxVisible) {
+    clearNode(stripNode);
+    if (!statuses || statuses.length === 0) return;
+    const sorted = sortStatusesForDisplay(statuses);
+    const hasOverflow = sorted.length > maxVisible;
+    const shown = hasOverflow ? sorted.slice(0, maxVisible) : sorted;
+    for (const s of shown) {
+      const m = STATUS_META[s.id];
+      if (!m) continue;
+      stripNode.appendChild(el('span', { class: `st-chip is-${m.kind} num`, text: `${m.label}${s.turns}` }));
+    }
+    if (hasOverflow) {
+      stripNode.appendChild(el('span', { class: 'st-chip is-overflow num', text: `+${sorted.length - maxVisible}` }));
+    }
+  }
+
+  syncLiveBattleDom(force = false) {
+    if (!this.engine || !this.liveDom) return;
+    const eng = this.engine;
+    const d = this.liveDom;
+
+    if (force || d.renderedWaveVer !== eng.waveVersion) {
+      this.rebuildWaveNodes();
+      force = true;
+    }
+
+    // 1. Timer text (only when 0.1s string actually changes)
+    const tStr = `${eng.elapsed.toFixed(1)}s`;
+    if (tStr !== d.lastTimerText) {
+      d.lastTimerText = tStr;
+      d.timerSpan.textContent = tStr;
+    }
+
+    // 2. Cut-In Ribbon visibility
+    const cutinVis = Boolean(this.cutinTimer > 0 && this.cutinData);
+    const cutinTxt = cutinVis ? `${this.cutinData.actorName} ▸ ${this.cutinData.skillName}` : '';
+    if (cutinVis !== d.lastCutinVis || cutinTxt !== d.lastCutinTxt) {
+      d.lastCutinVis = cutinVis;
+      d.lastCutinTxt = cutinTxt;
+      if (cutinVis) {
+        d.cutinEl.className = `skill-cutin-banner is-visible${this.cutinData.isEnemy ? ' is-enemy-cutin' : ''}`;
+        d.cutinText.textContent = cutinTxt;
       } else {
-        row.children[0].textContent = `${entry.timeSec.toFixed(1)}s`;
-        row.children[1].textContent = entry.actorName;
-        row.children[1].className = `log-actor${entry.isEnemy ? ' is-enemy' : ''}`;
-        row.children[2].textContent = entry.actionText;
-        row.children[3].textContent = entry.valueText;
-        row.children[3].className = `log-val num is-${entry.kind}`;
+        d.cutinEl.className = 'skill-cutin-banner';
       }
     }
 
-    this.syncLowerBattlePanel(d.panelHost, eng);
+    // 3. 60fps GPU-composited ATB / HP / Shield / Pet Bars (ZERO layout thrashing!)
+    const isBossWave = eng.enemies.length === 1 && eng.enemies[0].isBoss;
+    const needMetaPatch = force || d.lastStatsVer !== eng.statsVersion;
+
+    const allUnits = [...eng.allies, ...eng.enemies];
+    for (const u of allUnits) {
+      const refs = d.unitNodes.get(u.uid);
+      if (!refs) continue;
+
+      const hpRatio = Math.max(0, Math.min(1, u.hp / Math.max(1, u.maxHp)));
+      const shRatio = Math.max(0, Math.min(1, u.shield / Math.max(1, u.maxHp)));
+      const atbRatio = Math.max(0, Math.min(1, u.atb / 100));
+
+      refs.hpFill.style.transform = `scaleX(${hpRatio.toFixed(4)})`;
+      refs.shieldFill.style.transform = `scaleX(${shRatio.toFixed(4)})`;
+      refs.atbFill.style.transform = `scaleX(${atbRatio.toFixed(4)})`;
+      refs.atbFill.classList.toggle('is-full', atbRatio >= 0.995);
+
+      if (u.isBoss && isBossWave && d.bossRefs === refs) {
+        if (needMetaPatch) {
+          const hpTxt = `${fmtCompact(u.hp)} / ${fmtCompact(u.maxHp)} (${Math.ceil(hpRatio * 100)}%)`;
+          if (hpTxt !== refs.lastHpText) {
+            refs.lastHpText = hpTxt;
+            refs.hpText.textContent = hpTxt;
+          }
+          if (u.stateText !== refs.lastStateText) {
+            refs.lastStateText = u.stateText;
+            refs.stateSpan.textContent = u.stateText;
+          }
+          const stSig = u.statuses.map((s) => `${s.id}:${s.turns}`).join(',');
+          if (stSig !== refs.lastStatusSig) {
+            refs.lastStatusSig = stSig;
+            this.patchStatusStrip(refs.statusStrip, u.statuses, 6);
+          }
+        }
+      } else {
+        if (needMetaPatch) {
+          const isActing = eng.actingUid === u.uid;
+          const isQueued = eng.isUnitQueued(u.uid);
+          const isCC = u.statuses.some((s) => STATUS_META[s.id] && STATUS_META[s.id].kind === 'cc');
+          const flags = `${isActing ? 1 : 0}${isQueued ? 1 : 0}${u.alive ? 1 : 0}${isCC ? 1 : 0}${!u.isEnemy && hpRatio < 0.3 ? 1 : 0}`;
+          if (flags !== refs.lastFlags) {
+            refs.lastFlags = flags;
+            refs.root.classList.toggle('is-acting', isActing);
+            refs.root.classList.toggle('is-queued', !isActing && isQueued);
+            refs.root.classList.toggle('is-dead', !u.alive);
+            refs.stateSpan.className = `unit-state-label${isCC ? ' is-cc' : isQueued ? ' is-queued' : ''}`;
+            if (!u.isEnemy) refs.hpFill.classList.toggle('is-low', hpRatio < 0.3);
+          }
+          if (u.stateText !== refs.lastStateText) {
+            refs.lastStateText = u.stateText;
+            refs.stateSpan.textContent = u.stateText;
+          }
+          const stSig = u.statuses.map((s) => `${s.id}:${s.turns}`).join(',');
+          if (stSig !== refs.lastStatusSig) {
+            refs.lastStatusSig = stSig;
+            // Strictly max 3 priority chips + '+N' overflow so plate height NEVER grows!
+            this.patchStatusStrip(refs.statusStrip, u.statuses, 3);
+          }
+        }
+      }
+    }
+
+    // Pet 60fps gauge
+    if (eng.petSnap) {
+      const pRatio = Math.max(0, Math.min(1, eng.petAtb / 100));
+      d.petFill.style.transform = `scaleX(${pRatio.toFixed(4)})`;
+      d.petPctSpan.textContent = `${Math.round(pRatio * 100)}%`;
+    }
+
+    // 4. Live Action Order Bar (updates only when order or acting state actually changes)
+    const order = eng.getActionOrder(5);
+    const orderSig = order.map((o) => `${o.key}:${o.state}`).join('|');
+    if (force || orderSig !== d.lastOrderSig) {
+      d.lastOrderSig = orderSig;
+      clearNode(d.orderTrack);
+      order.forEach((o, idx) => {
+        if (idx > 0) d.orderTrack.appendChild(el('span', { class: 'order-arrow', text: '›' }));
+        const chipCls = [
+          'order-chip',
+          o.isPet ? 'is-pet' : o.isEnemy ? 'is-enemy' : '',
+          o.state === 'acting' ? 'is-acting' : o.state === 'queued' ? 'is-queued' : ''
+        ].filter(Boolean).join(' ');
+        d.orderTrack.appendChild(el('span', { class: chipCls }, [
+          makeElementGlyph(o.element, 9),
+          el('span', { text: o.name })
+        ]));
+      });
+    }
+
+    // 5. Fixed 5-Row Log (updates strictly on logVersion change)
+    if (force || d.lastLogVer !== eng.logVersion) {
+      d.lastLogVer = eng.logVersion;
+      const recent = eng.logs.slice(-5);
+      for (let i = 0; i < 5; i++) {
+        const row = d.logRows[i];
+        const entry = recent[i];
+        if (!entry) {
+          row.children[0].textContent = '';
+          row.children[1].textContent = '';
+          row.children[2].textContent = '';
+          row.children[3].textContent = '';
+        } else {
+          row.children[0].textContent = `${entry.timeSec.toFixed(1)}s`;
+          row.children[1].textContent = entry.actorName;
+          row.children[1].className = `log-actor${entry.isEnemy ? ' is-enemy' : ''}`;
+          row.children[2].textContent = entry.actionText;
+          row.children[3].textContent = entry.valueText;
+          row.children[3].className = `log-val num is-${entry.kind}`;
+        }
+      }
+    }
+
+    if (needMetaPatch) {
+      d.lastStatsVer = eng.statsVersion;
+    }
+
+    // 6. Lower Battle Panel (throttled & scroll-preserving!)
+    this.syncLowerBattlePanel(force);
   }
 
-  syncLowerBattlePanel(host, eng) {
-    const sum = eng.getSummary();
-    clearNode(host);
+  syncLowerBattlePanel(force = false) {
+    if (!this.engine || !this.liveDom) return;
+    const eng = this.engine;
+    const d = this.liveDom;
+    const host = d.panelHost;
+    const now = performance.now();
+
+    if (this.lowerBattlePanel === 'log') {
+      // Build log scroller once, then only PREPEND new rows so user's scroll position NEVER resets!
+      if (d.lastLowerPanelMode !== 'log' || !d.logListInner) {
+        d.lastLowerPanelMode = 'log';
+        clearNode(host);
+        host.appendChild(el('span', { class: 'slab-title', text: '戦闘ログ履歴（最新順）' }));
+        const inner = el('div', { class: 'col-gap', style: { gap: '2px' } });
+        const sc = createScrollList('live_battle_log', inner);
+        host.appendChild(sc.wrap);
+        d.logListInner = inner;
+        d.lastLowerLogCount = 0;
+        for (const entry of [...eng.logs].reverse().slice(0, 80)) {
+          inner.appendChild(this.makeLogRowEl(entry));
+        }
+        d.lastLowerLogCount = eng.logs.length;
+        return;
+      }
+      if (eng.logs.length > d.lastLowerLogCount) {
+        const added = eng.logs.slice(d.lastLowerLogCount);
+        for (const entry of added) {
+          d.logListInner.insertBefore(this.makeLogRowEl(entry), d.logListInner.firstChild);
+        }
+        while (d.logListInner.children.length > 80) {
+          d.logListInner.removeChild(d.logListInner.lastChild);
+        }
+        d.lastLowerLogCount = eng.logs.length;
+      }
+      return;
+    }
+
+    if (!force && d.lastLowerPanelMode === this.lowerBattlePanel && d.lastLowerStatsVer === eng.statsVersion && now - d.lastLowerSyncMs < 200) {
+      return;
+    }
+    if (!force && now - d.lastLowerSyncMs < 130) return;
+
+    d.lastLowerPanelMode = this.lowerBattlePanel;
+    d.lastLowerStatsVer = eng.statsVersion;
+    d.lastLowerSyncMs = now;
+    d.logListInner = null;
+
     if (this.lowerBattlePanel === 'dps') {
+      const sum = eng.getSummary();
       const maxDmg = Math.max(1, ...sum.meters.map((m) => m.totalDmg));
+      clearNode(host);
       host.appendChild(el('div', { class: 'row-between' }, [
         el('span', { class: 'slab-title', text: 'リアルタイムDPSメーター' }),
         el('span', { class: 'num text-accent', style: { fontSize: '11px' }, text: `総与ダメ ${fmtCompact(sum.totalTeamDmg)}` })
@@ -1150,19 +1676,51 @@ export class BattleView {
           return el('div', { class: 'dps-row', style: { height: '28px', gridTemplateColumns: '68px 1fr 64px 50px' } }, [
             el('div', { class: 'dps-bg-bar', style: { width: `${pct}%`, background: `${ELEMENT_META[m.element].color}3a` } }),
             el('span', { style: { fontWeight: '700' }, text: m.name }),
-            el('span', { class: 'num', style: { fontSize: '10px', color: '#c2b6a0' }, text: `${fmtCompact(m.dps)}/s` }),
-            el('span', { class: 'num', style: { textAlign: 'right', color: '#f2e2bc', fontWeight: '700' }, text: fmtCompact(m.totalDmg) }),
-            el('span', { class: 'num', style: { textAlign: 'right', color: '#dfc082' }, text: `${m.share}%` })
+            el('span', { class: 'num', style: { fontSize: '10px', color: '#c0b9ab' }, text: `${fmtCompact(m.dps)}/s` }),
+            el('span', { class: 'num', style: { textAlign: 'right', color: '#f3e4c0', fontWeight: '700' }, text: fmtCompact(m.totalDmg) }),
+            el('span', { class: 'num', style: { textAlign: 'right', color: '#e2c484' }, text: `${m.share}%` })
           ]);
         })
       ));
-    } else if (this.lowerBattlePanel === 'detail') {
+    } else if (this.lowerBattlePanel === 'status') {
+      // Full Buff/Debuff/Shield Inspector for ALL allies & enemies (zero truncation!)
+      clearNode(host);
+      host.appendChild(el('div', { class: 'row-between' }, [
+        el('span', { class: 'slab-title', text: '全ユニット状態・バフ／デバフ一覧' }),
+        el('span', { class: 'text-muted', style: { fontSize: '9.5px' }, text: '全件表示（残行動数）' })
+      ]));
+      const cards = [...eng.allies, ...eng.enemies].map((u) => {
+        const sorted = sortStatusesForDisplay(u.statuses);
+        return el('div', { class: 'status-inspect-card', style: { opacity: u.alive ? '1' : '0.42', borderLeft: `2px solid ${u.isEnemy ? '#bc453b' : '#3c9870'}` } }, [
+          el('div', { class: 'row-between', style: { fontSize: '10.5px' } }, [
+            el('div', { class: 'row-gap' }, [
+              makeElementGlyph(u.element, 10),
+              el('strong', { style: { color: u.isEnemy ? '#f3c4be' : '#f3e4c0' }, text: u.name }),
+              u.isBoss ? el('span', { class: 'boss-seal', text: 'BOSS' }) : null
+            ]),
+            el('span', { class: 'num text-muted', style: { fontSize: '9.5px' }, text: `HP ${fmtCompact(u.hp)}/${fmtCompact(u.maxHp)}${u.shield > 0 ? ` 盾${fmtCompact(u.shield)}` : ''}` })
+          ]),
+          el('div', { class: 'status-inspect-chips' },
+            sorted.length > 0
+              ? sorted.map((s) => {
+                  const m = STATUS_META[s.id];
+                  return el('span', { class: `st-chip is-${m.kind} num`, style: { fontSize: '9.5px', padding: '1px 4px' }, text: `${m.label}(残${s.turns})` });
+                })
+              : [el('span', { class: 'text-muted', style: { fontSize: '9.5px' }, text: u.alive ? '付与中の状態変化なし' : '戦闘不能' })]
+          )
+        ]);
+      });
+      const sc = createScrollList('live_battle_status', el('div', { class: 'col-gap', style: { gap: '4px' } }, cards));
+      host.appendChild(sc.wrap);
+    } else {
+      const sum = eng.getSummary();
+      clearNode(host);
       host.appendChild(el('span', { class: 'slab-title', text: '技別与ダメ・耐久・回復・CC詳細' }));
       host.appendChild(el('div', { class: 'col-gap', style: { gap: '4px' } },
         sum.meters.map((m) =>
-          el('div', { style: { background: '#13110f', border: '1px solid #2b2620', padding: '3px 6px', fontSize: '10px' } }, [
+          el('div', { style: { background: '#12151b', border: '1px solid #2b303c', padding: '3px 6px', fontSize: '10px' } }, [
             el('div', { class: 'row-between' }, [
-              el('strong', { style: { color: '#f2e2bc' }, text: m.name }),
+              el('strong', { style: { color: '#f3e4c0' }, text: m.name }),
               el('span', { class: 'num text-accent', text: `会心${m.critRate}% / CC ${m.ccCount}回` })
             ]),
             el('div', { class: 'row-between num text-muted' }, [
@@ -1172,21 +1730,16 @@ export class BattleView {
           ])
         )
       ));
-    } else {
-      host.appendChild(el('span', { class: 'slab-title', text: '戦闘ログ履歴（最新順）' }));
-      const inner = el('div', { class: 'col-gap', style: { gap: '2px' } },
-        [...eng.logs].reverse().slice(0, 60).map((entry) =>
-          el('div', { class: 'log-row' }, [
-            el('span', { class: 'log-time num', text: `${entry.timeSec.toFixed(1)}s` }),
-            el('span', { class: `log-actor${entry.isEnemy ? ' is-enemy' : ''}`, text: entry.actorName }),
-            el('span', { class: 'log-action', text: entry.actionText }),
-            el('span', { class: `log-val num is-${entry.kind}`, text: entry.valueText })
-          ])
-        )
-      );
-      const sc = createScrollList('live_battle_log', inner);
-      host.appendChild(sc.wrap);
     }
+  }
+
+  makeLogRowEl(entry) {
+    return el('div', { class: 'log-row' }, [
+      el('span', { class: 'log-time num', text: `${entry.timeSec.toFixed(1)}s` }),
+      el('span', { class: `log-actor${entry.isEnemy ? ' is-enemy' : ''}`, text: entry.actorName }),
+      el('span', { class: 'log-action', text: entry.actionText }),
+      el('span', { class: `log-val num is-${entry.kind}`, text: entry.valueText })
+    ]);
   }
 
   tick(dt) {
@@ -1199,11 +1752,18 @@ export class BattleView {
     const evs = this.engine.consumeEvents();
     const isBossWave = this.engine.enemies.length === 1 && this.engine.enemies[0].isBoss;
     for (const ev of evs) {
-      if (ev.type === 'hit') {
+      if (ev.type === 'act') {
+        const refs = this.liveDom && this.liveDom.unitNodes.get(ev.actorUid);
+        if (refs) triggerPulse(refs.root, 'anim-act');
+      } else if (ev.type === 'hit') {
         sound.play('hit');
+        const refs = this.liveDom && this.liveDom.unitNodes.get(ev.targetUid);
+        if (refs) triggerPulse(refs.root, 'anim-hit');
         this.app.fx.spawnHit(ev.element, false, String(ev.targetUid || '').startsWith('e_'), ev.amount || 0, isBossWave);
       } else if (ev.type === 'crit') {
         sound.play('crit');
+        const refs = this.liveDom && this.liveDom.unitNodes.get(ev.targetUid);
+        if (refs) triggerPulse(refs.root, 'anim-hit');
         this.app.fx.spawnHit(ev.element, true, String(ev.targetUid || '').startsWith('e_'), ev.amount || 0, isBossWave);
       } else if (ev.type === 'heal') {
         sound.play('heal');
@@ -1218,7 +1778,7 @@ export class BattleView {
         sound.play('wave');
       } else if (ev.type === 'cutin') {
         this.cutinData = ev;
-        this.cutinTimer = 0.72;
+        this.cutinTimer = 0.62;
       }
     }
 
@@ -1335,7 +1895,7 @@ export class BattleView {
     openSplitOverlay(
       (up) => {
         up.appendChild(el('div', { class: 'col-gap', style: { height: '100%', justifyContent: 'center' } }, [
-          el('span', { class: 'slab-title', style: { fontSize: '16px' }, text: '総力戦 戦果集計' }),
+          el('span', { class: 'slab-title', style: { fontSize: '16px' }, text: '総力戦 記録集計' }),
           el('div', { class: 'slab-panel col-gap' }, [
             el('div', { class: 'row-between' }, [
               el('span', { text: '今回スコア' }),
@@ -1345,12 +1905,12 @@ export class BattleView {
               el('span', { text: `累計与ダメ ${fmtNum(q.totalDmg)}` }),
               el('span', { text: `討伐回数 ${q.defeats}回` })
             ]),
-            el('div', { class: 'num', style: { fontSize: '11.5px', color: '#efe6d5' }, text: `基本報酬：召喚素材+${baseSummon} / 金貨+${baseGold} / 聖脈晶+4${rankUps ? ` / RANK+${rankUps}` : ''}` })
+            el('div', { class: 'num', style: { fontSize: '11.5px', color: '#eee8dc' }, text: `基本報酬：召喚素材+${baseSummon} / 金貨+${baseGold} / 聖脈晶+4${rankUps ? ` / RANK+${rankUps}` : ''}` })
           ]),
           claimed.length > 0
-            ? el('div', { class: 'slab-panel', style: { borderColor: '#dfc082' } }, [
+            ? el('div', { class: 'slab-panel', style: { borderColor: '#e2c484' } }, [
                 el('div', { class: 'slab-title', text: '達成したスコア報酬！' }),
-                ...claimed.map((m) => el('div', { style: { fontSize: '11.5px', color: '#f2e2bc' }, text: `・${m.label}` }))
+                ...claimed.map((m) => el('div', { style: { fontSize: '11.5px', color: '#f3e4c0' }, text: `・${m.label}` }))
               ])
             : null
         ]));
@@ -1458,7 +2018,7 @@ export class BattleView {
       (up) => {
         const box = el('div', { class: 'col-gap', style: { height: '100%', gap: '4px' } });
         box.appendChild(el('div', { class: 'row-between' }, [
-          el('span', { class: 'slab-title', style: { fontSize: '16px', color: win ? '#f2e2bc' : '#e06154' }, text: win ? '勝利' : '敗北' }),
+          el('span', { class: 'slab-title', style: { fontSize: '16px', color: win ? '#f3e4c0' : '#e36559' }, text: win ? '勝利' : '敗北' }),
           el('span', { class: 'num text-muted', text: `${meta.title} / ${summary.duration}s` })
         ]));
 
@@ -1476,7 +2036,7 @@ export class BattleView {
           if (rep.rewardChar) lines.push(`制覇報酬キャラ【${rep.rewardChar.name}(${rep.rewardChar.rarity})】加入！`);
           if (rep.rankUps) lines.push(`プレイヤーRANK上昇（現在 RANK ${store.state.rank}）！`);
           box.appendChild(el('div', { class: 'slab-panel col-gap', style: { gap: '2px' } },
-            lines.map((l) => el('div', { class: 'num', style: { fontSize: '11px', color: '#efe6d5' }, text: l }))
+            lines.map((l) => el('div', { class: 'num', style: { fontSize: '11px', color: '#eee8dc' }, text: l }))
           ));
         }
 
@@ -1487,8 +2047,8 @@ export class BattleView {
               el('div', { class: 'dps-bg-bar', style: { width: `${Math.round((m.totalDmg / maxD) * 100)}%`, background: `${ELEMENT_META[m.element].color}36` } }),
               el('span', { style: { fontWeight: '700' }, text: m.name }),
               el('span', { class: 'num text-muted', text: `${fmtCompact(m.dps)}/s` }),
-              el('span', { class: 'num', style: { textAlign: 'right', color: '#f2e2bc' }, text: fmtCompact(m.totalDmg) }),
-              el('span', { class: 'num', style: { textAlign: 'right', color: '#dfc082' }, text: `${m.share}%` })
+              el('span', { class: 'num', style: { textAlign: 'right', color: '#f3e4c0' }, text: fmtCompact(m.totalDmg) }),
+              el('span', { class: 'num', style: { textAlign: 'right', color: '#e2c484' }, text: `${m.share}%` })
             ])
           )
         ));
@@ -1498,7 +2058,6 @@ export class BattleView {
         const rec = store.state.replays[meta.mode];
         const mvp = [...summary.meters].sort((a, b) => b.totalDmg - a.totalDmg)[0];
 
-        // Compute direct "Next Stage" shortcut for Normal / Raid / Tower victory!
         let nextStageAction = null;
         if (win && meta.mode === 'normal') {
           const idx = ALL_NORMAL_STAGES.findIndex((s) => s.id === meta.stage.id);
@@ -1533,9 +2092,9 @@ export class BattleView {
 
         low.appendChild(el('div', { class: 'col-gap', style: { height: '100%', justifyContent: 'space-between' } }, [
           el('div', { class: 'slab-panel col-gap', style: { gap: '4px' } }, [
-            el('span', { class: 'slab-title', text: '戦果分析' }),
-            mvp ? el('div', { class: 'num', style: { fontSize: '11.5px', color: '#f2e2bc' }, text: `最多与ダメ：${mvp.name}（${fmtCompact(mvp.totalDmg)} / ${mvp.share}% / 会心${mvp.critRate}%）` }) : null,
-            el('div', { class: 'text-muted', text: win ? 'ワンタップで次の戦場・育成・召喚へ即移動できます。' : '育成や装備・戦術方針を見直して再挑戦しましょう。' })
+            el('span', { class: 'slab-title', text: '戦闘解析' }),
+            mvp ? el('div', { class: 'num', style: { fontSize: '11.5px', color: '#f3e4c0' }, text: `最多与ダメ：${mvp.name}（${fmtCompact(mvp.totalDmg)} / ${mvp.share}% / 会心${mvp.critRate}%）` }) : null,
+            el('div', { class: 'text-muted', text: win ? 'ワンタップで次の領域・育成・召喚へ即移動できます。' : '育成や装備・戦術方針を見直して再挑戦しましょう。' })
           ]),
           el('div', { class: 'col-gap', style: { gap: '5px' } }, [
             el('div', { class: 'grid-2' }, [
@@ -1574,12 +2133,12 @@ export class BattleView {
           el('span', { class: 'slab-title', style: { fontSize: '16px' }, text: '自動周回 累計リザルト' }),
           el('div', { class: 'slab-panel col-gap', style: { gap: '4px' } }, [
             el('div', { class: 'row-between num' }, [
-              el('span', { text: '戦績' }),
-              el('strong', { style: { color: '#f2e2bc' }, text: `${agg.wins}勝 ${agg.losses}敗（計${agg.wins + agg.losses}周）` })
+              el('span', { text: '記録' }),
+              el('strong', { style: { color: '#f3e4c0' }, text: `${agg.wins}勝 ${agg.losses}敗（計${agg.wins + agg.losses}周）` })
             ]),
             el('div', { class: 'num', style: { fontSize: '11.5px' }, text: `金貨 +${fmtNum(agg.gold)} / 召喚素材 +${agg.summonMat} / 聖脈晶 +${agg.veinMat} / 鍵石 +${agg.gateStone}` }),
             agg.raidMat > 0 ? el('div', { class: 'num text-accent', text: `レイド素材 +${agg.raidMat}` }) : null,
-            el('div', { class: 'num', style: { fontSize: '11px', color: '#c2b6a0' }, text: `保管装備：${agg.keptEquips.length}個 / 自動売却：${agg.autoSoldCount}個（+${fmtNum(agg.autoSoldGold)}金貨）` }),
+            el('div', { class: 'num', style: { fontSize: '11px', color: '#c0b9ab' }, text: `保管装備：${agg.keptEquips.length}個 / 自動売却：${agg.autoSoldCount}個（+${fmtNum(agg.autoSoldGold)}金貨）` }),
             agg.rankUps > 0 ? el('div', { class: 'num text-accent', text: `RANK上昇 +${agg.rankUps}（現在 RANK ${store.state.rank}）` }) : null
           ])
         ]));

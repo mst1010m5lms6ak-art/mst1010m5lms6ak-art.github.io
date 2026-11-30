@@ -130,9 +130,9 @@ export const BALANCE = {
   SUMMON_COST_10: 100,
   PITY_UR_COUNT: 50,
   BATTLE_ATB_MAX: 100,
-  ATB_SPEED_FACTOR: 0.42, // Tuned for snappy 20-35s normal / 35-55s boss battles without speed-up
-  ACTION_LOCK_SEC: 0.36,
-  WAVE_TRANSITION_SEC: 0.45,
+  ATB_SPEED_FACTOR: 0.34, // Continuous ATB during attacks + 3-4W battles: crisp 18-35s normal / 30-55s boss tempo
+  ACTION_LOCK_SEC: 0.30,  // Single-actor cadence preventing simultaneous attacks while gauges keep advancing
+  WAVE_TRANSITION_SEC: 0.38,
   RANK_EXP_BASE: 60,
   RANK_EXP_STEP: 32,
   RANK_STAT_PER_LEVEL: 0.015, // +1.5% all stats per Player RANK above 1

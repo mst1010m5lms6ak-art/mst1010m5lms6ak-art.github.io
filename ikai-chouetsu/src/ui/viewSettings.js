@@ -22,18 +22,18 @@ import {
 const HELP_TOPICS = [
   {
     id: 'battle',
-    title: '戦闘・戦術方針・ボス戦',
-    body: '戦闘は状況と戦術方針（均衡・猛攻・堅守・制圧）に応じて最適な技と対象を選ぶ完全自動指揮で進みます。行動速度が高い者からゲージが満ち、順に技を放ちます。強大な首領が待ち受ける戦場では最終波に首領が姿を見せ、専用の体力帯と状態表示が掲げられます。通常戦の撤退はその一戦を無かったことにします。'
+    title: '戦闘・行動順・ボス戦',
+    body: '戦闘は状況と戦術方針（均衡・猛攻・堅守・制圧）に応じて最適な技と対象を選ぶ完全自動指揮で進みます。攻撃中も全ユニットの行動ゲージは途切れず進み、満ちた順に行動順バーへ並んで1体ずつ技を放ちます。戦闘中の「状態一覧」タブから全バフ・デバフを確認できます。首領ステージでは最終波に首領1体が現れます。'
   },
   {
     id: 'auto',
     title: '自動周回と自動売却',
-    body: '通常エリアとレイドでは、出撃前の準備中に自動周回の入切を選べます。自動周回の進行中は途中で終了予約を入れることができ、実行中の一戦を終えてから累計戦果がまとまります。自動売却を有効にすると指定品質（粗悪〜逸品）以下のドロップ装備を自動で金貨へ換金でき、最高品質「神話」は常時保護されます。'
+    body: '通常エリアとレイドでは、出撃前の準備中に自動周回の入切を選べます。自動周回の進行中は途中で終了予約を入れることができ、実行中の一戦を終えてから累計リザルトがまとまります。自動売却を有効にすると指定品質（粗悪〜逸品）以下のドロップ装備を自動で金貨へ換金でき、最高品質「神話」は常時保護されます。'
   },
   {
     id: 'growth',
     title: '七つの鍛錬と扉Ⅰ〜Ⅶ',
-    body: '仲間は育成の自由度を重視しています。扉Ⅰ〜Ⅶ（欠片と鍵石による段階超越）・刻印（着脱自在の能力彫刻）・紋章（戦闘条件トリガー）・聖脈（無料再配分できる三系統ノード）・刺青（利点と代償を刻む異能）・愛用品（欠片解放・扉Ⅳで真価）・汎用アビリティ（最大3枠）を自在に組み合わせて最強の戦術を築けます。'
+    body: '仲間は育成の自由度を重視しています。扉Ⅰ〜Ⅶ（欠片と鍵石による段階超越）・刻印（着脱自在の能力彫刻）・紋章（戦闘条件トリガー）・聖脈（無料再配分できる三系統ノード）・刺青（利点と代償を刻む異能）・愛用品（欠片解放・扉Ⅳで真価）・汎用アビリティ（最大3枠）を自在に組み合わせて戦術を築けます。'
   },
   {
     id: 'equip',
@@ -42,13 +42,13 @@ const HELP_TOPICS = [
   },
   {
     id: 'pve',
-    title: '六つの戦場と仲間の加入経路',
-    body: '通常エリア・塔Ⅰ〜Ⅴ(各100F)・レイド(LV1〜10)・闘技場(登録戦力連動の3隊選択)・特殊訓練場(出撃制限)・総力戦(最大3部隊)の六つの戦場があります。仲間は初期加入のほか、確定ドロップの召喚素材で行う召喚、塔100F制覇報酬、総力戦スコア報酬、闘技場メダル交換で集まります。'
+    title: '六つの領域と仲間の加入経路',
+    body: '通常エリア・塔Ⅰ〜Ⅴ(各100F)・レイド(LV1〜10)・闘技場(登録戦力連動の3隊選択)・特殊訓練場(出撃制限)・総力戦(最大3部隊・ダメージ予測対応)の六つの領域があります。仲間は初期加入のほか、確定ドロップの召喚素材で行う境界召喚、塔100F制覇報酬、総力戦スコア報酬、闘技場メダル交換で集まります。'
   },
   {
     id: 'rank',
-    title: 'プレイヤーRANKと戦記管理',
-    body: '勝利でRANKが上がると全仲間の基礎能力が底上げされ、自動周回の上限回数や昇格報酬も増えます。戦記は端末内へ署名付きで自動記録され、戦記符号の書き出しと署名検証付き復元をいつでも行えます。'
+    title: 'プレイヤーRANKと記録管理',
+    body: '勝利でRANKが上がると全仲間の基礎能力が底上げされ、自動周回の上限回数や昇格報酬も増えます。進行記録は端末内へ署名付きで自動保存され、記録符号の書き出しと署名検証付き復元をいつでも行えます。'
   }
 ];
 
@@ -71,16 +71,16 @@ export class SettingsView {
 
     if (this.subTab === 'help') {
       const topic = HELP_TOPICS.find((t) => t.id === this.selectedHelpId) || HELP_TOPICS[0];
-      wrap.appendChild(el('span', { class: 'slab-title', style: { fontSize: '14.5px' }, text: `戦記指南：${topic.title}` }));
+      wrap.appendChild(el('span', { class: 'slab-title', style: { fontSize: '14.5px' }, text: `案内書：${topic.title}` }));
       wrap.appendChild(el('div', {
         class: 'slab-panel',
-        style: { flex: '1 1 auto', fontSize: '11.5px', lineHeight: '1.58', color: '#efe6d5' },
+        style: { flex: '1 1 auto', fontSize: '11.5px', lineHeight: '1.58', color: '#eee8dc' },
         text: topic.body
       }));
     } else if (this.subTab === 'autosell') {
       wrap.appendChild(el('span', { class: 'slab-title', style: { fontSize: '14.5px' }, text: '自動売却 現在の適用内容' }));
       wrap.appendChild(el('div', { class: 'slab-panel col-gap', style: { flex: '1 1 auto', justifyContent: 'center', gap: '6px' } }, [
-        el('div', { style: { fontSize: '13px', fontWeight: '700', color: '#f2e2bc' }, text: describeAutoSellRule(st.autoSell) }),
+        el('div', { style: { fontSize: '13px', fontWeight: '700', color: '#f3e4c0' }, text: describeAutoSellRule(st.autoSell) }),
         el('div', { class: 'orn-divider' }, [el('span', { class: 'orn-divider-gem' })]),
         el('div', { class: 'text-muted', text: '通常エリア周回などでドロップした装備が条件に一致した場合、所持枠を使わず即座に金貨へ換金されます。最高品質「神話」と装備中アイテムは常に保護されます。' })
       ]));
@@ -89,7 +89,7 @@ export class SettingsView {
       const expPct = Math.min(100, Math.round((st.rankExp / needExp) * 100));
       const maxTowerSum = Object.values(st.progress.towerCleared).reduce((a, b) => a + b, 0);
 
-      wrap.appendChild(el('span', { class: 'slab-title', style: { fontSize: '14.5px' }, text: '戦記踏破記録・環境設定' }));
+      wrap.appendChild(el('span', { class: 'slab-title', style: { fontSize: '14.5px' }, text: '踏破記録・環境設定' }));
       wrap.appendChild(el('div', { class: 'slab-panel col-gap', style: { gap: '4px' } }, [
         el('div', { class: 'row-between num' }, [
           el('strong', { style: { color: '#f2e2bc' }, text: `プレイヤーRANK ${st.rank}` }),
@@ -129,8 +129,8 @@ export class SettingsView {
           el('div', { class: 'stat-cell' }, [el('span', { text: '扉鍵石' }), el('strong', { text: fmtNum(st.resources.gateStone) })]),
           el('div', { class: 'stat-cell' }, [el('span', { text: 'レイド素材' }), el('strong', { text: fmtNum(raidMatSum) })])
         ]),
-        el('div', { class: 'row-between text-muted', style: { fontSize: '10px', borderTop: '1px solid #2c2620', paddingTop: '3px' } }, [
-          el('span', { text: '戦記保護：暗号署名検証・自動保存稼働中' }),
+        el('div', { class: 'row-between text-muted', style: { fontSize: '10px', borderTop: '1px solid #2b303c', paddingTop: '3px' } }, [
+          el('span', { text: '記録保護：暗号署名検証・自動保存稼働中' }),
           el('span', { class: 'num', text: `最高総力戦 ${fmtNum(st.progress.totalWarBestScore)}` })
         ])
       ]));
@@ -148,7 +148,7 @@ export class SettingsView {
       { id: 'settings', label: '音響・案内' },
       { id: 'autosell', label: '自動売却' },
       { id: 'help', label: 'ヘルプ' },
-      { id: 'data', label: '戦記管理' }
+      { id: 'data', label: '記録管理' }
     ].map((t) =>
       el('button', {
         type: 'button',
@@ -293,9 +293,9 @@ export class SettingsView {
     } else {
       root.appendChild(el('div', { class: 'slab-panel col-gap', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
         el('div', { class: 'col-gap', style: { gap: '6px' } }, [
-          el('div', { class: 'text-muted', text: '戦記データには改ざん防止の暗号署名が付与されています。端末移行や保全には戦記符号をご利用ください。' }),
+          el('div', { class: 'text-muted', text: '進行データには改ざん防止の暗号署名が付与されています。端末移行や保全には記録符号をご利用ください。' }),
           el('button', {
-            type: 'button', class: 'btn-ceremonial btn-brass', text: '署名付き戦記符号を書き出す',
+            type: 'button', class: 'btn-ceremonial btn-brass', text: '署名付き記録符号を書き出す',
             onclick: async () => {
               sound.play('confirm');
               const code = await exportSignedBackup(store.state);
@@ -303,12 +303,12 @@ export class SettingsView {
             }
           }),
           el('button', {
-            type: 'button', class: 'btn-ceremonial', text: '戦記符号から復元する',
+            type: 'button', class: 'btn-ceremonial', text: '記録符号から復元する',
             onclick: () => { sound.play('tap'); this.openBackupOverlay('import', ''); }
           })
         ]),
         el('button', {
-          type: 'button', class: 'btn-ceremonial btn-danger', text: '戦記を最初からやり直す（初期化）',
+          type: 'button', class: 'btn-ceremonial btn-danger', text: '記録を最初からやり直す（初期化）',
           onclick: () => { sound.play('error'); this.openResetConfirmOverlay(); }
         })
       ]));
@@ -321,10 +321,10 @@ export class SettingsView {
     openSplitOverlay(
       (up) => {
         up.appendChild(el('div', { class: 'col-gap', style: { justifyContent: 'center', height: '100%' } }, [
-          el('span', { class: 'slab-title', style: { fontSize: '15px' }, text: mode === 'export' ? '戦記符号の書き出し' : '戦記符号からの復元' }),
+          el('span', { class: 'slab-title', style: { fontSize: '15px' }, text: mode === 'export' ? '記録符号の書き出し' : '記録符号からの復元' }),
           el('div', { class: 'slab-panel text-muted', text: mode === 'export'
-            ? '改ざん防止署名を含む戦記符号を生成しました。コピーして安全な場所へ保管してください。'
-            : '保管しておいた戦記符号を貼り付けて復元します。署名が一致しない符号は安全のため拒否されます。'
+            ? '改ざん防止署名を含む記録符号を生成しました。コピーして安全な場所へ保管してください。'
+            : '保管しておいた記録符号を貼り付けて復元します。署名が一致しない符号は安全のため拒否されます。'
           })
         ]));
       },
@@ -334,7 +334,7 @@ export class SettingsView {
           style: { width: '100%', height: '110px', padding: '6px', resize: 'none', fontSize: '10px', flex: '1 1 auto' },
           readOnly: mode === 'export',
           value: initialCode,
-          placeholder: mode === 'import' ? 'ここに戦記符号を貼り付け' : ''
+          placeholder: mode === 'import' ? 'ここに記録符号を貼り付け' : ''
         });
         low.appendChild(el('div', { class: 'col-gap', style: { height: '100%' } }, [
           ta,
@@ -347,7 +347,7 @@ export class SettingsView {
                     try {
                       await navigator.clipboard.writeText(ta.value);
                       sound.play('confirm');
-                      showToast('戦記符号をコピーしました');
+                      showToast('記録符号をコピーしました');
                     } catch {
                       ta.select();
                       showToast('選択欄から手動でコピーしてください');
@@ -362,7 +362,7 @@ export class SettingsView {
                       store.state = store.migrateState(data);
                       await store.saveNow();
                       sound.play('gateOpen');
-                      showToast('署名検証に成功し、戦記を復元しました');
+                      showToast('署名検証に成功し、記録を復元しました');
                       close();
                       this.app.renderCurrentTab();
                     } catch (err) {
@@ -381,7 +381,7 @@ export class SettingsView {
     openSplitOverlay(
       (up) => {
         up.appendChild(el('div', { class: 'col-gap', style: { justifyContent: 'center', height: '100%' } }, [
-          el('span', { class: 'slab-title', style: { color: '#e06154', fontSize: '16px' }, text: '戦記初期化の最終確認' }),
+          el('span', { class: 'slab-title', style: { color: '#e36559', fontSize: '16px' }, text: '記録初期化の最終確認' }),
           el('div', { class: 'slab-panel text-muted', text: '現在の仲間・装備・塔到達階・育成状況がすべて初期状態へ戻ります。この操作は取り消せません。' })
         ]));
       },
@@ -395,7 +395,7 @@ export class SettingsView {
                 await store.resetAll();
                 sound.play('confirm');
                 close();
-                showToast('戦記を初期化しました');
+                showToast('記録を初期化しました');
                 this.app.renderCurrentTab();
               }
             })

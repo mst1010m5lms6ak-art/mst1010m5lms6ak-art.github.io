@@ -236,13 +236,13 @@ export function makeCrestSigil(entity, large = false) {
   wrap.className = `sigil-badge${large ? ' is-lg' : ''}`;
   const elColor = (ELEMENT_META[entity.element] || ELEMENT_META.none).color;
   const frameColor = entity.isBoss
-    ? '#e06154'
+    ? '#e36559'
     : entity.rarity
-      ? (RARITY_STROKE[entity.rarity] || '#8f897e')
-      : '#786037';
+      ? (RARITY_STROKE[entity.rarity] || '#8f8d87')
+      : '#7a643b';
   wrap.style.borderColor = frameColor;
 
-  const size = large ? 50 : 32;
+  const size = large ? 48 : 32;
   const svg = svgEl('svg', {
     viewBox: '0 0 40 40',
     width: size,
@@ -255,27 +255,36 @@ export function makeCrestSigil(entity, large = false) {
     ...roleMotifShapes(entity.role, elColor, entity.isBoss)
   ]);
 
-  const mono = document.createElement('span');
-  mono.className = 'sigil-mono';
-  mono.textContent = String(entity.name || '').slice(0, 2);
   wrap.appendChild(svg);
-  wrap.appendChild(mono);
   return wrap;
 }
 
-// Ceremonial Title Screen Rotating Crest (100% CSP Safe — uses CSS class svg-origin-64)
+// Multiverse Crossing Title Emblem (Clockwork Gear + Astral Orbit + Arcana Star + Relic Core; 100% CSP Safe)
 export function makeTitleCrest() {
+  const gearTicks = [];
+  for (let i = 0; i < 12; i++) {
+    const rad = (Math.PI * 2 * i) / 12;
+    const x1 = (64 + Math.cos(rad) * 53).toFixed(1);
+    const y1 = (64 + Math.sin(rad) * 53).toFixed(1);
+    const x2 = (64 + Math.cos(rad) * 59).toFixed(1);
+    const y2 = (64 + Math.sin(rad) * 59).toFixed(1);
+    gearTicks.push(svgEl('line', { x1, y1, x2, y2, stroke: i % 3 === 0 ? '#e2c484' : '#7b93b0', 'stroke-width': i % 3 === 0 ? 1.8 : 1.1 }));
+  }
   const outer = svgEl('g', { class: 'anim-ritual-cw svg-origin-64' }, [
-    svgEl('circle', { cx: '64', cy: '64', r: '56', stroke: '#b89352', 'stroke-width': 1.4, 'stroke-dasharray': '8 4' }),
-    svgEl('polygon', { points: '64,12 101,27 116,64 101,101 64,116 27,101 12,64 27,27', stroke: '#786037', 'stroke-width': 1.1 })
+    svgEl('circle', { cx: '64', cy: '64', r: '53', stroke: '#7b93b0', 'stroke-width': 1.2, 'stroke-dasharray': '10 4' }),
+    svgEl('polygon', { points: '64,13 100,28 115,64 100,100 64,115 28,100 13,64 28,28', stroke: '#7a643b', 'stroke-width': 1.1 }),
+    ...gearTicks
   ]);
   const inner = svgEl('g', { class: 'anim-ritual-ccw svg-origin-64' }, [
-    svgEl('circle', { cx: '64', cy: '64', r: '42', stroke: '#dfc082', 'stroke-width': 1.2 }),
-    svgEl('polygon', { points: '64,22 74,54 106,64 74,74 64,106 54,74 22,64 54,54', stroke: '#dfc082', fill: 'rgba(184,147,82,0.12)', 'stroke-width': 1.2 })
+    svgEl('circle', { cx: '64', cy: '64', r: '40', stroke: '#e2c484', 'stroke-width': 1.15 }),
+    svgEl('polygon', { points: '64,21 73,53 107,64 73,75 64,107 55,75 21,64 55,53', stroke: '#e2c484', fill: 'rgba(190,152,84,0.12)', 'stroke-width': 1.2 }),
+    svgEl('polygon', { points: '64,30 94,82 34,82', stroke: '#adc4de', 'stroke-width': 0.85, opacity: '0.72' }),
+    svgEl('polygon', { points: '64,98 94,46 34,46', stroke: '#adc4de', 'stroke-width': 0.85, opacity: '0.72' })
   ]);
   const core = svgEl('g', {}, [
-    svgEl('polygon', { points: '64,44 84,64 64,84 44,64', fill: 'rgba(184,66,55,0.45)', stroke: '#f2e2bc', 'stroke-width': 1.6 }),
-    svgEl('circle', { cx: '64', cy: '64', r: '7', fill: '#dfc082' })
+    svgEl('polygon', { points: '64,45 83,64 64,83 45,64', fill: 'rgba(188,69,59,0.42)', stroke: '#f3e4c0', 'stroke-width': 1.5 }),
+    svgEl('circle', { cx: '64', cy: '64', r: '6.5', fill: '#e2c484' }),
+    svgEl('circle', { cx: '64', cy: '64', r: '2.5', fill: '#adc4de' })
   ]);
   return svgEl('svg', { viewBox: '0 0 128 128', width: 120, height: 120, fill: 'none', 'aria-hidden': 'true' }, [outer, inner, core]);
 }
@@ -383,8 +392,8 @@ export function makeTutorialDiagram(stepIndex) {
       svgEl('line', { x1: 114, y1: 50, x2: 206, y2: 50, stroke: '#dfc082', 'stroke-width': 1.6 }),
       svgEl('rect', { x: 118, y: 54, width: 84, height: 30, fill: 'rgba(184,66,55,0.20)', stroke: '#e06154' })
     );
-    const t1 = svgEl('text', { x: 160, y: 32, 'text-anchor': 'middle', fill: '#f2e2bc', 'font-size': '10' });
-    t1.textContent = '戦況・詳細';
+    const t1 = svgEl('text', { x: 160, y: 32, 'text-anchor': 'middle', fill: '#f3e4c0', 'font-size': '10' });
+    t1.textContent = '状況・詳細';
     const t2 = svgEl('text', { x: 160, y: 72, 'text-anchor': 'middle', fill: '#ffd3cb', 'font-size': '10', 'font-weight': '700' });
     t2.textContent = '片手操作盤';
     shapes.push(t1, t2);

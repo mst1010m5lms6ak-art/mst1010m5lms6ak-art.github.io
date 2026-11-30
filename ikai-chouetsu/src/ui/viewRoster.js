@@ -281,13 +281,23 @@ export class RosterView {
       ]));
     } else if (this.subTab === 'growth' && this.growthTab === 'gate') {
       const nextGate = GATES[prog.gate];
-      wrap.appendChild(el('div', { class: 'slab-panel col-gap', style: { flex: '1 1 auto', justifyContent: 'space-between', padding: '5px 6px' } }, [
+      const unlockedGates = GATES.slice(0, prog.gate);
+      const cumSummary = unlockedGates.length > 0
+        ? unlockedGates.map((g) => `扉${g.roman}:${g.summary}`).slice(-2).join(' ／ ')
+        : '扉を開放すると基礎能力・汎用枠・愛用品真価・固有覚醒が段階解放されます';
+      wrap.appendChild(el('div', { class: 'slab-panel col-gap', style: { flex: '1 1 auto', justifyContent: 'space-between', padding: '5px 7px' } }, [
         el('div', { class: 'row-between' }, [
-          el('span', { style: { fontSize: '10.5px', color: '#dfc082', fontWeight: '700' }, text: `七つの扉（現在 ${prog.gate}/7）` }),
+          el('span', { style: { fontSize: '10.5px', color: '#e2c484', fontWeight: '700' }, text: `七つの扉（現在 ${prog.gate}/7）` }),
           el('span', { class: 'num text-muted', text: `鍵石 ${fmtNum(st.resources.gateStone)} ／ 欠片 ${shards}` })
         ]),
         makeGatesDiagram(prog.gate),
-        el('div', { style: { fontSize: '10.5px', color: '#f2e2bc', textAlign: 'center', fontWeight: '700' }, text: nextGate ? `次：${nextGate.name}（${nextGate.summary}）` : '全七扉を開放済（固有アビリティ覚醒中）' })
+        el('div', { class: 'col-gap', style: { gap: '2px', borderTop: '1px solid #2b303c', paddingTop: '4px' } }, [
+          el('div', { style: { fontSize: '10.5px', color: '#f3e4c0', fontWeight: '700' }, text: nextGate ? `次：${nextGate.name}（${nextGate.summary}）` : '全七扉を開放済（固有アビリティ覚醒中）' }),
+          nextGate
+            ? el('div', { class: 'num', style: { fontSize: '9.8px', color: '#adc4de' }, text: `必要素材：欠片 ${shards}/${nextGate.shards} ・ 鍵石 ${st.resources.gateStone}/${nextGate.gateStones} ・ 金貨 ${fmtNum(st.resources.gold)}/${fmtNum(nextGate.gold)}` })
+            : null,
+          el('div', { style: { fontSize: '9.5px', color: '#8a867d' }, text: cumSummary })
+        ])
       ]));
     } else if (this.subTab === 'equip') {
       // 3 Engraved Relic Pedestals Side-by-Side (Zero Empty Void!)
@@ -592,7 +602,7 @@ export class RosterView {
       this.app.fx.spawnPowerDelta(after - before);
     };
 
-    root.appendChild(this.buildHorizontalCharStrip('roster_growth_char_strip'));
+    root.appendChild(this.buildHorizontalCharStrip('roster_char_hstrip'));
 
     root.appendChild(el('div', { class: 'subtab-row', style: { marginBottom: '1px' } }, [
       { id: 'gate', label: '扉' },
@@ -905,7 +915,7 @@ export class RosterView {
 
   // ---- Subtab 3: Equipment Management + Horizontal Character Selector + Instant Transfer + Bulk Sell ----
   buildEquipLower(root) {
-    root.appendChild(this.buildHorizontalCharStrip('roster_equip_char_strip'));
+    root.appendChild(this.buildHorizontalCharStrip('roster_char_hstrip'));
 
     root.appendChild(el('div', { class: 'row-gap', style: { flex: '0 0 auto', marginBottom: '1px' } }, [
       el('div', { class: 'subtab-row', style: { flex: '1 1 auto', marginBottom: '0' } },

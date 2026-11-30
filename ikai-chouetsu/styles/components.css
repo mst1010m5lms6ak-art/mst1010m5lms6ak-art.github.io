@@ -475,9 +475,51 @@
 }
 
 .stage-note-text {
-  font-size: 10px;
+  font-size: 9.8px;
   color: var(--ink-secondary);
   line-height: 1.3;
+}
+
+.stage-enemy-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  background: #11141a;
+  border: 1px solid #282e39;
+  border-radius: 2px;
+  padding: 2px 5px;
+  font-size: 9.6px;
+  line-height: 1.25;
+}
+
+.stage-enemy-detail-row.is-boss {
+  background: rgba(188, 69, 59, 0.14);
+  border-color: rgba(227, 101, 89, 0.65);
+}
+
+.stage-skill-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+}
+
+.stage-skill-pill {
+  white-space: nowrap;
+  font-size: 9.2px;
+  color: var(--ink-secondary);
+  background: #1a1e27;
+  border: 1px solid #303746;
+  border-radius: 2px;
+  padding: 0 4px;
+}
+
+.stage-skill-pill.is-boss {
+  color: #ffd9d2;
+  border-color: rgba(227, 101, 89, 0.55);
+  background: rgba(114, 35, 27, 0.35);
 }
 
 /* ==================== BATTLE UPPER STAGE (OVERHAULED: ZERO OVERLAP + ACTION ORDER + 60FPS GPU BARS) ==================== */

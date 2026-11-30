@@ -126,7 +126,22 @@ function describeEnemySkillShort(sk) {
   const stLabel = sk.status && STATUS_META[sk.status] ? `・${STATUS_META[sk.status].label}` : '';
   const selfLabel = sk.selfStatus && STATUS_META[sk.selfStatus] ? `・自${STATUS_META[sk.selfStatus].label}` : '';
   const pct = sk.mult > 0 ? `${Math.round(sk.mult * 100)}%` : '補助';
-  return `${sk.name}（${sc}/${pct}${stLabel}${selfLabel}）`;
+  return `${sk.name}(${sc}/${pct}${stLabel}${selfLabel})`;
+}
+
+function collectUniqueStageEnemies(wavesSnap, limit = 3) {
+  const list = [];
+  const seen = new Set();
+  for (const w of wavesSnap || []) {
+    for (const e of w) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      list.push(e);
+    }
+  }
+  // Boss first, then higher-tier enemies
+  list.sort((a, b) => (b.isBoss ? 1 : 0) - (a.isBoss ? 1 : 0));
+  return list.slice(0, limit);
 }
 
 function triggerPulse(node, cls) {
@@ -402,6 +417,28 @@ export class BattleView {
     );
   }
 
+  buildEnemyDetailRowsNode(wavesSnap, limit = 3) {
+    const uniq = collectUniqueStageEnemies(wavesSnap, limit);
+    return el('div', { class: 'col-gap', style: { gap: '2.5px' } },
+      uniq.map((e) => {
+        // Show signature skill (skill 2, or both skills for Boss) cleanly wrapped as non-breaking pills
+        const shownSkills = e.isBoss ? e.skills.slice(0, 2) : [e.skills[1] || e.skills[0]].filter(Boolean);
+        return el('div', { class: `stage-enemy-detail-row${e.isBoss ? ' is-boss' : ''}` }, [
+          el('div', { class: 'row-gap nowrap', style: { gap: '3px' } }, [
+            makeElementGlyph(e.element, 10),
+            el('strong', { style: { color: e.isBoss ? '#ffd6ce' : '#eee8dc' }, text: e.name }),
+            el('span', { style: { color: '#8a867d', fontSize: '9px' }, text: `${RACE_META[e.race].label}/${ROLE_META[e.role].short}` })
+          ]),
+          el('div', { class: 'stage-skill-wrap' },
+            shownSkills.map((sk) =>
+              el('span', { class: `stage-skill-pill${e.isBoss ? ' is-boss' : ''}`, text: describeEnemySkillShort(sk) })
+            )
+          )
+        ]);
+      })
+    );
+  }
+
   renderStageDetailUpper(wrap, cfg) {
     const st = store.state;
     const body = el('div', { class: 'stage-detail-body' });
@@ -413,15 +450,21 @@ export class BattleView {
       const setDef = EQUIP_SETS[s.dropSetId];
       const cleared = st.progress.clearedNormal.includes(s.id);
 
-      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+      body.appendChild(el('div', { class: 'stage-detail-card' }, [
         el('div', { class: 'stage-detail-head' }, [
           el('span', { text: `${s.chapterName} ／ WAVE構成` }),
           el('span', { style: { color: cleared ? '#60c095' : '#e2c484' }, text: cleared ? '踏破済' : '未踏破' })
         ]),
-        this.buildWaveLinesNode(cfg.wavesSnap),
-        bossUnit
-          ? el('div', { class: 'stage-note-text', style: { color: '#ffd6ce', borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `首領技：${bossUnit.skills.map(describeEnemySkillShort).join(' ／ ')}` })
-          : el('div', { class: 'stage-note-text', style: { borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `傾向：${threatInfo.advantageText}${threatInfo.threats.length ? ` ／ 警戒：${threatInfo.threats.join('・')}` : ''}` })
+        this.buildWaveLinesNode(cfg.wavesSnap)
+      ]));
+
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: '出現敵の主要技・警戒要素' }),
+          el('span', { style: { color: '#60c095' }, text: threatInfo.advantageText })
+        ]),
+        this.buildEnemyDetailRowsNode(cfg.wavesSnap, bossUnit ? 2 : 3),
+        el('div', { class: 'stage-note-text', text: threatInfo.threats.length ? `警戒効果：${threatInfo.threats.join('・')}` : '警戒効果：標準物理・属性攻撃' })
       ]));
 
       body.appendChild(el('div', { class: 'stage-detail-card' }, [
@@ -439,15 +482,21 @@ export class BattleView {
       const isFirst = s.floor > cleared;
       const rewardChar = CHARACTER_MAP[tower.rewardCharId];
 
-      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+      body.appendChild(el('div', { class: 'stage-detail-card' }, [
         el('div', { class: 'stage-detail-head' }, [
           el('span', { text: `階層構成（${s.floor === 100 ? '塔主決戦' : s.isBoss ? '10F区切り首領階' : '通常階'}）` }),
           el('span', { class: 'num', style: { color: '#e2c484' }, text: `敵倍率 ×${s.scale.toFixed(2)}` })
         ]),
-        this.buildWaveLinesNode(cfg.wavesSnap),
-        bossUnit
-          ? el('div', { class: 'stage-note-text', style: { color: '#ffd6ce', borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `首領技：${bossUnit.skills.map(describeEnemySkillShort).join(' ／ ')}` })
-          : el('div', { class: 'stage-note-text', style: { borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: tower.themeDesc })
+        this.buildWaveLinesNode(cfg.wavesSnap)
+      ]));
+
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: '出現敵の主要技・攻略指針' }),
+          el('span', { style: { color: '#60c095' }, text: threatInfo.advantageText })
+        ]),
+        this.buildEnemyDetailRowsNode(cfg.wavesSnap, bossUnit ? 2 : 3),
+        el('div', { class: 'stage-note-text', text: tower.themeDesc })
       ]));
 
       body.appendChild(el('div', { class: 'stage-detail-card' }, [
@@ -458,34 +507,38 @@ export class BattleView {
         el('div', { class: 'stage-note-text num', style: { color: '#e2c484' }, text: isFirst
           ? `召喚+${s.summonDrop} ・ 金貨${fmtNum(s.gold)} ・ 聖脈晶+${s.veinMat} ・ 鍵石+${s.gateStone}${s.floor === 100 ? ` ・ 【${rewardChar.name}】加入` : ''}`
           : `召喚+1 ・ 金貨${fmtNum(Math.round(s.gold * 0.45))} ・ 聖脈晶+1${s.isBoss ? ' ・ 鍵石+2' : ''}`
-        }),
-        el('div', { class: 'stage-note-text', text: `対策：${threatInfo.advantageText}${threatInfo.threats.length ? ` ／ 警戒：${threatInfo.threats.join('・')}` : ''}` })
+        })
       ]));
     } else if (cfg.mode === 'raid') {
       const s = cfg.stage;
       const raid = RAIDS.find((r) => r.id === s.raidId);
       const setDef = EQUIP_SETS[raid.setId];
 
-      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+      body.appendChild(el('div', { class: 'stage-detail-card' }, [
         el('div', { class: 'stage-detail-head' }, [
-          el('span', { text: `首領詳細・前哨3波＋最終決戦` }),
+          el('span', { text: `前哨3波＋最終首領決戦` }),
           el('span', { class: 'num', style: { color: '#e2c484' }, text: `LV${s.raidLv} / 倍率 ×${s.scale.toFixed(2)}` })
         ]),
-        this.buildWaveLinesNode(cfg.wavesSnap),
+        this.buildWaveLinesNode(cfg.wavesSnap)
+      ]));
+
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: '首領能力・使用技詳細' }),
+          el('span', { style: { color: '#60c095' }, text: threatInfo.advantageText })
+        ]),
         bossUnit
-          ? el('div', { class: 'col-gap', style: { gap: '1.5px', borderTop: '1px solid #2b303c', paddingTop: '2px' } }, [
-              el('div', { class: 'stage-note-text num', style: { color: '#adc4de' }, text: `${bossUnit.name}（${RACE_META[bossUnit.race].label}/${ROLE_META[bossUnit.role].label}）：HP ${fmtNum(bossUnit.stats.hp)} / 攻 ${fmtNum(bossUnit.stats.atk)} / 防 ${fmtNum(bossUnit.stats.def)} / 速 ${bossUnit.stats.spd}` }),
-              el('div', { class: 'stage-note-text', style: { color: '#ffd6ce' }, text: `技：${bossUnit.skills.map(describeEnemySkillShort).join(' ／ ')}` })
-            ])
-          : null
+          ? el('div', { class: 'stage-note-text num', style: { color: '#adc4de' }, text: `${bossUnit.name}（${RACE_META[bossUnit.race].label}/${ROLE_META[bossUnit.role].label}）：HP ${fmtNum(bossUnit.stats.hp)} / 攻 ${fmtNum(bossUnit.stats.atk)} / 防 ${fmtNum(bossUnit.stats.def)} / 速 ${bossUnit.stats.spd}` })
+          : null,
+        this.buildEnemyDetailRowsNode(cfg.wavesSnap, 2)
       ]));
 
       body.appendChild(el('div', { class: 'stage-detail-card' }, [
         el('div', { class: 'stage-detail-head' }, [
           el('span', { text: `討伐素材＆鍛造【${setDef.name}セット】` }),
-          el('span', { style: { color: '#60c095' }, text: threatInfo.advantageText })
+          el('span', { class: 'num', style: { color: '#e2c484' }, text: `${raid.matName} ${s.raidMatMin}〜${s.raidMatMax}個` })
         ]),
-        el('div', { class: 'stage-note-text num', style: { color: '#e2c484' }, text: `${raid.matName} ${s.raidMatMin}〜${s.raidMatMax}個 ・ 召喚+${s.summonDrop} ・ 金貨${fmtNum(s.gold)} ・ 聖脈晶+${s.veinMat} ・ 鍵石+${s.gateStone}` }),
+        el('div', { class: 'stage-note-text num', style: { color: '#e2c484' }, text: `確定：召喚+${s.summonDrop} ・ 金貨${fmtNum(s.gold)} ・ 聖脈晶+${s.veinMat} ・ 鍵石+${s.gateStone}` }),
         el('div', { class: 'stage-note-text', text: `2揃：${setDef.bonus2Desc} ／ 3揃：${setDef.bonus3Desc}` })
       ]));
     } else if (cfg.mode === 'arena') {
@@ -504,16 +557,17 @@ export class BattleView {
         el('div', { class: 'grid-2', style: { gap: '3px' } },
           opp.chars.map((cid) => {
             const c = CHARACTER_MAP[cid];
-            return el('div', { style: { display: 'flex', alignItems: 'center', gap: '3px', background: '#111419', border: '1px solid #2b303c', padding: '2px 5px', fontSize: '10px' } }, [
+            return el('div', { style: { display: 'flex', alignItems: 'center', gap: '3px', background: '#111419', border: '1px solid #2b303c', padding: '3px 5px', fontSize: '10px' } }, [
               makeElementGlyph(c.element, 11),
               el('span', { class: `tag-rar-${c.rarity}`, style: { fontSize: '9px', fontWeight: '800' }, text: c.rarity }),
               el('span', { style: { fontWeight: '700', color: '#eee8dc' }, text: c.name }),
-              el('span', { style: { marginLeft: 'auto', color: '#8a867d', fontSize: '9px' }, text: ROLE_META[c.role].short })
+              el('span', { style: { marginLeft: 'auto', color: '#8a867d', fontSize: '9px' }, text: `${RACE_META[c.race].label}/${ROLE_META[c.role].short}` })
             ]);
           })
         ),
-        el('div', { class: 'stage-note-text', style: { borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `同行ペット：${pet ? `${pet.name}（${pet.auraDesc}）` : 'なし'} ／ 装備統一：${setDef.name}（${setDef.bonus2Desc}）` }),
-        el('div', { class: 'stage-note-text', text: `相手シナジー：${opp.synergies.length ? opp.synergies.map((s) => `【${s.name}】`).join('') : 'なし'}（自部隊シナジー ${mySyns.length}件）` })
+        el('div', { class: 'stage-note-text', style: { borderTop: '1px solid #2b303c', paddingTop: '3px' }, text: `同行ペット：${pet ? `${pet.name}（${pet.auraDesc}）` : 'なし'}` }),
+        el('div', { class: 'stage-note-text', text: `統一装備：${setDef.name}セット（${setDef.bonus2Desc} ／ ${setDef.bonus3Desc}）` }),
+        el('div', { class: 'stage-note-text', text: `相手シナジー：${opp.synergies.length ? opp.synergies.map((s) => `【${s.name}】`).join('') : 'なし'}（自部隊 ${mySyns.length}件）` })
       ]));
 
       body.appendChild(el('div', { class: 'stage-detail-card' }, [
@@ -529,16 +583,21 @@ export class BattleView {
       const chk = checkTrainingRule(tr, st.party);
       const cleared = st.progress.clearedTraining.includes(tr.id);
 
-      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+      body.appendChild(el('div', { class: 'stage-detail-card' }, [
         el('div', { class: 'stage-detail-head' }, [
           el('span', { text: `試練規則・WAVE構成` }),
           el('span', { style: { color: chk.ok ? '#60c095' : '#e36559' }, text: chk.ok ? '編成条件 達成' : '編成条件 未達' })
         ]),
-        el('div', { style: { background: chk.ok ? 'rgba(60,152,112,0.14)' : 'rgba(188,69,59,0.16)', border: `1px solid ${chk.ok ? '#3c9870' : '#bc453b'}`, padding: '2px 6px', fontSize: '10.5px', fontWeight: '700', color: chk.ok ? '#9ce6c1' : '#f4aea6' }, text: `条件：${tr.desc}${chk.ok ? '' : `（${chk.reason}）`}` }),
-        this.buildWaveLinesNode(cfg.wavesSnap),
-        bossUnit
-          ? el('div', { class: 'stage-note-text', style: { color: '#ffd6ce', borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `首領技：${bossUnit.skills.map(describeEnemySkillShort).join(' ／ ')}` })
-          : el('div', { class: 'stage-note-text', style: { borderTop: '1px solid #2b303c', paddingTop: '2px' }, text: `対策：${threatInfo.advantageText}${threatInfo.threats.length ? ` ／ 警戒：${threatInfo.threats.join('・')}` : ''}` })
+        el('div', { style: { background: chk.ok ? 'rgba(60,152,112,0.14)' : 'rgba(188,69,59,0.16)', border: `1px solid ${chk.ok ? '#3c9870' : '#bc453b'}`, padding: '2px 6px', fontSize: '10px', fontWeight: '700', color: chk.ok ? '#9ce6c1' : '#f4aea6' }, text: `条件：${tr.desc}${chk.ok ? '' : `（${chk.reason}）`}` }),
+        this.buildWaveLinesNode(cfg.wavesSnap)
+      ]));
+
+      body.appendChild(el('div', { class: 'stage-detail-card', style: { flex: '1 1 auto', justifyContent: 'space-between' } }, [
+        el('div', { class: 'stage-detail-head' }, [
+          el('span', { text: '出現敵の主要技・対策' }),
+          el('span', { style: { color: '#60c095' }, text: threatInfo.advantageText })
+        ]),
+        this.buildEnemyDetailRowsNode(cfg.wavesSnap, bossUnit ? 2 : 2)
       ]));
 
       body.appendChild(el('div', { class: 'stage-detail-card' }, [

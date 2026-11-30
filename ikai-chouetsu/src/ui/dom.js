@@ -173,12 +173,15 @@ export function createHorizontalScrollStrip(scrollKey, items = []) {
     const sw = scroller.scrollWidth;
     if (sw <= cw + 2 || cw <= 0) {
       track.classList.add('is-disabled');
+      wrap.classList.remove('has-scroll-left', 'has-scroll-right');
       return;
     }
     track.classList.remove('is-disabled');
+    const maxScroll = Math.max(1, sw - cw);
+    wrap.classList.toggle('has-scroll-left', scroller.scrollLeft > 4);
+    wrap.classList.toggle('has-scroll-right', scroller.scrollLeft < maxScroll - 4);
     const trackW = track.clientWidth || cw;
     const thumbW = Math.max(24, Math.round((cw / sw) * trackW));
-    const maxScroll = Math.max(1, sw - cw);
     const ratio = Math.max(0, Math.min(1, scroller.scrollLeft / maxScroll));
     const leftPx = Math.round(ratio * Math.max(0, trackW - thumbW));
     thumb.style.width = `${thumbW}px`;

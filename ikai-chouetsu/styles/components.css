@@ -1,0 +1,937 @@
+/* Forged Brass & Obsidian Grimoire Component System (v2 Overhaul: Filigree, Pedestals, Cut-In Ribbon, Tactical Doctrine) */
+
+/* Upper Stage Ceremonial Corner Brackets & Astrolabe Watermark */
+.upper-stage::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(184, 147, 82, 0.22);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.upper-stage::after {
+  content: "";
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px dashed rgba(184, 147, 82, 0.08);
+  box-shadow: inset 0 0 0 28px rgba(184, 147, 82, 0.025), inset 0 0 0 29px rgba(184, 147, 82, 0.07);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Ornamental Section Divider (───◆───) */
+.orn-divider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0;
+  flex: 0 0 auto;
+}
+
+.orn-divider::before,
+.orn-divider::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(184, 147, 82, 0.55), transparent);
+}
+
+.orn-divider-gem {
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: var(--brass);
+  flex: 0 0 auto;
+}
+
+/* SVG Transform Origin Classes (Zero Inline Styles -> 100% Strict CSP Compliance!) */
+.svg-origin-64 {
+  transform-origin: 64px 64px;
+}
+
+.svg-origin-80 {
+  transform-origin: 80px 80px;
+}
+
+/* Mid-Anchor Resource Metrics */
+.anchor-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.metric-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.metric-chip strong {
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.metric-chip.is-gold strong { color: var(--brass-bright); }
+.metric-chip.is-shard strong { color: var(--amber-bright); }
+
+/* Bottom Navigation Tabs */
+.tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 50px;
+  color: var(--ink-muted);
+  border-top: 2px solid transparent;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+  position: relative;
+}
+
+.tab-btn .tab-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.tab-btn.is-active {
+  color: var(--brass-pale);
+  background: linear-gradient(180deg, rgba(184, 147, 82, 0.18) 0%, rgba(184, 147, 82, 0.04) 100%);
+  border-top-color: var(--brass-bright);
+}
+
+.tab-btn.is-locked {
+  color: #554f47;
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.tab-lock-badge {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  width: 11px;
+  height: 11px;
+  color: var(--crimson-bright);
+}
+
+/* Ceremonial Forged Buttons */
+.btn-ceremonial {
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid var(--iron);
+  border-top-color: #6b6358;
+  background: linear-gradient(180deg, #2b2620 0%, #1d1a16 100%);
+  color: var(--ink-primary);
+  transition: transform 90ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.btn-ceremonial:active:not(:disabled) {
+  transform: scale3d(0.97, 0.97, 1);
+}
+
+.btn-ceremonial:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-primary,
+.btn-primary-lg {
+  background: linear-gradient(180deg, #943629 0%, #662119 100%);
+  border-color: var(--brass-bright);
+  color: var(--brass-pale);
+  box-shadow: inset 0 1px 0 rgba(242, 226, 188, 0.28);
+}
+
+.btn-primary-lg {
+  min-height: 46px;
+  padding: 10px 28px;
+  font-size: 14px;
+  font-family: var(--font-display);
+  letter-spacing: 0.14em;
+}
+
+.btn-brass {
+  background: linear-gradient(180deg, #6e5529 0%, #4a381a 100%);
+  border-color: var(--brass-bright);
+  color: var(--brass-pale);
+}
+
+.btn-danger {
+  background: linear-gradient(180deg, #4b1d19 0%, #341310 100%);
+  border-color: var(--crimson);
+  color: #f3c6c0;
+}
+
+.btn-sm {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.btn-xs {
+  min-height: 26px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+}
+
+/* Segmented Sub-Tab Strip */
+.subtab-row {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 3px;
+  margin-bottom: 4px;
+}
+
+.subtab-btn {
+  flex: 1 1 0;
+  min-height: 30px;
+  padding: 3px 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--bg-inset);
+  border: 1px solid var(--iron-dim);
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: color 100ms ease, border-color 100ms ease, background-color 100ms ease;
+}
+
+.subtab-btn.is-active {
+  color: var(--brass-pale);
+  background: linear-gradient(180deg, #2d261d 0%, #211c16 100%);
+  border-color: var(--brass);
+  border-top-color: var(--brass-bright);
+}
+
+/* Stone Slab Panel with Forged Double Rim */
+.slab-panel {
+  background: linear-gradient(180deg, #211d19 0%, #191613 100%);
+  border: 1px solid #38322a;
+  border-top-color: var(--brass-dim);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  position: relative;
+}
+
+.slab-title {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--brass-pale);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+/* Badges (Strict No-Wrap, No-Ellipsis) */
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 2px;
+  border: 1px solid var(--iron);
+  background: var(--bg-inset);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.25;
+}
+
+.tag-rar-N { border-color: var(--rar-N); color: var(--rar-N); }
+.tag-rar-R { border-color: var(--rar-R); color: var(--rar-R); }
+.tag-rar-SR { border-color: var(--rar-SR); color: var(--rar-SR); }
+.tag-rar-SSR { border-color: var(--rar-SSR); color: var(--rar-SSR); }
+.tag-rar-UR { border-color: var(--rar-UR); color: var(--rar-UR); background: rgba(217, 93, 74, 0.14); }
+
+.tag-el-fire { border-color: var(--el-fire); color: var(--el-fire); }
+.tag-el-water { border-color: var(--el-water); color: var(--el-water); }
+.tag-el-wind { border-color: var(--el-wind); color: var(--el-wind); }
+.tag-el-light { border-color: var(--el-light); color: var(--el-light); }
+.tag-el-dark { border-color: var(--el-dark); color: var(--el-dark); }
+.tag-el-none { border-color: var(--el-none); color: var(--el-none); }
+
+.tag-qual-0 { border-color: var(--qual-0); color: var(--qual-0); }
+.tag-qual-1 { border-color: var(--qual-1); color: var(--qual-1); }
+.tag-qual-2 { border-color: var(--qual-2); color: var(--qual-2); }
+.tag-qual-3 { border-color: var(--qual-3); color: var(--qual-3); }
+.tag-qual-4 { border-color: var(--qual-4); color: var(--qual-4); }
+.tag-qual-5 { border-color: var(--qual-5); color: var(--qual-5); background: rgba(222, 98, 77, 0.16); }
+
+.tag-scope-single { border-color: #a86b58; color: #e8a795; }
+.tag-scope-range { border-color: #b58d48; color: #edd08c; }
+.tag-scope-all { border-color: #b84237; color: #f29a8f; }
+.tag-scope-ally { border-color: #48a678; color: #8cd9b2; }
+.tag-scope-self { border-color: #5a8ec9; color: #9fc4ed; }
+.tag-scope-passive { border-color: #996fd6; color: #cbb2f0; }
+
+/* Forged Heraldic Crest Sigil (Role Silhouette + Element Gem + Double Frame + Monogram) */
+.sigil-badge {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #24201b 0%, #12100e 100%);
+  border: 1px solid var(--iron);
+  border-radius: 3px;
+}
+
+.sigil-badge.is-lg {
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+}
+
+.sigil-mono {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--brass-pale);
+  letter-spacing: -0.05em;
+  text-shadow: 0 1px 2px #0d0c0b, 0 0 3px #0d0c0b;
+  pointer-events: none;
+}
+
+.sigil-badge.is-lg .sigil-mono {
+  font-size: 12px;
+  bottom: 3px;
+  right: 4px;
+}
+
+/* 3 Engraved Equipment Relic Pedestals (Zero Empty Void in Equip Upper Half!) */
+.pedestal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.equip-pedestal {
+  background: linear-gradient(180deg, #1b1814 0%, #12100e 100%);
+  border: 1px solid #3a332b;
+  border-top-color: var(--brass-dark);
+  border-radius: 3px;
+  padding: 5px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  gap: 2px;
+  position: relative;
+}
+
+.equip-pedestal.is-active-slot {
+  border-color: var(--brass-bright);
+  background: linear-gradient(180deg, #292219 0%, #171410 100%);
+}
+
+.equip-pedestal-kind {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--brass);
+  letter-spacing: 0.08em;
+}
+
+.equip-pedestal-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.2;
+}
+
+.equip-pedestal-stat {
+  font-size: 9.5px;
+  color: var(--ink-secondary);
+  line-height: 1.2;
+}
+
+/* Power Delta Pop Pill */
+.power-delta {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 2px;
+}
+.power-delta.is-up { color: #60ba8e; background: rgba(60, 148, 107, 0.2); }
+.power-delta.is-down { color: #e06154; background: rgba(184, 66, 55, 0.2); }
+
+/* Battle Upper Stage: Cut-In Ribbon + Boss Crest Plate + Dual Lanes + Fixed 5-Line Log */
+.battle-stage-grid {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 4px;
+  position: relative;
+}
+
+.battle-top-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+
+.wave-pill {
+  padding: 1px 7px;
+  background: #231e18;
+  border: 1px solid var(--brass-dim);
+  color: var(--brass-pale);
+  font-weight: 700;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.wave-pill.is-boss-wave {
+  background: var(--crimson-dark);
+  border-color: var(--crimson-bright);
+  color: #ffd9d2;
+}
+
+/* Spear-Tipped Skill Cut-In Ribbon (Unicorn Overlord Inspired, Zero Thermal Cost) */
+.skill-cutin-banner {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 44%;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 4px 14px;
+  background: linear-gradient(90deg, transparent 0%, rgba(114, 33, 25, 0.94) 14%, rgba(74, 22, 18, 0.96) 50%, rgba(114, 33, 25, 0.94) 86%, transparent 100%);
+  border-top: 1px solid var(--brass-bright);
+  border-bottom: 1px solid var(--brass);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.skill-cutin-banner.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.skill-cutin-banner.is-enemy-cutin {
+  background: linear-gradient(90deg, transparent 0%, rgba(72, 20, 48, 0.94) 14%, rgba(48, 16, 36, 0.96) 50%, rgba(72, 20, 48, 0.94) 86%, transparent 100%);
+  border-top-color: #e06154;
+}
+
+.skill-cutin-text {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--brass-pale);
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 3px #0d0c0b;
+  white-space: nowrap;
+}
+
+/* Boss Dedicated Ceremonial HP Plate (Expanded 14px bar, crisp spacing) */
+.boss-banner {
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, #2e1513 0%, #1a0f0e 100%);
+  border: 1px solid var(--crimson-bright);
+  border-top-color: var(--brass-bright);
+  padding: 5px 8px;
+  position: relative;
+}
+
+.boss-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.boss-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.boss-seal {
+  padding: 1px 5px;
+  background: var(--crimson);
+  border: 1px solid var(--brass-bright);
+  color: var(--brass-pale);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.boss-name {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--brass-pale);
+  white-space: nowrap;
+}
+
+.boss-hp-track {
+  height: 14px;
+  background: #0f0a0a;
+  border: 1px solid var(--brass-dim);
+  position: relative;
+  overflow: hidden;
+}
+
+.boss-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #8f261d 0%, #d9513c 65%, #ef8e56 100%);
+  transition: width 100ms linear;
+}
+
+.boss-shield-fill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  background: rgba(116, 169, 224, 0.55);
+}
+
+.boss-hp-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  text-shadow: 0 1px 2px #0d0c0b, 0 0 3px #0d0c0b;
+  letter-spacing: 0.02em;
+}
+
+/* Unit Combatant Rows */
+.combat-lanes {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.combat-lanes.is-boss-layout {
+  grid-template-columns: 1fr;
+}
+
+.lane-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+}
+
+.lane-col.allies-grid-2x2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  align-content: start;
+}
+
+.unit-plate {
+  background: rgba(26, 23, 20, 0.94);
+  border: 1px solid var(--iron-dim);
+  border-radius: 3px;
+  padding: 3px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: relative;
+  transition: border-color 110ms ease, opacity 160ms ease;
+}
+
+.unit-plate.is-acting {
+  border-color: var(--brass-bright);
+  background: #2c251c;
+}
+
+.unit-plate.is-dead {
+  opacity: 0.36;
+  border-color: #292623;
+}
+
+.unit-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.unit-name-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.unit-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.unit-state-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  white-space: nowrap;
+}
+
+.unit-state-label.is-cc { color: var(--crimson-bright); }
+
+.unit-bars { display: flex; flex-direction: column; gap: 1.5px; }
+
+.hp-bar-track {
+  height: 6px;
+  background: #100e0d;
+  border: 1px solid #302b26;
+  position: relative;
+  overflow: hidden;
+}
+
+.hp-bar-fill {
+  height: 100%;
+  background: var(--jade);
+  transition: width 100ms linear;
+}
+.hp-bar-fill.is-enemy { background: var(--crimson); }
+.hp-bar-fill.is-low { background: var(--crimson-bright); }
+
+.hp-bar-shield {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  background: rgba(116, 169, 224, 0.72);
+}
+
+.atb-bar-track { height: 3px; background: #110f0d; overflow: hidden; }
+.atb-bar-fill { height: 100%; background: var(--brass-bright); }
+
+.status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-height: 13px;
+}
+
+.st-chip {
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+  padding: 0 3px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.st-chip.is-buff { background: rgba(60, 148, 107, 0.22); border-color: var(--jade); color: #9be5be; }
+.st-chip.is-debuff { background: rgba(184, 66, 55, 0.22); border-color: var(--crimson); color: #f4aca4; }
+.st-chip.is-cc { background: rgba(153, 111, 214, 0.26); border-color: var(--el-dark); color: #dfcbff; }
+
+.pet-battle-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 6px;
+  background: #1a1714;
+  border: 1px solid var(--brass-dark);
+  font-size: 10px;
+  color: var(--ink-secondary);
+}
+
+/* Fixed 5-Row, Fixed-Column-Width Combat Log */
+.fixed-log-box {
+  flex: 0 0 auto;
+  height: 82px;
+  background: #12100e;
+  border: 1px solid var(--iron-dim);
+  border-top-color: var(--brass-dark);
+  padding: 3px 5px;
+  display: grid;
+  grid-template-rows: repeat(5, 14.5px);
+  gap: 1px;
+  overflow: hidden;
+}
+
+.log-row {
+  display: grid;
+  grid-template-columns: 34px 68px 1fr 56px;
+  align-items: center;
+  gap: 4px;
+  height: 14.5px;
+  font-size: 10px;
+  line-height: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.log-time { color: var(--ink-muted); text-align: right; }
+.log-actor { color: var(--brass-pale); font-weight: 700; }
+.log-actor.is-enemy { color: #ea988f; }
+.log-action { color: var(--ink-secondary); }
+.log-val { text-align: right; font-weight: 700; color: var(--ink-primary); }
+.log-val.is-crit { color: var(--amber-bright); }
+.log-val.is-heal { color: var(--jade-bright); }
+.log-val.is-cc { color: #d1b5ff; }
+.log-val.is-sys { color: var(--brass-bright); }
+
+/* DPS Meter Rows */
+.dps-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 72px 1fr 52px 44px;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 5px;
+  background: #13110f;
+  border: 1px solid #2b2621;
+  font-size: 10.5px;
+  overflow: hidden;
+}
+
+.dps-bg-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(184, 147, 82, 0.24);
+  z-index: 0;
+}
+
+.dps-row > span { position: relative; z-index: 1; white-space: nowrap; }
+
+/* List Cards */
+.entity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 18px;
+}
+
+.entity-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  background: linear-gradient(180deg, #211d19 0%, #1a1714 100%);
+  border: 1px solid var(--iron-dim);
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  width: 100%;
+  text-align: left;
+  transition: border-color 100ms ease, background-color 100ms ease;
+}
+
+.entity-row.is-selected {
+  border-color: var(--brass-bright);
+  background: linear-gradient(180deg, #2d261d 0%, #221d16 100%);
+}
+
+.entity-row.is-deployed { border-left: 3px solid var(--jade-bright); }
+.entity-row.is-unowned { opacity: 0.62; }
+
+.entity-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.entity-head-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.entity-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.entity-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 10px;
+  color: var(--ink-secondary);
+}
+
+.entity-right {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+/* Filter & Search Bar */
+.filter-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 31px;
+  padding: 0 8px;
+  background: var(--bg-inset);
+  border: 1px solid var(--iron);
+  border-radius: var(--radius-sm);
+  color: var(--ink-primary);
+  font-size: 12px;
+}
+
+.search-input::placeholder { color: var(--ink-muted); }
+
+/* Party 4+1 Slot Strip */
+.party-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) 0.92fr;
+  gap: 4px;
+}
+
+.party-slot {
+  background: linear-gradient(180deg, #1b1815 0%, #12100e 100%);
+  border: 1px solid var(--brass-dark);
+  border-radius: var(--radius-sm);
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 58px;
+}
+
+.party-slot.is-pet { border-style: dashed; border-color: var(--brass); }
+.party-slot.is-active-slot { border-color: var(--brass-bright); background: #292219; }
+.party-slot-name { font-size: 10px; font-weight: 700; color: var(--ink-primary); white-space: nowrap; }
+
+/* Stat Grid */
+.stat-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.stat-cell {
+  background: rgba(18, 16, 14, 0.88);
+  border: 1px solid #2e2822;
+  padding: 2px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+}
+.stat-cell span { color: var(--ink-muted); }
+.stat-cell strong { color: var(--ink-primary); }
+
+/* Skill Rows */
+.skill-card {
+  background: rgba(22, 19, 16, 0.92);
+  border: 1px solid #302a23;
+  padding: 3px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+}
+.skill-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.skill-title { font-size: 11px; font-weight: 700; color: var(--brass-pale); white-space: nowrap; }
+.skill-desc { font-size: 10px; color: var(--ink-secondary); line-height: 1.28; }
+
+/* Damage Forecast Panel */
+.forecast-box {
+  background: linear-gradient(180deg, #1b1814 0%, #141210 100%);
+  border: 1px solid var(--brass-dark);
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.forecast-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; }
+.forecast-kpi { background: #12100e; border: 1px solid #2d2721; padding: 3px 4px; }
+.forecast-kpi-label { display: block; font-size: 9.5px; color: var(--ink-muted); }
+.forecast-kpi-val { font-size: 11.5px; font-weight: 700; color: var(--brass-pale); white-space: nowrap; }
+
+/* Pity / Progress Meter Bar */
+.progress-track {
+  height: 7px;
+  background: #100e0d;
+  border: 1px solid var(--brass-dark);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--brass-dim), var(--brass-bright));
+}
+
+.empty-state {
+  padding: 16px 10px;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  border: 1px dashed var(--iron-dim);
+  background: rgba(18, 16, 14, 0.5);
+}
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.row-gap { display: flex; align-items: center; gap: 5px; }
+.col-gap { display: flex; flex-direction: column; gap: 5px; }
+.text-muted { color: var(--ink-muted); font-size: 11px; }
+.text-accent { color: var(--brass-bright); }
+.nowrap { white-space: nowrap; flex-shrink: 0; }

@@ -1,0 +1,79 @@
+/* Low-Thermal GPU-Composited Animations (transform & opacity ONLY, 60fps safe) */
+
+@keyframes hitShake {
+  0% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-4px, 0, 0); }
+  55% { transform: translate3d(4px, 0, 0); }
+  80% { transform: translate3d(-2px, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes actPulse {
+  0% { transform: scale3d(1, 1, 1); }
+  40% { transform: scale3d(1.03, 1.03, 1); }
+  100% { transform: scale3d(1, 1, 1); }
+}
+
+@keyframes stageFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ritualSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ritualSpinRev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes toastSlide {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0); }
+  12% { opacity: 1; transform: translate3d(0, 0, 0); }
+  85% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, -4px, 0); }
+}
+
+.anim-hit {
+  animation: hitShake 190ms ease-out;
+}
+
+.anim-act {
+  animation: actPulse 180ms ease-out;
+}
+
+.anim-enter {
+  animation: stageFadeIn 160ms ease-out;
+}
+
+.anim-ritual-cw {
+  animation: ritualSpinSlow 24s linear infinite;
+  will-change: transform;
+}
+
+.anim-ritual-ccw {
+  animation: ritualSpinRev 32s linear infinite;
+  will-change: transform;
+}
+
+.toast-item {
+  animation: toastSlide 2200ms ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-ritual-cw,
+  .anim-ritual-ccw,
+  .anim-hit,
+  .anim-act,
+  .anim-enter {
+    animation: none !important;
+  }
+}

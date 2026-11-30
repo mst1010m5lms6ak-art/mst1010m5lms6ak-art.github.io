@@ -1,0 +1,406 @@
+/* Root App Shell: Exact 4-layer SafeArea separation with zero double padding */
+#app {
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  height: var(--app-height, 100dvh);
+  min-height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bg-void);
+  position: relative;
+}
+
+@media (min-width: 461px) {
+  #app {
+    border-left: 1px solid var(--brass-dark);
+    border-right: 1px solid var(--brass-dark);
+  }
+}
+
+/* Dedicated SafeArea Bands (applied strictly ONCE each, outside the game viewport) */
+.safe-zone {
+  flex: 0 0 auto;
+  width: 100%;
+  background-color: var(--bg-void);
+}
+
+.safe-zone-top {
+  height: env(safe-area-inset-top, 0px);
+}
+
+.safe-zone-bottom {
+  height: env(safe-area-inset-bottom, 0px);
+}
+
+/* Explicit forged-brass boundary lines separating SafeAreas from the game screen */
+.safe-boundary {
+  flex: 0 0 1px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--brass-dark) 0%,
+    var(--brass) 20%,
+    var(--brass-bright) 50%,
+    var(--brass) 80%,
+    var(--brass-dark) 100%
+  );
+}
+
+.viewport-game {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  background-color: var(--bg-stone);
+}
+
+/* Main Split Shell */
+.game-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+/* UPPER HALF: Strictly Non-Interactive Viewing / Stage / Preview Zone */
+.upper-stage {
+  flex: 0 0 46%;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 24%, rgba(184, 147, 82, 0.08) 0%, transparent 66%),
+    linear-gradient(180deg, #171411 0%, #110f0d 100%);
+}
+
+.fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.upper-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  overflow: hidden;
+}
+
+/* Visual Anchor Bar dividing Upper Display & Lower Control */
+.mid-anchor {
+  flex: 0 0 28px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px;
+  background: linear-gradient(180deg, #211d18 0%, #151310 100%);
+  border-top: 1px solid var(--brass-dim);
+  border-bottom: 1px solid var(--brass);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* LOWER HALF: 100% of Interactive Controls Live Here */
+.lower-console {
+  flex: 1 1 54%;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, #181512 0%, #12100e 100%);
+}
+
+.lower-work {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Bottom 5-Tab Navigation Bar */
+.tab-bar {
+  flex: 0 0 52px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: #13110f;
+  border-top: 1px solid var(--brass-dim);
+  position: relative;
+}
+
+/* Split Overlay (Upper = Non-Interactive Preview, Lower = Interactive Bottom Sheet) */
+.overlay-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: rgba(13, 12, 11, 0.94);
+  overflow: hidden;
+}
+
+.overlay-upper {
+  flex: 0 0 46%;
+  min-height: 0;
+  width: 100%;
+  padding: 8px;
+  overflow: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 50% 35%, rgba(184, 147, 82, 0.08) 0%, rgba(16, 14, 12, 0.96) 72%);
+}
+
+.overlay-mid-line {
+  flex: 0 0 2px;
+  background: linear-gradient(90deg, var(--brass-dark), var(--brass-bright) 50%, var(--brass-dark));
+}
+
+.overlay-lower {
+  flex: 1 1 54%;
+  min-height: 0;
+  width: 100%;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #161311;
+}
+
+/* Toast Notification: Anchored cleanly inside upper-stage bottom edge (NEVER overlaps lower tabs or buttons!) */
+.toast-host {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 43%;
+  transform: translateY(-100%);
+  z-index: 45;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.toast-item {
+  background: linear-gradient(180deg, #2a231b 0%, #1b1712 100%);
+  border: 1px solid var(--brass-bright);
+  color: var(--brass-pale);
+  padding: 5px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border-radius: var(--radius-sm);
+}
+
+/* Title Screen (Upper Emblem / Lower Start CTA) */
+.title-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 28%, rgba(184, 147, 82, 0.14) 0%, transparent 62%),
+    linear-gradient(180deg, #171411 0%, #0e0d0c 100%);
+}
+
+.title-upper {
+  flex: 0 0 46%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  pointer-events: none;
+}
+
+.title-crest-host {
+  width: 128px;
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.title-brand-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.title-ornament-line {
+  width: 180px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--brass-bright) 50%, transparent);
+}
+
+.title-logo {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  padding-left: 0.22em;
+  color: var(--brass-pale);
+}
+
+.title-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  letter-spacing: 0.08em;
+}
+
+.title-mid-divider {
+  justify-content: center;
+  gap: 10px;
+}
+
+.anchor-diamond {
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: var(--brass-bright);
+  flex: 0 0 auto;
+}
+
+.anchor-caption {
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--brass-bright);
+  letter-spacing: 0.18em;
+}
+
+.title-lower {
+  flex: 1 1 54%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.title-save-summary {
+  width: 100%;
+  max-width: 300px;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px 12px;
+  background: var(--bg-slab);
+  border: 1px solid var(--brass-dark);
+  color: var(--ink-secondary);
+  font-size: 12px;
+}
+
+.title-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+/* List-Only Scroll Containers with Slim Slideable Inner Scrollbar Track */
+.list-scroll-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.list-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 14px;
+  padding-bottom: 10px;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.list-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Custom Slim Slideable Scrollbar Track (strictly inside gutter, never overlaps borders) */
+.slim-track {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: 2px;
+  width: 9px;
+  z-index: 5;
+  touch-action: none;
+  display: flex;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.slim-track::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1.5px;
+  transform: translateX(-50%);
+  background: rgba(120, 96, 55, 0.25);
+  border-radius: 2px;
+}
+
+.slim-track.is-disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.slim-thumb {
+  position: absolute;
+  left: 50%;
+  width: 3px;
+  min-height: 22px;
+  transform: translateX(-50%);
+  background: rgba(184, 147, 82, 0.78);
+  border-radius: 2px;
+  transition: background-color 120ms ease;
+}
+
+.slim-track.is-dragging .slim-thumb {
+  background: var(--brass-bright);
+  width: 4px;
+}

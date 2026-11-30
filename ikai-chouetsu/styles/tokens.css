@@ -1,0 +1,129 @@
+:root {
+  --app-height: 100dvh;
+
+  /* Obsidian & Forged Brass Grimoire Palette (zero pure #000/#fff, zero neon purple-cyan) */
+  --bg-void: #0d0c0b;
+  --bg-stone: #161412;
+  --bg-slab: #1e1b18;
+  --bg-raised: #282420;
+  --bg-inset: #12100e;
+  --bg-paper: #231f1a;
+
+  --brass-dark: #4f3f24;
+  --brass-dim: #786037;
+  --brass: #b89352;
+  --brass-bright: #dfc082;
+  --brass-pale: #f2e2bc;
+
+  --iron-dim: #34312d;
+  --iron: #57524a;
+  --iron-bright: #8a8277;
+
+  --ink-primary: #efe6d5;
+  --ink-secondary: #c2b6a0;
+  --ink-muted: #8c8170;
+
+  --crimson-dark: #471c19;
+  --crimson: #b84237;
+  --crimson-bright: #e06154;
+
+  --jade-dark: #193b2c;
+  --jade: #3c946b;
+  --jade-bright: #60ba8e;
+
+  --amber-dark: #453314;
+  --amber: #c99236;
+  --amber-bright: #eab95f;
+
+  --cobalt-dark: #1a2f47;
+  --cobalt: #4b82bd;
+  --cobalt-bright: #74a9e0;
+
+  /* Element Gem Colors */
+  --el-fire: #d95541;
+  --el-water: #4b8fd4;
+  --el-wind: #48a678;
+  --el-light: #e0bd58;
+  --el-dark: #996fd6;
+  --el-none: #aeb4bc;
+
+  /* Rarity Metal Colors */
+  --rar-N: #8f897e;
+  --rar-R: #589e82;
+  --rar-SR: #5a8ec9;
+  --rar-SSR: #d6a449;
+  --rar-UR: #d95d4a;
+
+  /* Equipment Quality Colors */
+  --qual-0: #7f796f;
+  --qual-1: #b5ad9e;
+  --qual-2: #58a682;
+  --qual-3: #5b93d1;
+  --qual-4: #d6a249;
+  --qual-5: #de624d;
+
+  /* Typography (OS built-in crisp Japanese stacks, zero external fonts) */
+  --font-ui: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Hiragino Mincho ProN", "Yu Mincho", "Georgia", serif;
+
+  /* Touch & Geometry */
+  --touch-min: 44px;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.35;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button, input, select {
+  font-family: var(--font-ui);
+  color: inherit;
+  touch-action: manipulation;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--brass-bright);
+  outline-offset: 1px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.is-hidden {
+  display: none !important;
+}

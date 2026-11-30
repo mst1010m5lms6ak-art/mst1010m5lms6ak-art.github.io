@@ -1,4 +1,0 @@
-DotGothic16 Font — SIL Open Font License 1.1
-Copyright (c) 2020 Fontworks Inc. (https://fontworks.co.jp/)
-Licensed under the SIL Open Font License, Version 1.1.
-https://scripts.sil.org/OFL

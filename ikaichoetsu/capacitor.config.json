@@ -1,0 +1,22 @@
+{
+  "appId": "jp.ikaichoetsu.app",
+  "appName": "異界超越",
+  "webDir": ".",
+  "bundledWebRuntime": false,
+  "loggingBehavior": "production",
+  "server": {
+    "cleartext": false,
+    "allowNavigation": [],
+    "iosScheme": "capacitor",
+    "hostname": "localhost"
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": true,
+    "preferredContentMode": "mobile",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false,
+    "backgroundColor": "#0d1017",
+    "webContentsDebuggingEnabled": false
+  }
+}

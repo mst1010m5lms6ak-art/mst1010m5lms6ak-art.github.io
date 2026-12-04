@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="異界超越">
+  <meta name="theme-color" content="#0d1017">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="referrer" content="no-referrer">
+  <title>異界超越</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <!-- Safari / WebKit standalone 上端強制ブラー(Liquid Glass DOMサンプリング)防止サーフェス -->
+  <div class="ios-top-sampler" aria-hidden="true"></div>
+
+  <!-- SafeArea 3層ロック構造（上部帯 → 境界線 → 50/50本体 → 境界線 → 下部帯） -->
+  <div id="app-root" class="app-root">
+    <div id="sa-top-band" class="sa-band sa-band-top" aria-hidden="true"></div>
+    <div class="safe-boundary safe-boundary-top" aria-hidden="true"></div>
+
+    <main id="game-shell" class="game-shell" aria-label="異界超越">
+      <!-- 上 50%：完全閲覧専用ステージ（操作要素ゼロ / pointer-events: none） -->
+      <section id="stage-pane" class="stage-pane" aria-label="戦況・詳細表示">
+        <canvas id="stage-canvas" class="stage-canvas"></canvas>
+        <div id="stage-overlay" class="stage-overlay"></div>
+      </section>
+
+      <!-- 上50% / 下50% 仕切り装飾バー -->
+      <div class="mid-divider" aria-hidden="true"></div>
+
+      <!-- 下 50%：全操作完結コンソール（モーダル・確認・通知もすべてこの内部） -->
+      <section id="control-pane" class="control-pane" aria-label="操作盤">
+        <header id="ctrl-header" class="ctrl-header"></header>
+        <div id="ctrl-body" class="ctrl-body"></div>
+        <nav id="ctrl-nav" class="ctrl-nav" aria-label="主メニュー"></nav>
+        <!-- 下50%内部モーダル＆通知レイヤー -->
+        <div id="modal-layer" class="modal-layer" hidden></div>
+        <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <div class="safe-boundary safe-boundary-bottom" aria-hidden="true"></div>
+    <div id="sa-bottom-band" class="sa-band sa-band-bottom" aria-hidden="true"></div>
+  </div>
+
+  <!-- Classic defer scripts: file:// 直開き・HTTP・iPhone Safari・PWA・Capacitor すべてで動作 -->
+  <script defer src="js/atlas_meta.js"></script>
+  <script defer src="js/security.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/safearea.js"></script>
+  <script defer src="js/scrollbar.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/assets.js"></script>
+  <script defer src="js/data_constants.js"></script>
+  <script defer src="js/data_characters.js"></script>
+  <script defer src="js/data_enemies.js"></script>
+  <script defer src="js/data_equipment.js"></script>
+  <script defer src="js/data_stages.js"></script>
+  <script defer src="js/data_help.js"></script>
+  <script defer src="js/state.js"></script>
+  <script defer src="js/battle_engine.js"></script>
+  <script defer src="js/battle_renderer.js"></script>
+  <script defer src="js/ui_stage.js"></script>
+  <script defer src="js/ui_panels.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>

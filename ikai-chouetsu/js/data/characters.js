@@ -1,0 +1,492 @@
+/* 異界超越 — All 28 original playable characters (7 races x4, 7 classes x4, 6 elements balanced)
+ * NOTE: Lore strings (lore) are displayed ONLY inside the Codex (図鑑).
+ * All characters share balanced ☆7 ceiling regardless of initial star count! */
+(function (root) {
+  'use strict';
+  var IKAI = root.IKAI || (root.IKAI = {});
+
+  function sk(name, dmgType, scope, mult, hits, ct, brk, vfx, fx, desc, extra) {
+    var o = {
+      name: name, dmgType: dmgType, scope: scope, mult: mult, hits: hits || 1,
+      ct: ct, brk: brk || 0, vfx: vfx || 'slash', fx: fx || [], desc: desc
+    };
+    if (extra) {
+      var ks = Object.keys(extra);
+      for (var i = 0; i < ks.length; i++) o[ks[i]] = extra[ks[i]];
+    }
+    return o;
+  }
+
+  // Generate 3 distinct 4-node branches (12 nodes, max 7pt trade-off, capstone alters a skill!)
+  function attachTrees(list) {
+    var EL_NAMES = { fire: '炎', water: '水', wind: '風', light: '光', dark: '闇', neutral: '無' };
+    for (var i = 0; i < list.length; i++) {
+      var ch = list[i];
+      var isMag = (ch.cls === 'wizard' || ch.cls === 'priest' || ch.id === 'rou');
+      var isHeal = (ch.cls === 'priest');
+      var isTank = (ch.cls === 'knight');
+      var elN = EL_NAMES[ch.el];
+      var atkKey = isMag ? 'magPct' : 'atkPct';
+      var atkLbl = isMag ? '魔攻' : '物攻';
+
+      var brOff = {
+        id: 'off',
+        name: isHeal ? '聖光脈' : (isTank ? '反撃戟' : '覇道型'),
+        tag: isHeal ? '援護・火力' : '火力特化',
+        nodes: [
+          { id: 'off_1', name: atkLbl + '鍛錬', desc: atkLbl + '+10%', stat: (function (k) { var o = {}; o[k] = 0.10; return o; })(atkKey) },
+          { id: 'off_2', name: elN + 'の鋭気', desc: '会心率+8% / ' + atkLbl + '+6%', stat: (function (k) { var o = { crit: 0.08 }; o[k] = 0.06; return o; })(atkKey) },
+          { id: 'off_3', name: '会心極意', desc: '会心威力+25% / 与ダメ+8%', stat: { critDmg: 0.25, dmgPct: 0.08 } },
+          { id: 'off_4', name: ch.skills[2].name + '・改', desc: '技Ⅲ倍率+35%・防御貫通+15%', mod: { s3MultAdd: 0.35, pen: 0.15 } }
+        ]
+      };
+
+      var brDef = {
+        id: 'def',
+        name: isTank ? '金剛壁' : (isHeal ? '慈愛泉' : '堅陣型'),
+        tag: isHeal ? '回復・耐久' : '耐久・安定',
+        nodes: [
+          { id: 'def_1', name: '体躯強化', desc: '最大HP+12%', stat: { hpPct: 0.12 } },
+          { id: 'def_2', name: '双殻護り', desc: '物防+12% / 魔防+12%', stat: { defPct: 0.12, mdefPct: 0.12 } },
+          { id: 'def_3', name: isHeal ? '癒しの祝福' : '不動の構え', desc: isHeal ? '回復量+18% / 異常耐性+15%' : '被ダメ-10% / 異常耐性+20%', stat: isHeal ? { healPct: 0.18, statusRes: 0.15 } : { takenReduce: 0.10, statusRes: 0.20 } },
+          { id: 'def_4', name: isHeal ? '永劫の慈雨' : '開戦の鉄砦', desc: isHeal ? '技Ⅱ・Ⅲに再生(2T)を付与' : '戦闘開始時に障壁(最大HP18%)獲得', mod: isHeal ? { healAddRegen: true } : { startShieldPct: 0.18 } }
+        ]
+      };
+
+      var brTec = {
+        id: 'tec',
+        name: ch.isBike ? '過給機' : '技巧型',
+        tag: '速度・BREAK・異常',
+        nodes: [
+          { id: 'tec_1', name: ch.isBike ? '吸気調整' : '疾駆歩法', desc: '速度+7', stat: { spd: 7 } },
+          { id: 'tec_2', name: '破砕の眼', desc: 'BREAK削り+1 / 異常命中+12%', stat: { brk: 1, statusHit: 0.12 } },
+          { id: 'tec_3', name: '連環呼吸', desc: '速度+6 / 異常命中+12%', stat: { spd: 6, statusHit: 0.12 } },
+          { id: 'tec_4', name: ch.skills[1].name + '・速', desc: '技Ⅱの待機ターン-1・BREAK削り+1', mod: { s2CtRed: 1, s2BrkAdd: 1 } }
+        ]
+      };
+
+      ch.trees = [brOff, brDef, brTec];
+    }
+    return list;
+  }
+
+  var RAW = [
+    // ===== 初期加入 4体（バルド・レンジ★バイク・ミナト・コハル）=====
+    {
+      id: 'baldo', name: 'バルド', kana: 'ばるど', title: '真鍮盾の古参騎士',
+      el: 'light', race: 'human', cls: 'knight', initStars: 1, obtain: '初期加入',
+      shardSource: '通常1-1〜1-5 / 異界メダル交換',
+      base: { hp: 1420, atk: 162, mag: 90, def: 158, mdef: 128, spd: 98, crit: 0.08, brk: 2 },
+      res: { light: 0.15, dark: -0.05 },
+      ability: { name: '老練の盾構え', desc: '戦闘開始時、自身に鉄壁(2T)。被弾時に低確率で障壁を得る。', eff: { startBuff: 'defUp', hitShieldPct: 0.06 } },
+      skills: [
+        sk('盾打ち', 'phys', 'single', 1.05, 1, 0, 2, 'impact', [{ id: 'weaken', ch: 0.30, dur: 2 }], '単体に物理攻撃。確率で衰弱を付与。'),
+        sk('王国の号令', 'buff', 'allyAll', 0.20, 1, 3, 0, 'buff', [{ id: 'defUp', ch: 1, dur: 2, target: 'all' }, { id: 'taunt', ch: 1, dur: 2, target: 'self' }], '味方全体に鉄壁＋小障壁を張り、自身に挑発。', { shieldHpPct: 0.16 }),
+        sk('聖壁の一閃', 'phys', 'range', 2.05, 1, 4, 3, 'light', [{ id: 'stun', ch: 0.45, dur: 1 }, { id: 'taunt', ch: 1, dur: 2, target: 'self' }], '敵範囲に光の盾撃。気絶を付与し自身に挑発。', { defScale: 0.45 })
+      ],
+      lore: '幾度もの国境戦を生き抜いた老騎士。磨き抜かれた真鍮の大盾には歴戦の傷が刻まれており、若き旅人たちの盾となるべく交界の旅路へ身を投じた。'
+    },
+    {
+      id: 'renji', name: 'レンジ', kana: 'れんじ', title: '赤銅単車の疾走技師', isBike: true,
+      el: 'fire', race: 'human', cls: 'mechanic', initStars: 2, obtain: '初期加入',
+      shardSource: '通常1-5 / 3-5 / 異界メダル交換',
+      base: { hp: 1120, atk: 214, mag: 110, def: 112, mdef: 96, spd: 118, crit: 0.15, brk: 3 },
+      res: { fire: 0.15, wind: 0.10, water: -0.10 },
+      ability: { name: '赤銅二気筒', desc: '攻撃時、対象が火傷なら与ダメージ+18%・BREAK削り+1。', eff: { bonusVs: 'burn', dmgBonus: 0.18, brkBonus: 1 } },
+      skills: [
+        sk('スパーク突撃', 'phys', 'single', 1.12, 1, 0, 2, 'bike_flame', [{ id: 'burn', ch: 0.45, dur: 2 }], '愛車で踏み込む炎の物理打撃。火傷を付与。'),
+        sk('排炎バーンアウト', 'phys', 'range', 1.68, 2, 2, 3, 'bike_flame', [{ id: 'burn', ch: 0.70, dur: 3 }, { id: 'dbreak', ch: 0.50, dur: 2 }], '後輪を空転させ炎の弧で敵範囲を2連撃。火傷・破甲付与。'),
+        sk('紅蓮ウィリー突進', 'phys', 'all', 2.48, 3, 4, 4, 'bike_flame', [{ id: 'burn', ch: 0.85, dur: 3 }, { id: 'spdUp', ch: 1, dur: 2, target: 'self' }], '前輪を高く跳ね上げ爆炎ドリフトで敵全体を3連撃。BREAKに極めて強い。')
+      ],
+      lore: '蒸気と魔導油で駆ける改造単車「紅丸」を駆る機工都市の整備士。街道だろうが砂漠だろうがアクセル全開で駆け抜け、仲間の窮地に爆音とともに飛び込む。'
+    },
+    {
+      id: 'minato', name: 'ミナト', kana: 'みなと', title: '潮読みの蒼羽妖精',
+      el: 'water', race: 'fairy', cls: 'wizard', initStars: 1, obtain: '初期加入',
+      shardSource: '通常2-1〜2-5 / 異界メダル交換',
+      base: { hp: 960, atk: 88, mag: 228, def: 90, mdef: 132, spd: 110, crit: 0.12, brk: 2 },
+      res: { water: 0.15, fire: 0.10, wind: -0.10 },
+      ability: { name: '深海の囁き', desc: '凍傷・凍結状態の敵への魔法与ダメージ+16%。', eff: { bonusVs: 'frost', bonusVs2: 'freeze', dmgBonus: 0.16 } },
+      skills: [
+        sk('水沫の矢', 'mag', 'single', 1.08, 1, 0, 1, 'water', [{ id: 'frost', ch: 0.40, dur: 2 }], '単体に水の魔法攻撃。確率で凍傷を付与。'),
+        sk('渦潮の輪舞', 'mag', 'range', 1.72, 2, 2, 2, 'water', [{ id: 'frost', ch: 0.65, dur: 3 }, { id: 'mbreak', ch: 0.45, dur: 2 }], '敵範囲に2連の水魔法。凍傷と魔蝕を付与。'),
+        sk('蒼氷海流', 'mag', 'all', 2.38, 1, 4, 3, 'water', [{ id: 'freeze', ch: 0.55, dur: 1 }, { id: 'frost', ch: 0.80, dur: 3 }], '敵全体を極寒の海流で飲み込み凍結を狙う奥義。')
+      ],
+      lore: '珊瑚の杖に潮の満ち引きを宿す深海秘境の妖精。穏やかな物腰とは裏腹に、仲間を脅かす者へは氷点下の海流を容赦なく呼び寄せる。'
+    },
+    {
+      id: 'koharu', name: 'コハル', kana: 'こはる', title: '白狐鈴の癒し巫女',
+      el: 'wind', race: 'beast', cls: 'priest', initStars: 1, obtain: '初期加入',
+      shardSource: '通常3-1〜3-5 / 異界メダル交換',
+      base: { hp: 1080, atk: 96, mag: 204, def: 102, mdef: 142, spd: 112, crit: 0.08, brk: 1 },
+      res: { wind: 0.15, water: 0.10, fire: -0.05 },
+      ability: { name: '清風の鈴音', desc: '行動開始時、最もHP割合が低い味方を最大HP5%ぶん癒やす。', eff: { turnHealLowestPct: 0.05 } },
+      skills: [
+        sk('風鈴の祓い', 'mag', 'single', 1.02, 1, 0, 1, 'wind', [{ id: 'weaken', ch: 0.30, dur: 2 }], '風の霊力で単体を攻撃し確率で衰弱付与。'),
+        sk('若葉の祈り', 'heal', 'allySingle', 1.55, 1, 2, 0, 'heal', [{ id: 'regen', ch: 1, dur: 2 }], '最も傷ついた味方を大回復し再生付与・状態異常を1つ解除。', { cleanse: 1 }),
+        sk('神楽・翠風癒宴', 'heal', 'allyAll', 1.28, 1, 4, 0, 'heal', [{ id: 'regen', ch: 1, dur: 3 }, { id: 'resUp', ch: 1, dur: 2 }], '味方全体を大きく回復し異常を2つ解除・再生と浄護を付与。', { cleanse: 2 })
+      ],
+      lore: '山奥の霊社で四季の風を祀っていた白狐耳の巫女。錫杖の鈴を鳴らせば、どれほど深い旅の疲れも春のそよ風のように和らぐという。'
+    },
+
+    // ===== 通常エリア初回クリア加入 6体 =====
+    {
+      id: 'kaede', name: 'カエデ', kana: 'かえで', title: '朱角の大太刀剣士',
+      el: 'fire', race: 'dragon', cls: 'warrior', initStars: 2, obtain: '通常エリア1 初回制覇',
+      shardSource: '通常1-5 / 2-5',
+      base: { hp: 1150, atk: 236, mag: 92, def: 116, mdef: 98, spd: 108, crit: 0.17, brk: 2 },
+      res: { fire: 0.20, water: -0.10 },
+      ability: { name: '竜血の太刀筋', desc: '単体攻撃時、対象の物理防御を20%無視する。', eff: { singlePen: 0.20 } },
+      skills: [
+        sk('朱斬り', 'phys', 'single', 1.15, 1, 0, 2, 'slash', [], '鋭い大太刀の単体斬撃。'),
+        sk('紅葉二連閃', 'phys', 'single', 2.05, 2, 2, 2, 'fire', [{ id: 'dbreak', ch: 0.65, dur: 2 }, { id: 'atkUp', ch: 1, dur: 2, target: 'self' }], '炎を纏う2連斬。破甲を付与し自身に剛力。'),
+        sk('秘剣・炎竜断', 'phys', 'single', 3.45, 1, 4, 3, 'fire', [{ id: 'burn', ch: 0.85, dur: 3 }], '渾身の居合で単体を一刀両断する高倍率物理奥義。', { pen: 0.25 })
+      ],
+      lore: '東洋城下町で鍛冶の炎と共に育った竜族の女剣士。背丈ほどもある大太刀を軽やかに振るい、一太刀に己の誇りと熱い志を込める。'
+    },
+    {
+      id: 'shizuku', name: 'シズク', kana: 'しずく', title: '蒼羽弓の氷狩人',
+      el: 'water', race: 'human', cls: 'archer', initStars: 1, obtain: '通常エリア2 初回制覇',
+      shardSource: '通常2-5 / 4-3',
+      base: { hp: 980, atk: 222, mag: 105, def: 94, mdef: 104, spd: 121, crit: 0.19, brk: 2 },
+      res: { water: 0.15, wind: -0.10 },
+      ability: { name: '氷点の照準', desc: '多段攻撃の会心率+10%。会心時に敵行動値を小遅延。', eff: { critDelay: 0.06, multiCrit: 0.10 } },
+      skills: [
+        sk('氷矢', 'phys', 'single', 1.06, 2, 0, 2, 'pierce', [], '素早い2連射の物理攻撃。'),
+        sk('霜柱の連射', 'phys', 'range', 1.74, 3, 2, 3, 'water', [{ id: 'bind', ch: 0.55, dur: 2 }], '範囲に3連の氷矢を放ち拘束を付与。', { delay: 0.14 }),
+        sk('零度穿星矢', 'phys', 'single', 3.12, 4, 4, 4, 'water', [{ id: 'freeze', ch: 0.60, dur: 1 }], '単体へ4連の極氷矢を叩き込み凍結と行動遅延。', { delay: 0.22 })
+      ],
+      lore: '硝子の氷原で獲物を追う寡黙な狩人。吹雪の中でも一矢たりとも狙いを外さず、弓弦を引く音さえ氷風にかき消す。'
+    },
+    {
+      id: 'hayate', name: 'ハヤテ', kana: 'はやて', title: '黒狼耳の疾風斥候',
+      el: 'wind', race: 'beast', cls: 'assassin', initStars: 2, obtain: '通常エリア3 初回制覇',
+      shardSource: '通常3-5 / 5-2',
+      base: { hp: 970, atk: 230, mag: 86, def: 92, mdef: 94, spd: 127, crit: 0.22, brk: 2 },
+      res: { wind: 0.20, fire: -0.10 },
+      ability: { name: '先駆けの狼牙', desc: '開戦時の行動値-25%。裂傷状態の敵へ与ダメ+18%。', eff: { startAvCut: 0.25, bonusVs: 'bleed', dmgBonus: 0.18 } },
+      skills: [
+        sk('双牙斬', 'phys', 'single', 1.08, 2, 0, 2, 'slash', [{ id: 'bleed', ch: 0.45, dur: 2 }], '双短刀の高速2連撃。確率で裂傷付与。'),
+        sk('旋風裂き', 'phys', 'single', 2.08, 3, 2, 2, 'wind', [{ id: 'bleed', ch: 0.80, dur: 3 }, { id: 'spdUp', ch: 1, dur: 2, target: 'self' }], '3連の疾風斬で裂傷を刻み自身に疾風。'),
+        sk('黒狼・絶影連舞', 'phys', 'single', 3.28, 5, 4, 4, 'wind', [{ id: 'bleed', ch: 0.90, dur: 3 }, { id: 'evade', ch: 1, dur: 1, target: 'self' }], '目にも留まらぬ5連撃の後、見切りを得る。')
+      ],
+      lore: '街道を護る旅団の先遣役を務める黒狼族の青年。無愛想に見えて仲間想いで、誰よりも先に危険を察知して双短刀を抜く。'
+    },
+    {
+      id: 'tamamo', name: 'タマモ', kana: 'たまも', title: '鬼灯提灯の妖術師',
+      el: 'dark', race: 'monster', cls: 'wizard', initStars: 2, obtain: '通常エリア4 初回制覇',
+      shardSource: '通常4-5 / 6-2',
+      base: { hp: 990, atk: 84, mag: 238, def: 94, mdef: 136, spd: 109, crit: 0.14, brk: 2 },
+      res: { dark: 0.20, light: -0.10 },
+      ability: { name: '鬼火の祟り', desc: '敵が持つ弱体・異常1個につき魔法与ダメ+7%（最大+35%）。', eff: { perDebuffDmg: 0.07 } },
+      skills: [
+        sk('鬼灯火', 'mag', 'single', 1.08, 1, 0, 1, 'dark', [{ id: 'poison', ch: 0.50, dur: 2 }], '闇火で単体を焼き呪毒を付与。'),
+        sk('夜霧の魔蝕', 'mag', 'all', 1.56, 1, 3, 2, 'dark', [{ id: 'mbreak', ch: 0.75, dur: 3 }, { id: 'poison', ch: 0.70, dur: 3 }], '敵全体を妖霧で包み魔蝕と呪毒を広げる。'),
+        sk('百鬼灯篭・幽世', 'mag', 'all', 2.58, 2, 5, 3, 'dark', [{ id: 'poison', ch: 0.90, dur: 3 }, { id: 'vuln', ch: 0.65, dur: 2 }], '無数の鬼灯が炸裂し敵全体に2連闇魔法と脆弱。')
+      ],
+      lore: '古宿の奥座敷に暮らしていた妖狐の術師。手にした鬼灯提灯の淡い灯りは、迷い人を導くこともあれば悪党を幽世へ誘うこともある。'
+    },
+    {
+      id: 'tetsujin', name: 'テツジン', kana: 'てつじん', title: '重装蒸気鎧の機兵',
+      el: 'neutral', race: 'machine', cls: 'knight', initStars: 2, obtain: '通常エリア5 初回制覇',
+      shardSource: '通常5-5 / 6-4',
+      base: { hp: 1480, atk: 168, mag: 76, def: 174, mdef: 122, spd: 93, crit: 0.07, brk: 3 },
+      res: { fire: 0.05, water: 0.05, wind: 0.05 },
+      ability: { name: '鋼鉄の防壁', desc: '被物理ダメージ-15%。挑発中は被弾時に反撃する。', eff: { physReduce: 0.15, tauntCounter: true } },
+      skills: [
+        sk('鉄錨打ち', 'phys', 'single', 1.08, 1, 0, 2, 'impact', [{ id: 'bind', ch: 0.35, dur: 1 }], '重厚な鉄錨で単体を殴打し確率で拘束。'),
+        sk('蒸気加圧・迎撃', 'buff', 'self', 0, 1, 3, 0, 'buff', [{ id: 'taunt', ch: 1, dur: 2 }, { id: 'counter', ch: 1, dur: 2 }, { id: 'defUp', ch: 1, dur: 2 }], '自身に挑発・反撃・鉄壁と大障壁を付与。', { shieldHpPct: 0.24 }),
+        sk('重錨・大地砕き', 'phys', 'range', 2.15, 1, 4, 4, 'neutral', [{ id: 'bind', ch: 0.75, dur: 2 }, { id: 'dbreak', ch: 0.60, dur: 2 }], '鉄錨を叩きつけ範囲に拘束と破甲・高BREAK。', { defScale: 0.55 })
+      ],
+      lore: 'かつて蒸気機工港の防波堤を守っていた大型自律機兵。言葉数は少ないが、汽笛の音色だけで仲間の無事を喜ぶ優しい心を備える。'
+    },
+    {
+      id: 'subaru', name: 'スバル', kana: 'すばる', title: '星環冠の巡礼神官',
+      el: 'light', race: 'god', cls: 'priest', initStars: 3, obtain: '通常エリア6 初回制覇',
+      shardSource: '通常6-5 / 異界メダル交換',
+      base: { hp: 1120, atk: 90, mag: 218, def: 108, mdef: 152, spd: 111, crit: 0.10, brk: 1 },
+      res: { light: 0.25, dark: 0.05 },
+      ability: { name: '星辰の加護', desc: '味方全体の状態異常耐性+12%。回復時に小障壁を添える。', eff: { auraRes: 0.12, healShieldPct: 0.08 } },
+      skills: [
+        sk('星屑の灯', 'mag', 'single', 1.06, 1, 0, 1, 'light', [{ id: 'blind', ch: 0.35, dur: 2 }], '光の粒で単体を攻撃し確率で暗闇。'),
+        sk('天環の守護', 'heal', 'allySingle', 1.60, 1, 3, 0, 'heal', [{ id: 'guts', ch: 1, dur: 3 }, { id: 'defUp', ch: 1, dur: 2 }], '味方単体を大回復し不屈と鉄壁を授ける。', { cleanse: 2 }),
+        sk('星界浄化・黎明', 'heal', 'allyAll', 1.38, 1, 5, 0, 'light', [{ id: 'regen', ch: 1, dur: 3 }, { id: 'atkUp', ch: 1, dur: 2 }, { id: 'magUp', ch: 1, dur: 2 }], '味方全体を全弱体解除＆大回復し、剛力・魔昂・再生を付与。', { cleanse: 99 })
+      ],
+      lore: '星鉄の空中回廊より降り立った巡礼の神官。頭上に浮かぶ金の星環は迷える魂の道標となり、絶望の縁にある者を幾度も救い上げてきた。'
+    },
+
+    // ===== 常設イベント交換加入 8体（季節4＋非季節4[学園必須]）=====
+    {
+      id: 'sakura', name: 'サクラ', kana: 'さくら', title: '桜枝弓の花精',
+      el: 'wind', race: 'fairy', cls: 'archer', initStars: 2, obtain: 'イベント交換（春宴）',
+      shardSource: '桜花の栞交換 / 春宴周回',
+      base: { hp: 960, atk: 216, mag: 112, def: 90, mdef: 108, spd: 124, crit: 0.18, brk: 2 },
+      res: { wind: 0.15, water: 0.10 },
+      ability: { name: '花吹雪の調べ', desc: 'WAVE開始時、味方全体に疾風(1T)。', eff: { wavePartyBuff: 'spdUp' } },
+      skills: [
+        sk('花弁矢', 'phys', 'single', 1.06, 1, 0, 1, 'wind', [{ id: 'sleep', ch: 0.20, dur: 1 }], '桜色の矢で単体攻撃。稀に睡眠。'),
+        sk('春風の矢雨', 'phys', 'all', 1.54, 2, 2, 2, 'wind', [{ id: 'spdUp', ch: 1, dur: 2, target: 'all' }], '敵全体へ2連射し味方全体に疾風を授ける。'),
+        sk('満開・夢見の桜嵐', 'phys', 'all', 2.32, 3, 4, 3, 'wind', [{ id: 'sleep', ch: 0.58, dur: 2 }], '花吹雪の3連斉射で敵全体を包み、甘い眠りへ誘う。')
+      ],
+      lore: '千年桜の花びらから生まれた陽気な妖精。宴の季節を何より愛し、桜枝の弓から放つ矢は戦場にすら柔らかな春の香りを運ぶ。'
+    },
+    {
+      id: 'nagisa', name: 'ナギサ', kana: 'なぎさ', title: '錨大剣の海竜戦士',
+      el: 'water', race: 'dragon', cls: 'warrior', initStars: 2, obtain: 'イベント交換（盛夏海岸）',
+      shardSource: '潮騒の貝貨交換 / 盛夏海岸周回',
+      base: { hp: 1200, atk: 226, mag: 95, def: 124, mdef: 102, spd: 105, crit: 0.15, brk: 3 },
+      res: { water: 0.20, fire: 0.10, wind: -0.10 },
+      ability: { name: '荒波の剛腕', desc: 'BREAK状態の敵への与ダメージ+25%。', eff: { vsBreakBonus: 0.25 } },
+      skills: [
+        sk('錨薙ぎ', 'phys', 'single', 1.12, 1, 0, 2, 'water', [], '巨大な錨型大剣を叩きつける単体物理。'),
+        sk('高波クラッシュ', 'phys', 'range', 1.82, 1, 2, 3, 'water', [{ id: 'vuln', ch: 0.70, dur: 2 }, { id: 'dbreak', ch: 0.55, dur: 2 }], '水飛沫を伴う範囲強打。脆弱と破甲を付与。'),
+        sk('海竜大錨・怒濤', 'phys', 'range', 2.75, 2, 4, 4, 'water', [{ id: 'vuln', ch: 0.90, dur: 3 }, { id: 'stun', ch: 0.45, dur: 1 }], '海を割る2連の大錨撃。高いBREAK削りと脆弱付与。')
+      ],
+      lore: '盛夏の珊瑚海岸を守る豪快な海竜族の戦士。沈没船から引き揚げた巨大な鉄錨を大剣代わりに担ぎ、浜辺の平和を脅かす者を波打ち際で迎え撃つ。'
+    },
+    {
+      id: 'rou', name: 'ロウ', kana: 'ろう', title: '灯火砲の南瓜鬼',
+      el: 'dark', race: 'monster', cls: 'mechanic', initStars: 2, obtain: 'イベント交換（秋灯収穫祭）',
+      shardSource: '秋灯の琥珀交換 / 秋灯収穫祭周回',
+      base: { hp: 1060, atk: 128, mag: 224, def: 106, mdef: 118, spd: 106, crit: 0.14, brk: 3 },
+      res: { dark: 0.15, fire: 0.10, light: -0.10 },
+      ability: { name: '秋宵の仕掛け', desc: '状態異常を付与した際、対象のBREAKをさらに1削る。', eff: { statusBreakAdd: 1 } },
+      skills: [
+        sk('ランタン弾', 'mag', 'single', 1.08, 1, 0, 2, 'fire', [{ id: 'burn', ch: 0.40, dur: 2 }], '灯火砲から魔弾を放ち火傷を付与。'),
+        sk('宵闇スモーク砲', 'mag', 'range', 1.72, 1, 2, 3, 'dark', [{ id: 'blind', ch: 0.75, dur: 2 }, { id: 'silence', ch: 0.55, dur: 2 }], '煙幕魔弾で敵範囲に暗闇と沈黙を付与。'),
+        sk('収穫祭・大南瓜花火', 'mag', 'all', 2.48, 2, 4, 3, 'dark', [{ id: 'burn', ch: 0.75, dur: 3 }, { id: 'stun', ch: 0.42, dur: 1 }], '極彩色の魔導花火を打ち上げ敵全体を2連撃。')
+      ],
+      lore: '秋灯収穫祭の夜に現れる陽気な灯火鬼の技師。自作の南瓜ランタン砲は菓子も花火も撃ち出せる優れもので、子どもたちの人気者でもある。'
+    },
+    {
+      id: 'noel', name: 'ノエル', kana: 'のえる', title: '金鈴杖の聖夜精',
+      el: 'light', race: 'fairy', cls: 'priest', initStars: 2, obtain: 'イベント交換（白銀聖夜）',
+      shardSource: '聖夜の銀鈴交換 / 白銀聖夜周回',
+      base: { hp: 1040, atk: 88, mag: 212, def: 104, mdef: 140, spd: 114, crit: 0.12, brk: 1 },
+      res: { light: 0.15, water: 0.10 },
+      ability: { name: '聖夜の贈り物', desc: '味方に障壁を付与するたび、その味方の会心率を高める。', eff: { shieldGivesCrit: true } },
+      skills: [
+        sk('聖鈴の光', 'mag', 'single', 1.04, 1, 0, 1, 'light', [], '澄んだ鈴音と共に光の粒を放つ。'),
+        sk('赤外套の祝福', 'buff', 'allyAll', 0, 1, 3, 0, 'buff', [{ id: 'critUp', ch: 1, dur: 2, target: 'all' }], '味方全体に厚い障壁と必殺バフを贈る。', { shieldHpPct: 0.22 }),
+        sk('白銀聖歌・キャロル', 'heal', 'allyAll', 1.32, 1, 4, 0, 'heal', [{ id: 'critUp', ch: 1, dur: 3 }, { id: 'defUp', ch: 1, dur: 2 }], '味方全体を回復＋小障壁＋必殺・鉄壁付与。', { shieldHpPct: 0.12, cleanse: 1 })
+      ],
+      lore: '雪降る聖夜街で金の鈴杖を響かせる冬の妖精。赤い外套のポケットには、凍えた旅人の心まで温める不思議な光の欠片が詰まっている。'
+    },
+    {
+      id: 'akari', name: 'アカリ', kana: 'あかり', title: '異界学園の風紀剣士',
+      el: 'fire', race: 'human', cls: 'warrior', initStars: 2, obtain: 'イベント交換（異界学園）',
+      shardSource: '学園の徽章交換 / 異界学園周回',
+      base: { hp: 1180, atk: 230, mag: 90, def: 118, mdef: 102, spd: 113, crit: 0.16, brk: 3 },
+      res: { fire: 0.15, wind: 0.05 },
+      ability: { name: '風紀委員の気迫', desc: '味方が攻撃を受けると確率で自身の行動値を8%短縮。', eff: { allyHitAvCut: 0.08 } },
+      skills: [
+        sk('正眼面打ち', 'phys', 'single', 1.14, 1, 0, 2, 'impact', [], '鍛えた木刀改による真っ直ぐな一撃。'),
+        sk('喝・風紀乱れ斬り', 'phys', 'single', 2.02, 1, 2, 3, 'fire', [{ id: 'stun', ch: 0.72, dur: 1 }, { id: 'atkUp', ch: 1, dur: 2, target: 'self' }], '渾身の胴払いで気絶を奪い自身に剛力。'),
+        sk('異界学園奥義・烈火三段', 'phys', 'single', 3.22, 3, 4, 4, 'fire', [{ id: 'stun', ch: 0.65, dur: 1 }, { id: 'dbreak', ch: 0.75, dur: 2 }], '面・胴・突きの三段連撃！気絶と破甲を叩き込む。')
+      ],
+      lore: 'あらゆる異界の生徒が通う異界学園の風紀委員長。特注の霊木製木刀を携え、校則違反の番長から迷い込んだ魔物まで正々堂々指導する。'
+    },
+    {
+      id: 'gouki', name: 'ゴウキ', kana: 'ごうき', title: '白虎流の剛拳士',
+      el: 'neutral', race: 'beast', cls: 'warrior', initStars: 3, obtain: 'イベント交換（蒼天武闘大会）',
+      shardSource: '蒼天の武牌交換 / 武闘大会周回',
+      base: { hp: 1210, atk: 242, mag: 72, def: 120, mdef: 92, spd: 112, crit: 0.19, brk: 3 },
+      res: { fire: 0.05, water: 0.05, wind: 0.05 },
+      ability: { name: '破岩の呼吸', desc: 'すべての物理攻撃が防御25%を貫通。', eff: { pen: 0.25 } },
+      skills: [
+        sk('正拳突き', 'phys', 'single', 1.15, 1, 0, 2, 'impact', [], '無属性の重く鋭い正拳。'),
+        sk('白虎連脚', 'phys', 'single', 2.10, 3, 2, 4, 'impact', [{ id: 'dbreak', ch: 0.75, dur: 2 }], '3連の蹴りで盾を砕き破甲と高BREAK。'),
+        sk('奥義・蒼天崩拳', 'phys', 'single', 3.55, 2, 4, 5, 'neutral', [{ id: 'stun', ch: 0.55, dur: 1 }, { id: 'critUp', ch: 1, dur: 2, target: 'self' }], '極限の気迫を込めた防御貫通2連崩拳。', { pen: 0.40 })
+      ],
+      lore: '蒼天武闘大会を制するため諸国を巡る白虎族の拳士。赤い鉢巻は師匠から受け継いだ証であり、己の拳ひとつで巨岩すら打ち砕く。'
+    },
+    {
+      id: 'yuno', name: 'ユノ', kana: 'ゆの', title: '檜桶の湧泉神',
+      el: 'water', race: 'god', cls: 'priest', initStars: 2, obtain: 'イベント交換（湯煙温泉郷）',
+      shardSource: '湯煙の木札交換 / 温泉郷周回',
+      base: { hp: 1110, atk: 84, mag: 214, def: 106, mdef: 148, spd: 108, crit: 0.08, brk: 1 },
+      res: { water: 0.20, fire: 0.15 },
+      ability: { name: '効能・美肌の湯', desc: '再生状態の味方の魔法攻撃+14%・被ダメ-6%。', eff: { regenAuraMag: 0.14 } },
+      skills: [
+        sk('湯玉飛ばし', 'mag', 'single', 1.04, 1, 0, 1, 'water', [{ id: 'burn', ch: 0.25, dur: 2 }], 'あつあつの湯玉で単体魔法攻撃。'),
+        sk('源泉かけ流し', 'heal', 'allyAll', 0.92, 1, 2, 0, 'heal', [{ id: 'regen', ch: 1, dur: 3 }, { id: 'magUp', ch: 1, dur: 2 }], '味方全体を小回復し再生と魔昂を付与。', { cleanse: 1 }),
+        sk('極楽・大湯煙の恵み', 'heal', 'allyAll', 1.36, 1, 4, 0, 'water', [{ id: 'regen', ch: 1, dur: 4 }, { id: 'resUp', ch: 1, dur: 3 }, { id: 'magUp', ch: 1, dur: 2 }], '湧泉の蒸気で味方全体を癒やし異常耐性と魔力を高める。', { cleanse: 2 })
+      ],
+      lore: '秘湯・湯煙温泉郷の源泉を守り続けるのんびり屋の女神。お気に入りの檜桶から汲む霊泉は、傷だけでなく心のささくれまで溶かしてくれる。'
+    },
+    {
+      id: 'shion', name: 'シオン', kana: 'しおん', title: '白銀仮面の義賊',
+      el: 'dark', race: 'fairy', cls: 'assassin', initStars: 3, obtain: 'イベント交換（怪盗夜曲）',
+      shardSource: '怪盗の予告状交換 / 怪盗夜曲周回',
+      base: { hp: 960, atk: 228, mag: 116, def: 90, mdef: 106, spd: 126, crit: 0.24, brk: 2 },
+      res: { dark: 0.15, light: -0.05 },
+      ability: { name: '予告状の美学', desc: '強化を持つ敵への与ダメージ+22%。技Ⅱ・Ⅲで強化を解除。', eff: { vsBuffedBonus: 0.22 } },
+      skills: [
+        sk('銀針突き', 'phys', 'single', 1.10, 2, 0, 2, 'pierce', [], '優雅なレイピアの2連突き。'),
+        sk('華麗なる強奪', 'phys', 'single', 2.02, 2, 2, 2, 'dark', [{ id: 'silence', ch: 0.78, dur: 2 }], '対象の強化を2つ解除し沈黙を付与する2連撃。', { dispel: 2 }),
+        sk('夜曲・ファントムダンス', 'phys', 'range', 2.72, 4, 4, 3, 'dark', [{ id: 'silence', ch: 0.70, dur: 2 }, { id: 'critUp', ch: 1, dur: 2, target: 'self' }], '敵範囲を4連の銀閃で舞い切り強化解除＆沈黙。', { dispel: 1 })
+      ],
+      lore: '月夜の時計塔から舞い降りる白銀仮面の怪盗妖精。強欲な権力者から奪った財宝を貧しき街へそっと返すため、誰も本気で捕まえようとしない。'
+    },
+
+    // ===== 塔の証 交換加入 3体 =====
+    {
+      id: 'garou', name: 'ガロウ', kana: 'がろう', title: '紅毛獅子の双爪猟兵',
+      el: 'fire', race: 'beast', cls: 'assassin', initStars: 2, obtain: '交換所（塔の証）',
+      shardSource: '塔の証交換',
+      base: { hp: 1010, atk: 238, mag: 82, def: 96, mdef: 92, spd: 124, crit: 0.23, brk: 2 },
+      res: { fire: 0.20, water: -0.10 },
+      ability: { name: '熾火の狩猟本能', desc: '火傷状態の敵に攻撃時、会心率+25%・会心威力+25%。', eff: { burnCritBoost: 0.25 } },
+      skills: [
+        sk('紅爪裂き', 'phys', 'single', 1.12, 2, 0, 2, 'slash', [{ id: 'burn', ch: 0.45, dur: 2 }], '灼熱の双爪2連撃。火傷を付与。'),
+        sk('獅子炎舞', 'phys', 'single', 2.16, 3, 2, 3, 'fire', [{ id: 'burn', ch: 0.85, dur: 3 }, { id: 'bleed', ch: 0.60, dur: 2 }], '炎の3連爪で火傷と裂傷を重ねる。'),
+        sk('炎王・紅蓮噛砕', 'phys', 'single', 3.48, 4, 4, 3, 'fire', [{ id: 'vuln', ch: 0.75, dur: 2 }], '火傷の敵を徹底的に食い破る4連高会心奥義。', { vsStatusBonus: { id: 'burn', mult: 1.30 } })
+      ],
+      lore: '砂漠砦で最強と謳われた紅毛の獅子族猟兵。獲物の血が滾るほど爪の熱も高まり、レンジの撒く炎とは抜群の連携を見せる。'
+    },
+    {
+      id: 'arte', name: 'アルテ', kana: 'あるて', title: '星鉄の自律魔導機',
+      el: 'light', race: 'machine', cls: 'wizard', initStars: 3, obtain: '交換所（塔の証）',
+      shardSource: '塔の証交換',
+      base: { hp: 1020, atk: 86, mag: 242, def: 112, mdef: 138, spd: 108, crit: 0.16, brk: 2 },
+      res: { light: 0.20, neutral: 0.10 },
+      ability: { name: '分光演算機構', desc: '魔法攻撃時、対象の魔法防御を22%無視する。', eff: { magPen: 0.22 } },
+      skills: [
+        sk('プリズム光弾', 'mag', 'single', 1.10, 1, 0, 1, 'light', [], '収束した光魔弾の単体攻撃。'),
+        sk('屈折レーザー網', 'mag', 'range', 1.84, 2, 2, 2, 'light', [{ id: 'mbreak', ch: 0.70, dur: 2 }, { id: 'blind', ch: 0.50, dur: 2 }], '範囲へ2連の光線。魔蝕と暗闇を付与。'),
+        sk('星輝砲・アルティマ', 'mag', 'all', 2.74, 3, 5, 3, 'light', [{ id: 'mbreak', ch: 0.85, dur: 3 }], '全プリズムを展開し敵全体を貫く3連光魔法砲。', { pen: 0.30 })
+      ],
+      lore: '古代星鉄遺跡で眠っていた球体型の自律魔導機。美しい風景や星の並びを観測することが好きで、仲間を守る時だけ光輝砲の安全装置を外す。'
+    },
+    {
+      id: 'ryuuga', name: 'リュウガ', kana: 'りゅうが', title: '黒鱗大盾の古竜守護者',
+      el: 'dark', race: 'dragon', cls: 'knight', initStars: 3, obtain: '交換所（塔の証）',
+      shardSource: '塔の証交換',
+      base: { hp: 1520, atk: 170, mag: 102, def: 162, mdef: 146, spd: 96, crit: 0.09, brk: 3 },
+      res: { dark: 0.25, fire: 0.10, water: 0.10 },
+      ability: { name: '古竜の黒鱗', desc: '被弾時、攻撃した敵に確率で衰弱(2T)を付与し自身HPを3%回復。', eff: { hitWeaken: 0.45, hitHealPct: 0.03 } },
+      skills: [
+        sk('黒鱗撃', 'phys', 'single', 1.08, 1, 0, 2, 'dark', [{ id: 'weaken', ch: 0.40, dur: 2 }], '黒鱗の盾で殴打し衰弱付与。自身を小回復。', { drain: 0.20 }),
+        sk('冥竜の咆哮', 'phys', 'all', 1.38, 1, 3, 2, 'dark', [{ id: 'weaken', ch: 0.70, dur: 2 }, { id: 'taunt', ch: 1, dur: 2, target: 'self' }], '敵全体を威圧して衰弱させ、自身に挑発と再生。', { selfBuff: 'regen' }),
+        sk('常闇の竜砦', 'phys', 'range', 2.18, 1, 4, 3, 'dark', [{ id: 'defUp', ch: 1, dur: 3, target: 'all' }, { id: 'taunt', ch: 1, dur: 2, target: 'self' }], '黒竜の障壁を展開し味方全体に鉄壁＋範囲闇撃。', { shieldHpPct: 0.18, defScale: 0.50 })
+      ],
+      lore: '古代神殿の封扉を千年見守り続けた黒竜族の守護騎士。強大な敵の攻撃を一身に受け止めながら、その威圧だけで相手の戦意を鈍らせる。'
+    },
+
+    // ===== 闘技の勲章 交換加入 3体 =====
+    {
+      id: 'volt', name: 'ボルト', kana: 'ぼると', title: '風圧鋲銃の整備機兵',
+      el: 'wind', race: 'machine', cls: 'mechanic', initStars: 2, obtain: '交換所（闘技の勲章）',
+      shardSource: '闘技の勲章交換',
+      base: { hp: 1090, atk: 206, mag: 108, def: 118, mdef: 104, spd: 122, crit: 0.14, brk: 3 },
+      res: { wind: 0.20, water: 0.05 },
+      ability: { name: '先制空圧装填', desc: '開戦時の行動値-20%。異常付与率+18%。', eff: { startAvCut: 0.20, statusHit: 0.18 } },
+      skills: [
+        sk('リベット射撃', 'phys', 'single', 1.06, 2, 0, 2, 'pierce', [{ id: 'bind', ch: 0.40, dur: 1 }], '風圧鋲の2連射。確率で拘束付与。'),
+        sk('拘束ワイヤー網', 'phys', 'range', 1.62, 1, 2, 3, 'cc', [{ id: 'bind', ch: 0.85, dur: 2 }, { id: 'stun', ch: 0.45, dur: 1 }], '範囲に鋼索を放ち拘束・気絶と大きな行動遅延。', { delay: 0.24 }),
+        sk('暴風エアキャノン', 'phys', 'all', 2.34, 2, 4, 4, 'wind', [{ id: 'bind', ch: 0.80, dur: 2 }, { id: 'silence', ch: 0.55, dur: 2 }], '圧縮暴風で敵全体を吹き飛ばし遅延・拘束・沈黙。', { delay: 0.20 })
+      ],
+      lore: '飛行船港のドックで船体修理を担当していた緑鋼の整備機兵。改造リベット銃の精度と早撃ちは港一番で、暴走した魔獣も一瞬で縫い留める。'
+    },
+    {
+      id: 'tsubaki', name: 'ツバキ', kana: 'つばき', title: '朱鳥社の陽炎弓神',
+      el: 'fire', race: 'god', cls: 'archer', initStars: 3, obtain: '交換所（闘技の勲章）',
+      shardSource: '闘技の勲章交換',
+      base: { hp: 1000, atk: 234, mag: 120, def: 96, mdef: 116, spd: 123, crit: 0.21, brk: 2 },
+      res: { fire: 0.25, light: 0.10 },
+      ability: { name: '陽鳥の先見', desc: '開戦時の行動値-18%。沈黙・火傷中の敵に与ダメ+18%。', eff: { startAvCut: 0.18, bonusVs: 'silence', bonusVs2: 'burn', dmgBonus: 0.18 } },
+      skills: [
+        sk('朱雀の羽矢', 'phys', 'single', 1.12, 1, 0, 2, 'fire', [{ id: 'burn', ch: 0.40, dur: 2 }], '炎を纏った神矢の単体射撃。'),
+        sk('封言の桧扇矢', 'phys', 'single', 2.04, 2, 2, 2, 'fire', [{ id: 'silence', ch: 0.85, dur: 2 }, { id: 'burn', ch: 0.65, dur: 2 }], '敵の詠唱を封じる2連神矢。高確率で沈黙。'),
+        sk('天照・紅鳥一箭', 'phys', 'single', 3.46, 1, 4, 3, 'fire', [{ id: 'burn', ch: 0.90, dur: 3 }, { id: 'vuln', ch: 0.70, dur: 2 }], '太陽の炎を一点に凝縮し射抜く超倍率の一矢。', { pen: 0.22 })
+      ],
+      lore: '朱鳥社に祀られる若き陽神。凛とした佇まいで桧扇と朱弓を構え、放たれた一矢は夜空を朝焼けに染めながら不浄を射抜く。'
+    },
+    {
+      id: 'doran', name: 'ドラン', kana: 'どらん', title: '玄武岩甲の石魔人',
+      el: 'neutral', race: 'monster', cls: 'knight', initStars: 2, obtain: '交換所（闘技の勲章）',
+      shardSource: '闘技の勲章交換',
+      base: { hp: 1500, atk: 164, mag: 82, def: 168, mdef: 136, spd: 92, crit: 0.08, brk: 3 },
+      res: { fire: 0.10, water: 0.05, wind: 0.10 },
+      ability: { name: '岩盤の返し', desc: '被弾時、30%で反撃し低確率で気絶(1T)を付与。', eff: { counterChance: 0.30, counterStun: 0.35 } },
+      skills: [
+        sk('岩拳', 'phys', 'single', 1.06, 1, 0, 2, 'impact', [{ id: 'stun', ch: 0.25, dur: 1 }], '硬質な岩の拳で殴打。稀に気絶。'),
+        sk('玄武の守り', 'buff', 'self', 0, 1, 3, 0, 'buff', [{ id: 'taunt', ch: 1, dur: 2 }, { id: 'defUp', ch: 1, dur: 3 }, { id: 'counter', ch: 1, dur: 2 }], '自身に挑発・鉄壁・反撃・障壁を張る。', { shieldHpPct: 0.22 }),
+        sk('震岩・大崩落', 'phys', 'all', 2.02, 1, 4, 4, 'impact', [{ id: 'stun', ch: 0.52, dur: 1 }], '大地を揺るがす衝撃波で敵全体に気絶とBREAK。', { defScale: 0.55 })
+      ],
+      lore: '岩窟砦の奥で永い歳月を経て意思を宿した玄武岩の魔人。普段は苔むした巨石のように動かないが、仲間が狙われれば誰より先に立ち塞がる。'
+    },
+
+    // ===== 討伐の印（レイド）交換加入 2体 =====
+    {
+      id: 'mizuchi', name: 'ミヅチ', kana: 'みづち', title: '水珠環の深海龍法師',
+      el: 'water', race: 'dragon', cls: 'wizard', initStars: 3, obtain: '交換所（討伐の印）',
+      shardSource: '討伐の印交換',
+      base: { hp: 1030, atk: 88, mag: 244, def: 100, mdef: 144, spd: 112, crit: 0.16, brk: 2 },
+      res: { water: 0.25, fire: 0.15, wind: -0.10 },
+      ability: { name: '満潮の魔環', desc: '自身が行動するたび魔法攻撃+5%（最大+25%・戦闘中累積）。', eff: { rampMagPct: 0.05, rampMax: 5 } },
+      skills: [
+        sk('水珠連弾', 'mag', 'single', 1.08, 2, 0, 2, 'water', [{ id: 'frost', ch: 0.45, dur: 2 }], '蒼き水珠を2連射。凍傷を付与。'),
+        sk('深淵の魔蝕波', 'mag', 'single', 2.12, 3, 2, 3, 'water', [{ id: 'mbreak', ch: 0.85, dur: 3 }, { id: 'frost', ch: 0.85, dur: 3 }], '単体へ3連の水龍魔法。魔蝕と凍傷を深く刻む。'),
+        sk('龍宮秘術・海嘯五連', 'mag', 'single', 3.42, 5, 4, 4, 'water', [{ id: 'frost', ch: 0.95, dur: 3 }, { id: 'vuln', ch: 0.70, dur: 2 }], '長引く戦いで真価を発揮する5連の水龍奥義。')
+      ],
+      lore: '深海神殿の書庫を統べる龍族の法師。周囲に巡る水珠は戦いが長引くほど魔力を蓄え、やがて海嘯のごとき奔流となって敵を呑み込む。'
+    },
+    {
+      id: 'yakumo', name: 'ヤクモ', kana: 'やくも', title: '天狗面の雲海嵐神',
+      el: 'wind', race: 'god', cls: 'assassin', initStars: 3, obtain: '交換所（討伐の印）',
+      shardSource: '討伐の印交換',
+      base: { hp: 990, atk: 232, mag: 108, def: 96, mdef: 108, spd: 128, crit: 0.22, brk: 3 },
+      res: { wind: 0.25, water: 0.10 },
+      ability: { name: '八雲の神速', desc: 'BREAK削り+1。敵をBREAKさせると味方全体に疾風(2T)。', eff: { brkBonusFlat: 1, onBreakPartyBuff: 'spdUp' } },
+      skills: [
+        sk('かまいたち', 'phys', 'single', 1.08, 2, 0, 2, 'wind', [], '真空の刃による2連撃。'),
+        sk('神風・破盾舞', 'phys', 'range', 1.80, 3, 2, 4, 'wind', [{ id: 'evade', ch: 1, dur: 1, target: 'self' }], '3連の嵐刃で範囲の盾を一気に削る。'),
+        sk('天狗秘剣・八雲嵐', 'phys', 'single', 3.24, 6, 4, 6, 'wind', [{ id: 'spdUp', ch: 1, dur: 2, target: 'all' }, { id: 'dbreak', ch: 0.70, dur: 2 }], '6連の神速嵐刃！圧倒的なBREAK削りで大物を崩す。')
+      ],
+      lore: '雲海霊峰の頂に座す嵐の神。古びた天狗面の奥から鋭い眼光を放ち、吹き荒れる神風を自在に操ってどれほど硬い守りも切り裂く。'
+    },
+
+    // ===== 戦功章（総力戦）交換加入 1体 =====
+    {
+      id: 'kaname', name: 'カナメ', kana: 'かなめ', title: '精密狙撃の機巧射手',
+      el: 'neutral', race: 'machine', cls: 'archer', initStars: 3, obtain: '交換所（戦功章）',
+      shardSource: '戦功章交換',
+      base: { hp: 980, atk: 248, mag: 90, def: 98, mdef: 104, spd: 120, crit: 0.26, brk: 2 },
+      res: { light: 0.10, dark: 0.10 },
+      ability: { name: '零点補正機構', desc: '会心ダメージ+30%。単体狙撃時、必ず防御30%を貫通。', eff: { critDmg: 0.30, singlePen: 0.30 } },
+      skills: [
+        sk('精密射撃', 'phys', 'single', 1.16, 1, 0, 2, 'pierce', [], '弱点を正確に射抜く無属性狙撃。'),
+        sk('ロックオン・二点射', 'phys', 'single', 2.22, 2, 2, 2, 'neutral', [{ id: 'critUp', ch: 1, dur: 2, target: 'self' }, { id: 'vuln', ch: 0.75, dur: 2 }], '自身に必殺を付与し対象を脆弱化する2連射。'),
+        sk('電磁穿甲弾・零式', 'phys', 'single', 3.85, 1, 5, 3, 'neutral', [{ id: 'dbreak', ch: 0.85, dur: 3 }], '極限まで加速した一撃必殺の無属性超貫通狙撃。', { pen: 0.45 })
+      ],
+      lore: '近未来の書庫遺跡から発掘された狙撃特化の自律人形。風速も湿度も瞬時に見極め、属性の相性すら超えた一発の弾丸で戦局を穿つ。'
+    },
+
+    // ===== 異界メダル（自動周回クリア限定通貨）交換加入 1体 =====
+    {
+      id: 'ibara', name: 'イバラ', kana: 'いばら', title: '茨歯車の境界傀儡師',
+      el: 'light', race: 'monster', cls: 'mechanic', initStars: 3, obtain: '交換所（異界メダル）',
+      shardSource: '異界メダル交換',
+      base: { hp: 1080, atk: 146, mag: 218, def: 112, mdef: 126, spd: 117, crit: 0.14, brk: 3 },
+      res: { light: 0.15, dark: 0.15 },
+      ability: { name: '境界時計の調律', desc: '技Ⅲ発動時、味方全員のスキル待機ターンを1短縮する。', eff: { s3PartyCtRed: 1 } },
+      skills: [
+        sk('金茨の糸', 'mag', 'single', 1.06, 1, 0, 2, 'light', [{ id: 'bind', ch: 0.40, dur: 1 }], '光る茨歯車で単体を絡め取り確率で拘束。'),
+        sk('歯車檻・封縛', 'mag', 'range', 1.72, 2, 2, 3, 'cc', [{ id: 'bind', ch: 0.80, dur: 2 }, { id: 'stun', ch: 0.50, dur: 1 }], '範囲に黄金の歯車檻を展開し拘束・気絶・BREAK。', { delay: 0.16 }),
+        sk('交界調律・金灯大車輪', 'mag', 'all', 2.42, 2, 4, 4, 'light', [{ id: 'atkUp', ch: 1, dur: 2, target: 'all' }, { id: 'magUp', ch: 1, dur: 2, target: 'all' }], '敵全体を2連撃し、味方全員の待機ターン-1＋剛力・魔昂付与！', { partyCtRed: 1 })
+      ],
+      lore: '世界と世界の狭間にある境界工房の主。金色の灯具と茨の歯車で時の流れをわずかに紡ぎ直し、幾多の旅を歩み続けた者へ手を貸す。'
+    }
+  ];
+
+  var LIST = attachTrees(RAW);
+  var MAP = Object.create(null);
+  for (var i = 0; i < LIST.length; i++) MAP[LIST[i].id] = LIST[i];
+
+  IKAI.DATA_HEROES = Object.freeze({
+    LIST: LIST,
+    MAP: MAP,
+    STARTER_IDS: ['baldo', 'renji', 'minato', 'koharu']
+  });
+})(window);

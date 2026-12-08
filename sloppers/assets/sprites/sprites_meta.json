@@ -1,0 +1,34 @@
+{
+  "sprites": {
+    "hero_cedric":    { "file": "hero_cedric.png",    "fw": 48, "fh": 48, "frames": 13, "pivotY": 44, "tags": { "idle": [0, 3], "move": [4, 7], "attack": [8, 12] } },
+    "hero_ren":       { "file": "hero_ren.png",       "fw": 72, "fh": 56, "frames": 13, "pivotY": 52, "tags": { "idle": [0, 3], "move": [4, 7], "attack": [8, 12] } },
+    "hero_aria":      { "file": "hero_aria.png",      "fw": 72, "fh": 56, "frames": 13, "pivotY": 52, "tags": { "idle": [0, 3], "move": [4, 7], "attack": [8, 12] } },
+    "hero_haruka":    { "file": "hero_haruka.png",    "fw": 48, "fh": 48, "frames": 13, "pivotY": 44, "tags": { "idle": [0, 3], "move": [4, 7], "attack": [8, 12] } },
+    "hero_shizuku":   { "file": "hero_shizuku.png",   "fw": 48, "fh": 48, "frames": 13, "pivotY": 44, "tags": { "idle": [0, 3], "move": [4, 7], "attack": [8, 12] } },
+    "hero_claris":    { "file": "hero_claris.png",    "fw": 48, "fh": 48, "frames": 13, "pivotY": 44, "tags": { "idle": [0, 3], "move": [4, 7], "attack": [8, 12] } },
+    "slime_fire":     { "file": "slime_fire.png",     "fw": 32, "fh": 32, "frames": 8,  "pivotY": 28, "tags": { "idle": [0, 3], "attack": [4, 7] } },
+    "slime_water":    { "file": "slime_water.png",    "fw": 32, "fh": 32, "frames": 8,  "pivotY": 28, "tags": { "idle": [0, 3], "attack": [4, 7] } },
+    "slime_wind":     { "file": "slime_wind.png",     "fw": 32, "fh": 32, "frames": 8,  "pivotY": 28, "tags": { "idle": [0, 3], "attack": [4, 7] } },
+    "slime_light":    { "file": "slime_light.png",    "fw": 32, "fh": 32, "frames": 8,  "pivotY": 28, "tags": { "idle": [0, 3], "attack": [4, 7] } },
+    "slime_dark":     { "file": "slime_dark.png",     "fw": 32, "fh": 32, "frames": 8,  "pivotY": 28, "tags": { "idle": [0, 3], "attack": [4, 7] } },
+    "slime_none":     { "file": "slime_none.png",     "fw": 32, "fh": 32, "frames": 8,  "pivotY": 28, "tags": { "idle": [0, 3], "attack": [4, 7] } },
+    "boss_big_slime": { "file": "boss_big_slime.png", "fw": 80, "fh": 72, "frames": 8,  "pivotY": 65, "tags": { "idle": [0, 3], "attack": [4, 7] } }
+  },
+  "vfx": {
+    "vfx_elem_fire":     { "file": "vfx_elem_fire.png",     "fw": 48,  "fh": 48, "frames": 6 },
+    "vfx_elem_water":    { "file": "vfx_elem_water.png",    "fw": 48,  "fh": 48, "frames": 6 },
+    "vfx_elem_wind":     { "file": "vfx_elem_wind.png",     "fw": 48,  "fh": 48, "frames": 6 },
+    "vfx_elem_light":    { "file": "vfx_elem_light.png",    "fw": 48,  "fh": 48, "frames": 6 },
+    "vfx_elem_dark":     { "file": "vfx_elem_dark.png",     "fw": 48,  "fh": 48, "frames": 6 },
+    "vfx_elem_none":     { "file": "vfx_elem_none.png",     "fw": 48,  "fh": 48, "frames": 6 },
+    "vfx_ult_cedric_1":  { "file": "vfx_ult_cedric_1.png",  "fw": 64,  "fh": 64, "frames": 8 },
+    "vfx_ult_cedric_2":  { "file": "vfx_ult_cedric_2.png",  "fw": 112, "fh": 64, "frames": 8 },
+    "vfx_ult_ren":       { "file": "vfx_ult_ren.png",       "fw": 128, "fh": 72, "frames": 8 },
+    "vfx_ult_aria":      { "file": "vfx_ult_aria.png",      "fw": 80,  "fh": 64, "frames": 8 },
+    "vfx_ult_haruka":    { "file": "vfx_ult_haruka.png",    "fw": 128, "fh": 72, "frames": 8 },
+    "vfx_ult_shizuku_1": { "file": "vfx_ult_shizuku_1.png", "fw": 64,  "fh": 64, "frames": 8 },
+    "vfx_ult_shizuku_2": { "file": "vfx_ult_shizuku_2.png", "fw": 112, "fh": 64, "frames": 8 },
+    "vfx_ult_shizuku_3": { "file": "vfx_ult_shizuku_3.png", "fw": 128, "fh": 72, "frames": 8 },
+    "vfx_ult_claris":    { "file": "vfx_ult_claris.png",    "fw": 128, "fh": 72, "frames": 8 }
+  }
+}

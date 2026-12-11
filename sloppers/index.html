@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="academy">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="theme-color" content="#0c1322">
+  <title>Sloppers</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <div id="safe-top" class="safe-top" aria-hidden="true"></div>
+    <main id="main-stage" class="main-stage">
+      <section id="top-zone" class="top-zone" aria-label="戦場および詳細表示">
+        <div id="stage-frame" class="stage-frame">
+          <canvas id="stage-bg-canvas" class="stage-canvas" width="384" height="224"></canvas>
+          <canvas id="stage-fg-canvas" class="stage-canvas" width="384" height="224"></canvas>
+          <div id="top-overlay" class="top-overlay"></div>
+        </div>
+      </section>
+      <section id="bottom-zone" class="bottom-zone" aria-label="操作エリア">
+        <header id="screen-header" class="screen-header"></header>
+        <div id="screen-viewport" class="screen-viewport">
+          <div id="screen-body" class="screen-body"></div>
+          <div id="custom-scrollbar" class="custom-scrollbar" aria-hidden="true">
+            <div id="custom-scroll-thumb" class="custom-scroll-thumb"></div>
+          </div>
+        </div>
+        <nav id="bottom-nav" class="bottom-nav" aria-label="メイン移動"></nav>
+      </section>
+    </main>
+    <div id="safe-bottom" class="safe-bottom" aria-hidden="true"></div>
+  </div>
+  <div id="safe-probe" class="safe-probe" aria-hidden="true"></div>
+  <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
+
+  <script defer src="js/data/atlas_meta.js"></script>
+  <script defer src="js/data/constants.js"></script>
+  <script defer src="js/data/characters.js"></script>
+  <script defer src="js/data/enemies_stages.js"></script>
+  <script defer src="js/data/equipment_synergy.js"></script>
+  <script defer src="js/data/codex_data.js"></script>
+  <script defer src="js/core/safe_area.js"></script>
+  <script defer src="js/core/security_save.js"></script>
+  <script defer src="js/core/storage.js"></script>
+  <script defer src="js/core/audio.js"></script>
+  <script defer src="js/core/gestures.js"></script>
+  <script defer src="js/core/renderer.js"></script>
+  <script defer src="js/core/loop.js"></script>
+  <script defer src="js/game/state.js"></script>
+  <script defer src="js/game/calc.js"></script>
+  <script defer src="js/game/content_rules.js"></script>
+  <script defer src="js/game/battle_ai.js"></script>
+  <script defer src="js/game/battle_engine.js"></script>
+  <script defer src="js/game/summon.js"></script>
+  <script defer src="js/ui/dom.js"></script>
+  <script defer src="js/ui/top_stage.js"></script>
+  <script defer src="js/ui/nav_home.js"></script>
+  <script defer src="js/ui/screen_party.js"></script>
+  <script defer src="js/ui/screen_equip.js"></script>
+  <script defer src="js/ui/screen_sortie.js"></script>
+  <script defer src="js/ui/screen_battle.js"></script>
+  <script defer src="js/ui/screen_summon.js"></script>
+  <script defer src="js/ui/screen_codex.js"></script>
+  <script defer src="js/ui/screen_settings.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>

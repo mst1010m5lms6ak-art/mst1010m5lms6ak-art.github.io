@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="fantasy">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Sloppers">
+  <meta name="theme-color" content="#121822">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <title>Sloppers</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="icon" type="image/png" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/ui.css">
+  <link rel="stylesheet" href="css/screens.css">
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <div id="safe-top" class="safe-bar safe-bar-top" aria-hidden="true"></div>
+    <main id="main-split" class="main-split">
+      <section id="top-zone" class="top-zone" aria-hidden="true">
+        <div class="stage-frame">
+          <canvas id="stage-canvas" class="stage-canvas" width="264" height="240"></canvas>
+          <div id="top-hud" class="top-hud"></div>
+          <div id="top-detail-overlay" class="top-detail-overlay is-hidden"></div>
+          <div id="top-order-bar" class="top-order-bar is-hidden"></div>
+        </div>
+      </section>
+      <section id="bottom-zone" class="bottom-zone" aria-label="操作盤">
+        <div id="bottom-header" class="bottom-header"></div>
+        <div id="bottom-content" class="bottom-content"></div>
+        <nav id="bottom-nav" class="bottom-nav" aria-label="主メニュー"></nav>
+      </section>
+    </main>
+    <div id="safe-bottom" class="safe-bar safe-bar-bottom" aria-hidden="true"></div>
+  </div>
+  <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
+  <div id="modal-layer" class="modal-layer is-hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Classic defer scripts for 100% file:// + HTTP/HTTPS + iOS PWA + WKWebView compatibility -->
+  <script defer src="js/core/guard.js"></script>
+  <script defer src="js/core/dom.js"></script>
+  <script defer src="js/core/crypto_save.js"></script>
+  <script defer src="js/core/audio.js"></script>
+  <script defer src="js/data/atlas_meta.js"></script>
+  <script defer src="js/data/constants.js"></script>
+  <script defer src="js/data/roster_data.js"></script>
+  <script defer src="js/data/gear_data.js"></script>
+  <script defer src="js/data/stages_data.js"></script>
+  <script defer src="js/engine/state.js"></script>
+  <script defer src="js/engine/ai.js"></script>
+  <script defer src="js/engine/battle.js"></script>
+  <script defer src="js/engine/renderer.js"></script>
+  <script defer src="js/ui/ui_home.js"></script>
+  <script defer src="js/ui/ui_quest.js"></script>
+  <script defer src="js/ui/ui_battle.js"></script>
+  <script defer src="js/ui/ui_chara.js"></script>
+  <script defer src="js/ui/ui_summon.js"></script>
+  <script defer src="js/ui/ui_codex.js"></script>
+  <script defer src="js/ui/ui_settings.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>

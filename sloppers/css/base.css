@@ -1,0 +1,317 @@
+/* ==========================================================================
+   BASE LAYER: Strict SafeArea 3-Row Grid, 50/50 Split, 5-Layer Touch Guard,
+   Dynamic Multi-World Pixel Themes (NO AI-slop gradients, NO backdrop-filter)
+   ========================================================================== */
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-h: 100dvh;
+
+  /* Default Theme: Fantasy Emerald-Bronze */
+  --bg-deep: #111820;
+  --bg-panel: #19232e;
+  --bg-card: #212e3d;
+  --bg-card-hi: #2b3c4f;
+  --border-dark: #0b1016;
+  --border-mid: #4a5f75;
+  --border-frame: #c49642;
+  --border-hi: #ffe294;
+  --accent: #38c2a6;
+  --accent-dim: #1e6b62;
+  --accent-text: #d8fff4;
+  --gold: #f5c654;
+  --danger: #e25158;
+  --heal: #4ed682;
+  --text-main: #f4efe0;
+  --text-sub: #b6c2cf;
+  --text-muted: #8090a3;
+  --safe-line: #c49642;
+
+  --font-ui: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+  --font-num: ui-monospace, "SF Mono", "Consolas", monospace;
+}
+
+/* Dynamic World & Element Themes (Switched via documentElement.dataset.theme — zero inline styles!) */
+html[data-theme="shrine"],
+html[data-theme="fire"] {
+  --bg-deep: #1b1316;
+  --bg-panel: #271b20;
+  --bg-card: #342329;
+  --bg-card-hi: #442d35;
+  --border-mid: #7d4a50;
+  --border-frame: #d45b48;
+  --border-hi: #ffc288;
+  --accent: #f07648;
+  --accent-dim: #8a3426;
+  --accent-text: #ffeed9;
+  --safe-line: #d45b48;
+}
+
+html[data-theme="sea"],
+html[data-theme="water"] {
+  --bg-deep: #0e1a24;
+  --bg-panel: #142736;
+  --bg-card: #1b3447;
+  --bg-card-hi: #24455e;
+  --border-mid: #3a758c;
+  --border-frame: #3ab4c4;
+  --border-hi: #b2f7ff;
+  --accent: #42d4e8;
+  --accent-dim: #1c6a7d;
+  --accent-text: #e2fcff;
+  --safe-line: #3ab4c4;
+}
+
+html[data-theme="wind"],
+html[data-theme="train"] {
+  --bg-deep: #101d19;
+  --bg-panel: #172b24;
+  --bg-card: #1f3b31;
+  --bg-card-hi: #294d40;
+  --border-mid: #438065;
+  --border-frame: #5cc484;
+  --border-hi: #d8ffba;
+  --accent: #6ce094;
+  --accent-dim: #267048;
+  --accent-text: #e8ffed;
+  --safe-line: #5cc484;
+}
+
+html[data-theme="cyber"] {
+  --bg-deep: #0e1620;
+  --bg-panel: #152130;
+  --bg-card: #1d2d40;
+  --bg-card-hi: #253b52;
+  --border-mid: #347a87;
+  --border-frame: #36c2cc;
+  --border-hi: #a6fff4;
+  --accent: #ff9442;
+  --accent-dim: #8c481c;
+  --accent-text: #fff0e0;
+  --safe-line: #36c2cc;
+}
+
+html[data-theme="orbital"],
+html[data-theme="null"] {
+  --bg-deep: #151921;
+  --bg-panel: #1e2430;
+  --bg-card: #283040;
+  --bg-card-hi: #343f54;
+  --border-mid: #6b7a94;
+  --border-frame: #d19b42;
+  --border-hi: #ffe69c;
+  --accent: #82c4e8;
+  --accent-dim: #365f7d;
+  --accent-text: #ebf6ff;
+  --safe-line: #d19b42;
+}
+
+html[data-theme="sky"],
+html[data-theme="light"],
+html[data-theme="arena"] {
+  --bg-deep: #1a1814;
+  --bg-panel: #26221b;
+  --bg-card: #332e24;
+  --bg-card-hi: #423c2f;
+  --border-mid: #8c7b56;
+  --border-frame: #e0b854;
+  --border-hi: #fff4bd;
+  --accent: #f0c95c;
+  --accent-dim: #8c6a1e;
+  --accent-text: #fffbe6;
+  --safe-line: #e0b854;
+}
+
+html[data-theme="dark"],
+html[data-theme="wb"] {
+  --bg-deep: #14131d;
+  --bg-panel: #1e1c2b;
+  --bg-card: #29263b;
+  --bg-card-hi: #36324d;
+  --border-mid: #635c8a;
+  --border-frame: #b878d8;
+  --border-hi: #f0d0ff;
+  --accent: #54dbb8;
+  --accent-dim: #247364;
+  --accent-text: #e0fff7;
+  --safe-line: #b878d8;
+}
+
+html[data-theme="event"],
+html[data-theme="raid"] {
+  --bg-deep: #1c1518;
+  --bg-panel: #291e22;
+  --bg-card: #36272c;
+  --bg-card-hi: #473339;
+  --border-mid: #8a5648;
+  --border-frame: #de8a42;
+  --border-hi: #ffe09e;
+  --accent: #f0a848;
+  --accent-dim: #8a541a;
+  --accent-text: #fff5e0;
+  --safe-line: #de8a42;
+}
+
+/* 5-Layer Touch Defense Layer 1: Disable double-tap zoom, callout, drag, selection globally */
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Layer 2: Explicitly permit text selection & 16px+ font on text inputs to prevent iOS auto-zoom */
+.text-input-box,
+.text-area-box {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  font-size: 16px;
+  font-family: var(--font-ui);
+}
+
+/* html, body MUST NOT have position: fixed */
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #0b0e14;
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* SafeArea probe class (strict CSP: zero inline styles!) */
+.safe-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* 3-row CSS Grid Shell — ONLY #app-shell gets position: fixed */
+.app-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  height: 100dvh;
+  height: var(--app-h, 100dvh);
+  display: grid;
+  grid-template-rows: max(2px, var(--safe-top)) minmax(0, 1fr) max(2px, var(--safe-bottom));
+  background-color: var(--bg-deep);
+  overflow: hidden;
+  border-left: 1px solid var(--border-dark);
+  border-right: 1px solid var(--border-dark);
+}
+
+/* Standalone / Fullscreen override MUST come AFTER base .app-shell rules */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .app-shell {
+    height: 100vh;
+    height: var(--app-h, 100vh);
+  }
+}
+
+.safe-bar {
+  width: 100%;
+  background-color: #090c11;
+  position: relative;
+  z-index: 40;
+}
+
+.safe-bar-top {
+  border-bottom: 2px solid var(--safe-line);
+}
+
+.safe-bar-bottom {
+  border-top: 2px solid var(--safe-line);
+}
+
+/* Dual defense for cached black-translucent environments */
+html.ios-statusbar-fix #safe-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: max(2px, var(--safe-top));
+  background-color: #090c11;
+  z-index: 60;
+}
+
+/* Strict 50 / 50 Vertical Screen Split */
+.main-split {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+}
+
+/* TOP HALF: 100% View-Only (pointer-events: none strictly enforced!) */
+.top-zone {
+  pointer-events: none;
+  padding: 4px 4px 2px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.stage-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  background-color: #0d131a;
+  border: 2px solid var(--border-frame);
+  box-shadow: inset 0 0 0 1px var(--border-dark);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  object-fit: fill;
+}
+
+/* BOTTOM HALF: 100% Interactive Control Deck */
+.bottom-zone {
+  padding: 2px 4px 4px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 3px;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+}
+
+.is-hidden {
+  display: none !important;
+}

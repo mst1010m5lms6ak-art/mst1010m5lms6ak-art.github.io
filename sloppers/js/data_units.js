@@ -2,7 +2,7 @@
   'use strict';
 
   // Helper to construct clean hero definitions with 3 skills, 3 abilities, 3 unique training tome upgrades & unique Skill-3 VFX
-  function mkHero(num, name, rarity, element, race, job, base, abils, skills, ultVfx, lore) {
+  function mkHero(num, name, rarity, element, race, job, base, abils, skills, ultVfx, lore, extraMeta) {
     var id = 'H' + (num < 10 ? '0' + num : '' + num);
     var hasAilment = false;
     var hasMultiHit = false;
@@ -10,12 +10,14 @@
       if (skills[i].ailment) hasAilment = true;
       if ((skills[i].hits || 1) >= 2) hasMultiHit = true;
     }
-    return {
+    var obj = {
       id: id, num: num, category: 'hero', spriteIdx: num - 1,
       name: name, rarity: rarity, element: element, race: race, job: job,
       base: base, abilities: abils, skills: skills, ultVfx: ultVfx, lore: lore,
       hasAilment: hasAilment, hasMultiHit: hasMultiHit
     };
+    if (extraMeta) Object.assign(obj, extraMeta);
+    return obj;
   }
 
   // Class baseline templates (subtle rarity bump via DataCore.RARITY_META.baseMul; low rarity stays strong & reliable!)
@@ -351,7 +353,149 @@
       [sk('宵の杖撃','mag','single',1.18,0,2,2,{ailment:{id:'poison',rate:0.5}}, {kind:'healLowest',val:14,text:'最低HP味方を14%回復'},'単体に闇2連魔法＋毒。'),
        sk('冥夜の祈り','heal','ally_all',1.30,2,1,0,{cleanse:2,buff:{k:'intUp',st:2,dur:3}}, {kind:'buffExtra',buff:{k:'dmgCut',st:1,dur:3},text:'被ダメ軽減(3T)追加'},'味方全体を回復＋異常2解除＆INT+30%。'),
        sk('紅闇の供犠陣','mag','all',1.88,4,3,4,{healParty:1.45,debuff:{k:'atkDown',st:2,dur:3,rate:0.85}}, {kind:'cleanse',val:2,text:'味方全体の異常2解除＆RES+30%'},'敵全体に闇3連撃＋ATK低下しつつ味方全体を大回復！')],
-      { part:11, part2:12, color:'#b46ef0', scale:1.35, bursts:3 }, '闇の魔力を癒やしへと反転させる紅角の秘儀僧。')
+      { part:11, part2:12, color:'#b46ef0', scale:1.35, bursts:3 }, '闇の魔力を癒やしへと反転させる紅角の秘儀僧。'),
+
+    // H41-H54: New Summonable Heroes (14 units across all 7 rarities)
+    mkHero(41, 'リュゼル', 'SSR', '水', '竜', 'ナイト', st('ナイト','SSR',{HP:12,DEF:3,RES:3}),
+      [ab('氷竜の蒼鱗','defPct',16,'DEF+16%'), ab('深潮の護り','allyDmgCut',8,'味方全体の被ダメ8%軽減'), ab('凍土反撃','counter',0.65,'被弾時に35%で水反撃')],
+      [sk('蒼氷盾打','phys','single',1.18,0,2,2,{ailment:{id:'freeze',rate:0.35}}, {kind:'brk',val:2,text:'BREAK削り+2'},'単体に水2連盾撃＋凍結。'),
+       sk('竜鱗氷壁','buff','ally_all',0,3,1,0,{buff:{k:'defUp',st:2,dur:3},buff2:{k:'resUp',st:2,dur:3},ailmentSelf:'taunt'}, {kind:'buffSelf',buff:{k:'shield',st:2,dur:3},text:'自身に強障壁(3T)付与'},'自身挑発＋味方全体DEF・RES+30%。'),
+       sk('極氷竜盾陣','phys','all',1.88,4,3,5,{ailment:{id:'freeze',rate:0.65},debuff:{k:'atkDown',st:2,dur:3,rate:0.8}}, {kind:'powUp',val:0.30,text:'威力+30%＆凍結率+20%'},'全体に氷波3連撃＋凍結＆ATK低下。')],
+      { part:4, part2:11, color:'#46b2f2', scale:1.32, bursts:3 }, '氷晶の角と蒼銀盾を携える深海竜族の重装騎士。'),
+
+    mkHero(42, 'コノハ', 'N', '風', '妖精', 'ナイト', st('ナイト','N',{SPD:3,AVD:4}),
+      [ab('若葉の盾','avdAdd',8,'AVD+8%'), ab('木漏れ日の守り','resPct',12,'RES+12%'), ab('森風の癒やし','waveHeal',12,'WAVE移行時に味方HP12%回復')],
+      [sk('葉盾撃','phys','single',1.14,0,1,2,{}, {kind:'buffSelf',buff:{k:'avdUp',st:1,dur:2},text:'自身AVD+10%付与'},'単体に軽快な風盾撃。'),
+       sk('翠葉の陣','buff','ally_all',0,3,1,0,{buff:{k:'avdUp',st:2,dur:3},buff2:{k:'spdUp',st:1,dur:2},ailmentSelf:'taunt'}, {kind:'buffExtra',buff:{k:'dmgCut',st:1,dur:2},text:'被ダメ軽減(2T)追加'},'挑発しつつ味方のAVD・SPD上昇。'),
+       sk('緑風旋盾陣','phys','range',1.78,4,3,4,{ailment:{id:'blind',rate:0.6}}, {kind:'brk',val:2,text:'BREAK削り+2'},'範囲に風3連撃＋暗闇付与。')],
+      { part:5, part2:15, color:'#48c88c', scale:1.22, bursts:3 }, '大葉を鍛えた軽盾で仲間を守る森妖精の見習い騎士。'),
+
+    mkHero(43, 'ガルドン', 'R', '炎', '獣', 'ウォリアー', st('ウォリアー','R',{ATK:4,HP:8}),
+      [ab('炎獅子の剛腕','atkPct',14,'ATK+14%'), ab('灼熱の猛攻','burnKiller',24,'火傷の敵へ与ダメ+24%'), ab('闘獣の雄叫び','breakPct',18,'BREAK削り+18%')],
+      [sk('灼斧斬','phys','single',1.22,0,1,2,{ailment:{id:'burn',rate:0.4}}, {kind:'hitsAdd',val:1,text:'2連撃化'},'単体に炎物理＋火傷。'),
+       sk('紅牙連撃','phys','range',1.58,2,3,3,{ailment:{id:'burn',rate:0.6}}, {kind:'buffSelf',buff:{k:'atkUp',st:2,dur:3},text:'自身ATK+30%付与'},'範囲に炎3連斧撃＋火傷。'),
+       sk('炎獣大断砕','phys','all',1.92,4,3,5,{debuff:{k:'defDown',st:2,dur:3,rate:0.8}}, {kind:'powUp',val:0.30,text:'威力+30%＆BREAK削り+2'},'全体に燃える大斧の3連衝撃波。')],
+      { part:0, part2:8, color:'#f06e32', scale:1.28, bursts:3 }, '黄金のたてがみを逆立て戦斧を振るう獣人戦士。'),
+
+    mkHero(44, 'シラハ', 'LR', '光', '神', 'ウォリアー', st('ウォリアー','LR',{ATK:6,SPD:4,CRIT:5}),
+      [ab('白羽の神速','spdPct',16,'SPD+16%'), ab('天穿の一撃','defIgnore',22,'敵DEF22%無視'), ab('聖槍共鳴','breakDmg',26,'BREAK中へ与ダメ+26%')],
+      [sk('白翼突','phys','single',1.24,0,2,3,{}, {kind:'atbBoost',val:20,text:'自身ATB+20%加速'},'単体に鋭い光2連突撃。'),
+       sk('天光旋槍','phys','range',1.76,2,3,4,{buffSelf:{k:'atkUp',st:2,dur:3}}, {kind:'allyBuff',buff:{k:'spdUp',st:1,dur:3},text:'味方全体SPD+12%'},'範囲に光3連撃＋自身ATK大幅上昇。'),
+       sk('白陽天穿陣','phys','all',2.20,4,5,6,{ailment:{id:'blind',rate:0.75},debuff:{k:'defDown',st:2,dur:3,rate:0.85}}, {kind:'powUp',val:0.35,text:'威力+35%＆必ず会心'},'純白の槍閃で敵陣全体を貫く5連神技。')],
+      { part:2, part2:13, color:'#f2cc52', scale:1.38, bursts:5 }, '白銀の翼と長槍で天界の秩序を守る神族の槍騎士。'),
+
+    mkHero(45, 'シグレ', 'SR', '闇', '人間', 'アサシン', st('アサシン','SR',{SPD:4,CRIT:4}),
+      [ab('夜雨の歩法','spdPct',14,'SPD+14%'), ab('双刃急所','critAdd',12,'CRIT+12%'), ab('毒刃の心得','statusAdd',16,'状態異常付与率+16%')],
+      [sk('雨影連刃','phys','single',1.18,0,2,2,{ailment:{id:'poison',rate:0.45}}, {kind:'powUp',val:0.18,text:'威力+18%＆毒率+25%'},'単体に闇2連短剣＋毒。'),
+       sk('紫雨の舞','phys','range',1.58,2,3,3,{ailment:{id:'bleed',rate:0.65}}, {kind:'buffSelf',buff:{k:'avdUp',st:2,dur:3},text:'自身AVD+20%付与'},'範囲に闇3連撃＋出血。'),
+       sk('時雨絶影閃','phys','single',2.55,4,6,5,{ailment:{id:'silence',rate:0.75}}, {kind:'atbBoost',val:30,text:'発動後ATB+30%'},'単体へ闇6連撃＋沈黙。')],
+      { part:1, part2:12, color:'#b46ef0', scale:1.28, bursts:6 }, '蒼い髪を揺らし雨夜に紛れて標的を討つ双刃の忍。'),
+
+    mkHero(46, 'カエン', 'MR', '炎', '魔物', 'アサシン', st('アサシン','MR',{ATK:6,SPD:5,CRIT:6}),
+      [ab('紅角の覇刃','allStatPct',9,'全基礎ステ+9%'), ab('業火急襲','burnKiller',34,'火傷の敵へ与ダメ+34%'), ab('炎舞連撃','critAtb',24,'会心発生時ATB+24%')],
+      [sk('炎魔双斬','phys','single',1.26,0,3,3,{ailment:{id:'burn',rate:0.55}}, {kind:'powUp',val:0.22,text:'威力+22%＆火傷率+25%'},'単体に炎3連双刃＋火傷。'),
+       sk('紅蓮影縫い','phys','range',1.80,2,4,4,{ailment:{id:'burn',rate:0.85},debuff:{k:'defDown',st:2,dur:3,rate:0.8}}, {kind:'buffSelf',buff:{k:'critUp',st:2,dur:3},text:'自身CRIT+20%追加'},'範囲に炎4連撃＋大火傷＆DEF低下。'),
+       sk('獄炎万華斬','phys','all',2.26,4,6,6,{ailment:{id:'burn',rate:0.95},debuff:{k:'atkDown',st:2,dur:3,rate:0.85}}, {kind:'powUp',val:0.38,text:'威力+38%＆必ず会心'},'紅蓮の炎刃で戦場全体を斬り裂く6連奥義。')],
+      { part:1, part2:8, color:'#f06e32', scale:1.4, bursts:6 }, '燃える双角と炎双刀で敵陣を焼き払う魔族の刺客。'),
+
+    mkHero(47, 'ミルティ', 'N', '水', '妖精', 'アーチャー', st('アーチャー','N',{SPD:2,CRIT:2}),
+      [ab('清流の弦','spdPct',12,'SPD+12%'), ab('露の狙い','critAdd',10,'CRIT+10%'), ab('澄んだ支援','healPct',14,'回復量+14%')],
+      [sk('水露矢','phys','single',1.16,0,2,2,{}, {kind:'powUp',val:0.18,text:'威力+18%'},'単体に水2連矢。'),
+       sk('蒼雫連射','phys','range',1.54,2,3,3,{debuff:{k:'spdDown',st:1,dur:2,rate:0.75}}, {kind:'ailmentAdd',ailment:{id:'freeze',rate:0.45},text:'45%で凍結を付与'},'範囲に水3連射＋SPD低下。'),
+       sk('虹雫の矢雨','phys','all',1.86,4,4,4,{healParty:0.75}, {kind:'powUp',val:0.25,text:'威力+25%＆味方全体SPD+12%'},'全体に水4連矢雨を降らせ味方も小回復。')],
+      { part:2, part2:4, color:'#46b2f2', scale:1.22, bursts:4 }, '澄んだ泉のほとりで弓を学ぶ桃髪の水妖精。'),
+
+    mkHero(48, 'イブキ', 'UR', '無', '竜', 'アーチャー', st('アーチャー','UR',{ATK:5,CRIT:5,SPD:3}),
+      [ab('銀竜の剛弓','atkPct',16,'ATK+16%'), ab('貫通竜矢','defIgnore',22,'敵DEF22%無視'), ab('破砕狙撃','breakPct',28,'BREAK削り+28%')],
+      [sk('銀牙射ち','phys','single',1.24,0,2,3,{}, {kind:'brk',val:2,text:'BREAK削り+2'},'単体に無2連貫通矢。'),
+       sk('竜顎重射','phys','range',1.74,2,3,4,{debuff:{k:'defDown',st:2,dur:3,rate:0.85}}, {kind:'powUp',val:0.24,text:'威力+24%'},'範囲に無3連重射＋DEF低下。'),
+       sk('蒼穹滅砕矢','phys','all',2.12,4,5,6,{ailment:{id:'stun',rate:0.6}}, {kind:'critGuarantee',text:'必ずクリティカル発生'},'全体に超高BREAKの無属性5連竜矢。')],
+      { part:2, part2:14, color:'#b8c4d2', scale:1.35, bursts:5 }, '白銀の竜角を誇り黒鋼の大弓を操る無属性の狙撃竜。'),
+
+    mkHero(49, 'ソラネ', 'MR', '光', '神', 'アーチャー', st('アーチャー','MR',{ATK:6,SPD:5,CRIT:6}),
+      [ab('星輪の照準','allStatPct',9,'全基礎ステ+9%'), ab('天穹の祝福','allyCrit',12,'味方全体のCRIT+12%'), ab('連星加速','startAtb',30,'戦闘開始時ATB+30%')],
+      [sk('星光双矢','phys','single',1.26,0,2,3,{}, {kind:'allyBuff',buff:{k:'spdUp',st:1,dur:2},text:'味方全体SPD+12%'},'単体に高速の光2連矢。'),
+       sk('白金連射陣','phys','range',1.80,2,4,4,{buffAll:{k:'atkUp',st:1,dur:3}}, {kind:'buffExtra',buff:{k:'critUp',st:2,dur:3},text:'味方全体CRIT+20%追加'},'範囲に光4連射＋味方ATK上昇。'),
+       sk('天星銀河雨','phys','all',2.26,4,6,6,{ailment:{id:'paralyze',rate:0.75},debuff:{k:'defDown',st:2,dur:3,rate:0.9}}, {kind:'powUp',val:0.38,text:'威力+38%＆味方ATB+18%'},'銀河の星矢を降り注ぐ全体6連神弓奥義。')],
+      { part:13, part2:2, color:'#f2cc52', scale:1.4, bursts:6 }, '金輪を背に天の星軌から光の矢を紡ぐ神弓の巫女。'),
+
+    mkHero(50, 'ボルトロ', 'R', '闇', '魔物', 'メカニック', st('メカニック','R',{ATK:3,DEF:3}),
+      [ab('闇工具の腕','breakPct',24,'BREAK削り+24%'), ab('魔導歯車','atkPct',12,'ATK+12%'), ab('解体作業','ailmentKiller',24,'状態異常の敵へ与ダメ+24%')],
+      [sk('重レンチ砕き','phys','single',1.20,0,1,3,{ailment:{id:'bleed',rate:0.4}}, {kind:'brk',val:2,text:'BREAK削り+2'},'単体に闇物理＋出血。'),
+       sk('呪鉄スパーク','phys','range',1.58,2,3,4,{ailment:{id:'paralyze',rate:0.55}}, {kind:'debuffAdd',debuff:{k:'defDown',st:2,dur:3,rate:0.8},text:'敵DEF-24%を付与'},'範囲に闇3連撃＋麻痺。'),
+       sk('冥工解体砲','phys','all',1.92,4,4,5,{debuff:{k:'defDown',st:2,dur:3,rate:0.8}}, {kind:'powUp',val:0.28,text:'威力+28%＆BREAK削り+2'},'全体に闇4連解体砲撃＋DEF低下。')],
+      { part:14, part2:12, color:'#b46ef0', scale:1.26, bursts:4 }, '魔鉄の巨大レンチで敵装甲をこじ開ける魔族技師。'),
+
+    mkHero(51, 'ネリネ', 'SR', '風', '獣', 'ウィザード', st('ウィザード','SR',{INT:4,SPD:3}),
+      [ab('風狐の魔力','intPct',14,'INT+14%'), ab('そよ風詠唱','spdPct',12,'SPD+12%'), ab('眠り花香','statusAdd',18,'状態異常付与率+18%')],
+      [sk('翠玉弾','mag','single',1.18,0,2,2,{}, {kind:'debuffAdd',debuff:{k:'resDown',st:1,dur:2,rate:0.75},text:'敵RES-12%付与'},'単体に風2連魔法。'),
+       sk('花嵐の微睡み','mag','range',1.60,2,3,3,{ailment:{id:'sleep',rate:0.65}}, {kind:'ailmentRate',val:0.25,text:'睡眠付与率+25%'},'範囲に風3連魔法＋睡眠。'),
+       sk('翠尾大旋風陣','mag','all',1.98,4,4,4,{debuff:{k:'resDown',st:2,dur:3,rate:0.8}}, {kind:'allyBuff',buff:{k:'spdUp',st:2,dur:3},text:'味方全体SPD+24%'},'全体に翠の大竜巻を呼ぶ4連魔法。')],
+      { part:5, part2:15, color:'#48c88c', scale:1.3, bursts:4 }, '緑宝石の杖とふさふさの尾で風を操る獣族の魔導士。'),
+
+    mkHero(52, '算機シキ', 'SSR', '無', '機械', 'ウィザード', st('ウィザード','SSR',{INT:5,DEF:3,RES:3}),
+      [ab('演算魔導炉','intPct',16,'INT+16%'), ab('弱点解析網','allyBreak',16,'味方全体のBREAK削り+16%'), ab('多層結界機','startShield',2,'戦闘開始時に強障壁(3T)')],
+      [sk('解析光弾','mag','single',1.20,0,2,3,{}, {kind:'debuffAdd',debuff:{k:'resDown',st:2,dur:2,rate:0.8},text:'敵RES-24%付与'},'単体に無2連解析光弾。'),
+       sk('戦術演算陣','buff','ally_all',0,3,1,0,{buff:{k:'intUp',st:2,dur:3},buff2:{k:'spdUp',st:1,dur:3}}, {kind:'buffExtra',buff:{k:'critUp',st:2,dur:3},text:'味方全体CRIT+20%追加'},'味方全体のINT・SPDを大幅強化。'),
+       sk('星盤軌道砲','mag','all',2.08,4,5,6,{ailment:{id:'paralyze',rate:0.7},debuff:{k:'resDown',st:2,dur:3,rate:0.85}}, {kind:'powUp',val:0.32,text:'威力+32%＆BREAK削り+2'},'軌道照準から放つ全体5連無属性レーザー。')],
+      { part:6, part2:7, color:'#46e2dc', scale:1.34, bursts:5 }, '紺鉄の機体に星測魔導炉を搭載した精密演算機兵。'),
+
+    mkHero(53, 'マシロ', 'LR', '水', '人間', 'プリースト', st('プリースト','LR',{HP:12,INT:5,RES:5}),
+      [ab('聖泉の慈愛','healPct',24,'回復量+24%'), ab('蒼水の守護','allyRes',16,'味方全体のRES+16%'), ab('清流の再生','waveHeal',18,'WAVE移行時に味方HP18%回復')],
+      [sk('聖水波','mag','single',1.18,0,2,2,{}, {kind:'healLowest',val:14,text:'最低HP味方を14%回復'},'単体に水2連魔法。'),
+       sk('蒼雫の聖癒','heal','ally_all',1.36,2,1,0,{cleanse:2,buff:{k:'regen',st:2,dur:3}}, {kind:'buffExtra',buff:{k:'defUp',st:2,dur:3},text:'味方全体DEF+30%追加'},'味方全体を回復＋異常2解除＆再生。'),
+       sk('白水大聖堂','heal','ally_all',2.02,4,1,0,{cleanse:3,buff:{k:'shield',st:3,dur:3},buff2:{k:'dmgCut',st:2,dur:3}}, {kind:'atbAll',val:25,text:'味方全体ATB+25%加速'},'味方全体を超回復＋最強障壁＆被ダメ軽減！')],
+      { part:4, part2:13, color:'#46b2f2', scale:1.36, bursts:3 }, '紺の司祭帽を戴き清冽な聖水で仲間を守る高位司祭。'),
+
+    mkHero(54, 'ロゼル', 'R', '風', '妖精', 'プリースト', st('プリースト','R',{SPD:3,RES:2}),
+      [ab('花風の祈り','healPct',18,'回復量+18%'), ab('春風の軽歩','spdPct',12,'SPD+12%'), ab('花弁の守り','allyDmgCut',6,'味方全体の被ダメ6%軽減')],
+      [sk('花風弾','mag','single',1.12,0,2,2,{}, {kind:'healAll',val:6,text:'味方全体HP6%回復'},'単体に風2連魔法。'),
+       sk('桜風の癒やし','heal','ally_all',1.22,2,1,0,{cleanse:1,buff:{k:'spdUp',st:1,dur:3}}, {kind:'buffExtra',buff:{k:'regen',st:1,dur:3},text:'味方全体に再生(3T)追加'},'味方全体を回復＋異常1解除＆SPD上昇。'),
+       sk('春嵐花吹雪','heal','ally_all',1.72,4,1,0,{cleanse:2,buff:{k:'atkUp',st:2,dur:3},buff2:{k:'avdUp',st:2,dur:3}}, {kind:'atbAll',val:18,text:'味方全体ATB+18%加速'},'花嵐で味方全体を大回復＋ATK・AVD上昇！')],
+      { part:15, part2:5, color:'#f28ec0', scale:1.26, bursts:3 }, '桃色の髪をなびかせ花吹雪で傷を癒やす妖精の癒やし手。'),
+
+    // H55-H60: 6 Event-Exchange Exclusive Bike-Riding Heroes!
+    mkHero(55, '白騎ゼノ', 'MR', '光', '機械', 'ナイト', st('ナイト','MR',{HP:18,DEF:5,SPD:6}),
+      [ab('光輪ターボ機関','allStatPct',9,'全基礎ステ+9%'), ab('高速迎撃装甲','allyDmgCut',12,'味方全体の被ダメ12%軽減'), ab('閃光スタート','startAtb',35,'戦闘開始時ATB+35%＆挑発')],
+      [sk('白光ドライブ','phys','single',1.26,0,2,3,{}, {kind:'buffSelf',buff:{k:'shield',st:2,dur:3},text:'自身に強障壁(3T)付与'},'白銀バイクで突撃する光2連撃。'),
+       sk('軌道防壁走行','buff','ally_all',0,3,1,0,{buff:{k:'dmgCut',st:2,dur:3},buff2:{k:'spdUp',st:2,dur:3},ailmentSelf:'taunt'}, {kind:'buffSelf',buff:{k:'invuln',st:1,dur:1},text:'自身に1行動無敵付与'},'挑発しつつ味方全体の被ダメ軽減＆SPD大幅上昇。'),
+       sk('極光ハイパーラン','phys','all',2.20,4,5,6,{ailment:{id:'stun',rate:0.7},debuff:{k:'atkDown',st:2,dur:3,rate:0.85}}, {kind:'powUp',val:0.35,text:'威力+35%＆BREAK削り+3'},'光の軌跡を描き戦場全体を駆け抜ける5連騎乗奥義！')],
+      { part:6, part2:13, color:'#f2cc52', scale:1.42, bursts:5 }, '白銀の光輪バイクを駆り軌道回廊を疾走する機神騎士。【イベント交換限定】', { exchangeOnly: true, exchangeEventIdx: 3 }),
+
+    mkHero(56, 'カグラ', 'SR', '炎', '竜', 'アサシン', st('アサシン','SR',{ATK:4,SPD:5,CRIT:4}),
+      [ab('紅蓮ニトロ','spdPct',16,'SPD+16%'), ab('爆炎ドリフト','burnKiller',30,'火傷の敵へ与ダメ+30%'), ab('連撃加速炉','critAtb',18,'会心発生時ATB+18%')],
+      [sk('炎輪スライス','phys','single',1.20,0,2,2,{ailment:{id:'burn',rate:0.5}}, {kind:'powUp',val:0.20,text:'威力+20%＆火傷率+25%'},'爆走バイクから繰り出す炎2連斬。'),
+       sk('紅炎ウィリー','phys','range',1.64,2,3,4,{ailment:{id:'burn',rate:0.8},buffSelf:{k:'spdUp',st:2,dur:3}}, {kind:'debuffAdd',debuff:{k:'defDown',st:2,dur:3,rate:0.8},text:'敵DEF-24%を付与'},'範囲を炎輪で焼く3連撃＋自身SPD大幅上昇。'),
+       sk('紅蓮爆走乱舞','phys','all',2.04,4,5,5,{ailment:{id:'burn',rate:0.9}}, {kind:'critGuarantee',text:'必ずクリティカル発生'},'燃え盛るレーシングバイクで敵陣全体を薙ぎ払う炎5連奥義！')],
+      { part:8, part2:0, color:'#f06e32', scale:1.34, bursts:5 }, '紅の竜角とレーシングバイクで鍛冶祭を駆ける疾走暗殺者。【イベント交換限定】', { exchangeOnly: true, exchangeEventIdx: 0 }),
+
+    mkHero(57, 'テオ', 'N', '無', '人間', 'メカニック', st('メカニック','N',{SPD:5,ATK:3}),
+      [ab('改造エンジン','spdPct',15,'SPD+15%'), ab('突貫整備','breakPct',26,'BREAK削り+26%'), ab('運び屋の気転','startAtb',25,'戦闘開始時ATB+25%')],
+      [sk('ターボ体当り','phys','single',1.20,0,2,3,{}, {kind:'brk',val:2,text:'BREAK削り+2'},'改造バイクで突っ込む高BREAK2連撃。'),
+       sk('ピット緊急整備','buff','ally_all',0,3,1,0,{buff:{k:'spdUp',st:2,dur:3},buff2:{k:'atkUp',st:1,dur:3}}, {kind:'healAll',val:15,text:'味方全体HP15%回復'},'味方全体のSPD大幅上昇＆ATK上昇。'),
+       sk('夜市ブースト砲','phys','all',1.94,4,4,6,{debuff:{k:'defDown',st:2,dur:3,rate:0.85}}, {kind:'powUp',val:0.30,text:'威力+30%＆味方全体ATB+15%'},'スクランブラーから連装砲を撃ち放つ全体4連撃！')],
+      { part:14, part2:7, color:'#f4b048', scale:1.3, bursts:4 }, '自作スクランブラーで電脳夜市を駆け抜ける運び屋技師。【イベント交換限定】', { exchangeOnly: true, exchangeEventIdx: 2 }),
+
+    mkHero(58, 'ルプカ', 'UR', '水', '獣', 'メカニック', st('メカニック','UR',{ATK:5,SPD:5,DEF:4}),
+      [ab('蒼波タービン','spdPct',16,'SPD+16%'), ab('水圧破砕砲','breakPct',30,'BREAK削り+30%'), ab('氷狼の追い撃ち','freezeKiller',32,'凍結の敵へ与ダメ+32%')],
+      [sk('蒼波ショット','phys','single',1.24,0,2,3,{ailment:{id:'freeze',rate:0.4}}, {kind:'debuffAdd',debuff:{k:'spdDown',st:2,dur:2,rate:0.8},text:'敵SPD-20%を付与'},'水冷クルーザーから放つ水2連射撃。'),
+       sk('氷水スプラッシュ','phys','range',1.74,2,3,4,{ailment:{id:'freeze',rate:0.75},buffAll:{k:'shield',st:1,dur:2}}, {kind:'brk',val:2,text:'BREAK削り+2'},'範囲に水3連砲撃＋凍結＆味方障壁。'),
+       sk('蒼海ターボ砲撃','phys','all',2.16,4,5,6,{ailment:{id:'freeze',rate:0.85},debuff:{k:'defDown',st:2,dur:3,rate:0.85}}, {kind:'powUp',val:0.35,text:'威力+35%＆BREAK削り+2'},'巨大な蒼波を纏い戦場全体を撃ち抜く水5連砲撃！')],
+      { part:4, part2:14, color:'#46b2f2', scale:1.38, bursts:5 }, '水冷ターボバイクで波間を駆ける白狼族の海洋技師。【イベント交換限定】', { exchangeOnly: true, exchangeEventIdx: 1 }),
+
+    mkHero(59, 'ヨルカ', 'SSR', '闇', '神', 'ウィザード', st('ウィザード','SSR',{INT:6,SPD:5,CRIT:4}),
+      [ab('夜翼の星導','intPct',16,'INT+16%'), ab('紫電の疾走','spdPct',14,'SPD+14%'), ab('黄昏の呪星','ailmentKiller',30,'状態異常の敵へ与ダメ+30%')],
+      [sk('星影弾','mag','single',1.22,0,2,2,{ailment:{id:'poison',rate:0.5}}, {kind:'debuffAdd',debuff:{k:'resDown',st:2,dur:2,rate:0.8},text:'敵RES-24%付与'},'魔導バイクから放つ闇2連星弾＋毒。'),
+       sk('紫煙ファントム','mag','range',1.68,2,3,3,{ailment:{id:'silence',rate:0.7},debuff:{k:'resDown',st:2,dur:3,rate:0.8}}, {kind:'buffSelf',buff:{k:'intUp',st:2,dur:3},text:'自身INT+30%付与'},'範囲に闇3連魔法＋沈黙＆RES低下。'),
+       sk('夜天星輪崩壊','mag','all',2.10,4,5,5,{ailment:{id:'sleep',rate:0.65},debuff:{k:'atkDown',st:2,dur:3,rate:0.85}}, {kind:'powUp',val:0.34,text:'威力+34%＆味方全体INT+15%'},'夜空を駆ける魔導バイクから放つ全体5連重力魔法！')],
+      { part:12, part2:11, color:'#c878ff', scale:1.36, bursts:5 }, '紫電の翼バイクで黄昏の空を舞う星夜の魔導神。【イベント交換限定】', { exchangeOnly: true, exchangeEventIdx: 5 }),
+
+    mkHero(60, 'メルヴィ', 'R', '風', '魔物', 'プリースト', st('プリースト','R',{SPD:5,RES:3,HP:8}),
+      [ab('特急配達便','spdPct',18,'SPD+18%'), ab('翠風の薬箱','healPct',22,'回復量+22%'), ab('巡回治療','waveHeal',16,'WAVE移行時に味方HP16%回復')],
+      [sk('風薬ボトル','mag','single',1.14,0,2,2,{}, {kind:'healLowest',val:14,text:'最低HP味方を14%回復'},'スクーターから投げる風2連魔法。'),
+       sk('森風デリバリー','heal','ally_all',1.28,2,1,0,{cleanse:2,buff:{k:'spdUp',st:2,dur:3}}, {kind:'buffExtra',buff:{k:'regen',st:2,dur:3},text:'味方全体に再生(3T)追加'},'味方全体へ回復薬を配達＋異常2解除＆SPD大幅上昇！'),
+       sk('翠風特急大聖癒','heal','ally_all',1.82,4,1,0,{cleanse:3,buff:{k:'dmgCut',st:2,dur:3},buff2:{k:'shield',st:2,dur:3}}, {kind:'atbAll',val:22,text:'味方全体ATB+22%加速'},'緑風のスクーターで全員を巡り超回復＆鉄壁障壁を展開！')],
+      { part:5, part2:15, color:'#52e29c', scale:1.3, bursts:3 }, '翠のスクーターで森じゅうへ癒やしを届ける角付き配達僧。【イベント交換限定】', { exchangeOnly: true, exchangeEventIdx: 4 })
   ];
 
   // ALL 40 GENERAL ENEMIES (E01..E40 matched to enemies.png, 7 rarities MR..N, 2 CT skills, 0 abilities, ZERO bugs/AI-slop)
@@ -395,7 +539,27 @@
     [37,'岩鱗の地竜','R','無','竜','ウォリアー','phys'],
     [38,'自律弩機兵','N','無','機械','アーチャー','phys'],
     [39,'ドリル掘削機','UR','無','機械','メカニック','phys','bleed'],
-    [40,'灰岩の戦魔人','LR','無','魔物','メカニック','phys','stun']
+    [40,'灰岩の戦魔人','LR','無','魔物','メカニック','phys','stun'],
+    [41,'朱房の衛士','SSR','炎','人間','ナイト','phys'],
+    [42,'氷花の衛兵','MR','水','妖精','ナイト','phys','freeze'],
+    [43,'黒曜の角鬼','SSR','闇','魔物','ウォリアー','phys','bleed'],
+    [44,'嵐冠の聖獅子','UR','風','神','ウォリアー','phys','stun'],
+    [45,'月輪の山猫','N','光','獣','アサシン','phys','blind'],
+    [46,'砂刃の飛竜','R','無','竜','アサシン','phys','bleed'],
+    [47,'熔岩の翼魔','UR','炎','魔物','アサシン','phys','burn'],
+    [48,'潮騒の狙撃手','N','水','人間','アーチャー','phys'],
+    [49,'黎明の天弓兵','SR','光','神','アーチャー','phys','blind'],
+    [50,'風切りの射手','MR','風','妖精','アーチャー','phys','silence'],
+    [51,'黒鉄の掘削機','R','無','機械','メカニック','phys','stun'],
+    [52,'宵星の砲塔機','SSR','闇','機械','メカニック','mag','paralyze'],
+    [53,'紅炉の機工士','N','炎','人間','メカニック','phys','burn'],
+    [54,'苔鉄の大工鬼','SR','風','魔物','メカニック','phys','poison'],
+    [55,'深淵の帆竜','LR','水','竜','ウィザード','mag','freeze'],
+    [56,'日輪の星読機','MR','光','機械','ウィザード','mag','paralyze'],
+    [57,'紫苑の花術師','R','闇','妖精','ウィザード','mag','sleep'],
+    [58,'白砂の司祭','N','無','神','プリースト','mag'],
+    [59,'暁光の導き手','SR','光','神','プリースト','mag'],
+    [60,'翠枝の霊鹿','LR','無','獣','プリースト','mag']
   ];
 
   var ENEMIES = ENEMY_SPECS.map(function (sp) {
@@ -478,7 +642,37 @@
       ['影弓矢','幻狐三連射','月影狐火雨']],
     [20,'機巧重将 テッコウ','N','無','人間','メカニック','phys','bleed', 9, {part:14,part2:2,color:'#b8c4d2',scale:1.34,bursts:4},
       [ab('鋼鉄ドリル','atkPct',14,'ATK+14%')],
-      ['ドリル突き','重機突進','大穿孔連撃']]
+      ['ドリル突き','重機突進','大穿孔連撃']],
+    [21,'玄甲移動城 カメゴス','N','無','機械','メカニック','phys','stun', 11, {part:14,part2:7,color:'#64c2aa',scale:1.4,bursts:3},
+      [ab('移動要塞甲','defPct',24,'DEF+24%')],
+      ['城門砲撃','重甲体当り','玄甲要塞斉射']],
+    [22,'朱鼓雷神 ライゴウ','MR','炎','神','プリースト','mag','burn', 16, {part:10,part2:8,color:'#f06e32',scale:1.5,bursts:5},
+      [ab('紅雷神鼓','intPct',22,'INT+22%'), ab('業火の鼓動','burnKiller',26,'火傷対象へ与ダメ+26%'), ab('雷神再生','regenTick',4,'毎行動HP4%回復')],
+      ['紅雷打','炎鼓連響','天鳴朱鼓大炎雷']],
+    [23,'夜風大梟 フクロウガ','R','風','魔物','アサシン','phys','blind', 10, {part:9,part2:5,color:'#7aa6d8',scale:1.38,bursts:4},
+      [ab('無音の翼','avdAdd',14,'AVD+14%')],
+      ['夜梟爪','暗風急襲','夜嵐大滑空斬']],
+    [24,'珊瑚歌姫 サンゴ','SSR','水','妖精','アーチャー','phys','freeze', 12, {part:4,part2:2,color:'#46d0e8',scale:1.4,bursts:5},
+      [ab('珊瑚の歌声','spdPct',15,'SPD+15%'), ab('凍海連射','freezeKiller',24,'凍結対象へ与ダメ+24%')],
+      ['珊瑚矢','蒼海連奏','深海珊瑚万矢陣']],
+    [25,'白鶴神弓 ツルギ','UR','光','神','アーチャー','phys','blind', 14, {part:13,part2:2,color:'#f2cc52',scale:1.46,bursts:5},
+      [ab('千羽の神眼','critAdd',18,'CRIT+18%'), ab('白翼の加護','resPct',20,'RES+20%')],
+      ['白羽矢','鶴翼連射','千羽白光天弓陣']],
+    [26,'砂岩角王 オルダン','SR','無','獣','ウォリアー','phys','stun', 11, {part:0,part2:14,color:'#d8b068',scale:1.4,bursts:4},
+      [ab('砂岩の重角','atkPct',18,'ATK+18%'), ab('堅牢蹄','defPct',18,'DEF+18%')],
+      ['角突き','砂塵突進','大砂岩粉砕角']],
+    [27,'夜海鰭竜 ウミガミ','LR','闇','竜','アサシン','phys','bleed', 15, {part:12,part2:4,color:'#8472f0',scale:1.46,bursts:5},
+      [ab('深海暗鱗','spdPct',18,'SPD+18%'), ab('裂傷の鰭','bleedKiller',28,'出血対象へ与ダメ+28%'), ab('暗潮吸収','drain',10,'与ダメの10%吸収')],
+      ['鰭刃斬','夜海渦襲','深淵暗海大裂波']],
+    [28,'青竹弓姫 ササメ','SSR','風','妖精','アーチャー','phys','poison', 12, {part:2,part2:15,color:'#52d888',scale:1.4,bursts:5},
+      [ab('竹林の隠身','avdAdd',14,'AVD+14%'), ab('青竹の連射','multiDmg',18,'連撃威力+18%')],
+      ['竹矢射ち','翠竹三連射','青竹嵐万矢陣']],
+    [29,'琥珀機関長 ベルカ','MR','無','機械','メカニック','phys','paralyze', 16, {part:6,part2:14,color:'#f2b84a',scale:1.5,bursts:5},
+      [ab('琥珀重炉心','defPct',24,'DEF+24%'), ab('高圧鐘鳴','atkPct',20,'ATK+20%'), ab('機関障壁','startBuff',{k:'shield',st:2,dur:3},'開幕に強固な障壁')],
+      ['鐘槌打','蒸気衝撃波','琥珀大鐘滅砕砲']],
+    [30,'三首冥竜 ミツクビ','MR','闇','竜','ウィザード','mag','silence', 18, {part:12,part2:11,color:'#b46ef0',scale:1.52,bursts:6},
+      [ab('三冠の魔力','intPct',24,'INT+24%'), ab('冥界の呪眼','statusAdd',22,'状態異常率+22%'), ab('三首再生','regenTick',5,'毎行動HP5%回復')],
+      ['三首魔弾','冥炎三連息','三冠冥界終焉陣']]
   ];
 
   var BOSSES = BOSS_SPECS.map(function (sp) {

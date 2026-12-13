@@ -6,10 +6,9 @@
 
   var ui = {
     battleTab: 'ally',     // 'ally' | 'foe' (Action log removed!)
-    inspectedStatus: null, // { kind:'buff'|'ail', key, unitName, pct, dur }
+    inspectedStatus: null, // { unitId, kind:'buff'|'ail', key, unitName, pct, dur } — ONLY shown while paused!
     resultViewMode: 'summary', // 'summary' | 'last'
     summonTab: 'normal',
-    summonPullCnt: 10,     // 1 | 10 for Pull-Down Summon Gate
     summonPlaying: false,
     summonResults: null,
     summonSelHeroId: null,
@@ -27,9 +26,8 @@
     root: null,
     battleRef: null,
     tab: null,
-    listEl: null,
-    inspEl: null,
-    scrollSync: null,
+    gridEl: null,
+    popEl: null,
     footHost: null,
     leaveArmed: false,
     unitRows: {}
@@ -53,35 +51,53 @@
   }
 
   // =========================================================================
-  // 1. BATTLE BOTTOM PANEL (NO Action Log, NO Retreat, Fixed 60px Unit Cards,
-  //    Icon-Only Status Lane + Fixed 1-Row Inspector Bar -> ZERO layout shift!)
+  // 1. BATTLE BOTTOM PANEL (Zero-Scroll 4-Unit Grid + Pause-Only Mini Detail Popover!)
   // =========================================================================
-  function renderInspectorBar() {
-    var bar = bMount.inspEl;
-    if (!bar) return;
-    D.clear(bar);
-    bar.className = 'battle-insp-bar';
+  function renderStatusPopover() {
+    var pop = bMount.popEl;
+    if (!pop) return;
+    D.clear(pop);
+    var b = SL.Battle.get();
     var sel = ui.inspectedStatus;
-    if (!sel) {
-      bar.appendChild(D.el('span', 'txt-muted', '状態アイコンをタップで詳細表示'));
+    if (!b || !b.paused || !sel) {
+      pop.className = 'battle-mini-popover is-hidden';
       return;
     }
+
+    var cls = 'battle-mini-popover';
+    var topRow = D.el('div', 'row-between');
+    var l = D.el('div', 'row-gap');
+    var descTxt = '';
+
     if (sel.kind === 'buff') {
       var bd = SL.DataCore.BUFF_DEFS[sel.key];
-      if (!bd) { bar.appendChild(D.el('span', 'txt-muted', '状態アイコンをタップで詳細表示')); return; }
-      bar.classList.add(bd.good ? 'is-good' : 'is-bad');
-      bar.appendChild(D.icon(bd.ico, bd.row !== undefined ? bd.row : 2, 'ico-sm'));
+      if (!bd) { pop.className = 'battle-mini-popover is-hidden'; return; }
+      cls += bd.good ? ' is-good' : ' is-bad';
+      l.appendChild(D.icon(bd.ico, bd.row !== undefined ? bd.row : 2, 'ico-sm'));
       var valTxt = sel.key === 'invuln' ? '無敵' : ((bd.good ? '+' : '-') + sel.pct + '%');
-      bar.appendChild(D.el('span', 'txt-bright num-tab', bd.name + ' ' + valTxt + '（残' + sel.dur + 'T）'));
-      bar.appendChild(D.el('span', 'txt-sub', bd.desc));
+      l.appendChild(D.el('span', 'txt-bright num-tab', (sel.unitName ? (sel.unitName + '：') : '') + bd.name + ' ' + valTxt + '（残' + sel.dur + 'T）'));
+      descTxt = bd.desc;
     } else {
       var ad = SL.DataCore.STATUS_BY_ID[sel.key];
-      if (!ad) { bar.appendChild(D.el('span', 'txt-muted', '状態アイコンをタップで詳細表示')); return; }
-      bar.classList.add('is-ail');
-      bar.appendChild(D.icon(ad.ico, 2, 'ico-sm'));
-      bar.appendChild(D.el('span', 'txt-bright num-tab', ad.name + '（残' + sel.dur + 'T）'));
-      bar.appendChild(D.el('span', 'txt-sub', ad.short || ad.desc));
+      if (!ad) { pop.className = 'battle-mini-popover is-hidden'; return; }
+      cls += ' is-ail';
+      l.appendChild(D.icon(ad.ico, 2, 'ico-sm'));
+      l.appendChild(D.el('span', 'txt-bright num-tab', (sel.unitName ? (sel.unitName + '：') : '') + ad.name + '（残' + sel.dur + 'T）'));
+      descTxt = ad.short || ad.desc;
     }
+
+    topRow.appendChild(l);
+    var closeBtn = D.el('button', 'mini-pop-close', '閉じる');
+    closeBtn.addEventListener('click', function () {
+      SL.Audio.playSe('tap');
+      ui.inspectedStatus = null;
+      renderStatusPopover();
+      patchBattleUI();
+    });
+    topRow.appendChild(closeBtn);
+    pop.className = cls;
+    pop.appendChild(topRow);
+    pop.appendChild(D.el('div', 'txt-sub', descTxt));
   }
 
   function buildStatusIcons(u, lane) {
@@ -96,9 +112,19 @@
       btn.appendChild(D.icon(bd.ico, bd.row !== undefined ? bd.row : 2, 'ico-sm'));
       btn.appendChild(D.el('span', 'st-ico-dur', String(dur)));
       btn.addEventListener('click', function () {
+        var b = SL.Battle.get();
         SL.Audio.playSe('tap');
-        ui.inspectedStatus = { unitId: u.uid, kind: 'buff', key: k, pct: pct, dur: dur };
-        renderInspectorBar();
+        if (!b || !b.paused) {
+          SL.App.toast('一時停止中にアイコンをタップすると詳細を確認できます');
+          return;
+        }
+        if (ui.inspectedStatus && ui.inspectedStatus.unitId === u.uid && ui.inspectedStatus.kind === 'buff' && ui.inspectedStatus.key === k) {
+          ui.inspectedStatus = null;
+        } else {
+          ui.inspectedStatus = { unitId: u.uid, unitName: u.name, kind: 'buff', key: k, pct: pct, dur: dur };
+        }
+        renderStatusPopover();
+        buildStatusIcons(u, lane);
       });
       lane.appendChild(btn);
     });
@@ -112,13 +138,22 @@
       btn.appendChild(D.icon(ad.ico, 2, 'ico-sm'));
       btn.appendChild(D.el('span', 'st-ico-dur', String(dur)));
       btn.addEventListener('click', function () {
+        var b = SL.Battle.get();
         SL.Audio.playSe('tap');
-        ui.inspectedStatus = { unitId: u.uid, kind: 'ail', key: k, dur: dur };
-        renderInspectorBar();
+        if (!b || !b.paused) {
+          SL.App.toast('一時停止中にアイコンをタップすると詳細を確認できます');
+          return;
+        }
+        if (ui.inspectedStatus && ui.inspectedStatus.unitId === u.uid && ui.inspectedStatus.kind === 'ail' && ui.inspectedStatus.key === k) {
+          ui.inspectedStatus = null;
+        } else {
+          ui.inspectedStatus = { unitId: u.uid, unitName: u.name, kind: 'ail', key: k, dur: dur };
+        }
+        renderStatusPopover();
+        buildStatusIcons(u, lane);
       });
       lane.appendChild(btn);
     });
-    // Empty lane stays strictly fixed height 26px -> ZERO shift when buffs appear/disappear!
   }
 
   function unitStatusSig(u) {
@@ -168,7 +203,9 @@
     pauseBtn.addEventListener('click', function () {
       SL.Audio.playSe('tap');
       bMount.leaveArmed = false;
-      SL.Battle.togglePause();
+      var nowPaused = SL.Battle.togglePause();
+      if (!nowPaused) ui.inspectedStatus = null;
+      renderStatusPopover();
       rebuildBattleFooter();
     });
     rWrap.appendChild(pauseBtn);
@@ -180,7 +217,7 @@
     if (!b) return;
     SL.UITop.renderBattle();
 
-    if (bMount.root === root && bMount.battleRef === b && bMount.tab === ui.battleTab && bMount.listEl && root.contains(bMount.listEl)) {
+    if (bMount.root === root && bMount.battleRef === b && bMount.tab === ui.battleTab && bMount.gridEl && root.contains(bMount.gridEl)) {
       patchBattleUI();
       return;
     }
@@ -193,7 +230,7 @@
     bMount.leaveArmed = false;
     ui.inspectedStatus = null;
 
-    // 2 Spacious Tabs ONLY (Ally / Foe — Action Log removed!)
+    // 2 Spacious Tabs ONLY (Ally / Foe — Inspector bar removed so all 4 units fit with ZERO scroll!)
     var seg = D.el('div', 'seg-bar seg-2');
     [['ally','味方状態'],['foe','敵状態']].forEach(function (t) {
       var btn = D.el('button', 'seg-btn' + (ui.battleTab === t[0] ? ' is-active' : ''), t[1]);
@@ -208,16 +245,15 @@
     });
     root.appendChild(seg);
 
-    // Fixed 1-Row Status Inspector Bar (ZERO layout shift!)
-    var insp = D.el('div', 'battle-insp-bar');
-    bMount.inspEl = insp;
-    root.appendChild(insp);
-    renderInspectorBar();
+    // Zero-Scroll 4-Row (or 2x4 WB) Grid for Allies & Foes!
+    var grid = D.el('div', 'battle-unit-grid');
+    bMount.gridEl = grid;
+    root.appendChild(grid);
 
-    var sc = makeScrollList('battle_' + ui.battleTab);
-    bMount.listEl = sc.list;
-    bMount.scrollSync = sc.sync;
-    root.appendChild(sc.wrap);
+    // Pause-Only Mini Detail Popover (hidden during active battle -> ZERO shift!)
+    var pop = D.el('div', 'battle-mini-popover is-hidden');
+    bMount.popEl = pop;
+    root.appendChild(pop);
 
     // Footer: Left Auto-Repeat Toggle + Right Pause/Resume (NO Retreat button!)
     var foot = D.el('div', 'action-foot');
@@ -226,14 +262,16 @@
     rebuildBattleFooter();
 
     patchBattleUI();
-    sc.restore();
   }
 
   function patchBattleUI() {
     var b = SL.Battle.get();
-    if (!b || !bMount.listEl) return;
+    if (!b || !bMount.gridEl) return;
 
     var list = ui.battleTab === 'ally' ? b.allies : b.foes;
+    var isEight = list.length > 4;
+    bMount.gridEl.classList.toggle('is-eight', isEight);
+
     var needRowRebuild = (Object.keys(bMount.unitRows).length !== list.length);
     if (!needRowRebuild) {
       for (var ci = 0; ci < list.length; ci++) {
@@ -242,45 +280,43 @@
     }
 
     if (needRowRebuild) {
-      D.clear(bMount.listEl);
+      D.clear(bMount.gridEl);
       bMount.unitRows = {};
       list.forEach(function (u) {
         var box = D.el('div', 'px-box unit-insp' + (u.alive ? '' : ' is-ko'));
         var r1 = D.el('div', 'row-between');
         var l = D.el('div', 'row-gap');
-        l.appendChild(SL.UITop.elemTag(u.element, true));
+        if (!isEight) l.appendChild(SL.UITop.elemTag(u.element, true));
+        else l.appendChild(D.icon(SL.DataCore.ELEMENT_META[u.element].ico, 0, 'ico-sm'));
         l.appendChild(D.el('span', 'txt-bright', u.name));
         r1.appendChild(l);
         var hpEl = D.el('span', 'txt-sub num-tab', '');
         r1.appendChild(hpEl);
         box.appendChild(r1);
 
-        // Fixed-height 26px Icon-Only Status Lane (NO Skill CT here!)
         var lane = D.el('div', 'status-icon-lane');
         box.appendChild(lane);
 
-        bMount.listEl.appendChild(box);
+        bMount.gridEl.appendChild(box);
         bMount.unitRows[u.uid] = { box: box, hpEl: hpEl, laneEl: lane, lastSig: '' };
       });
     }
 
-    var anyChanged = false;
     list.forEach(function (u) {
       var rec = bMount.unitRows[u.uid];
       if (!rec) return;
       var s = unitStatusSig(u);
       if (s === rec.lastSig) return;
       rec.lastSig = s;
-      anyChanged = true;
       rec.box.classList.toggle('is-ko', !u.alive);
-      var rTxt = 'HP ' + F.compact(u.hp) + '/' + F.compact(u.maxHp) +
-        (u.breakMax > 0 ? ('  BRK ' + (u.broken > 0 ? 'BREAK!' : u.breakVal + '/' + u.breakMax)) : '');
+      var rTxt = isEight
+        ? (F.compact(u.hp) + '/' + F.compact(u.maxHp))
+        : ('HP ' + F.compact(u.hp) + '/' + F.compact(u.maxHp) +
+            (u.breakMax > 0 ? ('  BRK ' + (u.broken > 0 ? 'BREAK!' : u.breakVal + '/' + u.breakMax)) : ''));
       rec.hpEl.textContent = rTxt;
       rec.hpEl.className = (u.broken > 0 ? 'txt-accent' : 'txt-sub') + ' num-tab';
       buildStatusIcons(u, rec.laneEl);
     });
-
-    if ((needRowRebuild || anyChanged) && bMount.scrollSync) bMount.scrollSync();
   }
 
   // =========================================================================
@@ -301,7 +337,8 @@
       bgSheet: res.stage.bgSheet,
       bgIdx: res.stage.bgIdx,
       partyIds: SL.Battle.get() ? SL.Battle.get().partyIds : st.presets4[st.activePreset4],
-      result: res
+      result: res,
+      resultViewMode: showSum ? 'summary' : 'last'
     });
     SL.UITop.renderResultTop(res, { viewMode: showSum ? 'summary' : 'last' });
 
@@ -367,14 +404,26 @@
     eqBox.appendChild(eqHead);
 
     if (eqList.length) {
-      eqList.slice(0, 12).forEach(function (ed) {
-        var r = D.el('div', 'row-gap');
-        r.appendChild(SL.UITop.rarityBadge(ed.rarity, true));
-        r.appendChild(D.el('span', 'txt-bright', ed.name));
-        r.appendChild(D.el('span', 'txt-muted', ed.slot));
-        eqBox.appendChild(r);
+      eqList.slice(0, 14).forEach(function (ed) {
+        var card = D.el('div', 'info-item-card');
+        var r1 = D.el('div', 'row-between');
+        var l = D.el('div', 'row-gap');
+        l.appendChild(SL.UITop.rarityBadge(ed.rarity, true));
+        l.appendChild(D.el('span', 'txt-bright', ed.name));
+        r1.appendChild(l);
+        r1.appendChild(D.el('span', 'txt-sub', ed.slot));
+        card.appendChild(r1);
+        var stParts = Object.keys(ed.stats || {}).map(function (k) {
+          return k + '+' + ed.stats[k] + (k === 'CRIT' || k === 'AVD' ? '%' : '');
+        });
+        var sm = SL.World.EQUIP_SETS[ed.setId];
+        var r2 = D.el('div', 'row-between');
+        r2.appendChild(D.el('span', 'txt-accent num-tab', stParts.join(' ')));
+        if (sm) r2.appendChild(D.el('span', 'txt-muted', sm.name));
+        card.appendChild(r2);
+        eqBox.appendChild(card);
       });
-      if (eqList.length > 12) eqBox.appendChild(D.el('div', 'txt-muted', 'ほか ' + (eqList.length - 12) + '件を所持枠へ追加'));
+      if (eqList.length > 14) eqBox.appendChild(D.el('div', 'txt-muted', 'ほか ' + (eqList.length - 14) + '件を所持枠へ追加'));
     } else {
       eqBox.appendChild(D.el('div', 'txt-muted', '新規追加装備なし'));
     }
@@ -386,16 +435,6 @@
       eqBox.appendChild(asRow);
     }
     sc.list.appendChild(eqBox);
-
-    var rankUps = showSum ? sum.rankUps : (res.rankUps || []);
-    if (rankUps.length) {
-      var rkBox = D.el('div', 'px-box');
-      rkBox.appendChild(D.el('div', 'box-ttl', showSum ? '累計 技ランク上昇' : '技ランク上昇'));
-      rankUps.forEach(function (ru) {
-        rkBox.appendChild(D.el('div', 'txt-gold num-tab', ru.heroName + '「' + ru.skillName + '」 Rk' + ru.newRank));
-      });
-      sc.list.appendChild(rkBox);
-    }
 
     root.appendChild(sc.wrap);
     sc.restore();
@@ -427,7 +466,7 @@
   }
 
   // =========================================================================
-  // 3. SUMMON TAB (NEW Pull-Down Gate Lever + Same-Row Detail Cycle!)
+  // 3. SUMMON TAB (Rich Full-Height Cutscene Reveal Console + NO Pull-Down Lever!)
   // =========================================================================
   function renderSummon(root) {
     D.clear(root);
@@ -439,20 +478,85 @@
       var curIdx = smScene ? smScene.idx : 0;
       var curItem = ui.summonResults[curIdx];
       var revealed = !!(smScene && smScene.revealed);
+      var totalCnt = ui.summonResults.length;
+
       SL.UITop.renderInfoCard(
-        '召喚演出（' + (curIdx + 1) + '/' + ui.summonResults.length + '）',
-        revealed && curItem ? curItem.hero.rarity : '???',
+        '召喚演出（' + (curIdx + 1) + '/' + totalCnt + '）',
+        revealed && curItem ? curItem.hero.rarity : '転送中',
         [
           { title: revealed && curItem ? (curItem.hero.name + '（' + curItem.hero.race + '/' + curItem.hero.job + '）') : '転送ゲート展開中',
-            body: revealed && curItem ? curItem.hero.lore : '光の柱から新たな仲間を呼び出しています…', accent: 'gold' }
+            body: revealed && curItem ? curItem.hero.lore : '星海の転送門から新たな仲間を呼び出しています…', accent: 'gold' }
         ], true
       );
 
-      var cBox = D.el('div', 'px-box txt-bright', revealed ? '「次へ」で次のキャラを開示します。' : '転送ゲート展開中…「次へ」で即時開示できます。');
-      root.appendChild(cBox);
+      // 1. Visual Summon Seal Progress Strip (1 or 10 rarity-colored orbs!)
+      var orbsBar = D.el('div', 'summon-orbs-bar' + (totalCnt === 1 ? ' is-single' : ''));
+      for (var oi = 0; oi < totalCnt; oi++) {
+        var oItem = ui.summonResults[oi];
+        var isRev = (oi < curIdx) || (oi === curIdx && revealed);
+        var orbCls = 'summon-orb' + (oi === curIdx ? ' is-cur' : '') + (isRev ? (' ' + SL.DataCore.RARITY_META[oItem.hero.rarity].cls) : '');
+        orbsBar.appendChild(D.el('div', orbCls, isRev ? oItem.hero.rarity : '?'));
+      }
+      root.appendChild(orbsBar);
 
+      // 2. Full-Height Flexible Reveal Console (Spotlight + Already-Revealed Roster!)
+      var consoleBody = D.el('div', 'summon-console-body');
+
+      var spotBox = D.el('div', 'px-box is-gold');
+      if (revealed && curItem) {
+        var h = curItem.hero;
+        var sh = D.el('div', 'row-between');
+        var sl = D.el('div', 'row-gap');
+        sl.appendChild(SL.UITop.rarityBadge(h.rarity));
+        sl.appendChild(SL.UITop.elemTag(h.element));
+        sl.appendChild(D.el('span', 'txt-title', h.name));
+        sh.appendChild(sl);
+        sh.appendChild(D.el('span', curItem.isNew ? 'px-tag is-clear' : 'px-tag is-ready', curItem.isNew ? 'NEW!' : ('欠片 +' + curItem.shards)));
+        spotBox.appendChild(sh);
+
+        var ab1 = h.abilities[0];
+        var sk3 = h.skills[2];
+        if (ab1) spotBox.appendChild(D.el('div', 'txt-sub', '固有：' + ab1.name + '（' + ab1.desc + '）'));
+        if (sk3) spotBox.appendChild(D.el('div', 'txt-accent', '奥義：' + sk3.name + ' — ' + sk3.desc));
+      } else {
+        var waitHead = D.el('div', 'row-between');
+        waitHead.appendChild(D.el('span', 'txt-gold', '召喚結晶 共鳴中…（' + (curIdx + 1) + '体目）'));
+        waitHead.appendChild(D.el('span', 'px-tag is-ready', '星門開放'));
+        spotBox.appendChild(waitHead);
+        spotBox.appendChild(D.el('div', 'txt-sub', '光の柱が収束しています。「即時開示」または「すべてスキップ」で進行できます。'));
+      }
+      consoleBody.appendChild(spotBox);
+
+      // Revealed units log so far (fills remaining flex space cleanly -> pushes action-foot to VERY bottom!)
+      var logBox = D.el('div', 'px-box flex-1');
+      var revCount = curIdx + (revealed ? 1 : 0);
+      var logHead = D.el('div', 'box-ttl');
+      logHead.appendChild(D.el('span', '', '開示済み一覧（' + revCount + '/' + totalCnt + '）'));
+      logHead.appendChild(D.el('span', 'txt-sub num-tab', '残り ' + Math.max(0, totalCnt - revCount) + '体'));
+      logBox.appendChild(logHead);
+
+      if (revCount > 0) {
+        var rGrid = D.el('div', 'summon-revealed-grid');
+        for (var ri = 0; ri < revCount; ri++) {
+          var rIt = ui.summonResults[ri];
+          var chip = D.el('div', 'summon-rev-chip' + (ri === curIdx ? ' is-cur' : ''));
+          var cl = D.el('div', 'row-gap');
+          cl.appendChild(SL.UITop.rarityBadge(rIt.hero.rarity));
+          cl.appendChild(D.el('span', 'txt-bright', rIt.hero.name));
+          chip.appendChild(cl);
+          chip.appendChild(D.el('span', rIt.isNew ? 'txt-accent' : 'txt-muted', rIt.isNew ? 'NEW' : ('+' + rIt.shards)));
+          rGrid.appendChild(chip);
+        }
+        logBox.appendChild(rGrid);
+      } else {
+        logBox.appendChild(D.el('div', 'txt-muted', '最初の結晶を開示しています…'));
+      }
+      consoleBody.appendChild(logBox);
+      root.appendChild(consoleBody);
+
+      // 3. Bottom-Pinned Action Footer (NEVER floating in the middle!)
       var footS = D.el('div', 'action-foot');
-      var skipBtn = D.el('button', 'px-btn', 'スキップ');
+      var skipBtn = D.el('button', 'px-btn', 'すべてスキップ');
       skipBtn.addEventListener('click', function () {
         SL.Audio.playSe('tap');
         ui.summonPlaying = false;
@@ -462,7 +566,9 @@
       });
       footS.appendChild(skipBtn);
 
-      var nextBtn = D.el('button', 'px-btn is-primary', '次へ');
+      var isLastRevealed = revealed && (curIdx + 1 >= totalCnt);
+      var nextLbl = !revealed ? '即時開示' : (isLastRevealed ? '結果一覧へ' : '次の結晶へ');
+      var nextBtn = D.el('button', 'px-btn is-primary', nextLbl);
       nextBtn.addEventListener('click', function () {
         SL.Audio.playSe('tap');
         var finished = SL.Renderer.advanceSummonAnim();
@@ -514,14 +620,14 @@
         SL.UITop.renderHeroDetail(ui.summonSelHeroId, { page: ui.summonHeroPage, codexMode: !st.heroes[ui.summonSelHeroId] });
       } else {
         SL.UITop.renderInfoCard(
-          ui.summonTab === 'normal' ? '通常召喚（全40体）' : ('イベント召喚：' + evCur.name),
+          ui.summonTab === 'normal' ? '通常召喚（全54体）' : ('イベント召喚：' + evCur.name),
           '召喚石 ' + F.full(st.currencies.summonStone),
           [
             { title: '提供割合 ＆ 天井保証', body: 'MR 1.5% / LR 3.5% / UR 7% / SSR 13% / SR 22% / R 26% / N 27%（50回でUR以上確定：' + st.summonPity + '/50）', accent: 'gold' },
-            { title: ui.summonTab === 'event' ? 'ピックアップ対象（確率3倍）' : '被り変換',
+            { title: ui.summonTab === 'event' ? 'ピックアップ対象（確率3倍）' : '被り変換・限定キャラ案内',
               body: ui.summonTab === 'event'
                 ? evCur.pickupIds.map(function (id) { return SL.Units.HERO_BY_ID[id].name; }).join('・')
-                : '所持済みキャラが重複した場合は「キャラの欠片」へ変換されます。', accent: 'accent' }
+                : '所持済み重複は欠片へ変換。バイク騎乗キャラ6体は各イベント交換所にて獲得できます。', accent: 'accent' }
           ], false
         );
       }
@@ -538,48 +644,6 @@
         if (ui.summonPlaying && SL.App.getTab() === 'summon') renderSummon(root);
       });
       renderSummon(root);
-    }
-
-    // NEW Intuitive Pull-Down Summon Gate Lever!
-    if (!ui.summonResults) {
-      var needStone = ui.summonPullCnt === 10 ? 50 : 5;
-      var canPullNow = st.currencies.summonStone >= needStone;
-      var gate = D.el('div', 'pull-gate-zone');
-      var gHead = D.el('div', 'pull-gate-head');
-      var gKnob = D.el('div', 'pull-gate-knob');
-      var gLbl = D.el('span', '', canPullNow ? ('▼ 下に引っ張って' + ui.summonPullCnt + '回召喚') : '召喚石が不足しています');
-      gKnob.appendChild(D.icon(7, 3, 'ico-sm'));
-      gKnob.appendChild(gLbl);
-      gHead.appendChild(gKnob);
-
-      var modeBtn = D.el('button', 'chip-btn is-active', ui.summonPullCnt + '回モード');
-      modeBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-      modeBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        SL.Audio.playSe('tap');
-        ui.summonPullCnt = ui.summonPullCnt === 10 ? 1 : 10;
-        renderSummon(root);
-      });
-      gHead.appendChild(modeBtn);
-      gate.appendChild(gHead);
-
-      var gBar = D.el('div', 'pull-gate-bar');
-      var gFill = D.el('div', 'pull-gate-fill');
-      gBar.appendChild(gFill);
-      gate.appendChild(gBar);
-      root.appendChild(gate);
-
-      SL.Input.bindPullAction(gate, {
-        threshold: 52,
-        fillEl: gFill,
-        knobEl: gKnob,
-        labelEl: gLbl,
-        idleText: canPullNow ? ('▼ 下に引っ張って' + ui.summonPullCnt + '回召喚（石' + needStone + '）') : ('召喚石不足（必要 ' + needStone + '）'),
-        pullingText: 'ゲート開放中… ',
-        armedText: '★ 離して召喚ゲート開放！',
-        canPull: function () { return canPullNow; },
-        onTrigger: function () { runPull(ui.summonPullCnt); }
-      });
     }
 
     var sc = makeScrollList('summon_res');
@@ -615,7 +679,7 @@
       pityBox.appendChild(pBar);
       sc.list.appendChild(pityBox);
 
-      var featIds = ui.summonTab === 'event' ? evCur.pickupIds : ['H06','H12','H18','H24','H34'];
+      var featIds = ui.summonTab === 'event' ? evCur.pickupIds : ['H06','H12','H18','H24','H34','H46','H49'];
       featIds.forEach(function (fid) {
         var hDef = SL.Units.HERO_BY_ID[fid];
         if (!hDef) return;

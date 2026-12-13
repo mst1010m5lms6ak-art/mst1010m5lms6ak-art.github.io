@@ -66,43 +66,63 @@
       if (!isEditable(e.target)) e.preventDefault();
     });
 
-    var blockedClickTarget = null;
-    var blockedStartX = 0;
-    var blockedStartY = 0;
+    var lastTapTime = 0;
+    var lastTapX = 0;
+    var lastTapY = 0;
+    var curStartX = 0;
+    var curStartY = 0;
+    var curMoved = false;
+    var curMulti = false;
 
+    // CRITICAL FIX: NEVER call e.preventDefault() on single-finger touchstart!
+    // Calling preventDefault() on touchstart cancels native scroll initiation for 440ms after any tap (scroll freeze).
+    // Instead, track single-finger touch passively and only guard stationary double-taps on touchend!
     document.addEventListener('touchstart', function (e) {
       SL.Audio.unlock();
-      if (e.touches.length > 1) { e.preventDefault(); return; }
-      if (isEditable(e.target)) return;
-      var t = e.touches[0];
-      var now = Date.now();
-      var dt = now - lastTouchTime;
-      var dist = Math.hypot(t.clientX - lastTouchX, t.clientY - lastTouchY);
-      lastTouchTime = now;
-      lastTouchX = t.clientX;
-      lastTouchY = t.clientY;
-      if (dt > 0 && dt < 440 && dist < 40) {
+      if (e.touches.length > 1) {
+        curMulti = true;
         e.preventDefault();
-        blockedClickTarget = e.target;
-        blockedStartX = t.clientX;
-        blockedStartY = t.clientY;
-      } else {
-        blockedClickTarget = null;
+        return;
+      }
+      curMulti = false;
+      curMoved = false;
+      var t = e.touches[0];
+      if (t) {
+        curStartX = t.clientX;
+        curStartY = t.clientY;
       }
     }, { passive: false });
 
+    document.addEventListener('touchmove', function (e) {
+      if (curMoved || !e.touches || !e.touches.length) return;
+      var t = e.touches[0];
+      if (Math.hypot(t.clientX - curStartX, t.clientY - curStartY) > 8) {
+        curMoved = true;
+      }
+    }, { passive: true });
+
     document.addEventListener('touchend', function (e) {
-      if (!blockedClickTarget) return;
-      var target = blockedClickTarget;
-      blockedClickTarget = null;
+      if (curMulti || curMoved) return;
+      if (isEditable(e.target)) return;
       var t = e.changedTouches && e.changedTouches[0];
-      if (t && Math.hypot(t.clientX - blockedStartX, t.clientY - blockedStartY) < 16) {
-        var clickable = target.closest ? target.closest('button, [role="button"], [role="switch"], .list-row, .slot-card, .st-ico-btn') : target;
+      if (!t) return;
+      var now = Date.now();
+      var dt = now - lastTapTime;
+      var dist = Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY);
+      lastTapTime = now;
+      lastTapX = t.clientX;
+      lastTapY = t.clientY;
+      // Only suppress iOS double-tap zoom on a genuine stationary 2nd tap (ZERO impact on scrolling!)
+      if (dt > 0 && dt < 340 && dist < 36) {
+        e.preventDefault();
+        var clickable = e.target && e.target.closest
+          ? e.target.closest('button, [role="button"], [role="switch"], .list-row, .slot-card, .st-ico-btn, .swipe-dot')
+          : e.target;
         if (clickable && typeof clickable.click === 'function' && !clickable.disabled) {
           clickable.click();
         }
       }
-    }, { passive: true });
+    }, { passive: false });
 
     document.addEventListener('pointerdown', function () { SL.Audio.unlock(); }, { passive: true });
 
@@ -130,7 +150,7 @@
     });
     el.addEventListener('pointermove', function (e) {
       if (!down) return;
-      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 12) {
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) {
         moved = true;
         clearTimeout(timer);
       }

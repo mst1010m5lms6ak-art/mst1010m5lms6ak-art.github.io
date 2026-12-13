@@ -57,6 +57,7 @@
     if (!topZone || !topCanvasWrap) return;
     topZone.classList.remove('is-battle', 'is-clean');
     topCanvasWrap.classList.remove('cv-tall', 'cv-mid', 'cv-compact', 'cv-hidden');
+    if (topCard) topCard.classList.remove('is-skills-view');
     if (mode !== 'clean') SL.Renderer.clearShowcase();
 
     if (mode === 'battle') {
@@ -180,9 +181,10 @@
       }
 
       var r2 = D.el('div', 'row-between');
-      r2.appendChild(D.el('span', 'txt-bright num-tab', '上限 HP' + F.compact(stage.capHP) + ' / 能力' + F.compact(stage.capStat)));
+      var hasGrowth = SL.World.isGrowthStage(stage);
+      r2.appendChild(D.el('span', 'txt-bright num-tab', hasGrowth ? ('上限 HP' + F.compact(stage.capHP) + ' / 能力' + F.compact(stage.capStat)) : '上限 HP- / 能力-'));
       var r2r = D.el('div', 'row-gap');
-      r2r.appendChild(D.el('span', 'px-tag ' + gp.cls, '成長:' + gp.label));
+      r2r.appendChild(D.el('span', 'px-tag ' + (hasGrowth ? gp.cls : 'gp-cap'), hasGrowth ? ('成長:' + gp.label) : '成長:-'));
       if (recPow > 0) {
         var pCls = myPow >= recPow * 1.15 ? 'txt-accent' : (myPow >= recPow * 0.85 ? 'txt-gold' : 'txt-bad');
         var pJudge = myPow >= recPow * 1.15 ? '余裕' : (myPow >= recPow * 0.85 ? '適正' : '強敵');
@@ -313,15 +315,14 @@
     head.appendChild(D.el('span', 'txt-sub num-tab', bd.def.race + '/' + bd.def.job + ' 戦力' + F.compact(bd.power)));
     topHead.appendChild(head);
 
-    // Upper Band: Left Sprite Pedestal == EXACT vertical height of Right 8-Stat Box! (Only shown on non-skills pages so skills get generous breathing room, or always shown on abilities/equips/lore!)
-    if (curPage !== 'skills') {
-      var topBand = D.el('div', 'unit-top-band');
-      topBand.appendChild(createUnitSpriteBox(bd.def));
-      var statBox = D.el('div', 'px-box unit-stat-box');
-      statBox.appendChild(buildAll8StatsGrid(bd.stats, baseBd ? baseBd.stats : null, false));
-      topBand.appendChild(statBox);
-      topCard.appendChild(topBand);
-    }
+    // Upper Band: ALWAYS shown across ALL pages (Abilities, Skills, Equips, Profile) with compact tuning on Skills!
+    if (curPage === 'skills') topCard.classList.add('is-skills-view');
+    var topBand = D.el('div', 'unit-top-band');
+    topBand.appendChild(createUnitSpriteBox(bd.def));
+    var statBox = D.el('div', 'px-box unit-stat-box');
+    statBox.appendChild(buildAll8StatsGrid(bd.stats, baseBd ? baseBd.stats : null, false));
+    topBand.appendChild(statBox);
+    topCard.appendChild(topBand);
 
     if (!opts.hidePageBar) {
       topCard.appendChild(buildPageBar(pageIdx, pageLabels));
@@ -352,12 +353,12 @@
         hl.appendChild(D.el('span', 'txt-bright', s.name));
         h.appendChild(hl);
         var rk = bd.hState.skillRanks ? (bd.hState.skillRanks[i] || 1) : 1;
-        h.appendChild(D.el('span', 'txt-sub num-tab', 'Rk' + rk + ' / CT' + s.ct + (s.hits > 1 ? ' / ' + s.hits + '連' : '')));
+        h.appendChild(D.el('span', 'txt-sub num-tab', 'Rk' + rk + '/CT' + s.ct + (s.hits > 1 ? '/' + s.hits + '連' : '')));
         card.appendChild(h);
         card.appendChild(D.el('div', 'info-item-desc', s.desc));
         if (s.train) {
           var isT = !!(bd.hState.trained && bd.hState.trained[i]);
-          card.appendChild(D.el('div', isT ? 'train-on' : 'train-off', (isT ? '★鍛錬効果：' : '鍛錬効果（未習得）：') + s.train.text));
+          card.appendChild(D.el('div', isT ? 'train-on' : 'train-off', (isT ? '★鍛錬：' : '鍛錬：') + s.train.text));
         }
         body.appendChild(card);
       });
@@ -406,11 +407,6 @@
       var mRow = metaCard.firstChild;
       mRow.appendChild(D.el('span', 'txt-sub', '種族：' + bd.def.race + '　クラス：' + bd.def.job));
       mRow.appendChild(D.el('span', 'txt-gold num-tab', '総合戦力 ' + F.full(bd.power)));
-      if (owned) {
-        var g = bd.hState.grow;
-        metaCard.appendChild(D.el('div', 'txt-accent num-tab',
-          '成長累計：HP+' + g.HP + ' ATK+' + g.ATK + ' DEF+' + g.DEF + ' INT+' + g.INT + ' RES+' + g.RES + ' SPD+' + g.SPD));
-      }
       body.appendChild(metaCard);
     }
     topCard.appendChild(body);
@@ -437,14 +433,13 @@
     head.appendChild(D.el('span', 'px-tag is-ready num-tab', 'BREAK ' + (foeDef.breakMax || 4)));
     topHead.appendChild(head);
 
-    if (page !== 1) {
-      var topBand = D.el('div', 'unit-top-band');
-      topBand.appendChild(createUnitSpriteBox(foeDef));
-      var statBox = D.el('div', 'px-box unit-stat-box');
-      statBox.appendChild(buildAll8StatsGrid(foeDef.base, null, false));
-      topBand.appendChild(statBox);
-      topCard.appendChild(topBand);
-    }
+    if (page === 1) topCard.classList.add('is-skills-view');
+    var topBand = D.el('div', 'unit-top-band');
+    topBand.appendChild(createUnitSpriteBox(foeDef));
+    var statBox = D.el('div', 'px-box unit-stat-box');
+    statBox.appendChild(buildAll8StatsGrid(foeDef.base, null, false));
+    topBand.appendChild(statBox);
+    topCard.appendChild(topBand);
 
     topCard.appendChild(buildPageBar(page, ['アビリティ', '使用技', 'プロフィール']));
 
@@ -619,7 +614,7 @@
 
     var sm = SL.World.EQUIP_SETS[eqDef.setId];
     var b1 = D.el('div', 'px-box');
-    b1.appendChild(D.el('div', 'box-ttl', '基礎パラメータ（全8項目）'));
+    b1.appendChild(D.el('div', 'box-ttl', '基礎能力'));
     b1.appendChild(buildAll8StatsGrid(eqDef.stats, null, true));
     topCard.appendChild(b1);
 
@@ -670,7 +665,10 @@
       var repRar = entry.rarity;
       var b1 = D.el('div', 'px-box');
       var ttl = D.el('div', 'box-ttl');
-      ttl.appendChild(D.el('span', '', '代表値 [' + repRar + ']（全8パラメータ）'));
+      var tl = D.el('div', 'row-gap');
+      tl.appendChild(rarityBadge(repRar));
+      tl.appendChild(D.el('span', '', '基礎能力'));
+      ttl.appendChild(tl);
       ttl.appendChild(D.el('span', 'txt-sub', '入手：' + entry.sourceText));
       b1.appendChild(ttl);
       b1.appendChild(buildAll8StatsGrid(entry.statsByRarity[repRar], null, true));
@@ -822,7 +820,7 @@
           grid.appendChild(sb);
         });
         body.appendChild(grid);
-        body.appendChild(D.el('div', 'info-item-card is-accent info-item-desc', '戦闘中の一時停止で、味方・敵の状態アイコンをタップしてバフ％や残りターンを落ち着いて確認できる。'));
+        body.appendChild(D.el('div', 'info-item-card is-accent info-item-desc', '戦闘中の一時停止中に味方・敵の状態アイコンをタップすると、詳細ミニ枠でバフ％や残りターンを落ち着いて確認できる。'));
       } else {
         body.appendChild(D.el('div', 'info-item-card is-gold info-item-desc', '戦場上部の行動順で赤金枠「3」が付いた敵は次の行動で大技（技3）を放つ合図。'));
         body.appendChild(D.el('div', 'info-item-card info-item-desc', '味方カード下部の3つの四角ランプは技1・技2・技3の準備完了状態を示す。'));
@@ -853,7 +851,7 @@
       topHead.appendChild(head);
       topCard.appendChild(buildPageBar(page, ['ランダム成長と上限', '覚醒☆5＆鍛錬の書']));
       if (page === 0) {
-        body.appendChild(D.el('div', 'info-item-card is-accent info-item-desc', '勝利時にステージ上限までHP(+1〜5)と各能力(+1)が確率で上昇。成長余地が「高・中」の戦場を周回しよう。'));
+        body.appendChild(D.el('div', 'info-item-card is-accent info-item-desc', 'メイン・イベント勝利時にステージ上限までHP(+1〜5)と各能力(+1)が確率で上昇（闘技場・レイド・WB・鍛錬場では能力成長なし）。'));
         body.appendChild(D.el('div', 'info-item-card is-gold info-item-desc', '戦闘で使った技は勝利時に低確率で技ランク（最大99）が上がり威力が伸びる。'));
       } else {
         body.appendChild(D.el('div', 'info-item-card is-gold info-item-desc', '覚醒は全レア一律の結晶消費。☆3でアビリティ2、☆5でアビリティ3が解放される。'));
@@ -880,7 +878,7 @@
         body.appendChild(D.el('div', 'info-item-card is-gold info-item-desc', '選択中の項目（キャラ・敵・装備・ステージ・パーティ枠）をもう一度タップするたび詳細表示が切り替わる。'));
         body.appendChild(D.el('div', 'info-item-card is-accent info-item-desc', '編成プリセットや闘技場の3候補は左右スワイプで隣を見ながら滑らかに切り替えられる。'));
       } else {
-        body.appendChild(D.el('div', 'info-item-card is-gold info-item-desc', '召喚のゲートレバーを下へ引っ張って召喚可能。キャラや装備を長押しすると一時的に技や能力を覗き見できる。'));
+        body.appendChild(D.el('div', 'info-item-card is-gold info-item-desc', '育成画面の覚醒突破レバーを下へ引っ張って限界突破できる。キャラや装備を長押しすると一時的に技や能力を覗き見できる。'));
         body.appendChild(D.el('div', 'info-item-card info-item-desc', '交換所の数量バーは横スライド＆長押し加速に対応。スクロールバーを掴むと現在位置ラベルが出る。'));
       }
     } else {
@@ -898,7 +896,7 @@
     topCard.appendChild(body);
   }
 
-  // 10. RESULT TOP VIEW (Refined Single-Battle & Multi-Run Repeat Summary!)
+  // 10. RESULT TOP VIEW (NO 今回の活躍 / NO MVP! Parameter growths shown above sprites; Skill Rank Ups & detailed info in top card!)
   function renderResultTop(res, opts) {
     opts = opts || {};
     setTopMode('result');
@@ -907,6 +905,7 @@
 
     var sum = res.repeatSummary;
     var showSum = !!(sum && opts.viewMode !== 'last');
+    var anyWin = !!(res.won || (sum && sum.wins > 0));
     var head = D.el('div', 'top-title-row');
     if (showSum) {
       head.appendChild(D.el('span', 'txt-gold', '周回完了：' + res.stage.name));
@@ -917,51 +916,45 @@
     }
     topHead.appendChild(head);
 
-    var grid = D.el('div', 'top-grid-2');
-    var growLogs = showSum ? sum.growthLogs : res.growthLogs;
-    var rankUps = showSum ? sum.rankUps : res.rankUps;
-    var contrib = showSum ? sum.contrib : res.contrib;
-    var mvpId = showSum ? sum.mvpId : res.mvpId;
+    var rankUps = showSum ? sum.rankUps : (res.rankUps || []);
+    var unlockedList = showSum ? sum.newlyUnlocked : (res.newlyUnlocked || []);
+    var growLogs = showSum ? sum.growthLogs : (res.growthLogs || []);
 
-    var b1 = D.el('div', 'px-box');
-    b1.appendChild(D.el('div', 'box-ttl', showSum ? '累計成長結果' : '今回の成長結果'));
-    if (growLogs.length) {
-      growLogs.slice(0, 4).forEach(function (g) {
-        b1.appendChild(D.el('div', 'txt-accent num-tab', g.name + '：' + g.gains.map(function (x) { return x.stat + '+' + x.val; }).join(' ')));
-      });
+    // Skill Rank Ups brought cleanly into Top Half!
+    var rkBox = D.el('div', 'px-box flex-1');
+    var rkHead = D.el('div', 'box-ttl');
+    rkHead.appendChild(D.el('span', '', showSum ? '累計 技ランク上昇' : '技ランク上昇'));
+    if (SL.World.isGrowthStage(res.stage)) {
+      var growCnt = growLogs.reduce(function (acc, g) { return acc + g.gains.length; }, 0);
+      rkHead.appendChild(D.el('span', growCnt > 0 ? 'txt-accent num-tab' : 'txt-muted num-tab', growCnt > 0 ? ('能力成長 ' + growCnt + '件') : '能力成長なし'));
     } else {
-      b1.appendChild(D.el('div', 'txt-muted', res.won || (sum && sum.wins > 0) ? '能力上昇なし' : '敗北時は成長なし'));
+      rkHead.appendChild(D.el('span', 'txt-muted', '能力成長：対象外'));
     }
-    if (rankUps.length) {
-      var ru = rankUps[0];
-      var more = rankUps.length > 1 ? (' 他' + (rankUps.length - 1) + '件') : '';
-      b1.appendChild(D.el('div', 'txt-gold', '技Rk：' + ru.heroName + ' ' + ru.skillName + '→' + ru.newRank + more));
-    }
-    grid.appendChild(b1);
+    rkBox.appendChild(rkHead);
 
-    var b2 = D.el('div', 'px-box');
-    b2.appendChild(D.el('div', 'box-ttl', (showSum ? '周回累計の活躍' : '今回の活躍') + '（' + contrib.length + '体）'));
-    var maxDmg = Math.max(1, Math.max.apply(null, contrib.map(function (c) { return c.dmg; })));
-    var listHost = contrib.length > 4 ? D.el('div', 'contrib-grid-2') : D.el('div', 'col-stack');
-    contrib.forEach(function (c) {
-      var r = D.el('div', 'contrib-row');
-      var isMvp = (res.won || (sum && sum.wins > 0)) && mvpId === c.id;
-      r.appendChild(D.el('span', 'cb-name', (isMvp ? '★' : '') + c.name));
-      var bar = D.el('div', 'mini-bar cb-bar');
-      var fill = D.el('div', 'mini-fill fill-dmg');
-      fill.style.width = Math.round((c.dmg / maxDmg) * 100) + '%';
-      bar.appendChild(fill);
-      r.appendChild(bar);
-      var numStr = contrib.length > 4
-        ? F.compact(c.dmg)
-        : (F.compact(c.dmg) + (c.heal > 0 ? '/癒' + F.compact(c.heal) : '') + (c.brk > 0 ? '/B' + c.brk : ''));
-      r.appendChild(D.el('span', 'cb-num', numStr));
-      listHost.appendChild(r);
-    });
-    b2.appendChild(listHost);
-    if (!showSum && !res.won && res.defeatTip) b2.appendChild(D.el('div', 'txt-gold', res.defeatTip));
-    grid.appendChild(b2);
-    topCard.appendChild(grid);
+    if (rankUps.length) {
+      var rkGrid = D.el('div', 'result-rk-grid');
+      rankUps.slice(0, 6).forEach(function (ru) {
+        var row = D.el('div', 'result-rk-row');
+        row.appendChild(D.el('span', 'txt-bright', ru.heroName + '「' + ru.skillName + '」'));
+        var rkStr = ru.oldRank ? ('Rk' + ru.oldRank + '→' + ru.newRank) : ('Rk' + ru.newRank);
+        row.appendChild(D.el('span', 'txt-gold num-tab', rkStr));
+        rkGrid.appendChild(row);
+      });
+      rkBox.appendChild(rkGrid);
+      if (rankUps.length > 6) {
+        rkBox.appendChild(D.el('div', 'txt-sub num-tab', 'ほか ' + (rankUps.length - 6) + '件の技ランクが上昇'));
+      }
+    } else if (!anyWin && res.defeatTip) {
+      rkBox.appendChild(D.el('div', 'txt-gold', res.defeatTip));
+    } else {
+      rkBox.appendChild(D.el('div', 'txt-muted', anyWin ? '今回 技ランク上昇なし（使用した技は勝利時に低確率で上昇）' : '敗北時は技ランク上昇なし'));
+    }
+
+    if (unlockedList.length) {
+      rkBox.appendChild(D.el('div', 'txt-gold', '★新解放：' + unlockedList.join(' ／ ')));
+    }
+    topCard.appendChild(rkBox);
   }
 
   SL.UITop = {

@@ -160,12 +160,12 @@
   // Balance Rule: Area N-10 cap - 1 clears Area (N+1)-1 cleanly!
   // =========================================================================
   var MAIN_AREAS = [
-    { area:1, id:'main_1', name:'翠風の旧街道',   theme:'road',    bgSheet:'main', bgIdx:0, bossId:'B08', setId:'gen_road',    rars:['N','R'],    recElem:'炎', pool:['E01','E02','E08','E15','E35','E36'], hp0:150, hp1:260, st0:20, st1:36 },
-    { area:2, id:'main_2', name:'蒼潮の沈没港',   theme:'harbor',  bgSheet:'main', bgIdx:1, bossId:'B02', setId:'gen_harbor',  rars:['R','SR'],   recElem:'風', pool:['E08','E09','E10','E11','E13','E22'], hp0:275, hp1:430, st0:38, st1:58 },
-    { area:3, id:'main_3', name:'紅炉の重機工場', theme:'foundry', bgSheet:'main', bgIdx:2, bossId:'B09', setId:'gen_foundry', rars:['SR','SSR'], recElem:'水', pool:['E03','E04','E05','E37','E38','E39'], hp0:450, hp1:620, st0:60, st1:82 },
-    { area:4, id:'main_4', name:'ネオン雨夜の下層街', theme:'neon', bgSheet:'main', bgIdx:3, bossId:'B20', setId:'gen_neon',  rars:['SSR','UR'], recElem:'光', pool:['E18','E28','E29','E31','E32','E39'], hp0:645, hp1:840, st0:84, st1:108 },
-    { area:5, id:'main_5', name:'白銀の軌道聖域', theme:'orbital', bgSheet:'main', bgIdx:4, bossId:'B17', setId:'gen_orbital', rars:['UR','LR'],  recElem:'闇', pool:['E22','E23','E24','E25','E26','E27'], hp0:870, hp1:1090, st0:110, st1:136 },
-    { area:6, id:'main_6', name:'境界の星屑回廊', theme:'rift',    bgSheet:'main', bgIdx:5, bossId:'B18', setId:'gen_rift',    rars:['UR','LR'],  recElem:'光', pool:['E06','E07','E14','E21','E30','E33','E34','E40'], hp0:1125, hp1:1400, st0:138, st1:168 }
+    { area:1, id:'main_1', name:'翠風の旧街道',   theme:'road',    bgSheet:'main', bgIdx:0, midBossId:'B15', midBoss2Id:'B21', bossId:'B08', setId:'gen_road',    rars:['N','R'],    recElem:'炎', pool:['E01','E02','E08','E15','E35','E36','E45','E48','E53','E58'], hp0:150, hp1:260, st0:20, st1:36 },
+    { area:2, id:'main_2', name:'蒼潮の沈没港',   theme:'harbor',  bgSheet:'main', bgIdx:1, midBossId:'B16', midBoss2Id:'B24', bossId:'B02', setId:'gen_harbor',  rars:['R','SR'],   recElem:'風', pool:['E08','E09','E10','E11','E13','E22','E42','E48','E55','E60'], hp0:275, hp1:430, st0:38, st1:58 },
+    { area:3, id:'main_3', name:'紅炉の重機工場', theme:'foundry', bgSheet:'main', bgIdx:2, midBossId:'B11', midBoss2Id:'B26', bossId:'B09', setId:'gen_foundry', rars:['SR','SSR'], recElem:'水', pool:['E03','E04','E05','E37','E38','E39','E41','E46','E47','E51','E53'], hp0:450, hp1:620, st0:60, st1:82 },
+    { area:4, id:'main_4', name:'ネオン雨夜の下層街', theme:'neon', bgSheet:'main', bgIdx:3, midBossId:'B19', midBoss2Id:'B29', bossId:'B20', setId:'gen_neon',  rars:['SSR','UR'], recElem:'光', pool:['E18','E28','E29','E31','E32','E39','E43','E52','E54','E57'], hp0:645, hp1:840, st0:84, st1:108 },
+    { area:5, id:'main_5', name:'白銀の軌道聖域', theme:'orbital', bgSheet:'main', bgIdx:4, midBossId:'B14', midBoss2Id:'B25', bossId:'B17', setId:'gen_orbital', rars:['UR','LR'],  recElem:'闇', pool:['E22','E23','E24','E25','E26','E27','E44','E49','E56','E59'], hp0:870, hp1:1090, st0:110, st1:136 },
+    { area:6, id:'main_6', name:'境界の星屑回廊', theme:'rift',    bgSheet:'main', bgIdx:5, midBossId:'B30', midBoss2Id:'B27', bossId:'B18', setId:'gen_rift',    rars:['UR','LR'],  recElem:'光', pool:['E06','E07','E14','E21','E30','E33','E34','E40','E42','E50','E55','E56','E60'], hp0:1125, hp1:1400, st0:138, st1:168 }
   ];
 
   var STAGES_BY_ID = {};
@@ -182,8 +182,8 @@
       var foeStat = Math.round(13 + (a.area - 1) * 19 + (s - 1) * 2.0);
       var waves = [];
       for (var w = 0; w < 4; w++) {
-        if (w === 3 && (s === 5 || s === 10)) {
-          var bId = (s === 10) ? a.bossId : (a.area === 1 ? 'B15' : a.area === 2 ? 'B16' : a.area === 3 ? 'B12' : a.area === 4 ? 'B19' : a.area === 5 ? 'B14' : 'B01');
+        if (w === 3 && (s === 5 || s === 8 || s === 10)) {
+          var bId = (s === 10) ? a.bossId : (s === 8 ? a.midBoss2Id : a.midBossId);
           waves.push({ foes: [bId, a.pool[(s + w) % a.pool.length]], isBossWave: true });
         } else {
           var cnt = (w === 3) ? 3 : (w === 0 ? 2 : 3);
@@ -227,15 +227,15 @@
   });
 
   // =========================================================================
-  // 3. EVENT AREAS (6 Areas x 10 Stages, each with own currency & pickup theme!)
+  // 3. EVENT AREAS (6 Areas x 10 Stages, each with own currency, pickup theme & exclusive Bike Hero!)
   // =========================================================================
   var EVENT_AREAS = [
-    { idx:0, id:'ev_1', name:'紅蓮祭の鍛冶大会',   shortLabel:'紅蓮鍛冶祭', theme:'foundry', bgSheet:'special', bgIdx:4, bossId:'B07', setId:'ev_forge',  rars:['R','SR','SSR'],  currency:'ev1', curName:'紅蓮印', pickupIds:['H08','H16','H26','H29','H31'], pool:['E01','E02','E03','E04','E05'], hp0:220, hp1:520, st0:28, st1:66 },
-    { idx:1, id:'ev_2', name:'深海観測船の漂流録', shortLabel:'深海観測録', theme:'harbor',  bgSheet:'main',    bgIdx:1, bossId:'B16', setId:'ev_sea',    rars:['R','SR','SSR'],  currency:'ev2', curName:'深海印', pickupIds:['H02','H11','H13','H23','H27','H37'], pool:['E08','E09','E10','E11','E12','E13'], hp0:260, hp1:600, st0:34, st1:76 },
-    { idx:2, id:'ev_3', name:'電脳夜市と暗号泥棒', shortLabel:'電脳夜市',   theme:'neon',    bgSheet:'main',    bgIdx:3, bossId:'B20', setId:'ev_cyber',  rars:['SR','SSR','UR'], currency:'ev3', curName:'電脳印', pickupIds:['H05','H18','H25','H28','H35'], pool:['E18','E25','E38','E39','E40'], hp0:400, hp1:820, st0:50, st1:102 },
-    { idx:3, id:'ev_4', name:'星巡りの軌道祝祭',   shortLabel:'星巡り祝祭', theme:'orbital', bgSheet:'main',    bgIdx:4, bossId:'B13', setId:'ev_star',   rars:['SR','SSR','UR'], currency:'ev4', curName:'軌道印', pickupIds:['H03','H12','H20','H24','H34','H39'], pool:['E22','E23','E24','E25','E26','E27'], hp0:480, hp1:960, st0:60, st1:118 },
-    { idx:4, id:'ev_5', name:'古森の精霊収穫祭',   shortLabel:'古森収穫祭', theme:'train',   bgSheet:'main',    bgIdx:0, bossId:'B04', setId:'ev_forest', rars:['SSR','UR','LR'], currency:'ev5', curName:'古森印', pickupIds:['H09','H15','H19','H20','H32','H38'], pool:['E15','E16','E17','E19','E20','E21'], hp0:620, hp1:1160, st0:76, st1:142 },
-    { idx:5, id:'ev_6', name:'黄昏の仮装夜会',     shortLabel:'黄昏夜会',   theme:'rift',    bgSheet:'special', bgIdx:4, bossId:'B19', setId:'ev_dusk',   rars:['SSR','UR','LR'], currency:'ev6', curName:'黄昏印', pickupIds:['H06','H10','H14','H17','H22','H33','H40'], pool:['E28','E29','E30','E31','E32','E33','E34'], hp0:720, hp1:1320, st0:88, st1:158 }
+    { idx:0, id:'ev_1', name:'紅蓮祭の鍛冶大会',   shortLabel:'紅蓮鍛冶祭', theme:'foundry', bgSheet:'special', bgIdx:4, midBossId:'B22', bossId:'B07', setId:'ev_forge',  rars:['R','SR','SSR'],  currency:'ev1', curName:'紅蓮印', bikeHeroId:'H56', bikeCost:120, pickupIds:['H08','H16','H26','H29','H31','H43','H46'], pool:['E01','E02','E03','E04','E05','E41','E47','E53'], hp0:220, hp1:520, st0:28, st1:66 },
+    { idx:1, id:'ev_2', name:'深海観測船の漂流録', shortLabel:'深海観測録', theme:'harbor',  bgSheet:'main',    bgIdx:1, midBossId:'B24', bossId:'B16', setId:'ev_sea',    rars:['R','SR','SSR'],  currency:'ev2', curName:'深海印', bikeHeroId:'H58', bikeCost:200, pickupIds:['H02','H11','H13','H23','H27','H37','H41','H47','H53'], pool:['E08','E09','E10','E11','E12','E13','E42','E48','E55'], hp0:260, hp1:600, st0:34, st1:76 },
+    { idx:2, id:'ev_3', name:'電脳夜市と暗号泥棒', shortLabel:'電脳夜市',   theme:'neon',    bgSheet:'main',    bgIdx:3, midBossId:'B21', bossId:'B29', setId:'ev_cyber',  rars:['SR','SSR','UR'], currency:'ev3', curName:'電脳印', bikeHeroId:'H57', bikeCost:60,  pickupIds:['H05','H18','H25','H28','H35','H48','H52'], pool:['E18','E25','E38','E39','E40','E51','E52','E56'], hp0:400, hp1:820, st0:50, st1:102 },
+    { idx:3, id:'ev_4', name:'星巡りの軌道祝祭',   shortLabel:'星巡り祝祭', theme:'orbital', bgSheet:'main',    bgIdx:4, midBossId:'B25', bossId:'B13', setId:'ev_star',   rars:['SR','SSR','UR'], currency:'ev4', curName:'軌道印', bikeHeroId:'H55', bikeCost:260, pickupIds:['H03','H12','H20','H24','H34','H39','H44','H49'], pool:['E22','E23','E24','E25','E26','E27','E45','E49','E58','E59'], hp0:480, hp1:960, st0:60, st1:118 },
+    { idx:4, id:'ev_5', name:'古森の精霊収穫祭',   shortLabel:'古森収穫祭', theme:'train',   bgSheet:'main',    bgIdx:0, midBossId:'B28', bossId:'B04', setId:'ev_forest', rars:['SSR','UR','LR'], currency:'ev5', curName:'古森印', bikeHeroId:'H60', bikeCost:90,  pickupIds:['H09','H15','H19','H20','H32','H38','H42','H51','H54'], pool:['E15','E16','E17','E19','E20','E21','E44','E50','E54','E60'], hp0:620, hp1:1160, st0:76, st1:142 },
+    { idx:5, id:'ev_6', name:'黄昏の仮装夜会',     shortLabel:'黄昏夜会',   theme:'rift',    bgSheet:'special', bgIdx:4, midBossId:'B23', bossId:'B30', setId:'ev_dusk',   rars:['SSR','UR','LR'], currency:'ev6', curName:'黄昏印', bikeHeroId:'H59', bikeCost:160, pickupIds:['H06','H10','H14','H17','H22','H33','H40','H45','H50'], pool:['E28','E29','E30','E31','E32','E33','E34','E43','E46','E57'], hp0:720, hp1:1320, st0:88, st1:158 }
   ];
 
   EVENT_AREAS.forEach(function (ev) {
@@ -247,7 +247,8 @@
       var waves = [];
       for (var w = 0; w < 3; w++) {
         if (w === 2 && (s === 5 || s === 10)) {
-          waves.push({ foes: [ev.bossId, ev.pool[(s + w) % ev.pool.length]], isBossWave: true });
+          var eBoss = (s === 10) ? ev.bossId : (ev.midBossId || ev.bossId);
+          waves.push({ foes: [eBoss, ev.pool[(s + w) % ev.pool.length]], isBossWave: true });
         } else {
           waves.push({ foes: [ev.pool[(s + w) % ev.pool.length], ev.pool[(s + w + 2) % ev.pool.length], ev.pool[(s + w + 4) % ev.pool.length]], isBossWave: false });
         }
@@ -393,10 +394,21 @@
   ];
 
   var TRAIN_STAGES = {};
+  var TRAIN_FLAT_GROUPS = [];
   TRAIN_AXES.forEach(function (ax, axIdx) {
     TRAIN_STAGES[ax.key] = [];
     ax.vals.forEach(function (val, vIdx) {
-      var group = { axis: ax.key, val: val, tomeKey: ax.tomeKey, tomeName: ax.tomeName, tiers: [] };
+      var group = {
+        id: ax.key + '_' + vIdx,
+        axis: ax.key,
+        axisShort: ax.key === 'rarity' ? 'レア' : ax.key === 'element' ? '属性' : ax.key === 'race' ? '種族' : '職',
+        axisLabel: ax.label,
+        val: val,
+        tomeKey: ax.tomeKey,
+        tomeName: ax.tomeName,
+        isFirstInAxis: vIdx === 0,
+        tiers: []
+      };
       TRAIN_TIERS.forEach(function (tr) {
         var pool = SL.Units.ENEMIES.filter(function (e) {
           return ax.key === 'element' ? e.element === val : (ax.key === 'race' ? e.race === val : true);
@@ -439,6 +451,7 @@
         STAGES_BY_ID[stg.id] = stg;
       });
       TRAIN_STAGES[ax.key].push(group);
+      TRAIN_FLAT_GROUPS.push(group);
     });
   });
 
@@ -545,17 +558,30 @@
     if (mode === 'event') {
       var ev = EVENT_AREAS[subIdx || 0] || EVENT_AREAS[0];
       var topRar = ev.rars[ev.rars.length - 1];
+      var bikeHero = ev.bikeHeroId ? SL.Units.HERO_BY_ID[ev.bikeHeroId] : null;
+      var evItems = [];
+      if (bikeHero) {
+        evItems.push({
+          id: 'ex_ev_hero_' + bikeHero.id,
+          kind: 'hero',
+          heroId: bikeHero.id,
+          cost: ev.bikeCost || 140,
+          label: bikeHero.name + '【騎乗限定】'
+        });
+      }
+      SL.DataCore.EQUIP_SLOTS.forEach(function (sl, sIdx) {
+        var dId = ev.setId + '_' + topRar + '_' + sIdx;
+        evItems.push({ id:'ex_ev_' + ev.idx + '_' + sIdx, kind:'equip', defId: dId, cost: 85, label: EQUIP_DEF_BY_ID[dId].name + '【' + topRar + '】' });
+      });
+      evItems.push(
+        { id:'ex_ev_aw', kind:'currency', giveKey:'awakenCrystal', giveAmt: 10, cost: 35, label:'覚醒結晶 ×10' },
+        { id:'ex_ev_st', kind:'currency', giveKey:'summonStone',   giveAmt: 5,  cost: 55, label:'召喚石 ×5' }
+      );
       return {
         title: ev.name + ' 交換所',
         curKey: ev.currency,
         curName: ev.curName,
-        items: SL.DataCore.EQUIP_SLOTS.map(function (sl, sIdx) {
-          var dId = ev.setId + '_' + topRar + '_' + sIdx;
-          return { id:'ex_ev_' + ev.idx + '_' + sIdx, kind:'equip', defId: dId, cost: 85, label: EQUIP_DEF_BY_ID[dId].name + '【' + topRar + '】' };
-        }).concat([
-          { id:'ex_ev_aw', kind:'currency', giveKey:'awakenCrystal', giveAmt: 10, cost: 35, label:'覚醒結晶 ×10' },
-          { id:'ex_ev_st', kind:'currency', giveKey:'summonStone',   giveAmt: 5,  cost: 55, label:'召喚石 ×5' }
-        ])
+        items: evItems
       };
     }
     if (mode === 'arena') {
@@ -698,6 +724,11 @@
     return out;
   }
 
+  // Random stat growth ONLY occurs in Main & Event (disabled in Arena / Raid / WB / Training!)
+  function isGrowthStage(stg) {
+    return !!(stg && (stg.mode === 'main' || stg.mode === 'event'));
+  }
+
   SL.World = {
     EQUIP_SETS: EQUIP_SETS,
     EQUIP_DEFS: EQUIP_DEFS,
@@ -714,9 +745,11 @@
     WB_STAGES: WB_STAGES,
     TRAIN_AXES: TRAIN_AXES,
     TRAIN_STAGES: TRAIN_STAGES,
+    TRAIN_FLAT_GROUPS: TRAIN_FLAT_GROUPS,
     STAGES_BY_ID: STAGES_BY_ID,
     generateArenaCandidates: generateArenaCandidates,
     getExchangeShop: getExchangeShop,
+    isGrowthStage: isGrowthStage,
     isModeUnlocked: isModeUnlocked,
     getModeUnlockText: getModeUnlockText,
     isStageUnlocked: isStageUnlocked,

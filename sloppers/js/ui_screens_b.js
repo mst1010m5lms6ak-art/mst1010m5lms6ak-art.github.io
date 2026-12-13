@@ -21,6 +21,7 @@
     bulkMode: false,
     bulkSet: {},
     cutsceneActive: false,
+    heroStripScrollLeft: 0,
     scrollCache: {}
   };
 
@@ -353,29 +354,54 @@
     sc.restore();
   }
 
+  // Shared Horizontal Scrollable Character Strip for Equip & Grow (Replaces old single "切替" cycle button!)
+  function buildHeroHorizontalStrip(root, onHeroPicked) {
+    var owned = SL.State.getSortedOwnedHeroes();
+    var st = SL.State.get();
+    var strip = D.el('div', 'hero-hscroll');
+    owned.forEach(function (h) {
+      var isAct = h.id === ui.selectedHeroId;
+      var chip = D.el('button', 'hero-chip' + (isAct ? ' is-active' : ''));
+      var em = SL.DataCore.ELEMENT_META[h.element];
+      if (em) chip.appendChild(D.icon(em.ico, 0, 'ico-sm'));
+      chip.appendChild(D.el('span', '', (st.heroes[h.id] && st.heroes[h.id].fav ? '★' : '') + h.name));
+      chip.addEventListener('click', function () {
+        SL.Audio.playSe('tap');
+        ui.heroStripScrollLeft = strip.scrollLeft;
+        ui.cutsceneActive = false;
+        if (ui.selectedHeroId === h.id) {
+          ui.heroDetailPage = (ui.heroDetailPage + 1) % 4;
+          ui.equipTopMode = 0;
+          syncTop(null);
+        } else {
+          ui.selectedHeroId = h.id;
+          ui.equipTopMode = 0;
+          if (onHeroPicked) onHeroPicked(h.id);
+          renderChara(root);
+        }
+      });
+      strip.appendChild(chip);
+    });
+    strip.addEventListener('scroll', function () { ui.heroStripScrollLeft = strip.scrollLeft; }, { passive: true });
+    requestAnimationFrame(function () { strip.scrollLeft = ui.heroStripScrollLeft; });
+    return strip;
+  }
+
   // =========================================================================
-  // SUB 2: EQUIPMENT (Fixed 2-Row Top + Collapsible Filter Drawer + Fixed-Width Rarity!)
+  // SUB 2: EQUIPMENT (Horizontal Hero Strip + Capacity Gauge + Collapsible Filter Drawer!)
   // =========================================================================
   function renderEquipSub(root) {
     var st = SL.State.get();
     var hs = st.heroes[ui.selectedHeroId];
-    var hDef = SL.Units.HERO_BY_ID[ui.selectedHeroId];
     var selInst = ui.selectedEquipUid ? SL.State.getEquipByUid(ui.selectedEquipUid) : null;
     var selDef = selInst ? SL.World.EQUIP_DEF_BY_ID[selInst.defId] : null;
     syncTop(selDef);
 
-    // Row 2: Fixed-height Strip (Hero Switch + Capacity Gauge + Filter Drawer Toggle + Bulk Sell)
+    // Row 2: Horizontal Scrollable Owned Character Strip (NO 切替 button!)
+    root.appendChild(buildHeroHorizontalStrip(root));
+
+    // Row 3: Capacity Gauge + Filter Drawer Toggle + Bulk Sell
     var head = D.el('div', 'sub-strip');
-    var hBtn = D.el('button', 'chip-btn is-active', hDef.name + ' 切替');
-    hBtn.addEventListener('click', function () {
-      SL.Audio.playSe('tap');
-      var list = SL.State.getSortedOwnedHeroes();
-      var idx = list.findIndex(function (x) { return x.id === ui.selectedHeroId; });
-      ui.selectedHeroId = list[(idx + 1) % list.length].id;
-      ui.equipTopMode = 0;
-      renderChara(root);
-    });
-    head.appendChild(hBtn);
 
     var capWrap = D.el('div', 'col-stack flex-1');
     var capPct = Math.min(100, Math.round((st.equips.length / SL.State.MAX_EQUIPS) * 100));
@@ -643,7 +669,7 @@
   }
 
   // =========================================================================
-  // SUB 3: GROWTH (Grand Awakening Cutscene + NEW Training Tome Cutscene!)
+  // SUB 3: GROWTH (Horizontal Hero Strip + Repurposed Pull-Down Awakening Lever + Tome Mastery!)
   // =========================================================================
   function renderGrowSub(root) {
     var st = SL.State.get();
@@ -651,23 +677,17 @@
     var def = SL.Units.HERO_BY_ID[ui.selectedHeroId];
     if (!ui.cutsceneActive) syncTop(null);
 
-    // Row 2: Fixed-height Strip (Identical height & alignment across all 3 sub-tabs!)
-    var head = D.el('div', 'sub-strip');
-    var hBtn = D.el('button', 'chip-btn is-active', def.name + ' 切替');
-    hBtn.addEventListener('click', function () {
-      SL.Audio.playSe('tap');
-      ui.cutsceneActive = false;
-      var list = SL.State.getSortedOwnedHeroes();
-      var idx = list.findIndex(function (x) { return x.id === ui.selectedHeroId; });
-      ui.selectedHeroId = list[(idx + 1) % list.length].id;
-      renderChara(root);
-    });
-    head.appendChild(hBtn);
+    // Row 2: Horizontal Scrollable Owned Character Strip (NO 切替 button!)
+    root.appendChild(buildHeroHorizontalStrip(root));
 
+    // Row 3: Compact Resource Strip (Shards + Awaken Crystal + 4 Tomes)
+    var head = D.el('div', 'sub-strip');
     var curInfo = D.el('div', 'row-gap');
+    curInfo.appendChild(D.el('span', 'txt-bright num-tab', def.name));
     curInfo.appendChild(D.el('span', 'txt-sub num-tab', '欠片 ' + F.full(hs.shards)));
     curInfo.appendChild(D.curSpan(12, F.full(st.currencies.awakenCrystal), 'txt-gold'));
     head.appendChild(curInfo);
+    head.appendChild(D.el('span', 'txt-gold', '★'.repeat(hs.awaken)));
     root.appendChild(head);
 
     var tomeStrip = D.el('div', 'tome-strip');
@@ -694,33 +714,57 @@
       sc.list.appendChild(skipBar);
     }
 
+    // Awakening Panel with Repurposed Tactile Pull-Down Breakthrough Lever!
     var awBox = D.el('div', 'px-box');
     var awCost = SL.State.getAwakenCost(ui.selectedHeroId);
-    var awRow = D.el('div', 'row-between');
-    var awL = D.el('div', 'col-stack');
-    awL.appendChild(D.el('div', 'txt-bright', '覚醒 ' + '★'.repeat(hs.awaken) + (hs.awaken < 5 ? ' → ☆' + (hs.awaken + 1) : '（最大）')));
+    var awHead = D.el('div', 'row-between');
+    awHead.appendChild(D.el('span', 'txt-bright', '覚醒 ' + '★'.repeat(hs.awaken) + (hs.awaken < 5 ? ' → ☆' + (hs.awaken + 1) : '（最大）')));
     var awNote = hs.awaken === 2 ? '次でアビリティ2解放' : hs.awaken === 4 ? '次でアビリティ3解放' : hs.awaken >= 5 ? '全アビリティ解放済' : '基礎能力を底上げ';
-    var awSubRow = D.el('div', 'row-gap');
-    awSubRow.appendChild(D.el('span', 'txt-accent', awNote));
-    if (awCost) awSubRow.appendChild(D.curSpan(12, String(awCost), 'txt-gold'));
-    awL.appendChild(awSubRow);
-    awRow.appendChild(awL);
+    awHead.appendChild(D.el('span', 'txt-accent', awNote));
+    awBox.appendChild(awHead);
 
-    var awBtn = D.el('button', 'px-btn is-gold', awCost ? '覚醒する' : '最大', { disabled: !awCost || st.currencies.awakenCrystal < awCost });
-    awBtn.addEventListener('click', function () {
-      var res = SL.State.doAwaken(ui.selectedHeroId);
-      if (res.ok) {
-        ui.cutsceneActive = true;
-        SL.App.toast(def.name + ' が 覚醒☆' + res.newAwaken + ' に到達！');
-        renderChara(root);
-        SL.UITop.renderInfoCard('覚醒到達：' + def.name, '☆' + res.newAwaken, [
-          { title: res.unlocked ? ('新アビリティ解放：' + res.unlocked.name) : '覚醒強化', body: res.unlocked ? res.unlocked.desc : '全基礎パラメータが大きく上昇しました！', cls: 'txt-gold', accent: 'gold' }
-        ], true);
-        SL.Renderer.startAwakenAnim(def, res.newAwaken, res.unlocked);
-      }
-    });
-    awRow.appendChild(awBtn);
-    awBox.appendChild(awRow);
+    if (awCost) {
+      var canAw = st.currencies.awakenCrystal >= awCost;
+      var gate = D.el('div', 'pull-gate-zone' + (canAw ? '' : ' is-disabled'));
+      var gHead = D.el('div', 'pull-gate-head');
+      var gKnob = D.el('div', 'pull-gate-knob');
+      var gLbl = D.el('span', '', canAw ? ('▼ 下に引いて覚醒 ☆' + (hs.awaken + 1) + ' 突破') : ('覚醒結晶不足（必要 ' + awCost + '）'));
+      gKnob.appendChild(D.icon(12, 3, 'ico-sm'));
+      gKnob.appendChild(gLbl);
+      gHead.appendChild(gKnob);
+      gHead.appendChild(D.curSpan(12, String(awCost), canAw ? 'txt-gold' : 'txt-muted'));
+      gate.appendChild(gHead);
+      var gBar = D.el('div', 'pull-gate-bar');
+      var gFill = D.el('div', 'pull-gate-fill');
+      gBar.appendChild(gFill);
+      gate.appendChild(gBar);
+      awBox.appendChild(gate);
+
+      SL.Input.bindPullAction(gate, {
+        threshold: 48,
+        fillEl: gFill,
+        knobEl: gKnob,
+        labelEl: gLbl,
+        idleText: canAw ? ('▼ 下に引いて覚醒 ☆' + (hs.awaken + 1) + ' 突破') : ('覚醒結晶不足（必要 ' + awCost + '）'),
+        pullingText: '限界突破チャージ中… ',
+        armedText: '★ 離して覚醒を解放！',
+        canPull: function () { return canAw; },
+        onTrigger: function () {
+          var res = SL.State.doAwaken(ui.selectedHeroId);
+          if (res.ok) {
+            ui.cutsceneActive = true;
+            SL.App.toast(def.name + ' が 覚醒☆' + res.newAwaken + ' に到達！');
+            renderChara(root);
+            SL.UITop.renderInfoCard('覚醒到達：' + def.name, '☆' + res.newAwaken, [
+              { title: res.unlocked ? ('新アビリティ解放：' + res.unlocked.name) : '覚醒強化', body: res.unlocked ? res.unlocked.desc : '全基礎パラメータが大きく上昇しました！', cls: 'txt-gold', accent: 'gold' }
+            ], true);
+            SL.Renderer.startAwakenAnim(def, res.newAwaken, res.unlocked);
+          }
+        }
+      });
+    } else {
+      awBox.appendChild(D.el('div', 'txt-gold', '★ 最大覚醒 ☆5 到達済'));
+    }
     sc.list.appendChild(awBox);
 
     var TOME_LABELS = { tome_rarity:'レア', tome_element:'属性', tome_race:'種族', tome_job:'職' };

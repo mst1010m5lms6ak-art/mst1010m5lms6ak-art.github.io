@@ -25,8 +25,7 @@
       autoSoldGold: 0,
       autoSoldMedals: 0,
       growthMap: {},  // heroId -> { heroId, name, stats: { HP:0.. } }
-      rankUps: [],    // { heroName, skillName, newRank }
-      contribMap: {}, // heroId -> { id, name, dmg, heal, brk }
+      rankUps: [],    // { heroId, heroName, skillName, oldRank, newRank }
       newlyUnlocked: []
     };
   }
@@ -55,13 +54,7 @@
     (res.rankUps || []).forEach(function (ru) {
       var prev = repeatSession.rankUps.find(function (x) { return x.heroName === ru.heroName && x.skillName === ru.skillName; });
       if (prev) prev.newRank = Math.max(prev.newRank, ru.newRank);
-      else repeatSession.rankUps.push({ heroName: ru.heroName, skillName: ru.skillName, newRank: ru.newRank });
-    });
-    (res.contrib || []).forEach(function (c) {
-      if (!repeatSession.contribMap[c.id]) repeatSession.contribMap[c.id] = { id: c.id, name: c.name, dmg: 0, heal: 0, brk: 0 };
-      repeatSession.contribMap[c.id].dmg += c.dmg;
-      repeatSession.contribMap[c.id].heal += c.heal;
-      repeatSession.contribMap[c.id].brk += c.brk;
+      else repeatSession.rankUps.push({ heroId: ru.heroId, heroName: ru.heroName, skillName: ru.skillName, oldRank: ru.oldRank, newRank: ru.newRank });
     });
     (res.newlyUnlocked || []).forEach(function (lbl) {
       if (repeatSession.newlyUnlocked.indexOf(lbl) < 0) repeatSession.newlyUnlocked.push(lbl);
@@ -76,12 +69,6 @@
       return { heroId: hid, name: g.name, gains: gains };
     }).filter(function (g) { return g.gains.length > 0; });
 
-    var contrib = Object.keys(repeatSession.contribMap).map(function (id) { return repeatSession.contribMap[id]; });
-    var mvpId = null, bestScore = 0;
-    contrib.forEach(function (c) {
-      var sc = c.dmg + c.heal * 1.15 + c.brk * 90;
-      if (sc > bestScore) { bestScore = sc; mvpId = c.id; }
-    });
     var equipsSorted = repeatSession.equips.slice().sort(SL.DataCore.sortEquipDefs);
     var curList = Object.keys(repeatSession.currencies).map(function (k) { return repeatSession.currencies[k]; });
     return {
@@ -96,8 +83,6 @@
       autoSoldMedals: repeatSession.autoSoldMedals,
       growthLogs: growthLogs,
       rankUps: repeatSession.rankUps.slice(),
-      contrib: contrib,
-      mvpId: mvpId,
       newlyUnlocked: repeatSession.newlyUnlocked.slice()
     };
   }
@@ -377,15 +362,21 @@
     if (active.logs.length > 32) active.logs.length = 32;
   }
 
-  function spawnFct(u, text, color, kind, offsetIdx) {
+  // Natural target-anchored Floating Combat Text (NO artificial overlap spread, NO total-damage summary!)
+  function spawnFct(u, text, color, kind, offsetIdx, subLabel) {
     if (!active) return;
-    var slotStaggerX = ((u.slotIdx || 0) % 2 === 0 ? -8 : 8);
-    var kindLiftY = (kind === 'break' ? 24 : kind === 'status' || kind === 'tag' ? 14 : kind === 'combo' ? 32 : 0);
-    var oi = offsetIdx || 0;
+    var jx = (Math.random() - 0.5) * 10;
+    var jy = (Math.random() - 0.5) * 8;
+    var kindLiftY = (kind === 'break' ? 18 : (kind === 'status' || kind === 'buff' || kind === 'debuff' || kind === 'tag') ? 12 : 0);
     active.fctQueue.push({
-      x: u.x + slotStaggerX + (oi % 2 === 0 ? -1 : 1) * (oi * 9),
-      y: u.y - (u.category === 'boss' ? 84 : 38) - kindLiftY - (oi * 10),
-      text: text, color: color, kind: kind || 'dmg', age: 0, dur: 0.72
+      x: u.x + jx,
+      y: u.y - (u.category === 'boss' ? 76 : 36) - kindLiftY + jy,
+      text: text,
+      color: color,
+      kind: kind || 'dmg',
+      subLabel: subLabel || '',
+      age: 0,
+      dur: kind === 'crit' || kind === 'break' ? 0.86 : 0.74
     });
   }
 
@@ -475,10 +466,12 @@
       actor.contrib.heal += dr;
     }
 
-    // Hit FCT & SE (Myriad inflation formatting!)
-    var dmgCol = isCrit ? '#ffe468' : elemMul > 1 ? '#ff9652' : elemMul < 1 ? '#8fa8c2' : '#f2f5f8';
+    // Hit FCT & SE (Crisp high-contrast typography without total-damage clutter!)
+    var dmgKind = isCrit ? 'crit' : elemMul > 1.05 ? 'weak' : elemMul < 0.95 ? 'resist' : 'dmg';
+    var dmgCol = isCrit ? '#ffe458' : elemMul > 1.05 ? '#ff9c48' : elemMul < 0.95 ? '#96aec8' : '#ffffff';
+    var subLbl = isCrit ? 'CRIT' : elemMul > 1.05 ? 'WEAK' : '';
     var dmgStr = SL.Fmt ? SL.Fmt.compact(dmg) : String(dmg);
-    spawnFct(target, (isCrit ? '!' : '') + dmgStr, dmgCol, isCrit ? 'crit' : 'dmg', hitIdx);
+    spawnFct(target, dmgStr, dmgCol, dmgKind, hitIdx, subLbl);
     SL.Audio.playSe(isCrit ? 'crit' : SL.DataCore.ELEMENT_META[actor.element].se, { combo: hitIdx });
 
     // BREAK reduction (on last hit or distributed)
@@ -492,8 +485,9 @@
         target.broken = 2;
         target.atb = Math.max(0, target.atb - 35);
         actor.contrib.brk += 1;
-        spawnFct(target, 'BREAK!', '#64e6ff', 'break', 0);
-        spawnVfx({ sheet: 'common', row: 9, x: target.x, y: target.y - 24, scale: target.category === 'boss' ? 1.8 : 1.15, age: 0, dur: 0.42 });
+        spawnFct(target, 'BREAK!', '#64f0ff', 'break', 0);
+        spawnVfx({ kind: 'break_shatter', x: target.x, y: target.y - (target.category === 'boss' ? 46 : 24), scale: target.category === 'boss' ? 1.55 : 1.05, age: 0, dur: 0.52 });
+        spawnVfx({ sheet: 'common', row: 9, x: target.x, y: target.y - (target.category === 'boss' ? 46 : 24), scale: target.category === 'boss' ? 1.9 : 1.25, age: 0, dur: 0.44 });
         SL.Audio.playSe('break');
         active.hitStop = 0.06;
         pushLog(actor.name + ' が ' + target.name + ' をBREAKさせた！', 'break');
@@ -548,17 +542,25 @@
     }
   }
 
-  function applyHeal(actor, targets, pow, cleanseCnt) {
+  function applyHeal(actor, targets, pow, cleanseCnt, isGrandUlt) {
     var intVal = effStat(actor, 'INT');
     var healMul = (1 + (actor.mods.healPct || 0) / 100);
+    if (isGrandUlt) {
+      var cx = actor.side === 'ally' ? 292 : 96;
+      var cy = 252;
+      spawnVfx({ kind: 'grand_sanctuary', color: (actor.def.ultVfx && actor.def.ultVfx.color) || '#62f2a8', x: cx, y: cy, age: 0, dur: 0.72 });
+    }
     targets.forEach(function (t) {
       if (!t.alive) return;
       var amt = Math.round((intVal * 2.2 + t.maxHp * 0.16) * pow * healMul);
       if (t.ailments.bleed) amt = Math.round(amt * 0.65);
       t.hp = Math.min(t.maxHp, t.hp + amt);
       actor.contrib.heal += amt;
-      spawnFct(t, '+' + amt, '#68ec9c', 'heal', 0);
-      spawnVfx({ sheet: 'common', row: 8, x: t.x, y: t.y - 18, scale: 1.0, age: 0, dur: 0.42 });
+      spawnFct(t, '+' + (SL.Fmt ? SL.Fmt.compact(amt) : amt), '#68f2a2', 'heal', 0);
+      if (!isGrandUlt) {
+        spawnVfx({ kind: 'heal_aura', x: t.x, y: t.y - 18, age: 0, dur: 0.48 });
+        spawnVfx({ sheet: 'common', row: 8, x: t.x, y: t.y - 18, scale: 1.08, age: 0, dur: 0.44 });
+      }
       if (cleanseCnt) {
         var keys = Object.keys(t.ailments);
         for (var c = 0; c < Math.min(cleanseCnt, keys.length); c++) delete t.ailments[keys[c]];
@@ -670,7 +672,11 @@
       if (isFirst) {
         var rankMul = 1 + ((sk.rank || 1) - 1) * 0.003;
         var cleanse = (sk.cleanse || 0) + (sk.trained && sk.train && sk.train.kind === 'cleanse' ? sk.train.val : 0);
-        applyHeal(actor, act.targets, sk.pow * rankMul, cleanse);
+        var isGrandHeal = !!(act.isUlt && sk.target === 'ally_all');
+        if (isGrandHeal) {
+          spawnVfx({ kind: 'ult_cast', color: (actor.def.ultVfx && actor.def.ultVfx.color) || '#62f2a8', x: actor.x, y: actor.y - 18, age: 0, dur: 0.52 });
+        }
+        applyHeal(actor, act.targets, sk.pow * rankMul, cleanse, isGrandHeal);
         if (sk.buff) act.targets.forEach(function (t) { if (t.alive) addBuff(t, sk.buff.k, sk.buff.st, sk.buff.dur); });
         if (sk.buff2) act.targets.forEach(function (t) { if (t.alive) addBuff(t, sk.buff2.k, sk.buff2.st, sk.buff2.dur); });
         if (sk.trained && sk.train && sk.train.kind === 'buffExtra') {
@@ -686,6 +692,10 @@
 
     if (sk.type === 'buff') {
       if (isFirst) {
+        var isGrandBuff = !!(act.isUlt && sk.target === 'ally_all');
+        if (isGrandBuff) {
+          spawnVfx({ kind: 'grand_sanctuary', color: '#f6d260', x: actor.side === 'ally' ? 292 : 96, y: 252, age: 0, dur: 0.68 });
+        }
         act.targets.forEach(function (t) {
           if (!t.alive) return;
           if (sk.buff) addBuff(t, sk.buff.k, sk.buff.st, sk.buff.dur);
@@ -695,8 +705,11 @@
             var ks = Object.keys(t.ailments);
             if (ks.length) delete t.ailments[ks[0]];
           }
-          spawnVfx({ sheet: 'common', row: 6, x: t.x, y: t.y - 20, scale: 1.05, age: 0, dur: 0.42 });
-          if (sk.buff) spawnFct(t, SL.DataCore.BUFF_DEFS[sk.buff.k].label, '#f4d468', 'buff', 0);
+          if (!isGrandBuff) {
+            spawnVfx({ kind: 'buff_aura', color: '#f6d260', x: t.x, y: t.y - 18, age: 0, dur: 0.46 });
+            spawnVfx({ sheet: 'common', row: 6, x: t.x, y: t.y - 20, scale: 1.12, age: 0, dur: 0.44 });
+          }
+          if (sk.buff) spawnFct(t, SL.DataCore.BUFF_DEFS[sk.buff.k].label, '#f8dc68', 'buff', 0);
         });
         if (sk.ailmentSelf) {
           actor.ailments[sk.ailmentSelf] = { dur: 2 };
@@ -718,7 +731,7 @@
               if (a.alive) {
                 var h = Math.round(a.maxHp * sk.train.val / 100);
                 a.hp = Math.min(a.maxHp, a.hp + h);
-                spawnFct(a, '+' + h, '#68ec9c', 'heal', 0);
+                spawnFct(a, '+' + (SL.Fmt ? SL.Fmt.compact(h) : h), '#68f2a2', 'heal', 0);
               }
             });
           }
@@ -729,30 +742,82 @@
       return;
     }
 
-    // Offensive Hit (single / range / all, multi-hit, 6-element generic or 60-unit unique Skill-3 VFX!)
-    var elemRow = SL.DataCore.ELEMENT_META[actor.element].vfxRow;
+    // Offensive Hit:
+    // - Skill 3 with target==='all' -> ONE GRAND BATTLEFIELD-SPANNING EFFECT instead of repeated small sprites!
+    // - Single / Range / Skill 1..2 -> Layered directional beam/slash + upgraded pixel sprite + impact burst + sparks!
+    var elemMeta = SL.DataCore.ELEMENT_META[actor.element];
+    var elemRow = elemMeta.vfxRow;
     var uv = act.isUlt ? actor.def.ultVfx : null;
-    var scopeScale = sk.target === 'all' ? 1.25 : sk.target === 'range' ? 1.12 : 1.0;
+    var isGrandAoe = !!(act.isUlt && sk.target === 'all' && uv);
+    var scopeScale = sk.target === 'all' ? 1.32 : sk.target === 'range' ? 1.16 : 1.04;
 
-    // Theatrical Skill-3 caster focus ring + ground shockwave on first hit (NO full-screen flash, NO screen shake!)
     if (uv && isFirst) {
-      spawnVfx({ kind: 'ult_cast', color: uv.color || '#f2cc52', x: actor.x, y: actor.y - 18, age: 0, dur: 0.42 });
+      spawnVfx({ kind: 'ult_cast', color: uv.color || elemMeta.color, x: actor.x, y: actor.y - 18, age: 0, dur: 0.50 });
+    }
+
+    if (isGrandAoe && isFirst) {
+      // Compute target zone center for ONE unified grand effect!
+      var aliveT = act.targets.filter(function (u) { return u.alive; });
+      var cx = actor.side === 'ally' ? 98 : 292;
+      var cy = 248;
+      if (aliveT.length) {
+        var sx = 0, sy = 0;
+        aliveT.forEach(function (u) { sx += u.x; sy += u.y - (u.category === 'boss' ? 38 : 16); });
+        cx = Math.round(sx / aliveT.length);
+        cy = Math.round(sy / aliveT.length);
+      }
+      var partId = uv.part || 0;
+      var grandStyle =
+        (partId === 3 || partId === 14) ? 'meteor' :
+        (partId === 4 || partId === 11) ? 'tidal' :
+        (partId === 5 || partId === 15) ? 'tempest' :
+        (partId === 6 || partId === 7)  ? 'orbital' :
+        (partId === 8)                  ? 'breath' :
+        (partId === 10 || partId === 13)? 'judgment' :
+        (partId === 12)                 ? 'singularity' : 'omnislash';
+      spawnVfx({
+        kind: 'grand_aoe',
+        style: grandStyle,
+        color: uv.color || elemMeta.color,
+        part: uv.part,
+        part2: uv.part2 !== undefined ? uv.part2 : uv.part,
+        element: actor.element,
+        x: cx,
+        y: cy,
+        fromX: actor.x,
+        fromY: actor.y - 24,
+        side: actor.side,
+        age: 0,
+        dur: Math.max(0.68, act.hitSpan + 0.34)
+      });
     }
 
     act.targets.forEach(function (t, ti) {
       if (!t.alive) return;
       var ox = (hi % 3 - 1) * 7;
       var oy = (hi % 2 === 0 ? -4 : 4);
-      if (uv) {
+      var hitY = t.y - (t.category === 'boss' ? 46 : 22);
+      if (isGrandAoe) {
+        // Grand AOE effect already spans the whole field — add only crisp per-hit impact flashes & sparks!
+        spawnVfx({ kind: 'impact_burst', color: uv.color || elemMeta.color, x: t.x + ox, y: hitY + oy, maxR: t.category === 'boss' ? 32 : 20, age: 0, dur: 0.24 });
+        spawnVfx({ kind: 'sparks', color: uv.color || '#ffe87c', x: t.x + ox, y: hitY + oy, count: 6, seed: hi * 17 + ti * 11, age: 0, dur: 0.30 });
+      } else if (uv) {
         if (isFirst) {
-          spawnVfx({ kind: 'ground_ring', color: uv.color || '#f2cc52', x: t.x, y: t.y + 1, maxR: t.category === 'boss' ? 48 : 28, age: 0, dur: 0.44 });
+          spawnVfx({ kind: 'beam_trail', color: uv.color || elemMeta.color, x: t.x, y: hitY, fromX: actor.x, fromY: actor.y - 24, age: 0, dur: 0.28 });
+          spawnVfx({ kind: 'ground_ring', color: uv.color || '#f2cc52', x: t.x, y: t.y + 1, maxR: t.category === 'boss' ? 54 : 34, age: 0, dur: 0.46 });
         }
         var partRow = (hi % 2 === 0) ? uv.part : (uv.part2 !== undefined ? uv.part2 : uv.part);
-        spawnVfx({ sheet: 'ult', row: partRow, x: t.x + ox, y: t.y - (t.category === 'boss' ? 46 : 22) + oy, scale: (uv.scale || 1.28) * scopeScale * (t.category === 'boss' ? 1.28 : 0.96), age: 0, dur: 0.38 });
-        spawnVfx({ kind: 'sparks', color: uv.color || '#ffe87c', x: t.x + ox, y: t.y - (t.category === 'boss' ? 42 : 20), count: 7, seed: hi * 13 + ti * 7, age: 0, dur: 0.34 });
+        spawnVfx({ sheet: 'ult', row: partRow, x: t.x + ox, y: hitY + oy, scale: (uv.scale || 1.32) * scopeScale * (t.category === 'boss' ? 1.35 : 1.05), age: 0, dur: 0.40 });
+        spawnVfx({ kind: 'impact_burst', color: uv.color || elemMeta.color, x: t.x + ox, y: hitY + oy, maxR: t.category === 'boss' ? 42 : 26, age: 0, dur: 0.28 });
+        spawnVfx({ kind: 'sparks', color: uv.color || '#ffe87c', x: t.x + ox, y: hitY + oy, count: 9, seed: hi * 13 + ti * 7, age: 0, dur: 0.36 });
       } else {
-        spawnVfx({ sheet: 'common', row: elemRow, x: t.x + ox, y: t.y - (t.category === 'boss' ? 44 : 22) + oy, scale: scopeScale * (t.category === 'boss' ? 1.35 : 0.96), age: 0, dur: 0.30 });
-        if (isFirst) spawnVfx({ kind: 'sparks', color: SL.DataCore.ELEMENT_META[actor.element].color, x: t.x + ox, y: t.y - 20, count: 4, seed: hi * 9 + ti * 5, age: 0, dur: 0.24 });
+        if (isFirst) {
+          spawnVfx({ kind: 'beam_trail', color: elemMeta.color, x: t.x, y: hitY, fromX: actor.x, fromY: actor.y - 22, age: 0, dur: 0.22 });
+          spawnVfx({ kind: 'ground_ring', color: elemMeta.color, x: t.x, y: t.y + 1, maxR: t.category === 'boss' ? 38 : 24, age: 0, dur: 0.34 });
+        }
+        spawnVfx({ sheet: 'common', row: elemRow, x: t.x + ox, y: hitY + oy, scale: scopeScale * (t.category === 'boss' ? 1.42 : 1.06), age: 0, dur: 0.32 });
+        spawnVfx({ kind: 'impact_burst', color: elemMeta.color, x: t.x + ox, y: hitY + oy, maxR: t.category === 'boss' ? 32 : 20, age: 0, dur: 0.22 });
+        spawnVfx({ kind: 'sparks', color: elemMeta.color, x: t.x + ox, y: hitY + oy, count: 6, seed: hi * 9 + ti * 5, age: 0, dur: 0.28 });
       }
       var res = applyDamage(actor, t, sk, hi, act.hits);
       act.cumulDmg += res.dmg;
@@ -765,8 +830,9 @@
         if (sk.trained && sk.train && sk.train.kind === 'ailmentAdd') tryApplyAilment(actor, t, sk.train.ailment, 0);
         if (sk.debuff && Math.random() < (sk.trained && sk.train && sk.train.kind === 'debuffBonus' ? 1.0 : (sk.debuff.rate || 0.75))) {
           addBuff(t, sk.debuff.k, sk.debuff.st, sk.debuff.dur);
-          spawnVfx({ sheet: 'common', row: 7, x: t.x, y: t.y - 24, scale: 0.9, age: 0, dur: 0.32 });
-          spawnFct(t, SL.DataCore.BUFF_DEFS[sk.debuff.k].label, '#9eb2f2', 'debuff', 2);
+          spawnVfx({ kind: 'debuff_aura', x: t.x, y: t.y - 22, age: 0, dur: 0.38 });
+          spawnVfx({ sheet: 'common', row: 7, x: t.x, y: t.y - 24, scale: 0.96, age: 0, dur: 0.34 });
+          spawnFct(t, SL.DataCore.BUFF_DEFS[sk.debuff.k].label, '#b49cf6', 'debuff', 2);
           SL.Audio.playSe('debuff');
         }
         if (sk.debuff2 && Math.random() < (sk.debuff2.rate || 0.75)) {
@@ -774,7 +840,7 @@
         }
         if (sk.trained && sk.train && sk.train.kind === 'debuffAdd' && Math.random() < (sk.train.debuff.rate || 0.8)) {
           addBuff(t, sk.train.debuff.k, sk.train.debuff.st, sk.train.debuff.dur);
-          spawnFct(t, SL.DataCore.BUFF_DEFS[sk.train.debuff.k].label, '#9eb2f2', 'debuff', 2);
+          spawnFct(t, SL.DataCore.BUFF_DEFS[sk.train.debuff.k].label, '#b49cf6', 'debuff', 2);
         }
       }
     });
@@ -783,12 +849,8 @@
     if (isLast && act.isUlt) active.hitStop = 0.055;
     else if (isLast && act.hadCrit) active.hitStop = 0.032;
 
-    // Cumulative multi-hit ticker & post-action effects
+    // Post-action secondary effects (NO cumulative total damage FCT!)
     if (isLast) {
-      if (act.hits >= 2 && act.cumulDmg > 0) {
-        var mainT = act.targets[0];
-        spawnFct(mainT, act.hits + 'HIT 計' + act.cumulDmg, '#ffe87c', 'combo', 0);
-      }
       if (act.hadCrit && actor.mods.critAtb) actor.atb = Math.min(99, actor.atb + actor.mods.critAtb);
       if (sk.buffSelf) addBuff(actor, sk.buffSelf.k, sk.buffSelf.st, sk.buffSelf.dur);
       if (sk.buffSelf2) addBuff(actor, sk.buffSelf2.k, sk.buffSelf2.st, sk.buffSelf2.dur);
@@ -920,39 +982,42 @@
       if (stage.mode !== 'arena') st.cleared[stage.id] = true;
       newlyUnlocked = SL.World.getNewlyUnlockedLabels(stage.id, isFirst);
 
-      // 1. Romancing SaGa RS style Random Growth per hero (low base rate, decays sharply near stage cap!)
+      // 1. Random Stat Growth ONLY in Main & Event (Disabled in Arena / Raid / WB / Training!)
+      var allowGrowth = SL.World.isGrowthStage(stage);
       active.allies.forEach(function (a) {
         var hs = st.heroes[a.id];
         if (!hs) return;
-        var gList = [];
-        // HP (+1..5)
-        var curHP = a.def.base.HP + hs.grow.HP;
-        var gapHP = stage.capHP - curHP;
-        if (gapHP > 0) {
-          var ratioHP = Math.min(1, gapHP / Math.max(40, stage.capHP * 0.45));
-          var probHP = 0.24 * (0.14 + 0.86 * Math.pow(ratioHP, 1.35));
-          if (Math.random() < probHP) {
-            var gainHP = Math.min(gapHP, 1 + Math.floor(Math.random() * 5));
-            hs.grow.HP += gainHP;
-            gList.push({ stat: 'HP', val: gainHP });
-          }
-        }
-        // ATK, DEF, INT, RES, SPD (+1 each, low probability, rarer near cap)
-        ['ATK', 'DEF', 'INT', 'RES', 'SPD'].forEach(function (k) {
-          var cur = a.def.base[k] + hs.grow[k];
-          var gap = stage.capStat - cur;
-          if (gap > 0) {
-            var ratio = Math.min(1, gap / Math.max(10, stage.capStat * 0.45));
-            var prob = 0.16 * (0.14 + 0.86 * Math.pow(ratio, 1.4));
-            if (Math.random() < prob) {
-              hs.grow[k] += 1;
-              gList.push({ stat: k, val: 1 });
+        if (allowGrowth) {
+          var gList = [];
+          // HP (+1..5)
+          var curHP = a.def.base.HP + hs.grow.HP;
+          var gapHP = stage.capHP - curHP;
+          if (gapHP > 0) {
+            var ratioHP = Math.min(1, gapHP / Math.max(40, stage.capHP * 0.45));
+            var probHP = 0.24 * (0.14 + 0.86 * Math.pow(ratioHP, 1.35));
+            if (Math.random() < probHP) {
+              var gainHP = Math.min(gapHP, 1 + Math.floor(Math.random() * 5));
+              hs.grow.HP += gainHP;
+              gList.push({ stat: 'HP', val: gainHP });
             }
           }
-        });
-        if (gList.length) {
-          growthLogs.push({ heroId: a.id, name: a.name, gains: gList });
-          SL.Audio.playSe('growth');
+          // ATK, DEF, INT, RES, SPD (+1 each, low probability, rarer near cap)
+          ['ATK', 'DEF', 'INT', 'RES', 'SPD'].forEach(function (k) {
+            var cur = a.def.base[k] + hs.grow[k];
+            var gap = stage.capStat - cur;
+            if (gap > 0) {
+              var ratio = Math.min(1, gap / Math.max(10, stage.capStat * 0.45));
+              var prob = 0.16 * (0.14 + 0.86 * Math.pow(ratio, 1.4));
+              if (Math.random() < prob) {
+                hs.grow[k] += 1;
+                gList.push({ stat: k, val: 1 });
+              }
+            }
+          });
+          if (gList.length) {
+            growthLogs.push({ heroId: a.id, name: a.name, gains: gList });
+            SL.Audio.playSe('growth');
+          }
         }
 
         // 2. Low-probability Skill Rank Up (1..99, harder at higher ranks)
@@ -963,7 +1028,7 @@
             var rkProb = 0.08 * Math.pow(1 - (curRk - 1) / 105, 1.8) + 0.006;
             if (Math.random() < rkProb) {
               hs.skillRanks[si] = curRk + 1;
-              rankUps.push({ heroId: a.id, heroName: a.name, skillName: a.def.skills[si].name, newRank: curRk + 1 });
+              rankUps.push({ heroId: a.id, heroName: a.name, skillName: a.def.skills[si].name, oldRank: curRk, newRank: curRk + 1 });
             }
           }
         }
@@ -1026,16 +1091,6 @@
       SL.Audio.playSe('defeat');
     }
 
-    // Build 1-battle non-persistent contribution array + single-battle MVP highlight
-    var contrib = active.allies.map(function (a) {
-      return { id: a.id, name: a.name, dmg: a.contrib.dmg, heal: a.contrib.heal, brk: a.contrib.brk };
-    });
-    var mvpId = null, bestScore = 0;
-    contrib.forEach(function (c) {
-      var sc = c.dmg + c.heal * 1.15 + c.brk * 90;
-      if (sc > bestScore) { bestScore = sc; mvpId = c.id; }
-    });
-
     active.result = {
       won: won,
       stage: stage,
@@ -1043,8 +1098,6 @@
       rankUps: rankUps,
       newlyUnlocked: newlyUnlocked,
       drops: drops,
-      contrib: contrib,
-      mvpId: won ? mvpId : null,
       defeatTip: won ? '' : buildDefeatTip(),
       repeatCount: active.repeatCount,
       repeatSummary: null

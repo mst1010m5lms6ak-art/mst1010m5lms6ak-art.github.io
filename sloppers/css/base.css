@@ -185,6 +185,7 @@ html, body {
 }
 
 .bottom-body {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;

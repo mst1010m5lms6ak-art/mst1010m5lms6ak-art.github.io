@@ -2,7 +2,7 @@
 
 > 次回以降の機能追加・改修時に全ファイルを読み込まず該当箇所へ直接アクセスするための精密索引です。変更後は必ず行番号とファイル数を最新化してください。
 > - **プロジェクトルート**: `c:\Users\ABC\AppData\Local\Temp\newapp1\sloppers`
-> - **総ファイル数**: **66ファイル**（上限100以内：ルート3 + CSS 2 + JS 16 + アセット42 + ドキュメント3）
+> - **総ファイル数**: **72ファイル**（上限100以内：ルート3 + CSS 2 + JS 16 + アセット48 + ドキュメント3）
 
 ---
 
@@ -12,9 +12,9 @@
 |---|---|---|
 | `index.html` | 56 | Strict CSPメタ(`L6`)、SafeArea `black`設定(`L8`)、3行シェル構造 `#safe-top`/`#top-zone`/`#toast-box`/`#bottom-zone`/`#nav-bar`/`#safe-bottom`(`L19-L36`, フル画面シート廃止)、classic `defer` スクリプト読込(`L38-L53`) |
 | `manifest.webmanifest` | 15 | PWAスタンドアロン設定、テーマ色、アイコン192/512定義 |
-| `sw.js` | 136 | `CACHE_NAME` (`L3`, 現在 `sloppers-cache-v5`)、`PRECACHE_URLS` (`L6-L69`, 全62資産・`'./'`禁止)、`install` `cache:'reload'` (`L71-L83`)、`activate`旧キャッシュ削除(`L85-L95`)、`fetch` Network-Firstコア資産(`L101-L136`) |
-| `css/base.css` | 202 | クォートなし内部OSサンセリフ `--font-ui`＆基準ウェイト600(`L14, L73`)、10種エリア適応テーマ `.theme-*`(`L32-L41`)、5重iOS防御(`L44-L60`)、`.safe-probe`(`L80`)、`.app-shell` `inset:0`実ビューポート完全密着(`L92-L118`, `@media standalone`基本規則の後)、`.app-main` 厳格50/50分離(`L141-L195`)、純ピクセル素材限定pixelated指定(`L197-L202`) |
-| `css/ui.css` | 1246 | 精密嵌め込み金属プレート枠(`.px-box` / `.px-box-lg` / `.px-box.row-between` / `.stage-matte` / `.px-divider`)、ドット絵＆8ステ同一縦幅(`.unit-top-band`)、再タップページ切替バー(`.page-pill-bar`)、統一整形カード(`.info-item-card` / `.lore-card`)、アイコンのみ5通貨バー(`.cur-strip`)、固定幅中央寄せ列バッジ(`.col-rar` / `.col-elem` / `.col-kind`)、戦闘固定1行インスペクタ帯(`.battle-insp-bar`)＆60px固定ユニット枠＆アイコン専用レーン(`.status-icon-lane` / `.st-ico-btn`)、装備8ステ全表記＆N〜MR比較表(`.cmp-table`)、均等タブ＆34〜36px金属ボタン(`.px-btn` / `.seg-btn` / `.chip-btn`)、溝収容トグル(`.px-toggle-row`)、折りたたみ絞込パネル(`.filter-drawer`)、本物横並びカルーセル(`.carousel-viewport` / `.carousel-track` / `.carousel-slide`)、74px固定パーティ枠(`.party-slot-dock`)、召喚下引っ張りゲート(`.pull-gate-zone`)、図解ヘルプパーツ(`.help-diagram` / `.elem-cycle-row` / `.help-step-grid`)、5タブボトムナビ(`.nav-bar`) |
+| `sw.js` | 142 | `CACHE_NAME` (`L3`, 現在 `sloppers-cache-v6`)、`PRECACHE_URLS` (`L6-L75`, 全69資産・`'./'`禁止)、`install` `cache:'reload'` (`L77-L89`)、`activate`旧キャッシュ削除(`L91-L101`)、`fetch` Network-Firstコア資産(`L107-L142`) |
+| `css/base.css` | 203 | クォートなし内部OSサンセリフ `--font-ui`＆基準ウェイト600(`L14, L73`)、10種エリア適応テーマ `.theme-*`(`L32-L41`)、5重iOS防御(`L44-L60`)、`.safe-probe`(`L80`)、`.app-shell` `inset:0`実ビューポート完全密着(`L92-L119`, `@media standalone`基本規則の後)、`.app-main` 厳格50/50分離＆`.bottom-body` `position: relative`(`L142-L196`)、純ピクセル素材限定pixelated指定(`L198-L203`) |
+| `css/ui.css` | 1456 | 精密嵌め込み金属プレート枠(`.px-box` / `.px-box-lg` / `.stage-matte` / `.px-divider`)、ドット絵＆8ステ同一縦幅(`.unit-top-band`)＆技一覧コンパクト調整(`.top-card.is-skills-view`)、厳密30px統一ヘッダ(`.top-title-row` / `.cur-strip` で0pxズレ)、再タップページ切替バー(`.page-pill-bar`)、統一整形カード(`.info-item-card` / `.lore-card`)、固定幅中央寄せ列バッジ(`.col-rar` / `.col-elem` / `.col-kind`)、スクロールなし4体/WB8体戦闘グリッド(`.battle-unit-grid`)＆一時停止専用ミニ詳細枠(`.battle-mini-popover`)、装備8ステ全表記＆N〜MR比較表(`.cmp-table`)、横スクロールキャラ帯(`.hero-hscroll`)＆鍛錬場軸区切り(`.train-axis-sep`)、召喚演出コンソール(`.summon-orbs-bar` / `.summon-console-body` / `.summon-revealed-grid`)、フレックス闘技場カルーセル(`.carousel-viewport.is-flex` / `.arena-card`)、74px固定パーティ枠(`.party-slot-dock`)、覚醒突破プルレバー(`.pull-gate-zone`)、リザルト技Rkグリッド(`.result-rk-grid`)、図解ヘルプパーツ、5タブボトムナビ(`.nav-bar`) |
 
 ---
 
@@ -34,16 +34,16 @@
   - `L29-L89`: 音階表 `N` ＆ 5曲16bit FM/チップチューン定義 `TRACKS`
   - `L91-L171`: `ensureContext()`（`DynamicsCompressorNode` + 4.2kHzローパス + `audioSession='ambient'`）＆ `unlock()`
   - `L173-L422`: スケジューラ・BGM・効果音（同時6音上限・`awaken` / `awaken_burst` / `train_open` / `train_learn` 追加）
-- **`js/input.js` (565行)** — `SL.Input`
-  - `L10-L43`: `ensureProbe()` / `syncSafeVars()`（`window.screen.height`上書き完全削除、ソフトキーボード時のみ安全補正）
-  - `L46-L109`: `installTouchGuards()`（5重iOS誤拡大防御）
-  - `L111-L151`: **長押し覗き見** `bindPeek()`
-  - `L153-L253`: **本物の多スライド横並びカルーセルスワイプ** `bindCarouselPager()`（隣スライド常時追従＋ラバーバンド端抵抗＋速度フリック＋スプリング着地）
-  - `L255-L278`: **可変速長押し連続増減** `bindHoldRepeat()`
-  - `L280-L337`: **可変速スクラブバー** `bindScrubBar()`
-  - `L339-L378`: **なぞり一括選択** `bindDragSelect()`
-  - `L380-L441`: **召喚用下引っ張りゲート開放** `bindPullAction()`（ゲージ＆離し判定付）
-  - `L443-L545`: **点滅ゼロ極細ドラッグスクロールバー＋ライブインデックスピル** `enhanceScrollBox()`
+- **`js/input.js` (585行)** — `SL.Input`
+  - `L11-L43`: `ensureProbe()` / `syncSafeVars()`（`window.screen.height`上書き完全削除、ソフトキーボード時のみ安全補正）
+  - `L52-L133`: `installTouchGuards()`（5重iOS誤拡大防御・単指`touchstart`の`preventDefault()`撤去によりタップ→スクロール硬直0ms化、静止2連タップのみ`touchend`で抑止＆補償）
+  - `L135-L174`: **長押し覗き見** `bindPeek()`（8px移動で即解除）
+  - `L176-L281`: **本物の多スライド横並びカルーセルスワイプ** `bindCarouselPager()`
+  - `L283-L307`: **可変速長押し連続増減** `bindHoldRepeat()`
+  - `L309-L367`: **可変速スクラブバー** `bindScrubBar()`
+  - `L369-L405`: **なぞり一括選択** `bindDragSelect()`
+  - `L407-L468`: **覚醒突破プルレバー** `bindPullAction()`（召喚から育成・覚醒限界突破へ移設転用）
+  - `L470-L566`: **点滅ゼロ極細ドラッグスクロールバー＋ライブインデックスピル** `enhanceScrollBox()`
 
 ### ゲームデータ（3ファイル）
 - **`js/data_core.js` (286行)** — `SL.DataCore`
@@ -51,69 +51,76 @@
   - `L64-L138`: 10種状態異常 `STATUS_LIST`（`category` / `short` / `desc` / `gimmick` / `tip` 構造化解説）＆ 全16種 `BUFF_DEFS`（個別24×24アイコン座標＋`name`＋`desc`）
   - `L140-L214`: 23種シナジー `SYNERGIES` ＆ `evalSynergies()`
   - `L216-L285`: 厳格ソート関数 `sortHeroes()` / `sortEnemies()` / `sortEquipDefs()` ＆ 10種テーマ `THEMES`
-- **`js/data_units.js` (525行)** — `SL.Units`
-  - 全40味方キャラ `HEROES`・全40一般敵 `ENEMIES`（基礎8パラメータ付）・全20ボス `BOSSES`（144×144＆基礎8パラメータ付）・厳格ソート済配列
-- **`js/data_world.js` (727行)** — `SL.World`
-  - 全21装備セット＆248装備定義、**84種統合装備図鑑 `EQUIP_CODEX_LIST`**（`N..MR`全7レア比較用 `statsByRarity`・入手先付）、メイン6エリア×10、イベント6エリア×10、レイド6属性×10、WB3種、鍛錬場4軸27種×3、闘技場3候補、コンテンツ別交換所、段階解放ロジック
+- **`js/data_units.js` (719行)** — `SL.Units`
+  - 全60味方キャラ `HEROES`（`H01..H54`召喚＋`H55..H60`イベント交換限定バイク騎乗6体）・全60一般敵 `ENEMIES`・全30ボス `BOSSES`（144×144＆基礎8パラメータ付）・厳格ソート済配列
+- **`js/data_world.js` (760行)** — `SL.World`
+  - 全21装備セット＆248装備定義、**84種統合装備図鑑 `EQUIP_CODEX_LIST`**、メイン6エリア×10、イベント6エリア×10（各イベント交換所にバイクキャラ `H55..H60` 配置）、レイド6属性×10、WB3種、鍛錬場4軸27種×3（統合横リスト用 `TRAIN_FLAT_GROUPS` 付）、闘技場3候補、コンテンツ別交換所 `getExchangeShop()` (`L541`)、成長対象判定 `isGrowthStage()` (`L728`, メイン/イベントのみ `true`)、段階解放ロジック
 
 ### 状態管理・AI・戦闘・描画（4ファイル）
-- **`js/state.js` (717行)** — `SL.State`
-  - 定数（装備上限1000・技Rk99）・初期状態（`autoProtectHigh: true`）・境界クランプ検証・戦力計算・編成記憶・装備着脱/保護/一括売却/自動保護付ドロップ・覚醒・鍛錬書・交換所購入・召喚（50回天井）
+- **`js/state.js` (735行)** — `SL.State`
+  - 定数（装備上限1000・技Rk99）・初期状態・境界クランプ検証・戦力計算・成長余地 `calcGrowthPotential()`（非成長モードは `-` 返却）・編成記憶・装備着脱/保護/一括売却・覚醒・鍛錬書・交換所購入（`kind:'hero'`限定キャラ加入＆重複欠片変換対応）・召喚（50回天井・`exchangeOnly`除外）
 - **`js/ai.js` (96行)** — `SL.AI`
   - 味方・敵共通の賢いフルオート思考 `decideAction()`
-- **`js/battle.js` (1236行)** — `SL.Battle`
-  - `L13-L108`: **自動周回セッション累計トラッカー** `createRepeatSession()` / `accumulateSession()` / `buildRepeatSummary()`（2戦以上終了時に累計周回数・勝敗・累計通貨/装備/自動売却/成長/技RkUP/MVPを集計）
-  - `L110-L265`: `makeCombatant()`・4人/8人/敵/ボス/闘技場配置・`spawnWave()`
-  - `L330-L565`: 独立4層スクロール・万進法FCT・ダメージ計算（`trailDelay = 0.20s`）・BREAK・状態異常・回復
-  - `L1055-L1235`: 行動順予測 `getTimeline()`・60fps更新ループ `tick()`・安全離脱 `abortToMenu()`
-- **`js/renderer.js` (1312行)** — `SL.Renderer`
-  - `L4-L135`: 論理幅384・**HiDPI解像度スケール `DPR(2..3)`**・クォートなしOSサンセリフ `drawUiText()`（ネイティブ高DPI滑らか描画）・動的論理高さ同期 `syncBattleCanvasHeight()`
-  - `L137-L215`: 独立4層シームレス背景 `drawBackground()`・環境微粒子 `drawBiomeParticles()`
-  - `L217-L405`: **滑らか3層ソフト楕円接地影**（`ctx.ellipse`）付 `drawUnitSpriteOn()`・24×24アイコン描画・ATB顔・暗色マット透過プレート
-  - `L470-L635`: 頭上ぬるぬるHP＋白残像＋BREAKバー・戦場共存HUD `drawBattleOverlays()`（行動順7顔＋固定高23px行動バナー＋地面手前4/8体枠・3連正方形CTピップのみ）
-  - `L637-L850`: `renderBattle()` / `renderPrep()` / `renderArenaSearch()` / `renderSummon()`
-  - `L852-L1065`: **豪華覚醒演出** `renderAwaken()`（二重回転魔法陣＋星軌道収束＋衝撃波リング＋新☆嵌め込み＋技3ポーズ）＆ **新規鍛錬書習得演出** `renderTrain()`（古書＆魔導陣＋4色ルーン収束＋シアン光輪＋技3ポーズ）
-  - `L1067-L1165`: 単戦＆周回まとめ対応 `renderResult()`・楕円ペデスタル展示台 `renderShowcase()`
-  - `L1167-L1312`: 60fps/15fps自動スロットリング `loop()` ＆ カットシーン制御（`startAwakenAnim`, `startTrainAnim`, `skipCutsceneAnim`）
+- **`js/battle.js` (1289行)** — `SL.Battle`
+  - `L14-L88`: **自動周回セッション累計トラッカー** `createRepeatSession()` / `accumulateSession()` / `buildRepeatSummary()`（今回の活躍・MVP削除、`oldRank→newRank`技RkUP集計）
+  - `L90-L290`: `makeCombatant()`・4人/8人/敵/ボス/闘技場配置・`spawnWave()`
+  - `L366-L565`: ターゲット密着FCT `spawnFct()`（合計「計」削除・`crit/weak/resist/dmg/heal/break`種別付）・ダメージ計算・BREAK破砕VFX・状態異常・回復（全体奥義回復は `grand_sanctuary`）
+  - `L664-L905`: 攻撃ヒット処理 `fireHit()`（**全体技3は1つの大型戦場エフェクト `grand_aoe` へ統合**＋全スキル射線/衝撃波/粒子強化）
+  - `L972-L1119`: 勝利時処理 `finishBattle()`（`SL.World.isGrowthStage(stage)` 時のみランダム成長実行・闘技場/レイド/WB/鍛錬場では非発生）
+  - `L1121-L1288`: 行動順予測 `getTimeline()`・60fps更新ループ `tick()`・安全離脱 `abortToMenu()`
+- **`js/renderer.js` (2050行)** — `SL.Renderer`
+  - `L4-L140`: 論理幅384・HiDPI `DPR(2..3)`・全17ユニットアトラスプリロード（`h0..5`, `e0..2`, `b0..7`）・`drawUiText()`・`syncBattleCanvasHeight()`
+  - `L142-L214`: 独立4層シームレス背景 `drawBackground()`・環境微粒子 `drawBiomeParticles()`
+  - `L216-L372`: 滑らか3層ソフト楕円接地影付 `drawUnitSpriteOn()`・アイコン・ATB顔・暗色マットプレート
+  - `L374-L851`: **大型全体技3専用レンダラ `drawGrandAoeVfx()`**（隕石/大津波/大竜巻/軌道砲/竜炎/天雷審判/重力崩壊/乱舞斬撃の8系譜）＆多層VFX `drawVfx()`（大聖域・射線・衝撃波・結晶破砕・昇華オーラ）
+  - `L853-L935`: **高視認アーケードダメージ数値 `drawDamageFct()`**（ポップ拡大・金属グラデ・極太縁取り・`CRIT`/`WEAK`タグ）
+  - `L937-L1139`: 頭上ぬるぬるHP＋白残像＋BREAKバー・戦場共存HUD `drawBattleOverlays()`（**8顔均等配置ATBバー**＋固定高23px行動バナー＋地面手前4/8体枠・3連正方形CTピップ）
+  - `L1141-L1244`: `renderBattle()` / `renderPrep()`
+  - `L1246-L1385`: **中央厳密整列＆強化版闘技場探索演出 `renderArenaSearch()`**（回転レーダー＋走査光＋4隅ロックオン照準＋進行バー）
+  - `L1387-L1559`: **豪華星門召喚演出 `renderSummon()`**（星海粒子＋回転二重魔方陣＋螺旋光柱＋昇格衝撃波＋高レア光輪）
+  - `L1561-L1818`: 豪華覚醒演出 `renderAwaken()` ＆ 鍛錬書習得演出 `renderTrain()`
+  - `L1820-L1870`: **MVP削除＆頭上全成長多段表示リザルト `renderResult()`**（164px高・`VICTORY`上部切れゼロ・全6ステ成長をキャラ頭上へ完全表示）
+  - `L1872-L2049`: 楕円ペデスタル展示台 `renderShowcase()`・60fps/15fps自動スロットリング `loop()`・カットシーン制御
 
 ### UI画面群＆アプリ統合（5ファイル）
-- **`js/ui_top.js` (986行)** — `SL.UITop`
-  - `L7-L135`: 固定幅列バッジ `rarityBadge()` / `elemTag()` / `kindTag()`・同枠再タップ切替バー `buildPageBar()`・アイコンのみ5通貨バー `buildCurrencyStrip()`・全8パラメータ共通グリッド `buildAll8StatsGrid()`（上がらない箇所も `—` 表記）
-  - `L144-L280`: 戦闘全面化 `renderBattle()`・**出撃3ページ切替全幅カード** `renderStage()`（概要／出現敵・WAVE／ドロップ・報酬）
-  - `L282-L492`: **ドット絵＝8パラメータ同一縦幅＋下段全幅整形カード** `renderHeroDetail()`（アビリティ／技3種／装備・セット／独立紹介文）＆ `renderFoeDetail()`（敵・ボス8パラメータ＋BREAK＋アビ/技/紹介）
-  - `L494-L600`: **編成用パーティー詳細新構造** `renderPartyDetail()`（発動シナジー／メンバー戦力／属性・構成バランス）
-  - `L602-L725`: 所持装備8ステ全表記 `renderEquipCard()`・**84種統合装備図鑑＆N〜MR 7レア比較表** `renderEquipCodexCard()`（潜在枠非表示）
-  - `L727-L905`: 状態異常構造化詳細 `renderStatusDetail()`・汎用情報カード `renderInfoCard()`・**進化ヘルプ図解ビュー** `renderHelpVisual()`（7カテゴリ×2ページ、属性三すくみ図＆BREAK3ステップ図付）
-  - `L907-L985`: 単戦＆周回まとめ対応リザルト上画面 `renderResultTop()`
-- **`js/ui_screens_a.js` (746行)** — `SL.ScreensA`
-  - `L54-L275`: 統合「出撃」ハブ `renderQuest()`（スリム1行クイック帯・6モード・鍛錬場1行圧縮エリアバー・同ステージ再タップ3ページ切替）
-  - `L277-L445`: 闘技場 `renderArenaContent()`（引っ張り再探索廃止・本物3スライドカルーセル・相手カード再タップ詳細切替）
-  - `L447-L575`: 交換所 `renderExchange()`（固定幅レアバッジ・可変速スクラブバー・長押し加速・`MAX`）
-  - `L577-L745`: 戦闘前出撃画面 `renderPrep()`（本物プリセットカルーセル・74px固定スロット・自動周回1行トグル・**自動売却の唯一配置**）
-- **`js/ui_screens_b.js` (777行)** — `SL.ScreensB`
-  - `L81-L108`: キャラ均等3分割サブタブ（`編成|装備|育成`、右ボタン撤去で位置ズレ0px）
-  - `L110-L370`: 編成 `renderPartySub()`（`通常`/`WB`表記・74px固定高スロット＆本物カルーセル・下シナジー枠撤去＆上パーティー詳細連携・固定幅レア/属性＋同枠タップ詳細切替）
-  - `L372-L645`: 装備 `renderEquipSub()`（2行固定ヘッダ＋折りたたみ `[絞込]` パネル・LR/MR自動保護・なぞり一括売却・アイコン通貨表示・同枠再タップ比較切替）
-  - `L647-L775`: 育成 `renderGrowSub()`（豪華覚醒演出＆新規鍛錬演出連携・1行横並び演出閉じるバー）
-- **`js/ui_screens_c.js` (986行)** — `SL.ScreensC`
-  - `L60-L280`: 戦闘下画面 `renderBattleUI()` / `patchBattleUI()`（行動履歴＆撤退削除・`[味方状態|敵状態]`2タブ・1行固定30px詳細インスペクタ帯・60px固定ユニット枠＆アイコン＋残Tのみレーン・一時停止中のみ2段階確認「出撃一覧へ」）
-  - `L282-L420`: リザルト `renderResult()`（通常リザルト＆2戦以上終了時の**周回まとめリザルト**タブ切替・アイコン通貨ロールアップ・左「もう一度挑む」＆右端「出撃一覧へ戻る」）
-  - `L422-L635`: 召喚 `renderSummon()`（**下に引っ張ってゲート開放レバー**＋従来ボタン併用・固定幅バッジ・同枠再タップ詳細切替）
-  - `L637-L810`: 図鑑 `renderCodex()`（完全50/50維持・ぶち抜き＆モーションチェック＆「詳細」タグ全廃・84種統合装備N〜MR比較・固定幅列揃え・同枠再タップ切替）
-  - `L812-L985`: 設定＆進化ヘルプ `renderSettings()`（`[設定|ヘルプ]`2サブタブ・7カテゴリ完全図解ヘルプ・音量＆溝収容消音トグル・記録管理）
+- **`js/ui_top.js` (979行)** — `SL.UITop`
+  - `L7-L136`: 固定幅列バッジ・再タップ切替バー・30px統一5通貨バー `buildCurrencyStrip()`・全8パラメータグリッド
+  - `L138-L280`: 戦闘全面化 `renderBattle()`・**出撃3ページ切替全幅カード** `renderStage()`（非成長モードは `上限 HP- / 能力-`・`成長:-` 表記、準備前/準備時の30px厳密高さ一致でズレ0px）
+  - `L282-L485`: **全ページドット絵＆8パラメータ表示（技一覧含む）** `renderHeroDetail()`（プロフィールから「成長累計」削除）＆ `renderFoeDetail()`
+  - `L487-L598`: パーティー詳細 `renderPartyDetail()`
+  - `L600-L714`: 所持装備カード `renderEquipCard()`・**84種統合装備図鑑** `renderEquipCodexCard()`（「代表値」「全8パラメータ」文言削除）
+  - `L716-L898`: 状態異常構造化詳細・汎用情報カード・進化ヘルプ図解ビュー `renderHelpVisual()`
+  - `L900-L978`: **リザルト上画面 `renderResultTop()`**（今回の活躍・MVP廃止、技ランク上昇／累計技ランク上昇を上半分へ移設表示）
+- **`js/ui_screens_a.js` (762行)** — `SL.ScreensA`
+  - `L60-L247`: 統合「出撃」ハブ `renderQuest()`（前回/次目標/召喚可/覚醒可クイック帯削除・6モード・**鍛錬場27種統合横スクロールリスト**・非成長モード `成長:-`）
+  - `L249-L421`: 闘技場 `renderArenaContent()`（`.carousel-viewport.is-flex`＋コンパクト2行相手カードでiPhone SE含め「相手シナジー」「出撃準備へ」完全表示）
+  - `L423-L591`: 交換所 `renderExchange()`（`kind:'hero'`バイク限定キャラ対応・ドット絵詳細同枠再タップ切替・スクラブバー）
+  - `L593-L761`: 戦闘前出撃画面 `renderPrep()`（本物プリセットカルーセル・自動周回・**自動売却の唯一配置**）
+- **`js/ui_screens_b.js` (821行)** — `SL.ScreensB`
+  - `L84-L113`: キャラ均等3分割サブタブ（`編成|装備|育成`）
+  - `L115-L356`: 編成 `renderPartySub()`（74px固定高スロット＆本物カルーセル＆上パーティー詳細連携）
+  - `L358-L391`: **横スクロール所持キャラ帯 `buildHeroHorizontalStrip()`**（装備・育成の旧「切替」ボタンを完全置換）
+  - `L393-L672`: 装備 `renderEquipSub()`（横スクロールキャラ帯＋所持ゲージ＋折りたたみ `[絞込]`＋なぞり一括売却）
+  - `L674-L820`: 育成 `renderGrowSub()`（横スクロールキャラ帯＋**覚醒突破プルレバー**＋豪華覚醒／鍛錬演出）
+- **`js/ui_screens_c.js` (1050行)** — `SL.ScreensC`
+  - `L56-L323`: 戦闘下画面 `renderStatusPopover()` / `renderBattleUI()` / `patchBattleUI()`（常設インスペクタ帯廃止・**スクロールなし4体/WB8体グリッド**・**一時停止時のみアイコンタップで独立ミニ詳細枠表示**）
+  - `L325-L469`: リザルト下画面 `renderResult()`（技RkUPは上半分へ移設、下半分に獲得通貨・詳細ステ付き装備ドロップ＆自動売却内訳、周回まとめ/最終戦詳細切替）
+  - `L471-L723`: 召喚 `renderSummon()`（待機画面の下引っ張りレバー廃止・**全面コンソール型召喚演出中UI**［10連進行オーブ＋注目詳細＋開示済み一覧＋下端固定フッター］・全54体対応）
+  - `L725-L910`: 図鑑 `renderCodex()`（60キャラ・60一般敵＋30ボス・84統合装備・シナジー・状態異常）
+  - `L912-L1049`: 設定＆進化ヘルプ `renderSettings()`
 - **`js/app.js` (174行)** — `SL.App`
   - 統合5タブボトムナビ・戦闘中差分パッチ連携・一時停止時安全離脱 `leaveBattleToQuest()`・SW登録
 
 ---
 
-## 3. アセット構成（42ファイル・すべて `assets/`）
-- **ユニットアトラス（11ファイル・全シート iOS 4096px GPU制限準拠）**:
-  - `atlas_h0.png`〜`atlas_h3.png`: 味方40体（10体/枚、48×48、4行: idle/walk/attack/ultimate）
-  - `atlas_e0.png`〜`atlas_e1.png`: 一般敵40体（20体/枚、48×48、2行: idle/attack）
-  - `atlas_b0.png`〜`atlas_b4.png`: ボス20体（4体/枚、144×144、9×8ブロック配置 2592×2304、idle 16f / attack 24f / ult 32f）
+## 3. アセット構成（48ファイル・すべて `assets/`）
+- **ユニットアトラス（17ファイル・全シート iOS 4096px GPU制限準拠・`outputs/sloppers` 150体完全反映）**:
+  - `atlas_h0.png`〜`atlas_h5.png`（6枚）: 味方60体（10体/枚、1536×1920、48×48、4行: idle/walk/attack/ultimate、`H55..H60`はバイク騎乗）
+  - `atlas_e0.png`〜`atlas_e2.png`（3枚）: 一般敵60体（20体/枚、1152×1920、48×48、2行: idle/attack）
+  - `atlas_b0.png`〜`atlas_b7.png`（8枚）: ボス30体（4体/枚、9×8ブロック配置 2592×2304・最終枚2592×1152、144×144、idle 16f / attack 24f / ult 32f）
 - **エフェクト・アイコン・完全シームレス4層視差背景（5ファイル）**:
-  - `vfx_common.png` (384×576): 8F×12行
-  - `vfx_ult_parts.png` (384×768): 8F×16行
+  - `vfx_common.png` (384×576): 8F×12行（`pxforge`刷新・多階調シェーディング＋輪郭強化済）
+  - `vfx_ult_parts.png` (384×768): 8F×16行（`pxforge`刷新・斬撃/槍/隕石/渦潮/竜巻/軌道砲/電脳/竜炎/爪/雷/魔方陣/重力/光輪/砲撃/花嵐）
   - `ui_icons.png` (**384×144**): 24×24立体ピクセルアイコン × (16列×6行 = 92種)
   - `bg_main.png` / `bg_special.png` (**各 384×2520**): 各6世界×420px（完全シームレス4層視差）
 - **精密嵌め込み金属プレートUIパーツ（24ファイル・すべて `pxforge` 製・浮き/角欠けゼロ刷新済）**:

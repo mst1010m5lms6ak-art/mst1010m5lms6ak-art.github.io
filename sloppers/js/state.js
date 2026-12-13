@@ -347,9 +347,10 @@
     return sum;
   }
 
-  // Growth Potential Indicator (ロマサガRS style: 高 / 中 / 低 / 上限)
+  // Growth Potential Indicator (Main & Event only; Arena/Raid/WB/Train return hyphen "-")
   function calcGrowthPotential(partyIds, stage) {
-    if (!stage || !partyIds || !partyIds.length) return { label: '—', cls: 'gp-none', pct: 0 };
+    if (!stage || !SL.World.isGrowthStage(stage)) return { label: '-', cls: 'gp-cap', pct: 0 };
+    if (!partyIds || !partyIds.length) return { label: '-', cls: 'gp-cap', pct: 0 };
     var sumRatio = 0;
     var cnt = 0;
     partyIds.forEach(function (hid) {
@@ -552,7 +553,7 @@
     return { ok: true };
   }
 
-  // Exchange purchase
+  // Exchange purchase (supports equip, currency & event-exclusive hero recruitment!)
   function buyExchangeItem(item, curKey, qty) {
     qty = SL.Sec.clampInt(qty, 1, 99, 1);
     var totalCost = item.cost * qty;
@@ -561,7 +562,23 @@
       return { ok: false, msg: '装備所持上限(1000)に達しています' };
     }
     state.currencies[curKey] -= totalCost;
-    if (item.kind === 'equip') {
+    var recruited = false;
+    var shardsAdded = 0;
+    if (item.kind === 'hero') {
+      var hDef = SL.Units.HERO_BY_ID[item.heroId];
+      if (!hDef) return { ok: false, msg: '対象キャラが見つかりません' };
+      var rIdx = SL.DataCore.RARITY_IDX[hDef.rarity];
+      var perDup = [40, 30, 20, 15, 10, 6, 4][rIdx] || 10;
+      for (var hi = 0; hi < qty; hi++) {
+        if (!state.heroes[item.heroId]) {
+          state.heroes[item.heroId] = makeHeroState(item.heroId);
+          recruited = true;
+        } else {
+          state.heroes[item.heroId].shards += perDup;
+          shardsAdded += perDup;
+        }
+      }
+    } else if (item.kind === 'equip') {
       var ed = SL.World.EQUIP_DEF_BY_ID[item.defId];
       for (var i = 0; i < qty; i++) {
         var eInst = createEquipInstance(item.defId);
@@ -573,10 +590,10 @@
       state.currencies[item.giveKey] = (state.currencies[item.giveKey] || 0) + item.giveAmt * qty;
     }
     scheduleSave();
-    return { ok: true };
+    return { ok: true, recruited: recruited, shardsAdded: shardsAdded };
   }
 
-  // Summon (1x = 5 stones, 10x = 50 stones; Normal & Event 6-theme switchable pickup)
+  // Summon (1x = 5 stones, 10x = 50 stones; Normal & Event 6-theme switchable pickup; excludes event-exchange bike heroes!)
   function rollOneSummon(mode, evIdx, guaranteeHigh) {
     state.summonPity += 1;
     var evArea = (mode === 'event') ? (SL.World.EVENT_AREAS[evIdx || 0] || SL.World.EVENT_AREAS[0]) : null;
@@ -588,6 +605,7 @@
     if (forceHigh) state.summonPity = 0;
 
     var pool = SL.Units.HEROES.filter(function (h) {
+      if (h.exchangeOnly) return false;
       if (forceHigh) return SL.DataCore.RARITY_IDX[h.rarity] <= 2; // MR/LR/UR
       if (guaranteeHigh) return SL.DataCore.RARITY_IDX[h.rarity] <= 4; // SR+
       return true;

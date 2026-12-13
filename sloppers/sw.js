@@ -1,6 +1,6 @@
 'use strict';
 
-var CACHE_NAME = 'sloppers-cache-v5';
+var CACHE_NAME = 'sloppers-cache-v6';
 
 // NEVER include './' directory root in PRECACHE_URLS!
 var PRECACHE_URLS = [
@@ -59,13 +59,19 @@ var PRECACHE_URLS = [
   './assets/atlas_h1.png',
   './assets/atlas_h2.png',
   './assets/atlas_h3.png',
+  './assets/atlas_h4.png',
+  './assets/atlas_h5.png',
   './assets/atlas_e0.png',
   './assets/atlas_e1.png',
+  './assets/atlas_e2.png',
   './assets/atlas_b0.png',
   './assets/atlas_b1.png',
   './assets/atlas_b2.png',
   './assets/atlas_b3.png',
-  './assets/atlas_b4.png'
+  './assets/atlas_b4.png',
+  './assets/atlas_b5.png',
+  './assets/atlas_b6.png',
+  './assets/atlas_b7.png'
 ];
 
 self.addEventListener('install', function (event) {

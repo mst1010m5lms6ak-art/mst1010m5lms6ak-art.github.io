@@ -30,7 +30,7 @@
   overflow: hidden;
 }
 .top-canvas-wrap.cv-tall    { height: 54%; }
-.top-canvas-wrap.cv-mid     { height: 38%; }
+.top-canvas-wrap.cv-mid     { height: 42%; }
 .top-canvas-wrap.cv-compact { height: 32%; }
 .top-canvas-wrap.cv-hidden  { display: none; }
 
@@ -171,6 +171,38 @@
   gap: 3px;
 }
 
+/* Compact tuning for Unit Detail Skills page so Sprite + 8-Stats + ALL 3 Skills + Training effects fit cleanly even on iPhone SE (375x667)! */
+.top-card.is-skills-view {
+  gap: 2px;
+}
+.top-card.is-skills-view .unit-top-band {
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 4px;
+}
+.top-card.is-skills-view .unit-sprite-box {
+  width: 82px;
+  padding: 1px;
+}
+.top-card.is-skills-view .unit-stat-box {
+  padding: 2px 5px;
+  gap: 2px;
+}
+.top-card.is-skills-view .stat-grid-2 {
+  gap: 2px;
+}
+.top-card.is-skills-view .stat-cell {
+  padding: 1px 4px;
+}
+.top-card.is-skills-view .stat-k { font-size: 9.5px; }
+.top-card.is-skills-view .stat-v { font-size: 10.5px; }
+.top-card.is-skills-view .page-pill-bar { padding: 1px 6px; }
+.top-card.is-skills-view .info-card-stack { gap: 2px; }
+.top-card.is-skills-view .info-item-card { padding: 2px 5px; gap: 1px; }
+.top-card.is-skills-view .info-item-head { gap: 4px; }
+.top-card.is-skills-view .info-item-desc { font-size: 10.5px; line-height: 1.18; }
+.top-card.is-skills-view .train-on,
+.top-card.is-skills-view .train-off { font-size: 10px; line-height: 1.16; padding: 1px 4px; }
+
 /* Page Indicator Ribbon inside Read-Only Top Cards (shows same-row re-tap cycle) */
 .page-pill-bar {
   display: flex;
@@ -242,6 +274,7 @@
   line-height: 1.5;
 }
 
+/* Strict identical 30px height for .top-title-row and .cur-strip -> 0px vertical UI shift between Quest & Prep! */
 .top-title-row {
   display: flex;
   align-items: center;
@@ -253,20 +286,26 @@
   border-image-slice: 5 fill;
   border-image-width: 5px;
   border-image-repeat: stretch;
-  padding: 2px 7px;
-  min-height: 28px;
+  padding: 0 7px;
+  height: 30px;
+  min-height: 30px;
+  max-height: 30px;
 }
 
-/* --- Currency Strip (Icon + Number ONLY — ZERO 1-kanji labels like 貨/装!) --- */
+/* --- Currency Strip (Icon + Number ONLY — strictly 30px matching .top-title-row!) --- */
 .cur-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 3px;
+  height: 30px;
+  min-height: 30px;
+  max-height: 30px;
 }
 .cur-pill {
   background-color: #111822;
   border: 1px solid #2c3e56;
-  padding: 3px 5px;
+  padding: 0 5px;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -468,51 +507,52 @@
 .fill-cap  { background: linear-gradient(180deg, #5cc6f2 0%, #287eb0 100%); }
 .fill-cap.is-warn { background: linear-gradient(180deg, #ff8a58 0%, #d43c30 100%); }
 
-/* --- Fixed-Position Battle Inspector Bar & Icon-Only Status Lane (ZERO Layout Shift!) --- */
-.battle-insp-bar {
-  flex: 0 0 auto;
-  height: 30px;
-  background-color: #101722;
-  border: 1px solid #2d4058;
-  padding: 0 7px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+/* --- Zero-Scroll 4-Unit (and 2x4 WB) Battle Status Grid + Pause-Only Mini Detail Popover! --- */
+.battle-unit-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 3px;
   overflow: hidden;
-  white-space: nowrap;
+  padding: 2px 0;
 }
-.battle-insp-bar.is-good { border-color: #3da874; background-color: #0f221b; }
-.battle-insp-bar.is-bad  { border-color: #c4524a; background-color: #261315; }
-.battle-insp-bar.is-ail  { border-color: #9f58c8; background-color: #1f1228; }
+.battle-unit-grid.is-eight {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+}
 
 .unit-insp {
-  flex: 0 0 auto;
-  height: 60px;
-  justify-content: space-between;
-  padding: 4px 7px;
-  gap: 3px;
+  height: 100%;
+  min-height: 0;
+  justify-content: center;
+  padding: 2px 6px;
+  gap: 2px;
+  overflow: hidden;
 }
 .unit-insp.is-ko { opacity: 0.42; }
 
 .status-icon-lane {
-  height: 26px;
+  height: 22px;
+  flex: 0 0 22px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   overflow-x: auto;
   overflow-y: hidden;
+  touch-action: pan-x;
   scrollbar-width: none;
   background-color: #0c121b;
   border: 1px solid #1e2c3e;
-  padding: 0 4px;
+  padding: 0 3px;
 }
 .status-icon-lane::-webkit-scrollbar { display: none; }
 
 .st-ico-btn {
   position: relative;
-  width: 24px;
-  height: 22px;
-  flex: 0 0 24px;
+  width: 22px;
+  height: 20px;
+  flex: 0 0 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -527,13 +567,44 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 800;
   line-height: 1;
   padding: 0 2px;
-  background-color: rgba(8, 11, 16, 0.88);
+  background-color: rgba(8, 11, 16, 0.90);
   color: #fff6d2;
   font-variant-numeric: tabular-nums;
+}
+
+/* Pause-Only Mini Detail Frame (overlays cleanly above footer without shifting the 4 unit cards!) */
+.battle-mini-popover {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 52px;
+  z-index: 24;
+  background-color: #111824;
+  border: 3px solid transparent;
+  border-image-source: url('../assets/ui_panel_gold.png');
+  border-image-slice: 5 fill;
+  border-image-width: 5px;
+  border-image-repeat: stretch;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.battle-mini-popover.is-hidden { display: none; }
+.battle-mini-popover.is-good { border-image-source: url('../assets/ui_panel.png'); border-left: 3px solid #4ae08c; }
+.battle-mini-popover.is-bad  { border-image-source: url('../assets/ui_panel.png'); border-left: 3px solid #ec5c50; }
+.battle-mini-popover.is-ail  { border-image-source: url('../assets/ui_panel.png'); border-left: 3px solid #b672e8; }
+.mini-pop-close {
+  padding: 1px 7px;
+  min-height: 22px;
+  font-size: 11px;
+  background-color: #1c2838;
+  border: 1px solid #48607e;
+  color: var(--txt-main);
 }
 
 /* --- Stats Grids & Equipment Rarity Comparison Table --- */
@@ -830,11 +901,61 @@ button {
 }
 .sub-tabs.is-scroll-x {
   overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   flex: 1 1 auto;
 }
 .sub-tabs.is-scroll-x::-webkit-scrollbar { display: none; }
 .sub-tabs.is-wrap { flex-wrap: wrap; }
+
+/* Unified Horizontal Scrollable Character Strip (Equip / Grow) & Training Axis Divider */
+.hero-hscroll {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  flex: 0 0 auto;
+  padding: 1px 0;
+}
+.hero-hscroll::-webkit-scrollbar { display: none; }
+.hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  padding: 0 8px;
+  flex: 0 0 auto;
+  background-color: #151f2d;
+  border: 2px solid transparent;
+  border-image-source: url('../assets/ui_btn_sm.png');
+  border-image-slice: 5 fill;
+  border-image-width: 4px;
+  border-image-repeat: stretch;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--txt-sub);
+  white-space: nowrap;
+}
+.hero-chip.is-active {
+  border-image-source: url('../assets/ui_btn_sm_active.png');
+  color: var(--accent-hi);
+}
+.train-axis-sep {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent-hi);
+  background-color: #1b2432;
+  border: 1px solid #3c506b;
+  padding: 2px 5px;
+  white-space: nowrap;
+}
 
 .chip-btn {
   display: inline-flex;
@@ -872,28 +993,67 @@ button {
   flex: 0 0 auto;
 }
 
-/* Slim 1-Row Quick Resume Ribbon (Integrated Sortie Hub) */
-.quick-ribbon {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+/* --- Rich Summon Cutscene Bottom Console --- */
+.summon-orbs-bar {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
   flex: 0 0 auto;
+  padding: 4px 5px;
+  background-color: #0e141f;
+  border: 1px solid #2a3c54;
 }
-.quick-btn {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 30px;
-  padding: 0 6px;
+.summon-orbs-bar.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.summon-orb {
+  height: 24px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  background-color: #16202d;
-  border: 1px solid #324660;
-  text-align: left;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  background-color: #141d2b;
+  border: 1px solid #30445e;
+  color: #6a7f98;
 }
-.quick-btn:active { filter: brightness(1.15); }
-.quick-btn.is-primary { border-color: #3ca876; background-color: #122c22; }
-.quick-btn-lbl { font-size: 11.5px; font-weight: 700; color: var(--txt-main); white-space: nowrap; }
+.summon-orb.is-cur {
+  border-color: var(--accent-hi);
+  background-color: #2c2410;
+  color: #fff2b0;
+}
+.summon-console-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+.summon-revealed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  align-items: start;
+  gap: 3px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  flex: 1 1 auto;
+  min-height: 0;
+  scrollbar-width: none;
+}
+.summon-revealed-grid::-webkit-scrollbar { display: none; }
+.summon-rev-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 6px;
+  background-color: #131c29;
+  border: 1px solid #283a52;
+  font-size: 11px;
+}
+.summon-rev-chip.is-cur { border-color: var(--accent-hi); background-color: #212c3e; }
 
 .tome-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; flex: 0 0 auto; }
 
@@ -904,6 +1064,36 @@ button {
   width: 100%;
   flex: 0 0 auto;
   touch-action: pan-y;
+}
+/* Higher-specificity flex carousel for Arena so action-foot NEVER gets pushed off-screen! */
+.carousel-viewport.is-flex {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+}
+.carousel-viewport.is-flex .carousel-track {
+  height: 100%;
+}
+.carousel-viewport.is-flex .carousel-slide {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.arena-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  justify-content: space-between;
+  padding: 3px 6px;
+  gap: 2px;
+}
+.arena-4-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  flex: 1 1 auto;
+  min-height: 38px;
+  max-height: 66px;
 }
 .carousel-track {
   display: flex;
@@ -1026,7 +1216,26 @@ button {
   background: linear-gradient(90deg, #56d8f4 0%, #f6d260 100%);
 }
 
-/* --- Zero-Flicker Custom Inset Draggable Scrollbar + Live Index Pill --- */
+/* Repurposed Awakening Breakthrough Pull-Down Lever */
+.pull-gate-zone.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.result-rk-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 6px;
+}
+.result-rk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  background-color: #0e1520;
+  border: 1px solid #26384e;
+  padding: 2px 5px;
+  font-size: 10.5px;
+}
 .scroll-wrap {
   position: relative;
   flex: 1 1 auto;
@@ -1039,6 +1248,7 @@ button {
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
+  touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
   padding: 4px 12px 4px 4px;
   display: flex;

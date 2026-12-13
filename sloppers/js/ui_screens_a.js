@@ -9,13 +9,14 @@
     mainAreaIdx: 0,
     evAreaIdx: 0,
     raidElemIdx: 0,
-    trainAxisIdx: 0,
-    trainValIdx: 0,
+    trainGroupIdx: 0,
+    trainScrollLeft: 0,
     selectedStageId: 'main_1_1',
     stageDetailPage: 0,
     exchangeOpen: false,
     exchangeQty: 1,
     exchangeSelIdx: 0,
+    exchangeHeroPage: 0,
     arenaCandidates: null,
     arenaSelIdx: 0,
     arenaInspectMemberIdx: -1,
@@ -54,37 +55,15 @@
   ];
 
   // =========================================================================
-  // 1. INTEGRATED SORTIE HUB (Slim Quick Ribbon + 1-Row Area/Train Bar + Same-Row Detail Tap Cycle!)
+  // 1. INTEGRATED SORTIE HUB (Clean 6-Mode Bar + Unified Horizontal Training Strip + Same-Row Detail Tap Cycle!)
   // =========================================================================
   function renderQuest(root) {
     D.clear(root);
     if (ui.exchangeOpen) { renderExchange(root); return; }
 
     var st = SL.State.get();
-    var lastStage = SL.World.STAGES_BY_ID[st.lastStageId] || SL.World.MAIN_STAGES[0];
-    var nextMain = SL.World.MAIN_STAGES.find(function (s) { return !st.cleared[s.id]; }) || SL.World.MAIN_STAGES[SL.World.MAIN_STAGES.length - 1];
-    var hints = SL.State.getHomeHints();
 
-    // Slim 1-Row Quick Resume Ribbon
-    var qBar = D.el('div', 'quick-ribbon');
-    var qPrev = D.el('button', 'quick-btn is-primary');
-    qPrev.appendChild(D.el('span', 'px-tag is-clear', '前回'));
-    qPrev.appendChild(D.el('span', 'quick-btn-lbl', lastStage.shortName || lastStage.name));
-    qPrev.addEventListener('click', function () { SL.Audio.playSe('tap'); openPrep(lastStage); });
-    qBar.appendChild(qPrev);
-
-    var qNext = D.el('button', 'quick-btn');
-    qNext.appendChild(D.el('span', 'px-tag is-ready', '次目標'));
-    qNext.appendChild(D.el('span', 'quick-btn-lbl', nextMain.shortName || nextMain.name));
-    qNext.addEventListener('click', function () { SL.Audio.playSe('tap'); openPrep(nextMain); });
-    qBar.appendChild(qNext);
-
-    if (hints.canSummon || hints.canAwaken) {
-      qBar.appendChild(D.el('span', 'px-tag is-ready', hints.canSummon ? '召喚可' : '覚醒可'));
-    }
-    root.appendChild(qBar);
-
-    // 6-Mode Uniform Segmented Deck (Tap-only!)
+    // 6-Mode Uniform Segmented Deck (Quick ribbon 前回/次目標/召喚可/覚醒可 removed for spacious clean layout!)
     var seg = D.el('div', 'seg-bar seg-6');
     MODES.forEach(function (m) {
       var mOpen = SL.World.isModeUnlocked(m.id, st.cleared);
@@ -157,34 +136,29 @@
       stageList = SL.World.WB_STAGES;
       curLabel = '星界核'; curVal = st.currencies.wbCore;
     } else if (ui.questMode === 'train') {
-      // Single-row cycle axis button + scrollable value chips -> saves a whole row of vertical space!
-      var axObj = SL.World.TRAIN_AXES[ui.trainAxisIdx];
-      var axBtn = D.el('button', 'px-btn is-sm is-gold', axObj.label.replace('別', '') + ' 切替');
-      axBtn.addEventListener('click', function () {
-        SL.Audio.playSe('tap');
-        ui.trainAxisIdx = (ui.trainAxisIdx + 1) % SL.World.TRAIN_AXES.length;
-        ui.trainValIdx = 0;
-        var nextAx = SL.World.TRAIN_AXES[ui.trainAxisIdx];
-        ui.selectedStageId = SL.World.TRAIN_STAGES[nextAx.key][0].tiers[0].id;
-        ui.stageDetailPage = 0;
-        renderQuest(root);
-      });
-      subRow.appendChild(axBtn);
-
-      axObj.vals.forEach(function (v, vi) {
-        var vb = D.el('button', 'chip-btn' + (ui.trainValIdx === vi ? ' is-active' : ''), v);
+      // Unified Horizontal Scrollable List across ALL 27 Training Grounds (NO axis toggle button!)
+      var allGroups = SL.World.TRAIN_FLAT_GROUPS;
+      if (ui.trainGroupIdx < 0 || ui.trainGroupIdx >= allGroups.length) ui.trainGroupIdx = 0;
+      allGroups.forEach(function (grp, gi) {
+        if (grp.isFirstInAxis) {
+          subTabs.appendChild(D.el('span', 'train-axis-sep', grp.axisShort));
+        }
+        var vb = D.el('button', 'chip-btn' + (ui.trainGroupIdx === gi ? ' is-active' : ''), grp.val);
         vb.addEventListener('click', function () {
           SL.Audio.playSe('tap');
-          ui.trainValIdx = vi;
-          ui.selectedStageId = SL.World.TRAIN_STAGES[axObj.key][vi].tiers[0].id;
+          ui.trainScrollLeft = subTabs.scrollLeft;
+          ui.trainGroupIdx = gi;
+          ui.selectedStageId = grp.tiers[0].id;
           ui.stageDetailPage = 0;
           renderQuest(root);
         });
         subTabs.appendChild(vb);
       });
-      var groups = SL.World.TRAIN_STAGES[axObj.key];
-      stageList = groups[ui.trainValIdx].tiers;
-      curLabel = axObj.tomeName; curVal = st.currencies[axObj.tomeKey] || 0;
+      subTabs.addEventListener('scroll', function () { ui.trainScrollLeft = subTabs.scrollLeft; }, { passive: true });
+      requestAnimationFrame(function () { subTabs.scrollLeft = ui.trainScrollLeft; });
+      var selGrp = allGroups[ui.trainGroupIdx];
+      stageList = selGrp.tiers;
+      curLabel = selGrp.tomeName; curVal = st.currencies[selGrp.tomeKey] || 0;
     }
 
     subRow.appendChild(subTabs);
@@ -227,8 +201,9 @@
       l.appendChild(D.el('span', 'px-tag col-rar' + (st.cleared[stg.id] ? ' is-clear' : (open ? '' : ' is-lock')), st.cleared[stg.id] ? '済' : (open ? '挑' : '錠')));
       l.appendChild(D.el('span', open ? 'txt-bright' : 'txt-muted', stg.name));
       row.appendChild(l);
+      var hasGrowth = SL.World.isGrowthStage(stg);
       var r = D.el('div', 'row-gap');
-      r.appendChild(D.el('span', 'px-tag ' + (open ? gp.cls : 'is-lock'), open ? ('成長:' + gp.label) : '未解放'));
+      r.appendChild(D.el('span', 'px-tag ' + (open ? (hasGrowth ? gp.cls : 'gp-cap') : 'is-lock'), open ? (hasGrowth ? ('成長:' + gp.label) : '成長:-') : '未解放'));
       row.appendChild(r);
 
       row.addEventListener('click', function () {
@@ -294,13 +269,15 @@
     var subRow = D.el('div', 'sub-strip');
     subRow.appendChild(D.el('span', 'txt-bright num-tab', '闘技場メダル ' + F.compact(st.currencies.arenaCoin)));
     var rBtns = D.el('div', 'row-gap');
-    var searchBtn = D.el('button', 'px-btn is-sm is-primary', ui.arenaCandidates ? '再探索' : '相手を探索');
-    searchBtn.addEventListener('click', function () { SL.Audio.playSe('tap'); triggerSearch(); });
+    if (ui.arenaCandidates) {
+      var searchBtn = D.el('button', 'px-btn is-sm is-primary', '再探索');
+      searchBtn.addEventListener('click', function () { SL.Audio.playSe('tap'); triggerSearch(); });
+      rBtns.appendChild(searchBtn);
+    }
     var exBtn = D.el('button', 'px-btn is-sm is-gold');
     exBtn.appendChild(D.icon(5, 5, 'ico-sm'));
     exBtn.appendChild(D.txt('交換所'));
-    exBtn.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.exchangeOpen = true; ui.exchangeSelIdx = 0; ui.exchangeQty = 1; renderExchange(root); });
-    rBtns.appendChild(searchBtn);
+    exBtn.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.exchangeOpen = true; ui.exchangeSelIdx = 0; ui.exchangeQty = 1; ui.exchangeHeroPage = 0; renderExchange(root); });
     rBtns.appendChild(exBtn);
     subRow.appendChild(rBtns);
     root.appendChild(subRow);
@@ -308,17 +285,28 @@
     if (!ui.arenaCandidates) {
       SL.Renderer.setScene({ mode: 'prep', bgSheet: 'special', bgIdx: 0, partyIds: st.presets4[st.activePreset4], foeIds: [] });
       SL.UITop.renderInfoCard('闘技場', 'ソロ対戦', [
-        { title: '対戦の流れ', body: '「相手を探索」で互角・強敵・難敵の3候補を検索。全候補のキャラ詳細・技・装備・シナジーを確認してから挑める。' }
+        { title: '対戦の流れ', body: '「相手を探索」で互角・強敵・難敵の3候補を検索。全候補のキャラ詳細・技・装備・シナジーを確認してから挑める。', accent: 'gold' },
+        { title: '報酬と仕様', body: '勝利で闘技場メダルと専用装備を獲得（能力成長は対象外）。メダルは交換所でLR闘技場装備と交換できる。', accent: 'accent' }
       ], false);
-      var hint = D.el('div', 'px-box-lg txt-sub', '「相手を探索」を押すと3候補を検索します。');
-      root.appendChild(hint);
+      var introBox = D.el('div', 'px-box-lg flex-1');
+      introBox.appendChild(D.el('div', 'box-ttl', '対戦候補の探索'));
+      introBox.appendChild(D.el('div', 'txt-sub', '現在の編成戦力にあわせて「互角」「強敵」「難敵」の3組を照合します。'));
+      introBox.appendChild(D.el('div', 'txt-accent', '相手のメンバー枠をタップすると技・アビリティ・装備を事前偵察できます。'));
+      root.appendChild(introBox);
+
+      var foot0 = D.el('div', 'action-foot');
+      foot0.appendChild(D.el('span', 'txt-sub num-tab', '現在戦力 ' + F.full(SL.State.getPartyPower(st.presets4[st.activePreset4]))));
+      var firstSearchBtn = D.el('button', 'px-btn is-primary', '相手を探索');
+      firstSearchBtn.addEventListener('click', function () { SL.Audio.playSe('tap'); triggerSearch(); });
+      foot0.appendChild(firstSearchBtn);
+      root.appendChild(foot0);
       return;
     }
 
     var cand = ui.arenaCandidates[ui.arenaSelIdx] || ui.arenaCandidates[0];
     var cTabs = D.el('div', 'seg-bar seg-3');
     ui.arenaCandidates.forEach(function (c, i) {
-      var b = D.el('button', 'seg-btn' + (ui.arenaSelIdx === i ? ' is-active' : ''), c.tierLabel + '：' + c.rivalName);
+      var b = D.el('button', 'seg-btn' + (ui.arenaSelIdx === i ? ' is-active' : ''), c.tierLabel + ' +' + c.arenaCoin);
       b.addEventListener('click', function () {
         SL.Audio.playSe('tap');
         ui.arenaSelIdx = i;
@@ -330,8 +318,8 @@
     });
     root.appendChild(cTabs);
 
-    // True Multi-Slide Carousel: all 3 candidate decks sit side-by-side so adjacent rivals visibly slide in!
-    var viewport = D.el('div', 'carousel-viewport flex-1');
+    // True Multi-Slide Carousel with .is-flex -> ALWAYS fits cleanly above pinned 出撃準備へ footer even on iPhone SE!
+    var viewport = D.el('div', 'carousel-viewport is-flex');
     var track = D.el('div', 'carousel-track');
 
     function syncArenaTop() {
@@ -347,7 +335,7 @@
 
     ui.arenaCandidates.forEach(function (cItem, cIdx) {
       var slide = D.el('div', 'carousel-slide');
-      var mBox = D.el('div', 'px-box');
+      var mBox = D.el('div', 'px-box arena-card');
       var rivalDefs = cItem.arenaMembers.map(function (m) { return SL.Units.HERO_BY_ID[m.heroId]; });
       var rSyn = SL.DataCore.evalSynergies(rivalDefs);
       var mHead = D.el('div', 'box-ttl');
@@ -355,13 +343,15 @@
       mHead.appendChild(D.el('span', 'txt-accent num-tab', '報酬メダル +' + cItem.arenaCoin));
       mBox.appendChild(mHead);
 
-      var mRow = D.el('div', 'party-4-row');
+      var mRow = D.el('div', 'arena-4-row');
       cItem.arenaMembers.forEach(function (am, mi) {
         var def = SL.Units.HERO_BY_ID[am.heroId];
         var card = D.el('button', 'slot-card' + (cIdx === ui.arenaSelIdx && ui.arenaInspectMemberIdx === mi ? ' is-selected' : ''));
-        card.appendChild(SL.UITop.rarityBadge(def.rarity));
+        var rTop = D.el('div', 'row-gap');
+        rTop.appendChild(SL.UITop.rarityBadge(def.rarity));
+        rTop.appendChild(D.el('span', 'slot-sub', def.element + '☆' + am.awaken));
+        card.appendChild(rTop);
         card.appendChild(D.el('div', 'slot-name', def.name));
-        card.appendChild(D.el('div', 'slot-sub', def.element + ' ☆' + am.awaken));
         SL.Input.bindPeek(card,
           function () { SL.UITop.renderHeroDetail(am.heroId, { arenaMember: am, page: 1, peekLabel: '技覗き見', hidePageBar: true }); },
           function () { syncArenaTop(); },
@@ -381,7 +371,7 @@
         mRow.appendChild(card);
       });
       mBox.appendChild(mRow);
-      mBox.appendChild(D.el('div', 'txt-accent', '相手シナジー：' + (rSyn.active.length ? rSyn.active.map(function (s) { return s.name; }).join(' / ') : 'なし')));
+      mBox.appendChild(D.el('div', 'txt-accent', '相手シナジー：' + (rSyn.active.length ? rSyn.active.slice(0, 3).map(function (s) { return s.name; }).join(' / ') : 'なし')));
       slide.appendChild(mBox);
       track.appendChild(slide);
     });
@@ -448,7 +438,10 @@
       var total = item.cost * qty;
       var remain = held - total;
       var balTxt = '所持 ' + F.full(held) + ' → 交換後 ' + (remain >= 0 ? F.full(remain) : '不足(' + F.full(remain) + ')');
-      if (item.kind === 'equip') {
+      if (item.kind === 'hero') {
+        var hOwned = !!st.heroes[item.heroId];
+        SL.UITop.renderHeroDetail(item.heroId, { page: ui.exchangeHeroPage, codexMode: !hOwned });
+      } else if (item.kind === 'equip') {
         var ed = SL.World.EQUIP_DEF_BY_ID[item.defId];
         SL.UITop.renderEquipCard(ed, '【交換】', balTxt);
       } else {
@@ -474,19 +467,34 @@
     shop.items.forEach(function (it, idx) {
       var row = D.el('button', 'list-row' + (idx === ui.exchangeSelIdx ? ' is-selected' : ''));
       var l = D.el('div', 'row-gap');
-      if (it.kind === 'equip') {
+      if (it.kind === 'hero') {
+        var hd = SL.Units.HERO_BY_ID[it.heroId];
+        if (hd) {
+          l.appendChild(SL.UITop.rarityBadge(hd.rarity, true));
+          l.appendChild(SL.UITop.elemTag(hd.element, true));
+        }
+        l.appendChild(D.el('span', 'txt-gold', it.label));
+        if (st.heroes[it.heroId]) l.appendChild(D.el('span', 'px-tag is-clear', '所持済'));
+      } else if (it.kind === 'equip') {
         var ed = SL.World.EQUIP_DEF_BY_ID[it.defId];
         if (ed) l.appendChild(SL.UITop.rarityBadge(ed.rarity, true));
+        l.appendChild(D.el('span', 'txt-bright', it.label));
       } else {
         l.appendChild(D.el('span', 'px-tag col-rar', '資材'));
+        l.appendChild(D.el('span', 'txt-bright', it.label));
       }
-      l.appendChild(D.el('span', 'txt-bright', it.label));
       row.appendChild(l);
       row.appendChild(D.el('span', (held >= it.cost ? 'txt-gold' : 'txt-muted') + ' num-tab', F.full(it.cost)));
       row.addEventListener('click', function () {
         SL.Audio.playSe('tap');
+        if (ui.exchangeSelIdx === idx && it.kind === 'hero') {
+          ui.exchangeHeroPage = (ui.exchangeHeroPage + 1) % (st.heroes[it.heroId] ? 4 : 3);
+          syncShopTop(it, ui.exchangeQty);
+          return;
+        }
         ui.exchangeSelIdx = idx;
         ui.exchangeQty = 1;
+        ui.exchangeHeroPage = 0;
         renderExchange(root);
       });
       sc.list.appendChild(row);
@@ -547,7 +555,15 @@
       var res = SL.State.buyExchangeItem(selItem, shop.curKey, ui.exchangeQty);
       if (res.ok) {
         SL.Audio.playSe('buff');
-        SL.App.toast(selItem.label + ' ×' + ui.exchangeQty + ' を交換しました！');
+        if (selItem.kind === 'hero') {
+          var hd = SL.Units.HERO_BY_ID[selItem.heroId];
+          var msg = res.recruited
+            ? ((hd ? hd.name : selItem.label) + ' が仲間になりました！' + (res.shardsAdded ? ('（欠片 +' + res.shardsAdded + '）') : ''))
+            : ((hd ? hd.name : selItem.label) + ' の欠片 +' + res.shardsAdded + ' を獲得！');
+          SL.App.toast(msg);
+        } else {
+          SL.App.toast(selItem.label + ' ×' + ui.exchangeQty + ' を交換しました！');
+        }
         ui.exchangeQty = 1;
         renderExchange(root);
       } else {

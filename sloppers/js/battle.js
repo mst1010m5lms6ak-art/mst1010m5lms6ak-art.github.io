@@ -9,6 +9,98 @@
   // - Per-battle non-persistent contribution stats + defeat tip advisor
 
   var active = null;
+  var repeatSession = null;
+
+  function createRepeatSession(stage, partyIds) {
+    return {
+      stageId: stage.id,
+      partyIds: partyIds.slice(),
+      totalRuns: 0,
+      wins: 0,
+      losses: 0,
+      gold: 0,
+      currencies: {}, // key -> { key, label, amt }
+      equips: [],
+      autoSoldCount: 0,
+      autoSoldGold: 0,
+      autoSoldMedals: 0,
+      growthMap: {},  // heroId -> { heroId, name, stats: { HP:0.. } }
+      rankUps: [],    // { heroName, skillName, newRank }
+      contribMap: {}, // heroId -> { id, name, dmg, heal, brk }
+      newlyUnlocked: []
+    };
+  }
+
+  function accumulateSession(res) {
+    if (!repeatSession) return;
+    repeatSession.totalRuns += 1;
+    if (res.won) repeatSession.wins += 1; else repeatSession.losses += 1;
+    if (res.drops) {
+      repeatSession.gold += (res.drops.gold || 0);
+      repeatSession.autoSoldCount += (res.drops.autoSoldCount || 0);
+      repeatSession.autoSoldGold += (res.drops.autoSoldGold || 0);
+      repeatSession.autoSoldMedals += (res.drops.autoSoldMedals || 0);
+      (res.drops.currencies || []).forEach(function (c) {
+        if (!repeatSession.currencies[c.key]) repeatSession.currencies[c.key] = { key: c.key, label: c.label, amt: 0 };
+        repeatSession.currencies[c.key].amt += c.amt;
+      });
+      (res.drops.equips || []).forEach(function (ed) { repeatSession.equips.push(ed); });
+    }
+    (res.growthLogs || []).forEach(function (g) {
+      if (!repeatSession.growthMap[g.heroId]) repeatSession.growthMap[g.heroId] = { heroId: g.heroId, name: g.name, stats: {} };
+      g.gains.forEach(function (x) {
+        repeatSession.growthMap[g.heroId].stats[x.stat] = (repeatSession.growthMap[g.heroId].stats[x.stat] || 0) + x.val;
+      });
+    });
+    (res.rankUps || []).forEach(function (ru) {
+      var prev = repeatSession.rankUps.find(function (x) { return x.heroName === ru.heroName && x.skillName === ru.skillName; });
+      if (prev) prev.newRank = Math.max(prev.newRank, ru.newRank);
+      else repeatSession.rankUps.push({ heroName: ru.heroName, skillName: ru.skillName, newRank: ru.newRank });
+    });
+    (res.contrib || []).forEach(function (c) {
+      if (!repeatSession.contribMap[c.id]) repeatSession.contribMap[c.id] = { id: c.id, name: c.name, dmg: 0, heal: 0, brk: 0 };
+      repeatSession.contribMap[c.id].dmg += c.dmg;
+      repeatSession.contribMap[c.id].heal += c.heal;
+      repeatSession.contribMap[c.id].brk += c.brk;
+    });
+    (res.newlyUnlocked || []).forEach(function (lbl) {
+      if (repeatSession.newlyUnlocked.indexOf(lbl) < 0) repeatSession.newlyUnlocked.push(lbl);
+    });
+  }
+
+  function buildRepeatSummary() {
+    if (!repeatSession || repeatSession.totalRuns < 2) return null;
+    var growthLogs = Object.keys(repeatSession.growthMap).map(function (hid) {
+      var g = repeatSession.growthMap[hid];
+      var gains = SL.DataCore.GROW_KEYS.filter(function (k) { return g.stats[k] > 0; }).map(function (k) { return { stat: k, val: g.stats[k] }; });
+      return { heroId: hid, name: g.name, gains: gains };
+    }).filter(function (g) { return g.gains.length > 0; });
+
+    var contrib = Object.keys(repeatSession.contribMap).map(function (id) { return repeatSession.contribMap[id]; });
+    var mvpId = null, bestScore = 0;
+    contrib.forEach(function (c) {
+      var sc = c.dmg + c.heal * 1.15 + c.brk * 90;
+      if (sc > bestScore) { bestScore = sc; mvpId = c.id; }
+    });
+    var equipsSorted = repeatSession.equips.slice().sort(SL.DataCore.sortEquipDefs);
+    var curList = Object.keys(repeatSession.currencies).map(function (k) { return repeatSession.currencies[k]; });
+    return {
+      totalRuns: repeatSession.totalRuns,
+      wins: repeatSession.wins,
+      losses: repeatSession.losses,
+      gold: repeatSession.gold,
+      currencies: curList,
+      equips: equipsSorted,
+      autoSoldCount: repeatSession.autoSoldCount,
+      autoSoldGold: repeatSession.autoSoldGold,
+      autoSoldMedals: repeatSession.autoSoldMedals,
+      growthLogs: growthLogs,
+      rankUps: repeatSession.rankUps.slice(),
+      contrib: contrib,
+      mvpId: mvpId,
+      newlyUnlocked: repeatSession.newlyUnlocked.slice()
+    };
+  }
 
   function makeCombatant(side, slotIdx, def, build, x, y, scaleStats) {
     var s = build ? build.stats : scaleStats;
@@ -212,6 +304,9 @@
   }
 
   function start(stage, partyIds, callbacks) {
+    if (!callbacks || !callbacks.repeatCount || callbacks.repeatCount <= 1) {
+      repeatSession = createRepeatSession(stage, partyIds);
+    }
     var heroDefs = partyIds.map(function (id) { return SL.Units.HERO_BY_ID[id]; }).filter(Boolean);
     var syn = SL.DataCore.evalSynergies(heroDefs);
     var hPos = heroSlotsLayout(partyIds.length);
@@ -951,16 +1046,19 @@
       contrib: contrib,
       mvpId: won ? mvpId : null,
       defeatTip: won ? '' : buildDefeatTip(),
-      repeatCount: active.repeatCount
+      repeatCount: active.repeatCount,
+      repeatSummary: null
     };
+    accumulateSession(active.result);
 
     // Auto-repeat check: if won AND autoRepeat is still ON AND not Arena -> brief banner then auto-restart!
-    // If user turned OFF autoRepeat during battle -> cleanly go to Result Screen!
+    // If user turned OFF autoRepeat during battle (or lost) -> attach repeatSummary if >=2 runs & show Result!
     if (won && st.autoRepeat && stage.mode !== 'arena') {
       active.phase = 'auto_banner';
       active.autoTimer = 0.72;
       if (active.callbacks.onUpdate) active.callbacks.onUpdate();
     } else {
+      active.result.repeatSummary = buildRepeatSummary();
       active.phase = 'ended';
       if (active.callbacks.onEnd) active.callbacks.onEnd(active.result);
     }
@@ -1073,6 +1171,7 @@
           start(stg, pIds, cbs);
           if (cbs.onAutoRestart) cbs.onAutoRestart(nextCount);
         } else {
+          if (active.result) active.result.repeatSummary = buildRepeatSummary();
           active.phase = 'ended';
           if (active.callbacks.onEnd) active.callbacks.onEnd(active.result);
         }
@@ -1122,12 +1221,12 @@
     start: start,
     tick: tick,
     get: function () { return active; },
-    stop: function () { active = null; },
+    stop: function () { active = null; repeatSession = null; },
     togglePause: function () { if (active) { active.paused = !active.paused; return active.paused; } return false; },
-    retreat: function () {
-      if (!active) return;
-      SL.State.get().autoRepeat = false;
-      finishBattle(false);
+    abortToMenu: function () {
+      if (SL.State && SL.State.get()) SL.State.get().autoRepeat = false;
+      active = null;
+      repeatSession = null;
     },
     getTimeline: getTimeline,
     getBuffPct: getBuffPct,

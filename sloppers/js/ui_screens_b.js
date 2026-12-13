@@ -6,17 +6,21 @@
 
   var ui = {
     sub: 'party',        // 'party' | 'equip' | 'grow'
-    detailPage: 'stats', // 'stats' | 'skills' | 'equips'
+    topFocus: 'party',   // 'party' | 'hero' | 'equip'
+    partyTopPage: 0,     // 0: Synergies, 1: Member Power, 2: Balance
+    heroDetailPage: 0,   // 0: Abilities, 1: Skills, 2: Equips, 3: Lore
+    equipTopMode: 0,     // 0: Hero Equip Compare, 1: Equip Standalone 8-Stats
     selectedHeroId: 'H01',
     partyMode: '4',      // '4' | '8'
     swapSlotIdx: -1,
     favOnly: false,
+    filterOpen: false,
     slotFilter: '全て',
     rarFilter: '全',
     selectedEquipUid: null,
     bulkMode: false,
     bulkSet: {},
-    synExpanded: false,
+    cutsceneActive: false,
     scrollCache: {}
   };
 
@@ -45,18 +49,43 @@
     }
   }
 
+  function getActivePartyInfo() {
+    var st = SL.State.get();
+    var is8 = (ui.partyMode === '8');
+    var list = is8 ? st.presets8 : st.presets4;
+    var cur = is8 ? st.activePreset8 : st.activePreset4;
+    return {
+      is8: is8,
+      presets: list,
+      curIdx: cur,
+      party: list[cur],
+      label: (is8 ? 'WB ' : '編成 ') + (cur + 1) + '/' + list.length
+    };
+  }
+
   function syncTop(compareDef) {
     ensureHeroSelected();
-    SL.UITop.renderHeroDetail(ui.selectedHeroId, { page: ui.detailPage, compareDef: compareDef || null });
+    if (ui.sub === 'party' && ui.topFocus === 'party') {
+      var pi = getActivePartyInfo();
+      SL.UITop.renderPartyDetail(pi.party, { page: ui.partyTopPage, presetLabel: pi.label });
+      return;
+    }
+    if (ui.sub === 'equip' && ui.equipTopMode === 1 && compareDef) {
+      SL.UITop.renderEquipCard(compareDef, '', '');
+      return;
+    }
+    SL.UITop.renderHeroDetail(ui.selectedHeroId, {
+      page: ui.heroDetailPage,
+      compareDef: compareDef || null
+    });
   }
 
   function renderChara(root) {
     D.clear(root);
     ensureHeroSelected();
 
-    // Integrated Sub-Tab Deck (Tap-only! No forced whole-screen swipe!)
-    var topBar = D.el('div', 'sub-strip');
-    var subSeg = D.el('div', 'seg-bar seg-3 flex-1');
+    // Row 1: Full-Width Uniform 3-Tab Deck (NO variable-width right button -> ZERO tab drift!)
+    var subSeg = D.el('div', 'seg-bar seg-3');
     [['party','編成'],['equip','装備'],['grow','育成']].forEach(function (t) {
       var b = D.el('button', 'seg-btn' + (ui.sub === t[0] ? ' is-active' : ''), t[1]);
       b.addEventListener('click', function () {
@@ -64,24 +93,15 @@
         ui.sub = t[0];
         ui.bulkMode = false;
         ui.swapSlotIdx = -1;
-        if (ui.sub === 'equip') ui.detailPage = 'equips';
-        else if (ui.sub === 'grow') ui.detailPage = 'skills';
-        else ui.detailPage = 'stats';
+        ui.cutsceneActive = false;
+        if (ui.sub === 'party') { ui.topFocus = 'party'; ui.partyTopPage = 0; }
+        else if (ui.sub === 'equip') { ui.topFocus = 'hero'; ui.heroDetailPage = 2; ui.equipTopMode = 0; }
+        else { ui.topFocus = 'hero'; ui.heroDetailPage = 1; }
         renderChara(root);
       });
       subSeg.appendChild(b);
     });
-    topBar.appendChild(subSeg);
-
-    var pgBtn = D.el('button', 'px-btn is-sm', ui.detailPage === 'stats' ? '表示:能力' : ui.detailPage === 'skills' ? '表示:技' : '表示:装備');
-    pgBtn.addEventListener('click', function () {
-      SL.Audio.playSe('tap');
-      ui.detailPage = ui.detailPage === 'stats' ? 'skills' : ui.detailPage === 'skills' ? 'equips' : 'stats';
-      pgBtn.textContent = ui.detailPage === 'stats' ? '表示:能力' : ui.detailPage === 'skills' ? '表示:技' : '表示:装備';
-      syncTop(null);
-    });
-    topBar.appendChild(pgBtn);
-    root.appendChild(topBar);
+    root.appendChild(subSeg);
 
     if (ui.sub === 'party') renderPartySub(root);
     else if (ui.sub === 'equip') renderEquipSub(root);
@@ -89,157 +109,172 @@
   }
 
   // =========================================================================
-  // SUB 1: PARTY FORMATION (Arrow-less Swipe Presets + Drag/2-Tap Swap + Long-Press Peek!)
+  // SUB 1: PARTY FORMATION (Fixed 74px Slot Dock + True Multi-Slide Carousel + Top Party Detail!)
   // =========================================================================
   function renderPartySub(root) {
     var st = SL.State.get();
+    var pi = getActivePartyInfo();
+    var is8 = pi.is8;
+    var party = pi.party;
+    var maxSlots = is8 ? 8 : 4;
     syncTop(null);
 
-    var is8 = (ui.partyMode === '8');
-    var party = is8 ? st.presets8[st.activePreset8] : st.presets4[st.activePreset4];
-    var maxSlots = is8 ? 8 : 4;
-    var preCnt = is8 ? 3 : 5;
-    var curPre = is8 ? st.activePreset8 : st.activePreset4;
-
-    // Mode Switch + Preset Indicator + Favorite Filter
+    // Row 2: Fixed-height Action Strip (Identical height & alignment across Party/Equip/Grow!)
     var pBar = D.el('div', 'sub-strip');
     var mBtns = D.el('div', 'row-gap');
-    var b4 = D.el('button', 'chip-btn' + (!is8 ? ' is-active' : ''), '通常4枠');
-    var b8 = D.el('button', 'chip-btn' + (is8 ? ' is-active' : ''), 'WB8枠');
-    b4.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.partyMode = '4'; ui.swapSlotIdx = -1; renderChara(root); });
-    b8.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.partyMode = '8'; ui.swapSlotIdx = -1; renderChara(root); });
+    var b4 = D.el('button', 'chip-btn' + (!is8 ? ' is-active' : ''), '通常');
+    var b8 = D.el('button', 'chip-btn' + (is8 ? ' is-active' : ''), 'WB');
+    b4.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.partyMode = '4'; ui.swapSlotIdx = -1; ui.topFocus = 'party'; renderChara(root); });
+    b8.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.partyMode = '8'; ui.swapSlotIdx = -1; ui.topFocus = 'party'; renderChara(root); });
     mBtns.appendChild(b4); mBtns.appendChild(b8);
     pBar.appendChild(mBtns);
 
-    pBar.appendChild(D.el('span', 'px-tag is-ready', (is8 ? 'WB枠 ' : '編成枠 ') + (curPre + 1) + '/' + preCnt));
+    var preBadge = D.el('button', 'chip-btn' + (ui.topFocus === 'party' ? ' is-active' : ''), pi.label);
+    preBadge.addEventListener('click', function () {
+      SL.Audio.playSe('tap');
+      if (ui.topFocus === 'party') ui.partyTopPage = (ui.partyTopPage + 1) % 3;
+      else { ui.topFocus = 'party'; ui.partyTopPage = 0; }
+      syncTop(null);
+      renderChara(root);
+    });
+    pBar.appendChild(preBadge);
 
     var favBtn = D.el('button', 'chip-btn' + (ui.favOnly ? ' is-active' : ''), '★推し');
     favBtn.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.favOnly = !ui.favOnly; renderChara(root); });
     pBar.appendChild(favBtn);
     root.appendChild(pBar);
 
-    // Arrow-less Physics-Tracking Swipe Pager wrapping Preset Bar + Synergies (Drag-swap stays active on slots!)
-    var pager = D.el('div', 'swipe-pager');
-    var track = D.el('div', 'swipe-track col-stack');
-
-    var slotRow = D.el('div', is8 ? 'party-8-row' : 'party-4-row');
+    // True Multi-Slide Carousel for Presets (Adjacent preset slides visibly glide in!)
+    // Strict 74px height for BOTH 4-hero and 8-hero WB -> ZERO vertical shift!
+    var viewport = D.el('div', 'carousel-viewport');
+    var track = D.el('div', 'carousel-track');
     var dragFrom = -1;
-    for (var si = 0; si < maxSlots; si++) {
-      (function (idx) {
-        var hid = party[idx] || null;
-        var def = hid ? SL.Units.HERO_BY_ID[hid] : null;
-        var card = D.el('button', 'slot-card' + (ui.swapSlotIdx === idx ? ' is-swap' : '') + (hid === ui.selectedHeroId ? ' is-selected' : ''), null, { 'data-drag-slot': idx });
-        if (def) {
-          var topLine = D.el('div', 'row-gap');
-          topLine.appendChild(SL.UITop.rarityBadge(def.rarity));
-          topLine.appendChild(D.icon(SL.DataCore.ELEMENT_META[def.element].ico, 0, 'ico-sm'));
-          card.appendChild(topLine);
-          card.appendChild(D.el('div', 'slot-name', (st.heroes[hid].fav ? '★' : '') + def.name));
-          if (!is8) card.appendChild(D.el('div', 'slot-sub', def.job));
-        } else {
-          card.appendChild(D.el('div', 'txt-muted', '空き' + (idx + 1)));
-        }
 
-        card.addEventListener('pointerdown', function () { dragFrom = idx; });
-        card.addEventListener('pointerup', function (e) {
-          var targetEl = document.elementFromPoint(e.clientX, e.clientY);
-          var dropCard = targetEl && targetEl.closest ? targetEl.closest('[data-drag-slot]') : null;
-          if (dropCard && dragFrom >= 0) {
-            var toIdx = parseInt(dropCard.getAttribute('data-drag-slot'), 10);
-            if (!isNaN(toIdx) && toIdx !== dragFrom && party[dragFrom] && party[toIdx]) {
-              var tmp = party[dragFrom];
-              party[dragFrom] = party[toIdx];
-              party[toIdx] = tmp;
-              dragFrom = -1;
-              ui.swapSlotIdx = -1;
-              SL.Audio.playSe('swipe');
-              SL.State.scheduleSave();
-              renderChara(root);
-              return;
+    pi.presets.forEach(function (slideParty, pIdx) {
+      var slide = D.el('div', 'carousel-slide');
+      var dock = D.el('div', 'party-slot-dock');
+      var slotRow = D.el('div', is8 ? 'party-8-row' : 'party-4-row');
+
+      for (var si = 0; si < maxSlots; si++) {
+        (function (idx) {
+          var hid = slideParty[idx] || null;
+          var def = hid ? SL.Units.HERO_BY_ID[hid] : null;
+          var isCurSlide = (pIdx === pi.curIdx);
+          var card = D.el('button', 'slot-card' +
+            (isCurSlide && ui.swapSlotIdx === idx ? ' is-swap' : '') +
+            (isCurSlide && hid && hid === ui.selectedHeroId && ui.topFocus === 'hero' ? ' is-selected' : ''),
+            null, isCurSlide ? { 'data-drag-slot': idx } : null);
+
+          if (def) {
+            if (!is8) {
+              var topLine = D.el('div', 'row-gap');
+              topLine.appendChild(SL.UITop.rarityBadge(def.rarity));
+              topLine.appendChild(D.icon(SL.DataCore.ELEMENT_META[def.element].ico, 0, 'ico-sm'));
+              card.appendChild(topLine);
+              card.appendChild(D.el('div', 'slot-name', (st.heroes[hid].fav ? '★' : '') + def.name));
+              card.appendChild(D.el('div', 'slot-sub', def.job));
+            } else {
+              var wbLine = D.el('div', 'row-gap');
+              wbLine.appendChild(D.icon(SL.DataCore.ELEMENT_META[def.element].ico, 0, 'ico-sm'));
+              wbLine.appendChild(D.el('span', 'slot-name', def.name));
+              card.appendChild(wbLine);
             }
-          }
-          dragFrom = -1;
-        });
-
-        card.addEventListener('click', function () {
-          SL.Audio.playSe('tap');
-          if (hid) { ui.selectedHeroId = hid; syncTop(null); }
-          if (ui.swapSlotIdx === -1) {
-            ui.swapSlotIdx = idx;
-          } else if (ui.swapSlotIdx === idx) {
-            if (hid && party.length > 1) { party.splice(idx, 1); SL.State.scheduleSave(); }
-            ui.swapSlotIdx = -1;
           } else {
-            if (party[ui.swapSlotIdx] && party[idx]) {
-              var t = party[ui.swapSlotIdx];
-              party[ui.swapSlotIdx] = party[idx];
-              party[idx] = t;
-              SL.State.scheduleSave();
-            }
-            ui.swapSlotIdx = -1;
+            card.appendChild(D.el('div', 'txt-muted', '空き' + (idx + 1)));
           }
+
+          if (isCurSlide) {
+            card.addEventListener('pointerdown', function () { dragFrom = idx; });
+            card.addEventListener('pointerup', function (e) {
+              if (viewport.dataset.swiping) { dragFrom = -1; return; }
+              var targetEl = document.elementFromPoint(e.clientX, e.clientY);
+              var dropCard = targetEl && targetEl.closest ? targetEl.closest('[data-drag-slot]') : null;
+              if (dropCard && dragFrom >= 0) {
+                var toIdx = parseInt(dropCard.getAttribute('data-drag-slot'), 10);
+                if (!isNaN(toIdx) && toIdx !== dragFrom && party[dragFrom] && party[toIdx]) {
+                  var tmp = party[dragFrom];
+                  party[dragFrom] = party[toIdx];
+                  party[toIdx] = tmp;
+                  dragFrom = -1;
+                  ui.swapSlotIdx = -1;
+                  SL.Audio.playSe('swipe');
+                  SL.State.scheduleSave();
+                  renderChara(root);
+                  return;
+                }
+              }
+              dragFrom = -1;
+            });
+
+            card.addEventListener('click', function () {
+              if (viewport.dataset.swiping) return;
+              SL.Audio.playSe('tap');
+              // Party slot tap switches top to Party Detail (re-tap cycles Party Detail pages + swap!)
+              if (ui.topFocus === 'party') {
+                ui.partyTopPage = (ui.partyTopPage + 1) % 3;
+              } else {
+                ui.topFocus = 'party';
+                ui.partyTopPage = 0;
+              }
+              if (ui.swapSlotIdx === -1) {
+                ui.swapSlotIdx = idx;
+              } else if (ui.swapSlotIdx === idx) {
+                if (hid && party.length > 1) { party.splice(idx, 1); SL.State.scheduleSave(); }
+                ui.swapSlotIdx = -1;
+              } else {
+                if (party[ui.swapSlotIdx] && party[idx]) {
+                  var t = party[ui.swapSlotIdx];
+                  party[ui.swapSlotIdx] = party[idx];
+                  party[idx] = t;
+                  SL.State.scheduleSave();
+                }
+                ui.swapSlotIdx = -1;
+              }
+              renderChara(root);
+            });
+          }
+          slotRow.appendChild(card);
+        })(si);
+      }
+      dock.appendChild(slotRow);
+      slide.appendChild(dock);
+      track.appendChild(slide);
+    });
+
+    viewport.appendChild(track);
+    root.appendChild(viewport);
+
+    var dots = D.el('div', 'swipe-dots');
+    for (var di = 0; di < pi.presets.length; di++) {
+      (function (idx) {
+        var dt = D.el('span', 'swipe-dot' + (idx === pi.curIdx ? ' is-active' : ''));
+        dt.addEventListener('click', function () {
+          if (idx === pi.curIdx) return;
+          SL.Audio.playSe('swipe');
+          if (is8) st.activePreset8 = idx; else st.activePreset4 = idx;
+          ui.swapSlotIdx = -1;
+          ui.topFocus = 'party';
+          SL.State.scheduleSave();
           renderChara(root);
         });
-        slotRow.appendChild(card);
-      })(si);
+        dots.appendChild(dt);
+      })(di);
     }
-    track.appendChild(slotRow);
+    root.appendChild(dots);
 
-    // Synergy Box + Dynamic Capsule Pagination Dots (Swipe across this zone to switch preset 1..5!)
-    var pDefs = party.map(function (id) { return SL.Units.HERO_BY_ID[id]; }).filter(Boolean);
-    var syn = SL.DataCore.evalSynergies(pDefs);
-    var synBox = D.el('div', 'px-box syn-strip');
-    if (is8 && !ui.synExpanded) {
-      var sRow = D.el('div', 'row-between');
-      sRow.appendChild(D.el('span', 'txt-accent', '発動シナジー ' + syn.active.length + '件' + (syn.near.length ? (' / あと1人:' + syn.near[0].syn.name) : '')));
-      var expBtn = D.el('button', 'chip-btn', '詳細');
-      expBtn.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.synExpanded = true; renderChara(root); });
-      sRow.appendChild(expBtn);
-      synBox.appendChild(sRow);
-    } else {
-      var activeTxt = syn.active.length ? syn.active.map(function (s) { return s.name; }).join(' / ') : 'なし';
-      if (is8) {
-        var sHead = D.el('div', 'row-between');
-        sHead.appendChild(D.el('span', 'txt-accent', '発動(' + syn.active.length + ')'));
-        var colBtn = D.el('button', 'chip-btn', '畳む');
-        colBtn.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.synExpanded = false; renderChara(root); });
-        sHead.appendChild(colBtn);
-        synBox.appendChild(sHead);
-        synBox.appendChild(D.el('div', 'txt-sub', activeTxt));
-      } else {
-        synBox.appendChild(D.el('div', 'txt-accent', '発動(' + syn.active.length + ')：' + activeTxt));
-      }
-      if (syn.near.length) {
-        var n1 = syn.near[0];
-        synBox.appendChild(D.el('div', 'txt-gold', 'あと1人予告：' + n1.syn.name + '（' + n1.hint + '）'));
-      }
-    }
-    var dots = D.el('div', 'swipe-dots');
-    for (var di = 0; di < preCnt; di++) dots.appendChild(D.el('span', 'swipe-dot' + (di === curPre ? ' is-active' : '')));
-    synBox.appendChild(dots);
-    track.appendChild(synBox);
-
-    pager.appendChild(track);
-    root.appendChild(pager);
-
-    SL.Input.bindSwipePager(pager, track, {
-      canPrev: function () { return curPre > 0; },
-      canNext: function () { return curPre < preCnt - 1; },
-      onPrev: function () {
-        if (is8) st.activePreset8--; else st.activePreset4--;
+    SL.Input.bindCarouselPager(viewport, track, {
+      count: pi.presets.length,
+      index: pi.curIdx,
+      onChange: function (ni) {
+        if (is8) st.activePreset8 = ni; else st.activePreset4 = ni;
         ui.swapSlotIdx = -1;
-        SL.State.scheduleSave();
-        renderChara(root);
-      },
-      onNext: function () {
-        if (is8) st.activePreset8++; else st.activePreset4++;
-        ui.swapSlotIdx = -1;
+        ui.topFocus = 'party';
         SL.State.scheduleSave();
         renderChara(root);
       }
     });
 
-    // Owned Hero List (Strict Sort Order + Live Index Pill + Long-Press Skill Peek!)
+    // Owned Hero List (Fixed-width centered Rarity & Element + Same-Row Tap Detail Cycle!)
     var owned = SL.State.getSortedOwnedHeroes().filter(function (h) {
       return !ui.favOnly || (st.heroes[h.id] && st.heroes[h.id].fav);
     });
@@ -253,19 +288,25 @@
     owned.forEach(function (h) {
       var hs = st.heroes[h.id];
       var inIdx = party.indexOf(h.id);
-      var row = D.el('div', 'list-row' + (h.id === ui.selectedHeroId ? ' is-selected' : ''));
+      var row = D.el('div', 'list-row' + (h.id === ui.selectedHeroId && ui.topFocus === 'hero' ? ' is-selected' : ''));
 
       var l = D.el('button', 'row-main');
-      l.appendChild(SL.UITop.rarityBadge(h.rarity));
-      l.appendChild(SL.UITop.elemTag(h.element));
+      l.appendChild(SL.UITop.rarityBadge(h.rarity, true));
+      l.appendChild(SL.UITop.elemTag(h.element, true));
       l.appendChild(D.el('span', 'txt-bright', (hs.fav ? '★' : '') + h.name));
-      l.appendChild(D.el('span', 'txt-sub', h.job + ' ☆' + hs.awaken));
+      l.appendChild(D.el('span', 'txt-sub', '☆' + hs.awaken));
       SL.Input.bindPeek(l,
-        function () { SL.UITop.renderHeroDetail(h.id, { page: 'skills', peekLabel: '技覗き見' }); },
+        function () { SL.UITop.renderHeroDetail(h.id, { page: 1, peekLabel: '技覗き見', hidePageBar: true }); },
         function () { syncTop(null); },
         function () {
           SL.Audio.playSe('tap');
-          ui.selectedHeroId = h.id;
+          if (ui.topFocus === 'hero' && ui.selectedHeroId === h.id) {
+            ui.heroDetailPage = (ui.heroDetailPage + 1) % 4;
+          } else {
+            ui.topFocus = 'hero';
+            ui.selectedHeroId = h.id;
+            ui.heroDetailPage = 0;
+          }
           Array.prototype.forEach.call(sc.list.children, function (c) { c.classList.remove('is-selected'); });
           row.classList.add('is-selected');
           syncTop(null);
@@ -300,6 +341,7 @@
           }
         }
         ui.selectedHeroId = h.id;
+        ui.topFocus = 'party';
         SL.State.scheduleSave();
         renderChara(root);
       });
@@ -312,7 +354,7 @@
   }
 
   // =========================================================================
-  // SUB 2: EQUIPMENT (1000-Cap Gauge + 2-Row Filter + LR/MR Auto-Protect Toggle + Drag-Select + N..UR 1-Tap Bulk!)
+  // SUB 2: EQUIPMENT (Fixed 2-Row Top + Collapsible Filter Drawer + Fixed-Width Rarity!)
   // =========================================================================
   function renderEquipSub(root) {
     var st = SL.State.get();
@@ -322,7 +364,7 @@
     var selDef = selInst ? SL.World.EQUIP_DEF_BY_ID[selInst.defId] : null;
     syncTop(selDef);
 
-    // Row 1: Target Hero + Capacity Gauge (x/1,000) + LR/MR Auto-Protect Toggle + Bulk Sell Button
+    // Row 2: Fixed-height Strip (Hero Switch + Capacity Gauge + Filter Drawer Toggle + Bulk Sell)
     var head = D.el('div', 'sub-strip');
     var hBtn = D.el('button', 'chip-btn is-active', hDef.name + ' 切替');
     hBtn.addEventListener('click', function () {
@@ -330,14 +372,15 @@
       var list = SL.State.getSortedOwnedHeroes();
       var idx = list.findIndex(function (x) { return x.id === ui.selectedHeroId; });
       ui.selectedHeroId = list[(idx + 1) % list.length].id;
+      ui.equipTopMode = 0;
       renderChara(root);
     });
     head.appendChild(hBtn);
 
     var capWrap = D.el('div', 'col-stack flex-1');
-    var capTop = D.el('div', 'row-between');
-    capTop.appendChild(D.el('span', 'txt-sub num-tab', '所持 ' + F.full(st.equips.length) + '/' + F.full(SL.State.MAX_EQUIPS)));
     var capPct = Math.min(100, Math.round((st.equips.length / SL.State.MAX_EQUIPS) * 100));
+    var capTop = D.el('div', 'row-between');
+    capTop.appendChild(D.el('span', 'txt-sub num-tab', F.full(st.equips.length) + '/' + F.full(SL.State.MAX_EQUIPS)));
     capTop.appendChild(D.el('span', capPct >= 90 ? 'txt-bad num-tab' : 'txt-muted num-tab', capPct + '%'));
     capWrap.appendChild(capTop);
     var capBar = D.el('div', 'mini-bar is-thin');
@@ -347,37 +390,49 @@
     capWrap.appendChild(capBar);
     head.appendChild(capWrap);
 
+    var isFiltered = (ui.slotFilter !== '全て' || ui.rarFilter !== '全');
+    if (!ui.bulkMode) {
+      var fltBtn = D.el('button', 'chip-btn' + (ui.filterOpen || isFiltered ? ' is-active' : ''));
+      fltBtn.appendChild(D.icon(8, 5, 'ico-sm'));
+      fltBtn.appendChild(D.txt(isFiltered ? '絞込中' : '絞込'));
+      fltBtn.addEventListener('click', function () {
+        SL.Audio.playSe('tap');
+        ui.filterOpen = !ui.filterOpen;
+        renderChara(root);
+      });
+      head.appendChild(fltBtn);
+    }
+
     var bulkBtn = D.el('button', 'px-btn is-sm' + (ui.bulkMode ? ' is-warn' : ''));
     bulkBtn.appendChild(D.icon(9, 5, 'ico-sm'));
     bulkBtn.appendChild(D.txt(ui.bulkMode ? '終了' : '一括売'));
     bulkBtn.addEventListener('click', function () {
       SL.Audio.playSe('tap');
       ui.bulkMode = !ui.bulkMode;
+      ui.filterOpen = false;
       ui.bulkSet = {};
       renderChara(root);
     });
     head.appendChild(bulkBtn);
     root.appendChild(head);
 
-    // Row 2A: Slot Filter (5 segments)
-    var sBar = D.el('div', 'seg-bar seg-5');
-    ['全て', '武器', '主防具', '副防具', '装飾品'].forEach(function (sl) {
-      var b = D.el('button', 'seg-btn' + (ui.slotFilter === sl ? ' is-active' : ''), sl);
-      b.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.slotFilter = sl; renderChara(root); });
-      sBar.appendChild(b);
+    // Filtered items list
+    var items = SL.State.getSortedEquips().filter(function (inst) {
+      var d = SL.World.EQUIP_DEF_BY_ID[inst.defId];
+      if (!d) return false;
+      if (ui.slotFilter !== '全て' && d.slot !== ui.slotFilter) return false;
+      if (!ui.bulkMode && ui.rarFilter !== '全' && d.rarity !== ui.rarFilter) return false;
+      return true;
     });
-    root.appendChild(sBar);
 
-    // Row 2B: Rarity Filter Chips + LR/MR Auto-Protect Toggle (or Bulk 1-Tap N..UR Selector when in bulkMode!)
+    // Optional Collapsible Filter Drawer (Slot + Rarity + LR/MR Auto-Protect!) or Bulk Quick Bar
     if (ui.bulkMode) {
-      var qBulk = D.el('div', 'sub-strip');
-      var qRow = D.el('div', 'sub-tabs');
-      // 1-Tap Bulk Select up to UR! (Strictly excludes locked & equipped!)
+      var qRow = D.el('div', 'sub-tabs is-scroll-x');
       [['N','N以下'],['R','R以下'],['SR','SR以下'],['SSR','SSR以下'],['UR','UR以下']].forEach(function (opt) {
         var qb = D.el('button', 'chip-btn', opt[1]);
         qb.addEventListener('click', function () {
           SL.Audio.playSe('tap');
-          var thresh = SL.DataCore.RARITY_IDX[opt[0]]; // MR=0, LR=1, UR=2 .. N=6
+          var thresh = SL.DataCore.RARITY_IDX[opt[0]];
           items.forEach(function (it) {
             if (it.locked || it.equippedBy) return;
             var d = SL.World.EQUIP_DEF_BY_ID[it.defId];
@@ -390,39 +445,43 @@
       var clrB = D.el('button', 'chip-btn', '解除');
       clrB.addEventListener('click', function () { SL.Audio.playSe('cancel'); ui.bulkSet = {}; renderChara(root); });
       qRow.appendChild(clrB);
-      qBulk.appendChild(qRow);
-      root.appendChild(qBulk);
-    } else {
-      var rStrip = D.el('div', 'sub-strip');
-      var rRow = D.el('div', 'sub-tabs');
+      root.appendChild(qRow);
+    } else if (ui.filterOpen) {
+      var drawer = D.el('div', 'filter-drawer');
+      var sBar = D.el('div', 'seg-bar seg-5');
+      ['全て', '武器', '主防具', '副防具', '装飾品'].forEach(function (sl) {
+        var b = D.el('button', 'seg-btn' + (ui.slotFilter === sl ? ' is-active' : ''), sl);
+        b.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.slotFilter = sl; renderChara(root); });
+        sBar.appendChild(b);
+      });
+      drawer.appendChild(sBar);
+
+      var rRow = D.el('div', 'sub-tabs is-scroll-x');
       ['全', 'MR', 'LR', 'UR', 'SSR', 'SR', 'R', 'N'].forEach(function (rv) {
         var rb = D.el('button', 'chip-btn' + (ui.rarFilter === rv ? ' is-active' : ''), rv);
         rb.addEventListener('click', function () { SL.Audio.playSe('tap'); ui.rarFilter = rv; renderChara(root); });
         rRow.appendChild(rb);
       });
-      rStrip.appendChild(rRow);
-      root.appendChild(rStrip);
+      drawer.appendChild(rRow);
 
-      // LR/MR Auto-Protect Toggle Bar (Compact single row)
       var apRow = D.el('div', 'row-between');
-      apRow.appendChild(D.el('span', 'txt-sub', '装備長押しで能力比較／保護トグル'));
       apRow.appendChild(D.toggle('LR/MR自動保護', !!st.autoProtectHigh, function (next) {
         st.autoProtectHigh = next;
         SL.State.scheduleSave();
-        SL.App.toast(next ? 'LR/MR装備の獲得時自動保護をONにしました' : 'LR/MR自動保護をOFFにしました');
+        SL.App.toast(next ? 'LR/MR自動保護をONにしました' : 'LR/MR自動保護をOFFにしました');
         renderChara(root);
       }, false));
-      root.appendChild(apRow);
+      var rstF = D.el('button', 'chip-btn', 'リセット');
+      rstF.addEventListener('click', function () {
+        SL.Audio.playSe('cancel');
+        ui.slotFilter = '全て';
+        ui.rarFilter = '全';
+        renderChara(root);
+      });
+      apRow.appendChild(rstF);
+      drawer.appendChild(apRow);
+      root.appendChild(drawer);
     }
-
-    // Strict Sorted Equipment List + Live Index Pill + Drag-to-Select!
-    var items = SL.State.getSortedEquips().filter(function (inst) {
-      var d = SL.World.EQUIP_DEF_BY_ID[inst.defId];
-      if (!d) return false;
-      if (ui.slotFilter !== '全て' && d.slot !== ui.slotFilter) return false;
-      if (!ui.bulkMode && ui.rarFilter !== '全' && d.rarity !== ui.rarFilter) return false;
-      return true;
-    });
 
     var sc = makeScrollList('chara_equip_' + ui.slotFilter + '_' + ui.rarFilter, function (listEl) {
       if (!items.length) return '';
@@ -448,7 +507,7 @@
         l.appendChild(D.el('span', 'px-tag bulk-mark' + (checked ? ' is-ready' : ''), markTxt));
       }
       if (inst.locked) l.appendChild(D.icon(15, 3, 'ico-sm'));
-      l.appendChild(SL.UITop.rarityBadge(def.rarity));
+      l.appendChild(SL.UITop.rarityBadge(def.rarity, true));
       l.appendChild(D.el('span', 'txt-bright', def.name));
       row.appendChild(l);
 
@@ -468,11 +527,16 @@
         });
       } else {
         SL.Input.bindPeek(row,
-          function () { SL.UITop.renderEquipCard(def, '【詳細確認】'); },
+          function () { SL.UITop.renderEquipCard(def, '', ''); },
           function () { syncTop(selDef); },
           function () {
             SL.Audio.playSe('tap');
-            ui.selectedEquipUid = inst.uid;
+            if (ui.selectedEquipUid === inst.uid) {
+              ui.equipTopMode = (ui.equipTopMode + 1) % 2;
+            } else {
+              ui.selectedEquipUid = inst.uid;
+              ui.equipTopMode = 0;
+            }
             selInst = inst;
             selDef = def;
             Array.prototype.forEach.call(sc.list.children, function (c) { c.classList.remove('is-selected'); });
@@ -498,7 +562,6 @@
     }
 
     if (ui.bulkMode) {
-      // Drag-to-Select along left column of equipment list!
       SL.Input.bindDragSelect(sc.list, function (uid, curMode) {
         var rec = rowMap[uid];
         if (!rec || rec.inst.locked || rec.inst.equippedBy) return curMode;
@@ -526,14 +589,18 @@
           var d = inst ? SL.World.EQUIP_DEF_BY_ID[inst.defId] : null;
           if (d) { sumG += SL.DataCore.RARITY_META[d.rarity].sellGold; sumM += SL.DataCore.RARITY_META[d.rarity].sellMedal; }
         });
-        foot.appendChild(D.el('span', 'txt-gold num-tab', selUids.length + '件  +' + F.compact(sumG) + '貨 / +' + F.compact(sumM) + '装'));
+        var sumWrap = D.el('div', 'row-gap');
+        sumWrap.appendChild(D.el('span', 'txt-bright num-tab', selUids.length + '件'));
+        sumWrap.appendChild(D.curSpan(4, '+' + F.compact(sumG), 'txt-gold'));
+        sumWrap.appendChild(D.curSpan(5, '+' + F.compact(sumM), 'txt-accent'));
+        foot.appendChild(sumWrap);
         var doSell = D.el('button', 'px-btn is-warn', '一括売却', { disabled: selUids.length === 0 });
         doSell.addEventListener('click', function () {
           var res = SL.State.bulkSellEquips(selUids);
           ui.bulkSet = {};
           ui.selectedEquipUid = null;
           SL.Audio.playSe('buff');
-          SL.App.toast(res.sold + '件売却：+' + F.full(res.gold) + '貨 / 装備メダル+' + F.full(res.medals));
+          SL.App.toast(res.sold + '件売却：+' + F.full(res.gold) + ' / 装備メダル +' + F.full(res.medals));
           renderChara(root);
         });
         foot.appendChild(doSell);
@@ -576,53 +643,78 @@
   }
 
   // =========================================================================
-  // SUB 3: GROWTH (Awaken ☆1-5 Cutscene + Skill Ranks 1-99 + 4 Training Tomes + Shards!)
+  // SUB 3: GROWTH (Grand Awakening Cutscene + NEW Training Tome Cutscene!)
   // =========================================================================
   function renderGrowSub(root) {
     var st = SL.State.get();
     var hs = st.heroes[ui.selectedHeroId];
     var def = SL.Units.HERO_BY_ID[ui.selectedHeroId];
-    syncTop(null);
+    if (!ui.cutsceneActive) syncTop(null);
 
+    // Row 2: Fixed-height Strip (Identical height & alignment across all 3 sub-tabs!)
     var head = D.el('div', 'sub-strip');
     var hBtn = D.el('button', 'chip-btn is-active', def.name + ' 切替');
     hBtn.addEventListener('click', function () {
       SL.Audio.playSe('tap');
+      ui.cutsceneActive = false;
       var list = SL.State.getSortedOwnedHeroes();
       var idx = list.findIndex(function (x) { return x.id === ui.selectedHeroId; });
       ui.selectedHeroId = list[(idx + 1) % list.length].id;
       renderChara(root);
     });
     head.appendChild(hBtn);
-    head.appendChild(D.el('span', 'txt-sub num-tab', '欠片 ' + F.full(hs.shards) + ' / 結晶 ' + F.full(st.currencies.awakenCrystal)));
+
+    var curInfo = D.el('div', 'row-gap');
+    curInfo.appendChild(D.el('span', 'txt-sub num-tab', '欠片 ' + F.full(hs.shards)));
+    curInfo.appendChild(D.curSpan(12, F.full(st.currencies.awakenCrystal), 'txt-gold'));
+    head.appendChild(curInfo);
     root.appendChild(head);
 
     var tomeStrip = D.el('div', 'tome-strip');
-    tomeStrip.appendChild(D.el('span', 'px-tag', 'レア書:' + F.compact(st.currencies.tome_rarity)));
-    tomeStrip.appendChild(D.el('span', 'px-tag', '属性書:' + F.compact(st.currencies.tome_element)));
-    tomeStrip.appendChild(D.el('span', 'px-tag', '種族書:' + F.compact(st.currencies.tome_race)));
-    tomeStrip.appendChild(D.el('span', 'px-tag', '職書:' + F.compact(st.currencies.tome_job)));
+    tomeStrip.appendChild(D.el('span', 'px-tag', 'レア書 ' + F.compact(st.currencies.tome_rarity)));
+    tomeStrip.appendChild(D.el('span', 'px-tag', '属性書 ' + F.compact(st.currencies.tome_element)));
+    tomeStrip.appendChild(D.el('span', 'px-tag', '種族書 ' + F.compact(st.currencies.tome_race)));
+    tomeStrip.appendChild(D.el('span', 'px-tag', '職書 ' + F.compact(st.currencies.tome_job)));
     root.appendChild(tomeStrip);
 
     var sc = makeScrollList('chara_grow');
+
+    if (ui.cutsceneActive) {
+      var skipBar = D.el('div', 'px-box row-between');
+      skipBar.appendChild(D.el('span', 'txt-gold', '演出再生中'));
+      var skipB = D.el('button', 'px-btn is-sm is-gold', '演出を閉じる');
+      skipB.addEventListener('click', function () {
+        SL.Audio.playSe('tap');
+        if (!SL.Renderer.skipCutsceneAnim()) {
+          ui.cutsceneActive = false;
+          renderChara(root);
+        }
+      });
+      skipBar.appendChild(skipB);
+      sc.list.appendChild(skipBar);
+    }
 
     var awBox = D.el('div', 'px-box');
     var awCost = SL.State.getAwakenCost(ui.selectedHeroId);
     var awRow = D.el('div', 'row-between');
     var awL = D.el('div', 'col-stack');
     awL.appendChild(D.el('div', 'txt-bright', '覚醒 ' + '★'.repeat(hs.awaken) + (hs.awaken < 5 ? ' → ☆' + (hs.awaken + 1) : '（最大）')));
-    var awNote = hs.awaken === 2 ? '次でアビリティ2解放！' : hs.awaken === 4 ? '次でアビリティ3解放！' : hs.awaken >= 5 ? '全アビリティ解放済' : '基礎能力を底上げ';
-    awL.appendChild(D.el('div', 'txt-accent', awNote + (awCost ? '（覚醒結晶 ' + awCost + '）' : '')));
+    var awNote = hs.awaken === 2 ? '次でアビリティ2解放' : hs.awaken === 4 ? '次でアビリティ3解放' : hs.awaken >= 5 ? '全アビリティ解放済' : '基礎能力を底上げ';
+    var awSubRow = D.el('div', 'row-gap');
+    awSubRow.appendChild(D.el('span', 'txt-accent', awNote));
+    if (awCost) awSubRow.appendChild(D.curSpan(12, String(awCost), 'txt-gold'));
+    awL.appendChild(awSubRow);
     awRow.appendChild(awL);
 
     var awBtn = D.el('button', 'px-btn is-gold', awCost ? '覚醒する' : '最大', { disabled: !awCost || st.currencies.awakenCrystal < awCost });
     awBtn.addEventListener('click', function () {
       var res = SL.State.doAwaken(ui.selectedHeroId);
       if (res.ok) {
+        ui.cutsceneActive = true;
         SL.App.toast(def.name + ' が 覚醒☆' + res.newAwaken + ' に到達！');
         renderChara(root);
-        SL.UITop.renderInfoCard('覚醒演出：' + def.name, '☆' + res.newAwaken, [
-          { title: res.unlocked ? ('アビリティ解放：' + res.unlocked.name) : '覚醒強化', body: res.unlocked ? res.unlocked.desc : '全基礎パラメータが上昇しました！', cls: 'txt-gold' }
+        SL.UITop.renderInfoCard('覚醒到達：' + def.name, '☆' + res.newAwaken, [
+          { title: res.unlocked ? ('新アビリティ解放：' + res.unlocked.name) : '覚醒強化', body: res.unlocked ? res.unlocked.desc : '全基礎パラメータが大きく上昇しました！', cls: 'txt-gold', accent: 'gold' }
         ], true);
         SL.Renderer.startAwakenAnim(def, res.newAwaken, res.unlocked);
       }
@@ -631,34 +723,41 @@
     awBox.appendChild(awRow);
     sc.list.appendChild(awBox);
 
-    var gBox = D.el('div', 'px-box');
-    gBox.appendChild(D.el('div', 'box-ttl', '戦闘ランダム成長 累計上昇値'));
-    gBox.appendChild(D.el('div', 'txt-mini num-tab',
-      'HP+' + hs.grow.HP + '  ATK+' + hs.grow.ATK + '  DEF+' + hs.grow.DEF +
-      '  INT+' + hs.grow.INT + '  RES+' + hs.grow.RES + '  SPD+' + hs.grow.SPD));
-    sc.list.appendChild(gBox);
-
     var TOME_LABELS = { tome_rarity:'レア', tome_element:'属性', tome_race:'種族', tome_job:'職' };
     def.skills.forEach(function (s, si) {
       var sBox = D.el('div', 'px-box');
       var topR = D.el('div', 'row-between');
-      topR.appendChild(D.el('span', 'txt-bright num-tab', '技' + (si + 1) + ' ' + s.name + '（Rank ' + hs.skillRanks[si] + '/99）'));
+      var ttlBtn = D.el('button', 'row-main');
+      ttlBtn.appendChild(D.el('span', 'px-tag is-ready', '技' + (si + 1)));
+      ttlBtn.appendChild(D.el('span', 'txt-bright num-tab', s.name + '  Rk' + hs.skillRanks[si]));
+      ttlBtn.addEventListener('click', function () {
+        SL.Audio.playSe('tap');
+        ui.cutsceneActive = false;
+        ui.heroDetailPage = (ui.heroDetailPage === 1) ? 0 : 1;
+        syncTop(null);
+      });
+      topR.appendChild(ttlBtn);
+
       var unlocked = !!hs.trained[si];
       var cost = SL.State.getTrainSkillCost(si);
       var canPay = !unlocked && Object.keys(cost).every(function (k) { return (st.currencies[k] || 0) >= cost[k]; });
-      var tBtn = D.el('button', 'px-btn is-sm' + (unlocked ? ' is-accent' : ' is-primary'), unlocked ? '習得済' : '書で追加', { disabled: unlocked || !canPay });
+      var tBtn = D.el('button', 'px-btn is-sm' + (unlocked ? ' is-accent' : ' is-primary'), unlocked ? '習得済' : '書で習得', { disabled: unlocked || !canPay });
       tBtn.addEventListener('click', function () {
         var r = SL.State.doTrainSkill(ui.selectedHeroId, si);
         if (r.ok) {
-          SL.Audio.playSe('buff');
+          ui.cutsceneActive = true;
           SL.App.toast('技' + (si + 1) + ' に固有追加効果を習得！');
           renderChara(root);
+          SL.UITop.renderInfoCard('鍛錬習得：' + def.name, '技' + (si + 1), [
+            { title: s.name + ' — 新規追加効果', body: s.train ? s.train.text : '', cls: 'train-on', accent: 'accent' }
+          ], true);
+          SL.Renderer.startTrainAnim(def, si, s);
         }
       });
       topR.appendChild(tBtn);
       sBox.appendChild(topR);
 
-      if (s.train) sBox.appendChild(D.el('div', unlocked ? 'train-on' : 'train-off', '追加効果：' + s.train.text));
+      if (s.train) sBox.appendChild(D.el('div', unlocked ? 'train-on' : 'train-off', (unlocked ? '★' : '') + s.train.text));
       if (!unlocked) {
         var costStr = Object.keys(cost).map(function (k) { return TOME_LABELS[k] + '書×' + cost[k]; }).join(' + ');
         sBox.appendChild(D.el('div', 'txt-muted', '必要：' + costStr));

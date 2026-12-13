@@ -60,41 +60,81 @@
   var STAT_KEYS = ['HP', 'ATK', 'DEF', 'INT', 'RES', 'SPD', 'CRIT', 'AVD'];
   var GROW_KEYS = ['HP', 'ATK', 'DEF', 'INT', 'RES', 'SPD'];
 
-  // 10 Confirmed Status Ailments
+  // 10 Confirmed Status Ailments (Structured & crystal-clear explanations!)
   var STATUS_LIST = [
-    { id: 'poison',   name: '毒',   ico: 0, color: '#b462e8', dur: 3, desc: '行動終了時に最大HPの7%分の継続ダメージを受ける。' },
-    { id: 'burn',     name: '火傷', ico: 1, color: '#f27834', dur: 3, desc: '行動終了時に炎継続ダメージを受け、被ダメージが12%増加する。' },
-    { id: 'freeze',   name: '凍結', ico: 2, color: '#62c8f4', dur: 2, desc: '行動不能になる。炎属性攻撃を受けると即解除され追撃を受ける。' },
-    { id: 'paralyze', name: '麻痺', ico: 3, color: '#e8c438', dur: 3, desc: 'ATB蓄積速度が30%低下し、行動時に25%の確率で不発する。' },
-    { id: 'sleep',    name: '睡眠', ico: 4, color: '#7ea6ee', dur: 2, desc: '行動不能になる。ダメージを受けると目覚めるが被ダメージが25%増える。' },
-    { id: 'silence',  name: '沈黙', ico: 5, color: '#9ca8c2', dur: 2, desc: '技2と技3が使用不可になり、基本技の技1のみ発動する。' },
-    { id: 'blind',    name: '暗闇', ico: 6, color: '#9a84cc', dur: 3, desc: '攻撃命中率が28%低下し、対象に回避されやすくなる。' },
-    { id: 'bleed',    name: '出血', ico: 7, color: '#d84e5e', dur: 3, desc: '行動終了時に継続ダメージを受け、受ける回復効果が35%低下する。' },
-    { id: 'stun',     name: '気絶', ico: 8, color: '#f2ba3e', dur: 1, desc: '次の1行動を完全に失い、ATBゲージが20%後退する。' },
-    { id: 'taunt',    name: '挑発', ico: 9, color: '#eb7a3a', dur: 2, desc: '敵の単体攻撃の対象を挑発状態の味方へ強制誘導する。' }
+    { id: 'poison',   name: '毒',   ico: 0, color: '#b462e8', dur: 3, category: '継続ダメージ',
+      short: '行動終了ごとに最大HPの7%ダメージ',
+      desc: '行動終了時に最大HPの7%分の固定継続ダメージを受ける。DEF・RESで軽減されない。',
+      gimmick: '高HPボスや硬いナイトへの削りに極めて有効。重複はせず持続が上書きされる。',
+      tip: '長期戦ではプリーストの状態異常解除や再生で相殺しよう。' },
+    { id: 'burn',     name: '火傷', ico: 1, color: '#f27834', dur: 3, category: '継続ダメージ',
+      short: '行動終了時に炎継続ダメ＋被ダメ+12%',
+      desc: '行動終了時に最大HPの6%分の炎継続ダメージを受け、さらに受ける全ダメージが12%増加する。',
+      gimmick: '「火傷特攻」を持つキャラや紅炉の鍛鉄装4部位で与ダメージが大幅アップ。',
+      tip: '継続削りと火力底上げを兼ねる強力な異常。炎編成の主軸になる。' },
+    { id: 'freeze',   name: '凍結', ico: 2, color: '#62c8f4', dur: 2, category: '行動阻害',
+      short: '行動不能（炎属性を受けると即解除＋追撃）',
+      desc: '氷に閉ざされ行動不能になる。敵の大技ターンを丸ごと止められる。',
+      gimmick: '炎属性攻撃を受けると凍結が即解除される代わりに、追加の融解ダメージが発生する。',
+      tip: '敵を止めたい時は炎キャラを外し、大火力コンボ狙いなら水→炎で連携！' },
+    { id: 'paralyze', name: '麻痺', ico: 3, color: '#e8c438', dur: 3, category: '行動阻害',
+      short: 'ATB速度-30%＋25%で行動不発',
+      desc: '行動ゲージ（ATB）の蓄積速度が30%低下し、さらに行動開始時に25%の確率で行動が不発する。',
+      gimmick: '行動順を大幅に遅らせられるため、高速ボスや闘技場の先制封じに有効。',
+      tip: 'SPD低下デバフと重ね掛けすると敵の行動回数を劇的に減らせる。' },
+    { id: 'sleep',    name: '睡眠', ico: 4, color: '#7ea6ee', dur: 2, category: '行動阻害',
+      short: '行動不能（被弾で即起床＆その1撃+25%）',
+      desc: '眠り込んで行動不能になる。攻撃ダメージを受けると目を覚ます。',
+      gimmick: '目覚める原因になった攻撃のダメージが25%増加する。高威力の単発技3と相性抜群。',
+      tip: '味方の全体攻撃でうっかり起こさないよう編成バランスを意識しよう。' },
+    { id: 'silence',  name: '沈黙', ico: 5, color: '#9ca8c2', dur: 2, category: '弱体・誘導',
+      short: '技2・技3が使用不可（技1のみ）',
+      desc: '強力な技2・技3が封印され、基本攻撃の技1しか使えなくなる。',
+      gimmick: 'ボスの技3警告（赤金枠「3」）直前に付与すれば大技を先延ばしできる。',
+      tip: '回復役やバフ役を黙らせることで闘技場や高難度の突破口になる。' },
+    { id: 'blind',    name: '暗闇', ico: 6, color: '#9a84cc', dur: 3, category: '弱体・誘導',
+      short: '攻撃命中率-28%（回避されやすくなる）',
+      desc: '視界を奪われ攻撃の命中率が28%低下し、攻撃をミスしやすくなる。',
+      gimmick: '味方のAVD上昇バフや電脳影装と組み合わせると敵の猛攻を次々とかわせる。',
+      tip: '物理・魔法を問わず攻撃命中を下げるため、強敵戦の被弾対策に優秀。' },
+    { id: 'bleed',    name: '出血', ico: 7, color: '#d84e5e', dur: 3, category: '継続ダメージ',
+      short: '行動終了時に継続ダメ＋被回復量-35%',
+      desc: '行動終了時に最大HPの6%分の継続ダメージを受け、受けるHP回復量が35%減少する。',
+      gimmick: '「出血特攻」持ちの火力を上げつつ、再生持ちボスや回復敵の粘りを封じる。',
+      tip: '回復量の高いボス戦や闘技場の耐久編成対策に特におすすめ。' },
+    { id: 'stun',     name: '気絶', ico: 8, color: '#f2ba3e', dur: 1, category: '行動阻害',
+      short: '次の1行動を完全喪失＋ATB20%後退',
+      desc: '意識を失って次の1行動を完全に失い、さらにATBゲージが20%押し戻される。',
+      gimmick: 'ダメージを与えても解除されない確実な足止め。BREAKとの併用で長時間拘束可能。',
+      tip: '持続は1行動だが即効性が抜群。敵の行動直前に差し込むと効果大。' },
+    { id: 'taunt',    name: '挑発', ico: 9, color: '#eb7a3a', dur: 2, category: '弱体・誘導',
+      short: '敵の単体攻撃をこのユニットへ強制誘導',
+      desc: '敵の単体攻撃ターゲットをすべて挑発状態のユニットへ強制的に引き付ける。',
+      gimmick: 'ナイトのDEF上昇・被ダメ軽減・障壁・反撃アビリティと組み合わせる守護の要。',
+      tip: '全体攻撃や範囲攻撃の巻き込みまでは防げないため、味方全体の耐久も意識しよう。' }
   ];
   var STATUS_BY_ID = {};
   STATUS_LIST.forEach(function (s) { STATUS_BY_ID[s.id] = s; });
 
   // Buff / Debuff definitions (up to 3 stacks same type, multiplicative across distinct types!)
-  // Each buff/debuff has its own dedicated 24x24 forged pixel icon (ico, row) in ui_icons.png!
+  // Each buff/debuff has its own dedicated 24x24 forged pixel icon (ico, row) and clear description!
   var BUFF_DEFS = {
-    atkUp:   { label: 'ATK+',  step: 15, max: 45, good: true,  ico: 0,  row: 4 },
-    atkDown: { label: 'ATK-',  step: 12, max: 36, good: false, ico: 1,  row: 4 },
-    defUp:   { label: 'DEF+',  step: 15, max: 45, good: true,  ico: 2,  row: 4 },
-    defDown: { label: 'DEF-',  step: 12, max: 36, good: false, ico: 3,  row: 4 },
-    intUp:   { label: 'INT+',  step: 15, max: 45, good: true,  ico: 4,  row: 4 },
-    intDown: { label: 'INT-',  step: 12, max: 36, good: false, ico: 5,  row: 4 },
-    resUp:   { label: 'RES+',  step: 15, max: 45, good: true,  ico: 6,  row: 4 },
-    resDown: { label: 'RES-',  step: 12, max: 36, good: false, ico: 7,  row: 4 },
-    spdUp:   { label: 'SPD+',  step: 12, max: 36, good: true,  ico: 8,  row: 4 },
-    spdDown: { label: 'SPD-',  step: 10, max: 30, good: false, ico: 9,  row: 4 },
-    critUp:  { label: 'CRIT+', step: 10, max: 30, good: true,  ico: 10, row: 4 },
-    avdUp:   { label: 'AVD+',  step: 10, max: 30, good: true,  ico: 8,  row: 4 },
-    dmgCut:  { label: '軽減',  step: 12, max: 36, good: true,  ico: 11, row: 4 },
-    shield:  { label: '障壁',  step: 15, max: 45, good: true,  ico: 12, row: 2 },
-    regen:   { label: '再生',  step: 6,  max: 18, good: true,  ico: 13, row: 2 },
-    invuln:  { label: '無敵',  step: 1,  max: 1,  good: true,  ico: 14, row: 2 }
+    atkUp:   { label: 'ATK+',  name: 'ATK上昇',    step: 15, max: 45, good: true,  ico: 0,  row: 4, desc: '物理攻撃の与ダメージが上昇' },
+    atkDown: { label: 'ATK-',  name: 'ATK低下',    step: 12, max: 36, good: false, ico: 1,  row: 4, desc: '物理攻撃の与ダメージが低下' },
+    defUp:   { label: 'DEF+',  name: 'DEF上昇',    step: 15, max: 45, good: true,  ico: 2,  row: 4, desc: '物理攻撃から受けるダメージが減少' },
+    defDown: { label: 'DEF-',  name: 'DEF低下',    step: 12, max: 36, good: false, ico: 3,  row: 4, desc: '物理攻撃から受けるダメージが増加' },
+    intUp:   { label: 'INT+',  name: 'INT上昇',    step: 15, max: 45, good: true,  ico: 4,  row: 4, desc: '魔法威力と回復効果が上昇' },
+    intDown: { label: 'INT-',  name: 'INT低下',    step: 12, max: 36, good: false, ico: 5,  row: 4, desc: '魔法威力と回復効果が低下' },
+    resUp:   { label: 'RES+',  name: 'RES上昇',    step: 15, max: 45, good: true,  ico: 6,  row: 4, desc: '魔法攻撃から受けるダメージが減少' },
+    resDown: { label: 'RES-',  name: 'RES低下',    step: 12, max: 36, good: false, ico: 7,  row: 4, desc: '魔法攻撃から受けるダメージが増加' },
+    spdUp:   { label: 'SPD+',  name: 'SPD上昇',    step: 12, max: 36, good: true,  ico: 8,  row: 4, desc: '行動ゲージ（ATB）の溜まりが速くなる' },
+    spdDown: { label: 'SPD-',  name: 'SPD低下',    step: 10, max: 30, good: false, ico: 9,  row: 4, desc: '行動ゲージ（ATB）の溜まりが遅くなる' },
+    critUp:  { label: 'CRIT+', name: 'CRIT上昇',   step: 10, max: 30, good: true,  ico: 10, row: 4, desc: '会心（1.55倍ダメージ）の発生率が上昇' },
+    avdUp:   { label: 'AVD+',  name: 'AVD上昇',    step: 10, max: 30, good: true,  ico: 8,  row: 4, desc: '敵の攻撃を回避する確率が上昇' },
+    dmgCut:  { label: '軽減',  name: '被ダメ軽減', step: 12, max: 36, good: true,  ico: 11, row: 4, desc: '物理・魔法すべての被ダメージを軽減' },
+    shield:  { label: '障壁',  name: '障壁',       step: 15, max: 45, good: true,  ico: 12, row: 2, desc: 'ダメージを肩代わりする防御結界を展開' },
+    regen:   { label: '再生',  name: 'HP再生',     step: 6,  max: 18, good: true,  ico: 13, row: 2, desc: '行動終了ごとに最大HP割合ぶん回復' },
+    invuln:  { label: '無敵',  name: '無敵',       step: 1,  max: 1,  good: true,  ico: 14, row: 2, desc: 'あらゆるダメージを完全に無効化' }
   };
 
   // 4-Axis Formation Synergies (22 Total, evaluated for 4-hero & 8-hero parties + "1-more" preview!)

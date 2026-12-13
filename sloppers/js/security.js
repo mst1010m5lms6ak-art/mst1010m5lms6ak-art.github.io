@@ -151,7 +151,7 @@
     return sp;
   }
 
-  // Tactile Mechanical Toggle Switch (non-button binary control with full label hit area!)
+  // Tactile Recessed-Rail Mechanical Toggle Switch (non-button binary control with full label hit area!)
   function toggle(label, checked, onChange, disabled) {
     var btn = el('button', 'px-toggle-row' + (checked ? ' is-on' : '') + (disabled ? ' is-disabled' : ''), '', {
       type: 'button',
@@ -169,6 +169,14 @@
       });
     }
     return btn;
+  }
+
+  // Currency icon + value badge (ZERO 1-kanji abbreviations like 貨/装!)
+  function curSpan(icoCol, valText, extraCls) {
+    var wrap = el('span', 'cur-inline num-tab' + (extraCls ? ' ' + extraCls : ''));
+    wrap.appendChild(icon(icoCol, 3, 'ico-sm'));
+    wrap.appendChild(el('span', '', valText));
+    return wrap;
   }
 
   // Japanese Myriad Inflation-Proof Number Formatter (万 / 億 / 兆 / 京 — max 5-6 chars, zero overflow!)
@@ -221,7 +229,8 @@
     txt: txt,
     el: el,
     icon: icon,
-    toggle: toggle
+    toggle: toggle,
+    curSpan: curSpan
   };
   SL.Fmt = {
     compact: fmtCompact,

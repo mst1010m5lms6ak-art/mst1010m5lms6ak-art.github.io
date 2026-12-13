@@ -100,6 +100,57 @@
   });
   EQUIP_DEFS.sort(SL.DataCore.sortEquipDefs);
 
+  // Unified 84-Entry Equipment Codex (21 Sets x 4 Slots — ZERO rarity fragmentation, includes full N..MR comparison table!)
+  var EQUIP_CODEX_LIST = [];
+  var EQUIP_CODEX_BY_ID = {};
+  var SOURCE_BY_SET = {
+    gen_road:'メイン エリア1', gen_harbor:'メイン エリア2', gen_foundry:'メイン エリア3',
+    gen_neon:'メイン エリア4', gen_orbital:'メイン エリア5', gen_rift:'メイン エリア6',
+    mr_rift:'メイン交換所（異界メダル限定）',
+    ev_forge:'イベント E1', ev_sea:'イベント E2', ev_cyber:'イベント E3',
+    ev_star:'イベント E4', ev_forest:'イベント E5', ev_dusk:'イベント E6',
+    raid_blaze:'レイド（炎・風）／レイド交換所', raid_abyss:'レイド（水・闇）／レイド交換所', raid_aegis:'レイド（光・無）／レイド交換所',
+    arena_duel:'闘技場交換所', arena_guard:'闘技場交換所',
+    wb_phys:'WB（物理戦）／WB交換所', wb_mag:'WB（魔法戦）／WB交換所', wb_all:'WB（全体戦）／WB交換所'
+  };
+
+  Object.keys(EQUIP_SETS).forEach(function (setId) {
+    var setMeta = EQUIP_SETS[setId];
+    var availRars = SET_RARITIES[setId] || ['N'];
+    var topRar = availRars[availRars.length - 1];
+    SL.DataCore.EQUIP_SLOTS.forEach(function (slot, slotIdx) {
+      var statsByRarity = {};
+      SL.DataCore.RARITIES.forEach(function (rar) {
+        statsByRarity[rar] = makeEquipStats(slot, rar, setId);
+      });
+      var cid = setId + '_slot_' + slotIdx;
+      var entry = {
+        id: cid,
+        name: setMeta.name + SLOT_SUFFIX[slot],
+        setId: setId,
+        system: setMeta.system,
+        slot: slot,
+        slotIdx: slotIdx,
+        dropOrder: setMeta.dropOrder,
+        rarity: topRar,
+        availableRars: availRars.slice(),
+        statsByRarity: statsByRarity,
+        sourceText: SOURCE_BY_SET[setId] || setMeta.system
+      };
+      EQUIP_CODEX_LIST.push(entry);
+      EQUIP_CODEX_BY_ID[cid] = entry;
+    });
+  });
+
+  // Strict sort order for unified codex: System -> DropOrder -> Slot
+  EQUIP_CODEX_LIST.sort(function (a, b) {
+    var d = (SL.DataCore.EQUIP_SYS_IDX[a.system] - SL.DataCore.EQUIP_SYS_IDX[b.system]);
+    if (d !== 0) return d;
+    d = (a.dropOrder - b.dropOrder);
+    if (d !== 0) return d;
+    return a.slotIdx - b.slotIdx;
+  });
+
   function getEquipDefsBySet(setId, rar) {
     return EQUIP_DEFS.filter(function (d) { return d.setId === setId && (!rar || d.rarity === rar); });
   }
@@ -651,6 +702,9 @@
     EQUIP_SETS: EQUIP_SETS,
     EQUIP_DEFS: EQUIP_DEFS,
     EQUIP_DEF_BY_ID: EQUIP_DEF_BY_ID,
+    EQUIP_CODEX_LIST: EQUIP_CODEX_LIST,
+    EQUIP_CODEX_BY_ID: EQUIP_CODEX_BY_ID,
+    getEquipStatsForRarity: function (setId, slot, rar) { return makeEquipStats(slot, rar, setId); },
     getEquipDefsBySet: getEquipDefsBySet,
     MAIN_AREAS: MAIN_AREAS,
     MAIN_STAGES: MAIN_STAGES,

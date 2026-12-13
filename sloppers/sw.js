@@ -1,6 +1,6 @@
 'use strict';
 
-var CACHE_NAME = 'sloppers-cache-v4';
+var CACHE_NAME = 'sloppers-cache-v5';
 
 // NEVER include './' directory root in PRECACHE_URLS!
 var PRECACHE_URLS = [

@@ -13,7 +13,6 @@
   var toastEl = null;
   var toastTimer = null;
 
-  // Integrated 5-Tab Bottom Navigation (Home + Sortie merged into '出撃'!)
   var TABS = [
     { id: 'quest',    label: '出撃',   ic: 0 },
     { id: 'chara',    label: 'キャラ', ic: 1 },
@@ -60,7 +59,6 @@
   }
 
   function renderActiveScreen() {
-    SL.ScreensC.closeCodexSheet();
     renderNav();
     if (subScreen === 'prep') { SL.ScreensA.renderPrep(bottomBody); return; }
     if (subScreen === 'battle') { SL.ScreensC.renderBattleUI(bottomBody); return; }
@@ -75,10 +73,18 @@
 
   function setTab(tabId) {
     if (subScreen === 'battle') return;
-    if (tabId === 'home') tabId = 'quest'; // Legacy safety fallback
+    if (tabId === 'home') tabId = 'quest';
     SL.ScreensA.resetSubOverlays();
     subScreen = null;
     currentTab = tabId;
+    renderActiveScreen();
+  }
+
+  function leaveBattleToQuest() {
+    SL.Battle.abortToMenu();
+    subScreen = null;
+    currentTab = 'quest';
+    SL.ScreensA.resetSubOverlays();
     renderActiveScreen();
   }
 
@@ -89,7 +95,6 @@
 
   function launchBattle(stage, partyIds) {
     SL.ScreensA.resetSubOverlays();
-    SL.ScreensC.closeCodexSheet();
     setTheme(stage.theme);
     subScreen = 'battle';
     SL.Battle.start(stage, partyIds, {
@@ -99,7 +104,6 @@
         battleRefreshPending = true;
         requestAnimationFrame(function () {
           battleRefreshPending = false;
-          // ZERO-FLICKER differential patch instead of full DOM tear-down!
           if (subScreen === 'battle') SL.ScreensC.patchBattleUI();
         });
       },
@@ -116,7 +120,6 @@
     renderActiveScreen();
   }
 
-  // Service Worker Registration (STRICTLY http:/https: only — skipped on file:// & Capacitor/WKWebView!)
   function registerServiceWorker() {
     var proto = window.location.protocol;
     var isCapacitor = !!(window.Capacitor || proto === 'capacitor:' || proto === 'ionic:');
@@ -149,7 +152,6 @@
 
     SL.State.init().then(function (status) {
       setTheme('road');
-      // Straight to Integrated Sortie Hub (NO title screen!)
       setTab('quest');
       if (status === 'recovered') toast('破損を検知したため予備記録から復旧しました');
       else if (status === 'tampered') toast('記録の整合性異常を検知し初期化しました');
@@ -161,6 +163,7 @@
     getTab: function () { return currentTab; },
     showSubScreen: showSubScreen,
     launchBattle: launchBattle,
+    leaveBattleToQuest: leaveBattleToQuest,
     setTheme: setTheme,
     toast: toast
   };

@@ -1,46 +1,45 @@
 /* =========================================================================
    Sloppers Base Layout, SafeArea, iOS PWA 5-Layer Defense & Adaptive Themes
-   - Clean, balanced internal OS sans-serif typography (ZERO pixel font!)
-   - Forged-metal & stone-bevel opaque tactile palette (ZERO AI purple gradient / glassmorphism)
-   - Strict 50/50 Top (Read-Only) / Bottom (Interactive) split + Codex Fullscreen Sheet host
+   - Unquoted OS system font stack + balanced weight 600 base (ZERO thin/jaggy text!)
+   - Exact viewport-bound fixed shell (ZERO iOS PWA standalone bottom overflow!)
+   - Strict 50/50 Top (Read-Only, pointer-events: none) / Bottom (Interactive) split
    - @media standalone strictly AFTER .app-shell base rules
    ========================================================================= */
 
 :root {
-  --app-h: 100vh;
   --safe-top: 2px;
   --safe-bottom: 2px;
 
-  /* Internal clean sans-serif font stack (iOS Hiragino / Win Yu Gothic UI / Android Noto Sans JP) */
-  --font-ui: "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
+  /* Unquoted system keywords so iOS SF Pro / Hiragino Kaku Gothic resolves cleanly without thin W3 drop */
+  --font-ui: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Segoe UI", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
 
-  /* Default Adaptive Theme (road: Forged Iron + Brass) */
-  --bg-void: #0b0e14;
-  --bg-panel: #141a22;
-  --bg-surface: #1d2633;
-  --bg-well: #0e131b;
+  /* Default Adaptive Theme (road: Flush Machined Iron + Brass) */
+  --bg-void: #0a0d13;
+  --bg-panel: #121821;
+  --bg-surface: #1b2432;
+  --bg-well: #0d121a;
   --border-dark: #070a0f;
   --border-frame: #c8a04c;
-  --border-inner: #344459;
+  --border-inner: #2c3d54;
   --accent: #4ad896;
   --accent-hi: #f4cc58;
   --accent-warn: #e66250;
-  --txt-main: #f0f4f8;
-  --txt-sub: #b4c3d4;
-  --txt-muted: #8496ac;
+  --txt-main: #f2f6fa;
+  --txt-sub: #bdcce0;
+  --txt-muted: #8b9eb6;
 }
 
 /* 10 Adaptive Solid Non-Glassmorphic Area Themes */
-.theme-road    { --bg-panel:#151c20; --bg-surface:#202a30; --border-frame:#cca24e; --accent:#50d68e; --accent-hi:#f5cf5a; }
-.theme-harbor  { --bg-panel:#121b24; --bg-surface:#1b2938; --border-frame:#56a8cc; --accent:#5cd8ea; --accent-hi:#ecc868; }
-.theme-foundry { --bg-panel:#1d1514; --bg-surface:#2b1f1c; --border-frame:#d2783c; --accent:#f49e48; --accent-hi:#ffd46a; }
-.theme-neon    { --bg-panel:#11161c; --bg-surface:#1b232d; --border-frame:#3ec8be; --accent:#4ce4d8; --accent-hi:#f4c854; }
-.theme-orbital { --bg-panel:#141b26; --bg-surface:#202b3c; --border-frame:#a6bad2; --accent:#72d4f6; --accent-hi:#f6d668; }
-.theme-rift    { --bg-panel:#1a1614; --bg-surface:#28211d; --border-frame:#d69a44; --accent:#f4b64c; --accent-hi:#72e2d6; }
-.theme-arena   { --bg-panel:#1e1614; --bg-surface:#2d211c; --border-frame:#da903e; --accent:#f4ac48; --accent-hi:#ffd868; }
-.theme-raid    { --bg-panel:#201214; --bg-surface:#301c1e; --border-frame:#d25846; --accent:#f67e4c; --accent-hi:#f6cc58; }
-.theme-wb      { --bg-panel:#111a26; --bg-surface:#1c2a3c; --border-frame:#52ceb8; --accent:#64eed8; --accent-hi:#f6d664; }
-.theme-train   { --bg-panel:#131e1a; --bg-surface:#1e2e28; --border-frame:#62ba82; --accent:#6ae29c; --accent-hi:#edd46c; }
+.theme-road    { --bg-panel:#131a1f; --bg-surface:#1d2830; --border-frame:#cca24e; --accent:#50d68e; --accent-hi:#f5cf5a; }
+.theme-harbor  { --bg-panel:#101922; --bg-surface:#182636; --border-frame:#56a8cc; --accent:#5cd8ea; --accent-hi:#ecc868; }
+.theme-foundry { --bg-panel:#1a1312; --bg-surface:#281c1a; --border-frame:#d2783c; --accent:#f49e48; --accent-hi:#ffd46a; }
+.theme-neon    { --bg-panel:#10151b; --bg-surface:#19212b; --border-frame:#3ec8be; --accent:#4ce4d8; --accent-hi:#f4c854; }
+.theme-orbital { --bg-panel:#121924; --bg-surface:#1d283a; --border-frame:#a6bad2; --accent:#72d4f6; --accent-hi:#f6d668; }
+.theme-rift    { --bg-panel:#181412; --bg-surface:#251e1a; --border-frame:#d69a44; --accent:#f4b64c; --accent-hi:#72e2d6; }
+.theme-arena   { --bg-panel:#1c1412; --bg-surface:#291e1a; --border-frame:#da903e; --accent:#f4ac48; --accent-hi:#ffd868; }
+.theme-raid    { --bg-panel:#1d1113; --bg-surface:#2c1a1c; --border-frame:#d25846; --accent:#f67e4c; --accent-hi:#f6cc58; }
+.theme-wb      { --bg-panel:#0f1824; --bg-surface:#1a2738; --border-frame:#52ceb8; --accent:#64eed8; --accent-hi:#f6d664; }
+.theme-train   { --bg-panel:#111c18; --bg-surface:#1b2b25; --border-frame:#62ba82; --accent:#6ae29c; --accent-hi:#edd46c; }
 
 /* 5-Layer iOS Double-Tap Zoom & Loupe Defense */
 *, *::before, *::after {
@@ -71,10 +70,8 @@ html, body {
   color: var(--txt-main);
   font-family: var(--font-ui);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.35;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
@@ -91,7 +88,7 @@ html, body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* 3-Row SafeArea App Shell */
+/* 3-Row SafeArea App Shell — strictly bound by inset:0 to real visual viewport! */
 .app-shell {
   position: fixed;
   top: 0;
@@ -100,27 +97,30 @@ html, body {
   bottom: 0;
   margin: 0 auto;
   max-width: 460px;
-  height: 100dvh;
-  height: var(--app-h, 100dvh);
+  width: 100%;
+  height: auto;
+  max-height: 100%;
   display: grid;
   grid-template-rows: max(2px, var(--safe-top)) minmax(0, 1fr) max(2px, var(--safe-bottom));
   background-color: var(--bg-void);
-  border-left: 2px solid var(--border-dark);
-  border-right: 2px solid var(--border-dark);
+  border-left: 1px solid var(--border-dark);
+  border-right: 1px solid var(--border-dark);
   overflow: hidden;
 }
 
-/* MUST appear AFTER .app-shell base rules! */
+/* MUST appear AFTER .app-shell base rules! Bind strictly to viewport bounds (NEVER 100vh/screen.height overflow!) */
 @media (display-mode: standalone), (display-mode: fullscreen) {
   .app-shell {
-    height: 100vh;
-    height: var(--app-h, 100vh);
+    top: 0;
+    bottom: 0;
+    height: auto;
+    max-height: 100%;
   }
 }
 
 .safe-top {
-  background-color: #090c11;
-  border-bottom: 2px solid var(--border-frame);
+  background-color: #080b10;
+  border-bottom: 1px solid var(--border-frame);
   z-index: 40;
 }
 
@@ -133,8 +133,8 @@ html, body {
 }
 
 .safe-bottom {
-  background-color: #090c11;
-  border-top: 2px solid var(--border-frame);
+  background-color: #080b10;
+  border-top: 1px solid var(--border-frame);
   z-index: 40;
 }
 
@@ -160,22 +160,22 @@ html, body {
   border-bottom: 2px solid var(--border-frame);
 }
 
-/* Battle mode: 100% full-bleed top-half battlefield canvas (ZERO borders/margins wasting space!) */
+/* Battle mode: 100% full-bleed top-half battlefield canvas */
 .top-zone.is-battle {
   padding: 0;
   gap: 0;
-  background-color: #090c12;
+  background-color: #080b10;
 }
 
-/* Clean detail mode (Chara / Codex Info / Equip): NO scrolling background field! */
+/* Clean detail mode (Chara / Codex / Settings / Help): NO scrolling field */
 .top-zone.is-clean {
-  padding: 5px 6px 5px;
+  padding: 4px 6px 4px;
   gap: 4px;
 }
 
 .bottom-zone {
   position: relative;
-  padding: 5px 6px 4px;
+  padding: 4px 6px 4px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -193,31 +193,8 @@ html, body {
   overflow: hidden;
 }
 
-/* Fullscreen Codex Detail Sheet (Overlays app-main for Heroes / Foes / Equips detail inspection) */
-.fs-sheet {
-  position: absolute;
-  inset: 0;
-  z-index: 28;
-  background-color: var(--bg-well);
-  display: none;
-  flex-direction: column;
-  padding: 6px;
-  gap: 6px;
-  overflow: hidden;
-}
-.fs-sheet.is-open {
-  display: flex;
-  animation: sheetPop 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes sheetPop {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-/* Pixel-crisp rendering strictly for pixel art sprites, icons & 9-slice frames (NOT text!) */
-canvas, img, .px-ico, .atb-face, .px-toggle-img,
-.px-box, .px-box-lg, .stage-matte, .px-btn, .seg-btn, .chip-btn, .nav-btn, .top-title-row, .toast-box {
+/* Pixel-crisp rendering strictly for bitmap icons, toggle sprites & pure pixel showcases (NEVER text containers or HiDPI canvas!) */
+img, .px-ico, .atb-face, .px-toggle-img, .detail-stage-canvas {
   image-rendering: -webkit-optimize-contrast;
   image-rendering: crisp-edges;
   image-rendering: pixelated;

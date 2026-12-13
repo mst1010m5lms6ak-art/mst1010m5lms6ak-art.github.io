@@ -2,9 +2,10 @@
   'use strict';
 
   var LW = 384;
+  var DPR = Math.max(2, Math.min(3, Math.ceil(window.devicePixelRatio || 2)));
   var WORLD_STRIP_H = 420; // Sky(144) + Far(96 alpha) + Mid(76 alpha) + Ground(104 opaque)
   var curCanvasH = 168;
-  var UI_FONT = '"-apple-system", "BlinkMacSystemFont", "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif';
+  var UI_FONT = '-apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Segoe UI", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif';
 
   var canvas = null;
   var ctx = null;
@@ -24,7 +25,7 @@
   var showcaseAnimTime = 0;
 
   var scene = {
-    mode: 'prep', // 'battle' | 'prep' | 'arena_search' | 'summon' | 'awaken' | 'result' | 'none'
+    mode: 'prep', // 'battle' | 'prep' | 'arena_search' | 'summon' | 'awaken' | 'train' | 'result' | 'none'
     bgSheet: 'main',
     bgIdx: 0,
     time: 0,
@@ -33,6 +34,7 @@
     search: null,
     summon: null,
     awaken: null,
+    train: null,
     result: null
   };
 
@@ -60,9 +62,10 @@
 
   function init(canvasEl) {
     canvas = canvasEl;
-    canvas.width = LW;
-    canvas.height = curCanvasH;
+    canvas.width = LW * DPR;
+    canvas.height = curCanvasH * DPR;
     ctx = canvas.getContext('2d', { alpha: false });
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.imageSmoothingEnabled = false;
 
     scratch = document.createElement('canvas');
@@ -90,27 +93,32 @@
     else { lastTs = performance.now(); startLoop(); }
   });
 
-  // Clean internal sans-serif text on Canvas (ZERO pixel font, crisp dark outline!)
+  // Native HiDPI smooth OS sans-serif text on Canvas (ZERO jaggy pixelation!)
   function drawUiText(c, text, x, y, size, color, align, outline, weight) {
     c.font = (weight || '700') + ' ' + size + 'px ' + UI_FONT;
     c.textAlign = align || 'left';
     c.textBaseline = 'top';
-    var ix = Math.round(x), iy = Math.round(y);
+    var ix = Math.round(x * 2) * 0.5;
+    var iy = Math.round(y * 2) * 0.5;
     if (outline !== false) {
-      c.lineWidth = 2.6;
+      c.lineWidth = 2.4;
       c.lineJoin = 'round';
-      c.strokeStyle = 'rgba(8, 11, 16, 0.92)';
+      c.strokeStyle = 'rgba(7, 10, 15, 0.92)';
       c.strokeText(text, ix, iy);
     }
-    c.fillStyle = color || '#f0f4f8';
+    c.fillStyle = color || '#f2f6fa';
     c.fillText(text, ix, iy);
   }
 
   function setCanvasLogicalHeight(h) {
     h = Math.max(140, Math.min(440, Math.round(h)));
-    if (!canvas || curCanvasH === h) return;
-    curCanvasH = h;
-    canvas.height = h;
+    if (!canvas) return;
+    if (curCanvasH !== h || canvas.width !== LW * DPR || canvas.height !== h * DPR) {
+      curCanvasH = h;
+      canvas.width = LW * DPR;
+      canvas.height = h * DPR;
+    }
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.imageSmoothingEnabled = false;
   }
 
@@ -257,15 +265,25 @@
     var dx = Math.round(cx - dw * 0.5);
     var dy = Math.round(footY - dh + (category === 'boss' ? 8 : 2) * scale);
 
-    // 2-tier oval ground shadow
+    // Smooth 3-tier soft elliptical ground shadow (ZERO crude boxy rectangles!)
     if (opts.shadow !== false) {
-      var rx = Math.round(dw * (category === 'boss' ? 0.35 : 0.30));
-      var ry = Math.round(category === 'boss' ? 9 : 5);
-      var sy0 = (footY - Math.floor(ry * 0.5)) | 0;
-      c.fillStyle = 'rgba(6, 9, 15, 0.34)';
-      c.fillRect((cx - rx) | 0, sy0, rx * 2, ry);
-      c.fillStyle = 'rgba(6, 9, 15, 0.58)';
-      c.fillRect((cx - rx + 3) | 0, sy0 - 1, Math.max(4, rx * 2 - 6), ry + 2);
+      var rx = dw * (category === 'boss' ? 0.34 : 0.28);
+      var ry = Math.max(2.6, rx * (category === 'boss' ? 0.24 : 0.29));
+      var sy0 = footY - (category === 'boss' ? 1 : 0.5);
+      c.save();
+      c.fillStyle = 'rgba(5, 8, 14, 0.22)';
+      c.beginPath();
+      c.ellipse(cx, sy0, rx * 1.18, ry * 1.24, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(5, 8, 14, 0.38)';
+      c.beginPath();
+      c.ellipse(cx, sy0, rx * 0.92, ry * 0.94, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(4, 7, 12, 0.56)';
+      c.beginPath();
+      c.ellipse(cx, sy0, rx * 0.60, ry * 0.62, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
     }
 
     // Pixel dissolve on KO (ZERO death sprite!)
@@ -604,7 +622,8 @@
         : '成長抽選：今回上昇なし';
       drawUiText(ctx, gLine, LW * 0.5, by + 35, 11, '#8cf2b8', 'center', false, '600');
       var gGold = SL.Fmt ? SL.Fmt.compact(b.result.drops.gold) : String(b.result.drops.gold);
-      drawUiText(ctx, '獲得：' + gGold + '貨  装備' + b.result.drops.equips.length + '  自動売' + b.result.drops.autoSoldCount, LW * 0.5, by + 57, 11, '#dce6f0', 'center', false, '600');
+      drawIcon(4, 3, 98, by + 55, 14);
+      drawUiText(ctx, '+' + gGold + '   装備 ' + b.result.drops.equips.length + '   自動売 ' + b.result.drops.autoSoldCount, 116, by + 56, 11, '#dce6f0', 'left', false, '600');
     }
   }
 
@@ -815,36 +834,266 @@
     }
   }
 
-  // Awakening Cutscene (Static star hall + orbiting stars)
+  // Grand Awakening Cutscene (Rotating magic circle -> converging starlight -> shockwave rings + ult pose + orbiting stars!)
   function renderAwaken(dt) {
     setCanvasLogicalHeight(210);
     var aw = scene.awaken;
     if (!aw) return;
     aw.elapsed += dt;
-    drawBackground('special', 5, null, 210, 'diorama');
     var t = aw.elapsed;
+    var elemCol = (SL.DataCore.ELEMENT_META[aw.hero.element] && SL.DataCore.ELEMENT_META[aw.hero.element].color) || '#f6d260';
+
+    drawBackground('special', 5, null, 210, 'diorama');
+    // Dramatic localized darkening (NO white full-screen flash, NO screen shake!)
+    ctx.fillStyle = 'rgba(6, 9, 16, 0.58)';
+    ctx.fillRect(0, 0, LW, 210);
+
+    var cx = 192, cy = 112, footY = 148;
+
+    // 1. Rotating Dual Magic Circle under hero
+    ctx.save();
+    ctx.translate(cx, footY - 4);
+    var circleP = Math.min(1, t / 0.45);
+    var rOuter = (36 + circleP * 44) * (t > 0.55 ? 1 + Math.sin(t * 4) * 0.03 : 1);
+    ctx.strokeStyle = t >= 0.55 ? 'rgba(248, 214, 96, 0.78)' : 'rgba(120, 218, 255, 0.62)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rOuter, rOuter * 0.28, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = elemCol;
+    ctx.globalAlpha = 0.65;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rOuter * 0.72, rOuter * 0.20, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rotating geometric hex points on the ellipse
+    for (var mi = 0; mi < 6; mi++) {
+      var a1 = t * 2.2 + (mi * Math.PI) / 3;
+      var a2 = a1 + (Math.PI * 2) / 3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a1) * rOuter * 0.72, Math.sin(a1) * rOuter * 0.20);
+      ctx.lineTo(Math.cos(a2) * rOuter * 0.72, Math.sin(a2) * rOuter * 0.20);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Phase 1 (0..0.55s): Converging Spiral Starlight Particles
+    if (t < 0.62) {
+      var conv = Math.min(1, t / 0.55);
+      ctx.save();
+      for (var pi = 0; pi < 18; pi++) {
+        var ang = pi * 0.349 + conv * 4.2;
+        var dist = (1 - conv) * (95 + (pi % 3) * 28);
+        var px = cx + Math.cos(ang) * dist;
+        var py = cy + Math.sin(ang) * dist * 0.55 - (1 - conv) * 18;
+        ctx.fillStyle = pi % 2 === 0 ? '#ffe888' : elemCol;
+        ctx.globalAlpha = 0.35 + conv * 0.65;
+        ctx.beginPath();
+        ctx.arc(px, py, pi % 3 === 0 ? 2.4 : 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 3. Phase 2 (0.55s): Breakthrough Light Pillar + Dual Shockwave Rings + Burst SE
+    if (t >= 0.55) {
+      if (!aw.burstSfx) {
+        aw.burstSfx = true;
+        if (SL.Audio) SL.Audio.playSe('awaken_burst');
+      }
+      var bt = t - 0.55;
+      // Localized golden ascension column behind hero
+      var colAlpha = Math.max(0.14, 0.68 - bt * 0.55);
+      var colW = Math.max(24, 52 - bt * 24);
+      ctx.save();
+      ctx.fillStyle = elemCol;
+      ctx.globalAlpha = colAlpha * 0.45;
+      ctx.fillRect(cx - colW, 0, colW * 2, footY + 6);
+      ctx.fillStyle = '#fff2b0';
+      ctx.globalAlpha = colAlpha * 0.55;
+      ctx.fillRect(cx - colW * 0.42, 0, colW * 0.84, footY + 4);
+      ctx.restore();
+
+      // Expanding dual shockwave rings
+      if (bt < 0.75) {
+        var rp = bt / 0.75;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - rp);
+        ctx.strokeStyle = '#ffe888';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, footY - 8, 18 + rp * 115, 6 + rp * 34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = elemCol;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 4, 12 + rp * 82, 12 + rp * 54, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Rising starlight motes & orbiting halo
+      ctx.save();
+      for (var oi = 0; oi < 10; oi++) {
+        var oa = bt * 2.6 + oi * (Math.PI * 2 / 10);
+        var ox = cx + Math.cos(oa) * (46 + Math.sin(bt * 3 + oi) * 6);
+        var oy = cy - 6 + Math.sin(oa) * 16 - ((bt * 24 + oi * 14) % 42);
+        ctx.fillStyle = oi % 2 === 0 ? '#fff6c4' : elemCol;
+        ctx.globalAlpha = 0.75;
+        ctx.fillRect(ox, oy, 2.5, 2.5);
+      }
+      ctx.restore();
+    }
 
     var imVfx = imgs.vfx_common;
-    if (ready(imVfx) && t < 1.1) {
-      var f = Math.min(7, Math.floor((t / 1.1) * 8));
-      ctx.drawImage(imVfx, f * 48, 11 * 48, 48, 48, 128, 30, 128, 128);
+    if (ready(imVfx) && t >= 0.48 && t < 1.35) {
+      var f = Math.min(7, Math.floor(((t - 0.48) / 0.87) * 8));
+      ctx.drawImage(imVfx, f * 48, 11 * 48, 48, 48, 128, 22, 128, 128);
     }
-    drawUnitSprite('hero', aw.hero.spriteIdx, t > 0.55 ? 'ultimate' : 'idle', Math.max(0, t - 0.55), 192, 156, { scale: 2.0 });
 
-    var starX0 = 192 - 48;
+    // Hero sprite (idle during charge -> dramatic Skill-3 pose on breakthrough!)
+    drawUnitSprite('hero', aw.hero.spriteIdx, t >= 0.55 ? 'ultimate' : 'idle', t >= 0.55 ? (t - 0.55) : t, cx, footY, { scale: 2.05 });
+
+    // Top 5-Star Socket Bar (newly unlocked star flies in & locks into place at 0.55s!)
+    var starX0 = cx - 49;
+    drawHudPlate(starX0 - 10, 8, 118, 26, '#d6ac48', 'rgba(10, 14, 22, 0.86)');
     for (var s = 1; s <= 5; s++) {
-      var lit = s < aw.newAwaken || (s === aw.newAwaken && t >= 0.52);
-      drawIcon(lit ? 12 : 13, 0, starX0 + (s - 1) * 20, 12, 18);
+      var sx = starX0 + (s - 1) * 20;
+      var sy = 12;
+      if (s < aw.newAwaken) {
+        drawIcon(12, 0, sx, sy, 18);
+      } else if (s === aw.newAwaken) {
+        if (t < 0.55) {
+          drawIcon(13, 0, sx, sy, 18);
+          var sp = Math.min(1, t / 0.55);
+          var fx = cx + (sx + 9 - cx) * sp;
+          var fy = cy - (cy - (sy + 9)) * (sp * sp);
+          drawIcon(12, 0, fx - 9, fy - 9, 18);
+        } else {
+          var pop = Math.max(0, 1 - (t - 0.55) * 4.5);
+          var ssz = Math.round(18 + pop * 8);
+          drawIcon(12, 0, sx - Math.floor((ssz - 18) / 2), sy - Math.floor((ssz - 18) / 2), ssz);
+        }
+      } else {
+        drawIcon(13, 0, sx, sy, 18);
+      }
     }
-    var boxH = (aw.unlocked && t >= 0.65) ? 42 : 26;
-    drawHudPlate(44, 162, LW - 88, boxH, '#f6cc60', 'rgba(10, 14, 22, 0.92)');
-    drawUiText(ctx, '覚醒 ☆' + aw.newAwaken + ' 到達', 192, 168, 13, '#ffe484', 'center', false, '700');
-    if (aw.unlocked && t >= 0.65) {
-      drawUiText(ctx, '解放：' + aw.unlocked.name, 192, 186, 11.5, '#72f0a8', 'center', false, '600');
+
+    // Bottom Result Banner (springs in cleanly after breakthrough)
+    if (t >= 0.62) {
+      var bp = Math.min(1, (t - 0.62) / 0.22);
+      var ease = 1 - Math.pow(1 - bp, 3);
+      var by = Math.round(176 - ease * 18);
+      var boxH = aw.unlocked ? 46 : 30;
+      drawHudPlate(30, by, LW - 60, boxH, '#f6cc58', 'rgba(10, 15, 24, 0.94)');
+      drawUiText(ctx, '覚醒 ☆' + aw.newAwaken + ' 到達！', cx, by + 6, 13, '#ffe888', 'center', false, '800');
+      if (aw.unlocked) {
+        drawUiText(ctx, '新アビリティ解放：' + aw.unlocked.name, cx, by + 25, 11.5, '#72f4b0', 'center', false, '700');
+      }
     }
   }
 
-  // Result Showcase (Static background + idle heroes + MVP + spring growth pops)
+  // NEW: Grand Skill Training Tome Cutscene (Tome open -> 4-axis rune convergence -> cyan halo + ult pose!)
+  function renderTrain(dt) {
+    setCanvasLogicalHeight(210);
+    var tr = scene.train;
+    if (!tr) return;
+    tr.elapsed += dt;
+    var t = tr.elapsed;
+
+    drawBackground('special', 4, null, 210, 'diorama');
+    ctx.fillStyle = 'rgba(7, 13, 22, 0.66)';
+    ctx.fillRect(0, 0, LW, 210);
+
+    var cx = 192, cy = 108, footY = 148;
+
+    // 1. Open Tome Arcana Emblem behind hero
+    ctx.save();
+    var ringP = Math.min(1, t / 0.45);
+    var r = 26 + ringP * 38;
+    ctx.strokeStyle = 'rgba(92, 236, 224, 0.72)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 8, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(244, 204, 88, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 8, r * 0.74, t * 2, t * 2 + Math.PI * 1.45);
+    ctx.stroke();
+    // Stylized open tome book icon in upper backdrop
+    drawIcon(13, 3, cx - 12, 12, 24);
+    ctx.restore();
+
+    // 2. Phase 1 (0..0.55s): 4-Axis Colored Rune Particles Converging into Hero
+    var runeCols = ['#f6d060', '#58c8f4', '#64e29c', '#c682f4'];
+    if (t < 0.60) {
+      var conv = Math.min(1, t / 0.55);
+      ctx.save();
+      for (var ri = 0; ri < 16; ri++) {
+        var ang = ri * 0.392 + conv * 3.8;
+        var dist = (1 - conv) * (88 + (ri % 4) * 18);
+        var rx = cx + Math.cos(ang) * dist;
+        var ry = cy - 6 + Math.sin(ang) * dist * 0.62;
+        ctx.fillStyle = runeCols[ri % 4];
+        ctx.globalAlpha = 0.4 + conv * 0.6;
+        ctx.fillRect(rx - 2, ry - 2, 4, 4);
+      }
+      ctx.restore();
+    }
+
+    // 3. Phase 2 (0.55s+): Cyan Mastery Shockwave + Slash Arc + SE
+    if (t >= 0.55) {
+      if (!tr.learnSfx) {
+        tr.learnSfx = true;
+        if (SL.Audio) SL.Audio.playSe('train_learn');
+      }
+      var bt = t - 0.55;
+      if (bt < 0.72) {
+        var rp = bt / 0.72;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - rp);
+        ctx.strokeStyle = '#6cf4e2';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, footY - 10, 18 + rp * 112, 6 + rp * 30, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Horizontal arcane flash ribbon (localized, NOT full screen!)
+        ctx.fillStyle = 'rgba(108, 244, 226, 0.55)';
+        ctx.fillRect(cx - 24 - rp * 140, cy - 10, (24 + rp * 140) * 2, Math.max(1, 5 * (1 - rp)));
+        ctx.restore();
+      }
+      // Floating cyan runes
+      ctx.save();
+      for (var oi = 0; oi < 8; oi++) {
+        var oa = bt * 2.4 + oi * (Math.PI * 2 / 8);
+        ctx.fillStyle = oi % 2 === 0 ? '#7ef8ea' : '#ffe688';
+        ctx.globalAlpha = 0.78;
+        ctx.fillRect(cx + Math.cos(oa) * 50, cy - 8 + Math.sin(oa) * 18, 3, 3);
+      }
+      ctx.restore();
+    }
+
+    var imVfx = imgs.vfx_common;
+    if (ready(imVfx) && t >= 0.50 && t < 1.32) {
+      var f = Math.min(7, Math.floor(((t - 0.50) / 0.82) * 8));
+      ctx.drawImage(imVfx, f * 48, 8 * 48, 48, 48, 128, 24, 128, 128);
+    }
+
+    drawUnitSprite('hero', tr.hero.spriteIdx, t >= 0.55 ? 'ultimate' : 'idle', t >= 0.55 ? (t - 0.55) : t, cx, footY, { scale: 2.05 });
+
+    if (t >= 0.62) {
+      var bp = Math.min(1, (t - 0.62) / 0.22);
+      var ease = 1 - Math.pow(1 - bp, 3);
+      var by = Math.round(176 - ease * 18);
+      drawHudPlate(22, by, LW - 44, 46, '#64ecdc', 'rgba(9, 20, 28, 0.95)');
+      drawUiText(ctx, '鍛錬習得：技' + (tr.skillIdx + 1) + '「' + tr.skill.name + '」', cx, by + 6, 12.5, '#7af8ea', 'center', false, '800');
+      drawUiText(ctx, '★' + (tr.skill.train ? tr.skill.train.text : ''), cx, by + 25, 11, '#ffe894', 'center', false, '700');
+    }
+  }
+
+  // Result Showcase (Supports both Single Battle & Multi-Run Repeat Summary!)
   function renderResult() {
     setCanvasLogicalHeight(168);
     var r = scene.result;
@@ -852,6 +1101,8 @@
     drawBackground(r.stage.bgSheet, r.stage.bgIdx, null, 168, 'diorama');
     var pIds = scene.partyIds || [];
     var n = Math.min(8, pIds.length);
+    var sum = r.repeatSummary;
+    var growSrc = sum ? sum.growthLogs : r.growthLogs;
     for (var i = 0; i < n; i++) {
       var def = SL.Units.HERO_BY_ID[pIds[i]];
       if (!def) continue;
@@ -862,20 +1113,24 @@
       var y = n > 4 ? (row === 0 ? 118 : 158) : 150;
       drawUnitSprite('hero', def.spriteIdx, 'idle', scene.time + i * 0.18, x, y, { scale: n > 4 ? 0.82 : 1.15 });
 
-      if (r.won && r.mvpId === def.id) {
+      var mvpTarget = sum ? sum.mvpId : r.mvpId;
+      if ((r.won || (sum && sum.wins > 0)) && mvpTarget === def.id) {
         drawUiText(ctx, 'MVP', x, y - (n > 4 ? 50 : 68), 11.5, '#ffe468', 'center', true, '800');
       }
-      var g = r.growthLogs.find(function (xLog) { return xLog.heroId === def.id; });
-      if (g && r.won) {
+      var g = growSrc.find(function (xLog) { return xLog.heroId === def.id; });
+      if (g && (r.won || (sum && sum.wins > 0))) {
         var pop = Math.sin(Math.min(1, scene.time * 3.5) * Math.PI * 0.65);
         var label = g.gains.slice(0, 2).map(function (x2) { return x2.stat + '+' + x2.val; }).join(' ');
-        drawUiText(ctx, label, x, y - (n > 4 ? 36 : 52) - Math.round(pop * 5), 11, '#7cf2a8', 'center', true, '700');
+        drawUiText(ctx, label, x, y - (n > 4 ? 36 : 52) - Math.round(pop * 5), 10.5, '#7cf2a8', 'center', true, '700');
       }
     }
-    drawUiText(ctx, r.won ? 'VICTORY' : 'DEFEAT', 192, 8, 14, r.won ? '#f8dc7c' : '#f07468', 'center', true, '800');
+    var bannerTxt = sum
+      ? (r.won ? ('REPEAT COMPLETE (' + sum.totalRuns + '戦)') : ('REPEAT STOP (' + sum.wins + '/' + sum.totalRuns + '勝)'))
+      : (r.won ? 'VICTORY' : 'DEFEAT');
+    drawUiText(ctx, bannerTxt, 192, 8, 14, (r.won || (sum && sum.wins > 0)) ? '#f8dc7c' : '#f07468', 'center', true, '800');
   }
 
-  // Clean Matte Showcase Renderer (NO scrolling background! Renders crisp sprite on dark stone pedestal!)
+  // Clean Matte Showcase Renderer (Elliptical pedestal glow + smooth grounded oval shadow!)
   function renderShowcase(dt) {
     if (!showcaseCanvas || !showcaseCtx || !showcaseDef) return;
     if (!document.body.contains(showcaseCanvas)) {
@@ -887,20 +1142,25 @@
     showcaseCtx.clearRect(0, 0, cw, ch);
     showcaseCtx.imageSmoothingEnabled = false;
 
-    // Subtle stone exhibition pedestal glow (pure dark matte, zero background clutter!)
     var py = Math.round(ch * 0.84);
-    showcaseCtx.fillStyle = 'rgba(200, 168, 92, 0.14)';
-    showcaseCtx.fillRect(Math.round(cw * 0.16), py - 4, Math.round(cw * 0.68), 8);
-    showcaseCtx.fillStyle = 'rgba(120, 224, 240, 0.16)';
-    showcaseCtx.fillRect(Math.round(cw * 0.24), py - 2, Math.round(cw * 0.52), 4);
+    showcaseCtx.save();
+    showcaseCtx.fillStyle = 'rgba(204, 168, 86, 0.14)';
+    showcaseCtx.beginPath();
+    showcaseCtx.ellipse(cw * 0.5, py, cw * 0.34, Math.max(4, ch * 0.065), 0, 0, Math.PI * 2);
+    showcaseCtx.fill();
+    showcaseCtx.fillStyle = 'rgba(110, 214, 236, 0.14)';
+    showcaseCtx.beginPath();
+    showcaseCtx.ellipse(cw * 0.5, py, cw * 0.22, Math.max(2.5, ch * 0.04), 0, 0, Math.PI * 2);
+    showcaseCtx.fill();
+    showcaseCtx.restore();
 
     var d = showcaseDef;
     var sc;
     if (d.category === 'boss') {
       sc = Math.min((cw * 0.92) / 144, (ch * 0.88) / 144);
     } else {
-      sc = Math.min(2.6, Math.floor(Math.min(cw, ch) / 48 * 10) / 10);
-      if (sc < 1.8) sc = 1.8;
+      sc = Math.min(2.4, Math.floor(Math.min(cw, ch) / 48 * 10) / 10);
+      if (sc < 1.6) sc = 1.6;
     }
     drawUnitSpriteOn(showcaseCtx, d.category, d.spriteIdx, showcaseAnim, showcaseAnimTime, Math.round(cw * 0.5), py, {
       scale: sc,
@@ -935,9 +1195,8 @@
     scene.time += dt;
 
     var hasShowcase = !!(showcaseCanvas && showcaseDef);
-    var highRate = (scene.mode === 'battle' || scene.mode === 'arena_search' || scene.mode === 'summon' || scene.mode === 'awaken' || (hasShowcase && showcaseAnim !== 'idle'));
+    var highRate = (scene.mode === 'battle' || scene.mode === 'arena_search' || scene.mode === 'summon' || scene.mode === 'awaken' || scene.mode === 'train' || (hasShowcase && showcaseAnim !== 'idle'));
     if (!highRate) {
-      // Demand-throttled ~15fps on static/idle menus for low heat & long battery!
       idleAccum += dt;
       if (idleAccum < 0.065) return;
       dt = idleAccum;
@@ -955,6 +1214,8 @@
       renderSummon(dt);
     } else if (scene.mode === 'awaken') {
       renderAwaken(dt);
+    } else if (scene.mode === 'train') {
+      renderTrain(dt);
     } else if (scene.mode === 'result') {
       renderResult();
     }
@@ -1009,8 +1270,28 @@
     SL.Audio.playSe('awaken');
     setScene({
       mode: 'awaken',
-      awaken: { hero: heroDef, newAwaken: newAwaken, unlocked: unlocked, elapsed: 0 }
+      awaken: { hero: heroDef, newAwaken: newAwaken, unlocked: unlocked, elapsed: 0, burstSfx: false }
     });
+  }
+
+  function startTrainAnim(heroDef, skillIdx, skillObj) {
+    SL.Audio.playSe('train_open');
+    setScene({
+      mode: 'train',
+      train: { hero: heroDef, skillIdx: skillIdx, skill: skillObj, elapsed: 0, learnSfx: false }
+    });
+  }
+
+  function skipCutsceneAnim() {
+    if (scene.mode === 'awaken' && scene.awaken && scene.awaken.elapsed < 1.2) {
+      scene.awaken.elapsed = 1.25;
+      return true;
+    }
+    if (scene.mode === 'train' && scene.train && scene.train.elapsed < 1.2) {
+      scene.train.elapsed = 1.25;
+      return true;
+    }
+    return false;
   }
 
   SL.Renderer = {
@@ -1023,6 +1304,8 @@
     startSummonAnim: startSummonAnim,
     advanceSummonAnim: advanceSummonAnim,
     startAwakenAnim: startAwakenAnim,
+    startTrainAnim: startTrainAnim,
+    skipCutsceneAnim: skipCutsceneAnim,
     getScene: function () { return scene; }
   };
 })(window.SL = window.SL || {});

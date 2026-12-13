@@ -7,6 +7,7 @@
   var lastTouchY = 0;
 
   // 1. SafeArea Probe (Strict CSP: class-based, zero inline style)
+  // CRITICAL FIX: Never overwrite viewport height with window.screen.height (which includes iOS status bar under status-bar-style="black" and overflows the bottom!)
   function ensureProbe() {
     if (safeProbe) return safeProbe;
     safeProbe = SL.DOM.el('div', 'safe-probe');
@@ -24,16 +25,18 @@
     var standalone = !!(window.navigator.standalone ||
       (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)));
     var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || document.documentElement.clientHeight;
-    if (standalone && ios && window.screen && Math.abs(vh - window.screen.height) < 120) {
-      vh = window.screen.height;
-    }
-    root.style.setProperty('--app-h', Math.round(vh) + 'px');
+
     root.style.setProperty('--safe-top', Math.max(2, Math.round(topPx)) + 'px');
     root.style.setProperty('--safe-bottom', Math.max(2, Math.round(botPx)) + 'px');
 
     var shell = document.getElementById('app-shell');
     if (shell) {
+      // Only clamp height when software keyboard shrinks visualViewport (never expand past viewport!)
+      if (window.visualViewport && window.visualViewport.height > 200 && window.innerHeight && window.visualViewport.height < window.innerHeight - 80) {
+        shell.style.height = Math.round(window.visualViewport.height) + 'px';
+      } else {
+        shell.style.height = '';
+      }
       if (standalone && ios && topPx > 0 && topPx <= 24) shell.classList.add('ios-statusbar-fix');
       else shell.classList.remove('ios-statusbar-fix');
     }
@@ -94,7 +97,7 @@
       blockedClickTarget = null;
       var t = e.changedTouches && e.changedTouches[0];
       if (t && Math.hypot(t.clientX - blockedStartX, t.clientY - blockedStartY) < 16) {
-        var clickable = target.closest ? target.closest('button, [role="button"], [role="switch"], .list-row, .slot-card') : target;
+        var clickable = target.closest ? target.closest('button, [role="button"], [role="switch"], .list-row, .slot-card, .st-ico-btn') : target;
         if (clickable && typeof clickable.click === 'function' && !clickable.disabled) {
           clickable.click();
         }
@@ -139,7 +142,6 @@
       if (peeking) {
         peeking = false;
         if (onPeekEnd) onPeekEnd(e);
-        // Prevent synthetic click after peek release
         el.dataset.peekSuppress = String(Date.now());
       } else if (fireTap && !moved && onTap) {
         onTap(e);
@@ -150,92 +152,111 @@
     el.addEventListener('pointerleave', function (e) { if (peeking) release(e, false); });
   }
 
-  // 3B. Arrow-less Physics-Tracking Swipe Pager (1:1 finger follow + rubber-band edge + velocity flick + spring!)
-  function bindSwipePager(containerEl, trackEl, opts) {
+  // 3B. True Multi-Slide Carousel Swipe Pager (Adjacent slides visibly track 1:1 under finger — ZERO sudden pop-in!)
+  function bindCarouselPager(viewportEl, trackEl, opts) {
     opts = opts || {};
-    var down = false, lockedX = false, aborted = false;
+    var count = Math.max(1, opts.count || 1);
+    var curIdx = Math.max(0, Math.min(count - 1, opts.index || 0));
+    var down = false, lockedX = false, aborted = false, draggingAny = false;
     var sx = 0, sy = 0, lastX = 0, startT = 0;
 
-    function resetTransform(animate) {
-      if (!trackEl) return;
-      trackEl.style.transition = animate ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
-      trackEl.style.transform = 'translateX(0px)';
+    function getWidth() {
+      return viewportEl.clientWidth || 340;
     }
 
-    containerEl.addEventListener('pointerdown', function (e) {
+    function setPos(idx, dx, animate) {
+      var w = getWidth();
+      var x = -(idx * w) + (dx || 0);
+      trackEl.style.transition = animate ? 'transform 230ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+      trackEl.style.transform = 'translate3d(' + Math.round(x) + 'px, 0, 0)';
+    }
+
+    // Snap cleanly to initial slide immediately & after layout frame
+    setPos(curIdx, 0, false);
+    requestAnimationFrame(function () { setPos(curIdx, 0, false); });
+
+    viewportEl.addEventListener('pointerdown', function (e) {
+      if (count <= 1) return;
       if (e.button && e.button !== 0) return;
-      if (e.target && e.target.closest && e.target.closest('.px-scroll-thumb, .scrub-track, input, textarea, [data-drag-slot]')) return;
-      down = true; lockedX = false; aborted = false;
+      if (e.target && e.target.closest && e.target.closest('.px-scroll-thumb, .scrub-track, input, textarea')) return;
+      down = true; lockedX = false; aborted = false; draggingAny = false;
       sx = lastX = e.clientX;
       sy = e.clientY;
       startT = performance.now();
-      if (trackEl) trackEl.style.transition = 'none';
+      trackEl.style.transition = 'none';
     }, { passive: true });
 
-    containerEl.addEventListener('pointermove', function (e) {
+    viewportEl.addEventListener('pointermove', function (e) {
       if (!down || aborted) return;
       var dx = e.clientX - sx;
       var dy = e.clientY - sy;
       if (!lockedX) {
-        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.1) {
           aborted = true;
-          resetTransform(true);
+          setPos(curIdx, 0, true);
           return;
         }
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 1.15) {
           lockedX = true;
+          draggingAny = true;
+          viewportEl.dataset.swiping = '1';
         } else {
           return;
         }
       }
       lastX = e.clientX;
-      var canPrev = opts.canPrev ? opts.canPrev() : true;
-      var canNext = opts.canNext ? opts.canNext() : true;
       var effDx = dx;
-      // Exponential rubber-band edge resistance when hitting boundary
-      if ((dx > 0 && !canPrev) || (dx < 0 && !canNext)) {
-        effDx = dx * 0.26;
+      if ((dx > 0 && curIdx <= 0) || (dx < 0 && curIdx >= count - 1)) {
+        effDx = dx * 0.28;
       }
-      if (trackEl) trackEl.style.transform = 'translateX(' + Math.round(effDx) + 'px)';
+      setPos(curIdx, effDx, false);
     }, { passive: true });
 
     function finish(e, cancelled) {
       if (!down) return;
       down = false;
+      if (draggingAny) {
+        setTimeout(function () { delete viewportEl.dataset.swiping; }, 40);
+      }
       if (!lockedX || cancelled) {
-        resetTransform(true);
+        setPos(curIdx, 0, true);
         return;
       }
       var dx = (e && e.clientX !== undefined ? e.clientX : lastX) - sx;
       var dt = Math.max(16, performance.now() - startT);
-      var vx = dx / dt; // px/ms
-      var w = containerEl.clientWidth || 340;
-      var canPrev = opts.canPrev ? opts.canPrev() : true;
-      var canNext = opts.canNext ? opts.canNext() : true;
-      var hitNext = (dx < -w * 0.24 || (vx < -0.35 && dx < -24)) && canNext;
-      var hitPrev = (dx > w * 0.24 || (vx > 0.35 && dx > 24)) && canPrev;
+      var vx = dx / dt;
+      var w = getWidth();
+      var nextIdx = curIdx;
+      if ((dx < -w * 0.22 || (vx < -0.32 && dx < -22)) && curIdx < count - 1) {
+        nextIdx = curIdx + 1;
+      } else if ((dx > w * 0.22 || (vx > 0.32 && dx > 22)) && curIdx > 0) {
+        nextIdx = curIdx - 1;
+      }
 
-      if (hitNext && opts.onNext) {
+      if (nextIdx !== curIdx) {
+        curIdx = nextIdx;
         if (SL.Audio) SL.Audio.playSe('swipe');
-        if (trackEl) {
-          trackEl.style.transition = 'transform 130ms ease-out';
-          trackEl.style.transform = 'translateX(' + (-Math.round(w * 0.35)) + 'px)';
-        }
-        setTimeout(function () { opts.onNext(); }, 90);
-      } else if (hitPrev && opts.onPrev) {
-        if (SL.Audio) SL.Audio.playSe('swipe');
-        if (trackEl) {
-          trackEl.style.transition = 'transform 130ms ease-out';
-          trackEl.style.transform = 'translateX(' + Math.round(w * 0.35) + 'px)';
-        }
-        setTimeout(function () { opts.onPrev(); }, 90);
+        setPos(curIdx, 0, true);
+        // Notify AFTER smooth spring settles onto the already-visible slide!
+        setTimeout(function () {
+          if (opts.onChange) opts.onChange(curIdx);
+        }, 190);
       } else {
-        resetTransform(true);
+        setPos(curIdx, 0, true);
       }
     }
 
-    containerEl.addEventListener('pointerup', function (e) { finish(e, false); }, { passive: true });
-    containerEl.addEventListener('pointercancel', function (e) { finish(e, true); }, { passive: true });
+    viewportEl.addEventListener('pointerup', function (e) { finish(e, false); }, { passive: true });
+    viewportEl.addEventListener('pointercancel', function (e) { finish(e, true); }, { passive: true });
+
+    return {
+      goTo: function (idx, animate) {
+        var ni = Math.max(0, Math.min(count - 1, idx));
+        curIdx = ni;
+        setPos(curIdx, 0, animate !== false);
+      },
+      sync: function () { setPos(curIdx, 0, false); }
+    };
   }
 
   // 3C. Accelerating Hold-to-Repeat (Exchange - / + buttons: starts at 1, accelerates to +5!)
@@ -281,7 +302,6 @@
       var rect = trackEl.getBoundingClientRect();
       if (rect.width <= 0) return;
       var rawRatio = (e.clientX - rect.left) / rect.width;
-      // Variable-rate fine scrubbing when dragging finger vertically away from track
       var vDist = Math.abs(e.clientY - (rect.top + rect.height * 0.5));
       var val;
       if (vDist > 42 && maxVal - minVal > 8) {
@@ -328,7 +348,7 @@
   // 3E. Drag-to-Select (Bulk Sell Equipment: slide across rows to mark/unmark continuously!)
   function bindDragSelect(listEl, onTouchRow) {
     var active = false;
-    var mode = null; // true = mark, false = unmark
+    var mode = null;
     var visited = {};
 
     function hitAt(x, y) {
@@ -344,7 +364,6 @@
     listEl.addEventListener('pointerdown', function (e) {
       var row = e.target && e.target.closest ? e.target.closest('[data-bulk-uid]') : null;
       if (!row) return;
-      // Activate drag-select on left edge grip or horizontal-intent press
       var rect = row.getBoundingClientRect();
       if (e.clientX - rect.left <= 68) {
         active = true;
@@ -364,38 +383,67 @@
     listEl.addEventListener('pointercancel', end);
   }
 
-  // 3F. Pull-to-Refresh (Arena: pull down at scrollTop=0 to re-scan 3 candidates!)
-  function bindPullRefresh(scrollEl, hintEl, onRefresh) {
-    var pulling = false, sy = 0, pulled = 0;
-    scrollEl.addEventListener('pointerdown', function (e) {
-      if (scrollEl.scrollTop <= 1) {
-        pulling = true;
-        sy = e.clientY;
-        pulled = 0;
-      }
-    }, { passive: true });
-    scrollEl.addEventListener('pointermove', function (e) {
+  // 3F. Dedicated Pull-Down Gate Lever (Used on Summon Gate — crystal clear gauge & release feedback!)
+  function bindPullAction(zoneEl, opts) {
+    opts = opts || {};
+    var threshold = opts.threshold || 56;
+    var pulling = false, sy = 0, pulled = 0, readyFired = false;
+
+    function resetVis() {
+      if (opts.fillEl) opts.fillEl.style.width = '0%';
+      if (opts.knobEl) opts.knobEl.style.transform = 'translateY(0px)';
+      if (opts.labelEl) opts.labelEl.textContent = opts.idleText || '▼ 下に引っ張ってゲート開放';
+      zoneEl.classList.remove('is-pulling', 'is-armed');
+    }
+
+    zoneEl.addEventListener('pointerdown', function (e) {
+      if (opts.canPull && !opts.canPull()) return;
+      pulling = true;
+      readyFired = false;
+      sy = e.clientY;
+      pulled = 0;
+      zoneEl.classList.add('is-pulling');
+      if (zoneEl.setPointerCapture) zoneEl.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+
+    zoneEl.addEventListener('pointermove', function (e) {
       if (!pulling) return;
-      if (scrollEl.scrollTop > 2) { pulling = false; hintEl.style.height = '0px'; return; }
-      var dy = e.clientY - sy;
-      if (dy > 8) {
-        pulled = Math.min(64, dy * 0.55);
-        hintEl.style.height = Math.round(pulled * 0.45) + 'px';
-        hintEl.textContent = pulled >= 46 ? '離して別の対戦相手を再探索！' : '下に引っ張って再探索…';
+      var dy = Math.max(0, e.clientY - sy);
+      pulled = Math.min(threshold + 24, dy * 0.85);
+      var pct = Math.min(100, Math.round((pulled / threshold) * 100));
+      if (opts.fillEl) opts.fillEl.style.width = pct + '%';
+      if (opts.knobEl) opts.knobEl.style.transform = 'translateY(' + Math.min(16, Math.round(pulled * 0.25)) + 'px)';
+      var armed = pulled >= threshold;
+      zoneEl.classList.toggle('is-armed', armed);
+      if (armed && !readyFired) {
+        readyFired = true;
+        if (SL.Audio) SL.Audio.playSe('tap');
       }
-    }, { passive: true });
-    function end() {
+      if (opts.labelEl) {
+        opts.labelEl.textContent = armed
+          ? (opts.armedText || '★ 離して召喚ゲートを開放！')
+          : ((opts.pullingText || 'そのまま下へ引く… ') + pct + '%');
+      }
+    });
+
+    function finish(e, cancelled) {
       if (!pulling) return;
       pulling = false;
-      hintEl.style.height = '0px';
-      if (pulled >= 46 && onRefresh) {
-        if (SL.Audio) SL.Audio.playSe('swipe');
-        onRefresh();
+      if (e && zoneEl.releasePointerCapture) {
+        try { zoneEl.releasePointerCapture(e.pointerId); } catch (err) {}
       }
-      pulled = 0;
+      var armed = !cancelled && pulled >= threshold;
+      resetVis();
+      if (armed && opts.onTrigger) {
+        if (SL.Audio) SL.Audio.playSe('swipe');
+        opts.onTrigger();
+      }
     }
-    scrollEl.addEventListener('pointerup', end, { passive: true });
-    scrollEl.addEventListener('pointercancel', end, { passive: true });
+
+    zoneEl.addEventListener('pointerup', function (e) { finish(e, false); });
+    zoneEl.addEventListener('pointercancel', function (e) { finish(e, true); });
+    resetVis();
   }
 
   // 3G. Zero-Flicker Custom Inset Draggable Scrollbar + Live Index Pill!
@@ -490,7 +538,6 @@
     thumb.addEventListener('pointerup', endDrag);
     thumb.addEventListener('pointercancel', endDrag);
 
-    // Sync immediately once mounted to prevent 1-frame flash
     requestAnimationFrame(syncThumb);
     return { sync: syncThumb };
   }
@@ -507,11 +554,11 @@
     init: init,
     syncSafeVars: syncSafeVars,
     bindPeek: bindPeek,
-    bindSwipePager: bindSwipePager,
+    bindCarouselPager: bindCarouselPager,
     bindHoldRepeat: bindHoldRepeat,
     bindScrubBar: bindScrubBar,
     bindDragSelect: bindDragSelect,
-    bindPullRefresh: bindPullRefresh,
+    bindPullAction: bindPullAction,
     enhanceScrollBox: enhanceScrollBox
   };
 })(window.SL = window.SL || {});

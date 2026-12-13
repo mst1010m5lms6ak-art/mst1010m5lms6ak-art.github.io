@@ -344,11 +344,31 @@
         scheduleTone(seGain, 495, t + 0.06, 0.16, 'sine', 0.20, 880);
         break;
       case 'awaken':
-        // Understated serene harmonic chime (no flashy fanfare)
-        scheduleTone(seGain, 523.25, t, 0.22, 'sine', 0.14);
-        scheduleTone(seGain, 659.25, t + 0.09, 0.24, 'sine', 0.14);
-        scheduleTone(seGain, 783.99, t + 0.18, 0.30, 'triangle', 0.15);
-        scheduleTone(seGain, 1046.50, t + 0.28, 0.38, 'sine', 0.14);
+        // Charge harmonic chord (phase 1 buildup)
+        scheduleTone(seGain, 392.00, t, 0.24, 'sine', 0.14);
+        scheduleTone(seGain, 493.88, t + 0.08, 0.24, 'sine', 0.14);
+        scheduleTone(seGain, 587.33, t + 0.16, 0.28, 'triangle', 0.14);
+        break;
+      case 'awaken_burst':
+        // Radiant ascension arpeggio on awakening breakthrough
+        scheduleTone(seGain, 523.25, t, 0.18, 'triangle', 0.17);
+        scheduleTone(seGain, 659.25, t + 0.06, 0.22, 'sine', 0.18);
+        scheduleTone(seGain, 783.99, t + 0.12, 0.26, 'triangle', 0.18);
+        scheduleTone(seGain, 1046.50, t + 0.18, 0.42, 'sine', 0.20);
+        scheduleTone(seGain, 1318.51, t + 0.25, 0.36, 'sine', 0.14);
+        break;
+      case 'train_open':
+        // Ancient tome opening crystalline resonance
+        scheduleTone(seGain, 440.00, t, 0.18, 'sine', 0.13);
+        scheduleTone(seGain, 554.37, t + 0.07, 0.18, 'sine', 0.14);
+        scheduleTone(seGain, 659.25, t + 0.14, 0.22, 'triangle', 0.14);
+        break;
+      case 'train_learn':
+        // Skill mastery cyan chime
+        scheduleTone(seGain, 587.33, t, 0.14, 'triangle', 0.16);
+        scheduleTone(seGain, 739.99, t + 0.06, 0.18, 'sine', 0.18);
+        scheduleTone(seGain, 880.00, t + 0.12, 0.24, 'sine', 0.18);
+        scheduleTone(seGain, 1174.66, t + 0.19, 0.36, 'sine', 0.17);
         break;
       case 'radar':
         scheduleTone(seGain, 740, t, 0.045, 'sine', 0.14, 920);

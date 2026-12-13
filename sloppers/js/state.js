@@ -92,6 +92,7 @@
       lastStageId: 'main_1_1',
       autoRepeat: false,
       autoSell: 'off',   // 'off' | 'N' | 'R' | 'SR' | 'SSR' (ONLY configured on pre-battle sortie screen)
+      autoProtectHigh: true, // Auto-lock LR / MR equipment on acquisition!
       summonPity: 0,
       evPickupIdx: 0,
       settings: { bgm: 45, se: 60 }
@@ -105,7 +106,7 @@
 
     if (raw.currencies && typeof raw.currencies === 'object') {
       Object.keys(base.currencies).forEach(function (k) {
-        base.currencies[k] = C.clampInt(raw.currencies[k], 0, 99999999, base.currencies[k]);
+        base.currencies[k] = C.clampInt(raw.currencies[k], 0, 999999999999, base.currencies[k]);
       });
     }
 
@@ -210,6 +211,7 @@
     base.autoRepeat = !!raw.autoRepeat;
     var validSell = { off:1, N:1, R:1, SR:1, SSR:1 };
     base.autoSell = validSell[raw.autoSell] ? raw.autoSell : 'off';
+    base.autoProtectHigh = (raw.autoProtectHigh === undefined) ? true : !!raw.autoProtectHigh;
     base.summonPity = C.clampInt(raw.summonPity, 0, 100, 0);
     base.evPickupIdx = C.clampInt(raw.evPickupIdx, 0, 5, 0);
     if (raw.settings && typeof raw.settings === 'object') {
@@ -504,6 +506,7 @@
       return { def: def, autoSold: true, gold: rm.sellGold, medal: rm.sellMedal };
     }
     var inst = createEquipInstance(defId);
+    if (state.autoProtectHigh && (def.rarity === 'LR' || def.rarity === 'MR')) inst.locked = true;
     state.equips.push(inst);
     return { def: def, inst: inst, autoSold: false };
   }
@@ -559,8 +562,11 @@
     }
     state.currencies[curKey] -= totalCost;
     if (item.kind === 'equip') {
+      var ed = SL.World.EQUIP_DEF_BY_ID[item.defId];
       for (var i = 0; i < qty; i++) {
-        state.equips.push(createEquipInstance(item.defId));
+        var eInst = createEquipInstance(item.defId);
+        if (state.autoProtectHigh && ed && (ed.rarity === 'LR' || ed.rarity === 'MR')) eInst.locked = true;
+        state.equips.push(eInst);
         state.seenEquips[item.defId] = true;
       }
     } else if (item.kind === 'currency') {

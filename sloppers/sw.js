@@ -1,12 +1,11 @@
 'use strict';
 
-var CACHE_NAME = 'sloppers-cache-v2';
+var CACHE_NAME = 'sloppers-cache-v4';
 
 // NEVER include './' directory root in PRECACHE_URLS!
 var PRECACHE_URLS = [
   './index.html',
   './manifest.webmanifest',
-  './css/font.css',
   './css/base.css',
   './css/ui.css',
   './js/security.js',
@@ -34,12 +33,28 @@ var PRECACHE_URLS = [
   './assets/bg_special.png',
   './assets/ui_panel.png',
   './assets/ui_panel_gold.png',
+  './assets/ui_panel_lg.png',
+  './assets/ui_panel_gold_lg.png',
+  './assets/ui_stage_matte.png',
+  './assets/ui_hud_plate.png',
   './assets/ui_btn.png',
   './assets/ui_btn_press.png',
   './assets/ui_btn_primary.png',
   './assets/ui_btn_danger.png',
+  './assets/ui_btn_lg.png',
+  './assets/ui_btn_lg_primary.png',
+  './assets/ui_btn_lg_gold.png',
+  './assets/ui_btn_lg_danger.png',
+  './assets/ui_btn_lg_press.png',
+  './assets/ui_btn_sm.png',
+  './assets/ui_btn_sm_active.png',
   './assets/ui_tab.png',
   './assets/ui_tab_active.png',
+  './assets/ui_nav_active.png',
+  './assets/ui_toggle_off.png',
+  './assets/ui_toggle_on.png',
+  './assets/ui_gauge_frame.png',
+  './assets/ui_divider.png',
   './assets/atlas_h0.png',
   './assets/atlas_h1.png',
   './assets/atlas_h2.png',
@@ -89,7 +104,6 @@ self.addEventListener('fetch', function (event) {
   if (url.origin !== self.location.origin) return;
 
   if (isCoreAsset(url)) {
-    // Network-First for HTML / CSS / JS / Web App Manifest
     event.respondWith(
       fetch(event.request, { cache: 'no-store' }).then(function (resp) {
         if (resp && resp.ok) {
@@ -106,7 +120,6 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  // Cache-First with background fill for sprite/bg PNG atlases
   event.respondWith(
     caches.match(event.request).then(function (cached) {
       if (cached) return cached;

@@ -1,7 +1,8 @@
 /* =========================================================================
-   Sloppers Base Layout, SafeArea, iOS PWA Defense & Solid Adaptive Themes
-   - Opaque matte solid panels, zero purple-blue AI gradients
-   - Zero position:fixed on html/body; #app-shell 3-row SafeArea grid
+   Sloppers Base Layout, SafeArea, iOS PWA 5-Layer Defense & Adaptive Themes
+   - Clean, balanced internal OS sans-serif typography (ZERO pixel font!)
+   - Forged-metal & stone-bevel opaque tactile palette (ZERO AI purple gradient / glassmorphism)
+   - Strict 50/50 Top (Read-Only) / Bottom (Interactive) split + Codex Fullscreen Sheet host
    - @media standalone strictly AFTER .app-shell base rules
    ========================================================================= */
 
@@ -10,33 +11,36 @@
   --safe-top: 2px;
   --safe-bottom: 2px;
 
-  /* Default Adaptive Theme (road: Stone + Brass) */
-  --bg-void: #0e1217;
-  --bg-panel: #171d24;
-  --bg-surface: #212a34;
-  --bg-well: #11161d;
-  --border-dark: #090b0f;
-  --border-frame: #b89448;
-  --border-inner: #364252;
-  --accent: #52d49a;
-  --accent-hi: #f2c852;
-  --accent-warn: #e26452;
-  --txt-main: #edf2f6;
-  --txt-sub: #b4c2d2;
-  --txt-muted: #8c9eb4;
+  /* Internal clean sans-serif font stack (iOS Hiragino / Win Yu Gothic UI / Android Noto Sans JP) */
+  --font-ui: "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
+
+  /* Default Adaptive Theme (road: Forged Iron + Brass) */
+  --bg-void: #0b0e14;
+  --bg-panel: #141a22;
+  --bg-surface: #1d2633;
+  --bg-well: #0e131b;
+  --border-dark: #070a0f;
+  --border-frame: #c8a04c;
+  --border-inner: #344459;
+  --accent: #4ad896;
+  --accent-hi: #f4cc58;
+  --accent-warn: #e66250;
+  --txt-main: #f0f4f8;
+  --txt-sub: #b4c3d4;
+  --txt-muted: #8496ac;
 }
 
-/* 10 Adaptive Solid Non-Glassmorphic Pixel Area Themes */
-.theme-road    { --bg-panel:#171e22; --bg-surface:#222c30; --border-frame:#c29a4c; --accent:#54d48c; --accent-hi:#f2cc58; }
-.theme-harbor  { --bg-panel:#141e28; --bg-surface:#1e2d3b; --border-frame:#56a8c8; --accent:#5cd6e8; --accent-hi:#e8c468; }
-.theme-foundry { --bg-panel:#201716; --bg-surface:#2e211e; --border-frame:#cc743c; --accent:#f29c46; --accent-hi:#ffd268; }
-.theme-neon    { --bg-panel:#13171d; --bg-surface:#1d242e; --border-frame:#3ec8be; --accent:#4ae4d6; --accent-hi:#f2c654; }
-.theme-orbital { --bg-panel:#161e2a; --bg-surface:#222e40; --border-frame:#a6b8ce; --accent:#72d2f4; --accent-hi:#f4d468; }
-.theme-rift    { --bg-panel:#1c1816; --bg-surface:#2a2320; --border-frame:#d49844; --accent:#f2b44c; --accent-hi:#72e0d4; }
-.theme-arena   { --bg-panel:#201815; --bg-surface:#30231e; --border-frame:#d88e3e; --accent:#f2aa48; --accent-hi:#ffd668; }
-.theme-raid    { --bg-panel:#221416; --bg-surface:#321e20; --border-frame:#cf5646; --accent:#f47c4c; --accent-hi:#f4ca58; }
-.theme-wb      { --bg-panel:#131c28; --bg-surface:#1e2c3e; --border-frame:#52ccb8; --accent:#64ecd8; --accent-hi:#f5d464; }
-.theme-train   { --bg-panel:#15201c; --bg-surface:#20302a; --border-frame:#62b882; --accent:#6ae09a; --accent-hi:#ebd26c; }
+/* 10 Adaptive Solid Non-Glassmorphic Area Themes */
+.theme-road    { --bg-panel:#151c20; --bg-surface:#202a30; --border-frame:#cca24e; --accent:#50d68e; --accent-hi:#f5cf5a; }
+.theme-harbor  { --bg-panel:#121b24; --bg-surface:#1b2938; --border-frame:#56a8cc; --accent:#5cd8ea; --accent-hi:#ecc868; }
+.theme-foundry { --bg-panel:#1d1514; --bg-surface:#2b1f1c; --border-frame:#d2783c; --accent:#f49e48; --accent-hi:#ffd46a; }
+.theme-neon    { --bg-panel:#11161c; --bg-surface:#1b232d; --border-frame:#3ec8be; --accent:#4ce4d8; --accent-hi:#f4c854; }
+.theme-orbital { --bg-panel:#141b26; --bg-surface:#202b3c; --border-frame:#a6bad2; --accent:#72d4f6; --accent-hi:#f6d668; }
+.theme-rift    { --bg-panel:#1a1614; --bg-surface:#28211d; --border-frame:#d69a44; --accent:#f4b64c; --accent-hi:#72e2d6; }
+.theme-arena   { --bg-panel:#1e1614; --bg-surface:#2d211c; --border-frame:#da903e; --accent:#f4ac48; --accent-hi:#ffd868; }
+.theme-raid    { --bg-panel:#201214; --bg-surface:#301c1e; --border-frame:#d25846; --accent:#f67e4c; --accent-hi:#f6cc58; }
+.theme-wb      { --bg-panel:#111a26; --bg-surface:#1c2a3c; --border-frame:#52ceb8; --accent:#64eed8; --accent-hi:#f6d664; }
+.theme-train   { --bg-panel:#131e1a; --bg-surface:#1e2e28; --border-frame:#62ba82; --accent:#6ae29c; --accent-hi:#edd46c; }
 
 /* 5-Layer iOS Double-Tap Zoom & Loupe Defense */
 *, *::before, *::after {
@@ -65,11 +69,13 @@ html, body {
   overscroll-behavior: none;
   background-color: var(--bg-void);
   color: var(--txt-main);
-  font-family: "SloppersPx", monospace;
+  font-family: var(--font-ui);
   font-size: 12px;
+  font-weight: 500;
   line-height: 1.35;
-  -webkit-font-smoothing: none;
-  font-smooth: never;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 /* Strict CSP SafeArea probe (no inline style) */
@@ -113,7 +119,7 @@ html, body {
 }
 
 .safe-top {
-  background-color: #0b0e13;
+  background-color: #090c11;
   border-bottom: 2px solid var(--border-frame);
   z-index: 40;
 }
@@ -127,13 +133,14 @@ html, body {
 }
 
 .safe-bottom {
-  background-color: #0b0e13;
+  background-color: #090c11;
   border-top: 2px solid var(--border-frame);
   z-index: 40;
 }
 
 /* Strict 50/50 Top (Read-Only) / Bottom (Interactive) Split */
 .app-main {
+  position: relative;
   min-height: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
@@ -153,9 +160,22 @@ html, body {
   border-bottom: 2px solid var(--border-frame);
 }
 
+/* Battle mode: 100% full-bleed top-half battlefield canvas (ZERO borders/margins wasting space!) */
+.top-zone.is-battle {
+  padding: 0;
+  gap: 0;
+  background-color: #090c12;
+}
+
+/* Clean detail mode (Chara / Codex Info / Equip): NO scrolling background field! */
+.top-zone.is-clean {
+  padding: 5px 6px 5px;
+  gap: 4px;
+}
+
 .bottom-zone {
   position: relative;
-  padding: 4px 6px 4px;
+  padding: 5px 6px 4px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -173,7 +193,31 @@ html, body {
   overflow: hidden;
 }
 
-canvas, img, .px-ico, .atb-face, .px-box, .px-btn, .seg-btn, .nav-btn, .top-title-row, .toast-box {
+/* Fullscreen Codex Detail Sheet (Overlays app-main for Heroes / Foes / Equips detail inspection) */
+.fs-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  background-color: var(--bg-well);
+  display: none;
+  flex-direction: column;
+  padding: 6px;
+  gap: 6px;
+  overflow: hidden;
+}
+.fs-sheet.is-open {
+  display: flex;
+  animation: sheetPop 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sheetPop {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Pixel-crisp rendering strictly for pixel art sprites, icons & 9-slice frames (NOT text!) */
+canvas, img, .px-ico, .atb-face, .px-toggle-img,
+.px-box, .px-box-lg, .stage-matte, .px-btn, .seg-btn, .chip-btn, .nav-btn, .top-title-row, .toast-box {
   image-rendering: -webkit-optimize-contrast;
   image-rendering: crisp-edges;
   image-rendering: pixelated;

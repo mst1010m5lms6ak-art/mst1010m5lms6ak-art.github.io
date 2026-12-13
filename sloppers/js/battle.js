@@ -44,14 +44,19 @@
       def: def,
       maxHp: Math.max(10, s.HP),
       hp: Math.max(10, s.HP),
+      dispHp: Math.max(10, s.HP),
+      trailHp: Math.max(10, s.HP),
+      trailDelay: 0,
       baseStats: Object.assign({}, s),
       mods: mods,
       skills: skills,
       cts: skills.map(function () { return 0; }),
       usedSkills: [false, false, false],
       atb: Math.min(85, (mods.startAtb || 0) + Math.random() * 18),
+      dispAtb: 0,
       breakMax: side === 'foe' ? (def.category === 'boss' ? (def.breakMax || 12) : 4) : 0,
       breakVal: side === 'foe' ? (def.category === 'boss' ? (def.breakMax || 12) : 4) : 0,
+      dispBreak: side === 'foe' ? (def.category === 'boss' ? (def.breakMax || 12) : 4) : 0,
       broken: 0,
       buffs: {},     // key -> { st: 1..3, dur: turns }
       ailments: {},  // id -> { dur: turns }
@@ -65,6 +70,7 @@
       contrib: { dmg: 0, heal: 0, brk: 0 }
     };
 
+    u.dispAtb = u.atb;
     // Apply start-of-battle passives/sets
     if (mods.startBuff) addBuff(u, mods.startBuff.k, mods.startBuff.st, mods.startBuff.dur);
     if (mods.startShield) addBuff(u, 'shield', mods.startShield, 3);
@@ -109,18 +115,18 @@
 
   function heroSlotsLayout(count) {
     if (count <= 4) {
-      // 4-hero staggered tactical formation on right side (facing left!)
+      // 4-hero staggered tactical formation on right side (facing left, baseH=360!)
       return [
-        { x: 274, y: 158 },
-        { x: 318, y: 174 },
-        { x: 282, y: 196 },
-        { x: 332, y: 214 }
+        { x: 268, y: 226 },
+        { x: 322, y: 244 },
+        { x: 276, y: 266 },
+        { x: 332, y: 284 }
       ];
     }
     // 8-hero World Boss simultaneous 2-column staggered formation (Front 4 + Back 4)
     return [
-      { x: 248, y: 148 }, { x: 256, y: 170 }, { x: 248, y: 192 }, { x: 258, y: 214 },
-      { x: 306, y: 154 }, { x: 318, y: 176 }, { x: 308, y: 198 }, { x: 324, y: 218 }
+      { x: 244, y: 218 }, { x: 254, y: 238 }, { x: 246, y: 260 }, { x: 258, y: 282 },
+      { x: 306, y: 224 }, { x: 318, y: 244 }, { x: 308, y: 266 }, { x: 324, y: 286 }
     ];
   }
 
@@ -129,18 +135,18 @@
     if (hasBoss) {
       var out = [];
       var subIdx = 0;
-      var subPos = [{ x: 146, y: 156 }, { x: 154, y: 196 }, { x: 130, y: 216 }];
+      var subPos = [{ x: 152, y: 226 }, { x: 158, y: 264 }, { x: 142, y: 284 }];
       for (var i = 0; i < foeDefs.length; i++) {
-        if (foeDefs[i].category === 'boss') out.push({ x: 82, y: 198 });
+        if (foeDefs[i].category === 'boss') out.push({ x: 86, y: 274 });
         else out.push(subPos[subIdx++ % subPos.length]);
       }
       return out;
     }
     return [
-      { x: 112, y: 162 },
-      { x: 66,  y: 184 },
-      { x: 118, y: 208 },
-      { x: 72,  y: 218 }
+      { x: 118, y: 228 },
+      { x: 66,  y: 246 },
+      { x: 124, y: 268 },
+      { x: 72,  y: 286 }
     ];
   }
 
@@ -150,7 +156,7 @@
     b.foes = [];
 
     if (wSpec.isArenaWave && b.stage.arenaMembers) {
-      var aPos = [{ x: 110, y: 158 }, { x: 66, y: 174 }, { x: 102, y: 196 }, { x: 54, y: 214 }];
+      var aPos = [{ x: 116, y: 226 }, { x: 64, y: 244 }, { x: 108, y: 266 }, { x: 56, y: 284 }];
       var rivalDefs = b.stage.arenaMembers.map(function (m) { return SL.Units.HERO_BY_ID[m.heroId]; });
       var rSyn = SL.DataCore.evalSynergies(rivalDefs);
       b.stage.arenaMembers.forEach(function (am, idx) {
@@ -250,6 +256,7 @@
       paused: false,
       hitStop: 0,
       scrollX: 0,
+      scrollLayers: [0, 0, 0, 0], // Independent 4-layer parallax offsets -> ZERO seam/wrap warp!
       scrollTimer: 0,
       autoTimer: 0,
       action: null,      // current executing single-unit action
@@ -277,11 +284,12 @@
 
   function spawnFct(u, text, color, kind, offsetIdx) {
     if (!active) return;
-    var slotStaggerX = ((u.slotIdx || 0) % 2 === 0 ? -6 : 6);
-    var kindLiftY = (kind === 'break' ? 16 : kind === 'status' || kind === 'tag' ? 10 : kind === 'combo' ? 22 : 0);
+    var slotStaggerX = ((u.slotIdx || 0) % 2 === 0 ? -8 : 8);
+    var kindLiftY = (kind === 'break' ? 24 : kind === 'status' || kind === 'tag' ? 14 : kind === 'combo' ? 32 : 0);
+    var oi = offsetIdx || 0;
     active.fctQueue.push({
-      x: u.x + slotStaggerX + ((offsetIdx || 0) % 2 === 0 ? -1 : 1) * ((offsetIdx || 0) * 6),
-      y: u.y - (u.category === 'boss' ? 80 : 36) - kindLiftY - ((offsetIdx || 0) * 8),
+      x: u.x + slotStaggerX + (oi % 2 === 0 ? -1 : 1) * (oi * 9),
+      y: u.y - (u.category === 'boss' ? 84 : 38) - kindLiftY - (oi * 10),
       text: text, color: color, kind: kind || 'dmg', age: 0, dur: 0.72
     });
   }
@@ -357,6 +365,7 @@
     dmg = Math.max(1, Math.round(dmg * (0.95 + Math.random() * 0.10)));
 
     target.hp = Math.max(0, target.hp - dmg);
+    target.trailDelay = 0.20;
     target.flashTimer = 0.12;
     target.flashColor = isCrit ? '#ffe878' : '#ffffff';
     target.knockX = (target.side === 'foe' ? -4 : 4);
@@ -371,9 +380,10 @@
       actor.contrib.heal += dr;
     }
 
-    // Hit FCT & SE
+    // Hit FCT & SE (Myriad inflation formatting!)
     var dmgCol = isCrit ? '#ffe468' : elemMul > 1 ? '#ff9652' : elemMul < 1 ? '#8fa8c2' : '#f2f5f8';
-    spawnFct(target, (isCrit ? '!' : '') + dmg, dmgCol, isCrit ? 'crit' : 'dmg', hitIdx);
+    var dmgStr = SL.Fmt ? SL.Fmt.compact(dmg) : String(dmg);
+    spawnFct(target, (isCrit ? '!' : '') + dmgStr, dmgCol, isCrit ? 'crit' : 'dmg', hitIdx);
     SL.Audio.playSe(isCrit ? 'crit' : SL.DataCore.ELEMENT_META[actor.element].se, { combo: hitIdx });
 
     // BREAK reduction (on last hit or distributed)
@@ -988,7 +998,7 @@
     if (!active || active.paused || active.phase === 'ended') return;
     dt = Math.min(0.05, dt);
 
-    // Update transient unit animations, knockback, flash, KO dissolve
+    // Update transient unit animations, 60fps smooth HP/Trail/ATB/BREAK gauges, knockback, flash, KO dissolve
     var allUnits = active.allies.concat(active.foes);
     for (var i = 0; i < allUnits.length; i++) {
       var u = allUnits[i];
@@ -996,6 +1006,31 @@
       if (u.flashTimer > 0) u.flashTimer = Math.max(0, u.flashTimer - dt);
       if (Math.abs(u.knockX) > 0.1) u.knockX *= 0.80; else u.knockX = 0;
       if (!u.alive && u.koDissolve > 0 && u.koDissolve < 1) u.koDissolve = Math.min(1, u.koDissolve + dt * 3.4);
+
+      // Smooth 60fps HP fill + Delayed White/Gold Damage Trail Bar!
+      u.dispHp += (u.hp - u.dispHp) * Math.min(1, dt * 16);
+      if (Math.abs(u.hp - u.dispHp) < 0.5) u.dispHp = u.hp;
+      if (u.trailHp > u.hp) {
+        if (u.trailDelay > 0) {
+          u.trailDelay = Math.max(0, u.trailDelay - dt);
+        } else {
+          var drainRate = Math.max(u.maxHp * 0.45, (u.trailHp - u.hp) * 4.8);
+          u.trailHp = Math.max(u.hp, u.trailHp - drainRate * dt);
+        }
+      } else {
+        u.trailHp = u.hp;
+        u.trailDelay = 0;
+      }
+
+      // Smooth 60fps ATB & BREAK bar interpolation
+      if (u.atb < u.dispAtb - 30) {
+        u.dispAtb += (u.atb - u.dispAtb) * Math.min(1, dt * 22);
+      } else {
+        u.dispAtb += (u.atb - u.dispAtb) * Math.min(1, dt * 15);
+      }
+      if (Math.abs(u.atb - u.dispAtb) < 0.2) u.dispAtb = u.atb;
+      u.dispBreak += (u.breakVal - u.dispBreak) * Math.min(1, dt * 14);
+      if (Math.abs(u.breakVal - u.dispBreak) < 0.05) u.dispBreak = u.breakVal;
     }
 
     // Hit-stop micro-freeze (weight without screen shake!)
@@ -1011,9 +1046,14 @@
 
     if (active.phase === 'wave_scroll') {
       active.scrollTimer += dt;
-      // Rightward scrolling background (party walks left!)
-      active.scrollX = (active.scrollX + dt * 180) % 384;
-      if (active.scrollTimer >= 0.52) {
+      // Independent 4-layer rightward infinite parallax ONLY while party is walking! (ZERO warp!)
+      var dx = dt * 170;
+      active.scrollX += dx;
+      var speeds = [0.06, 0.28, 0.58, 1.00];
+      for (var li = 0; li < 4; li++) {
+        active.scrollLayers[li] = (active.scrollLayers[li] + dx * speeds[li]) % 384;
+      }
+      if (active.scrollTimer >= 0.72) {
         spawnWave(active, active.waveIdx + 1);
         active.allies.forEach(function (a) { if (a.alive) { a.anim = 'idle'; a.atb = Math.min(90, a.atb + 18); } });
         active.phase = 'atb';

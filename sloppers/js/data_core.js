@@ -77,23 +77,24 @@
   STATUS_LIST.forEach(function (s) { STATUS_BY_ID[s.id] = s; });
 
   // Buff / Debuff definitions (up to 3 stacks same type, multiplicative across distinct types!)
+  // Each buff/debuff has its own dedicated 24x24 forged pixel icon (ico, row) in ui_icons.png!
   var BUFF_DEFS = {
-    atkUp:   { label: 'ATK+',  step: 15, max: 45, good: true,  ico: 10 },
-    atkDown: { label: 'ATK-',  step: 12, max: 36, good: false, ico: 11 },
-    defUp:   { label: 'DEF+',  step: 15, max: 45, good: true,  ico: 10 },
-    defDown: { label: 'DEF-',  step: 12, max: 36, good: false, ico: 11 },
-    intUp:   { label: 'INT+',  step: 15, max: 45, good: true,  ico: 10 },
-    intDown: { label: 'INT-',  step: 12, max: 36, good: false, ico: 11 },
-    resUp:   { label: 'RES+',  step: 15, max: 45, good: true,  ico: 10 },
-    resDown: { label: 'RES-',  step: 12, max: 36, good: false, ico: 11 },
-    spdUp:   { label: 'SPD+',  step: 12, max: 36, good: true,  ico: 10 },
-    spdDown: { label: 'SPD-',  step: 10, max: 30, good: false, ico: 11 },
-    critUp:  { label: 'CRIT+', step: 10, max: 30, good: true,  ico: 10 },
-    avdUp:   { label: 'AVD+',  step: 10, max: 30, good: true,  ico: 10 },
-    dmgCut:  { label: '軽減',  step: 12, max: 36, good: true,  ico: 12 },
-    shield:  { label: '障壁',  step: 15, max: 45, good: true,  ico: 12 },
-    regen:   { label: '再生',  step: 6,  max: 18, good: true,  ico: 13 },
-    invuln:  { label: '無敵',  step: 1,  max: 1,  good: true,  ico: 14 }
+    atkUp:   { label: 'ATK+',  step: 15, max: 45, good: true,  ico: 0,  row: 4 },
+    atkDown: { label: 'ATK-',  step: 12, max: 36, good: false, ico: 1,  row: 4 },
+    defUp:   { label: 'DEF+',  step: 15, max: 45, good: true,  ico: 2,  row: 4 },
+    defDown: { label: 'DEF-',  step: 12, max: 36, good: false, ico: 3,  row: 4 },
+    intUp:   { label: 'INT+',  step: 15, max: 45, good: true,  ico: 4,  row: 4 },
+    intDown: { label: 'INT-',  step: 12, max: 36, good: false, ico: 5,  row: 4 },
+    resUp:   { label: 'RES+',  step: 15, max: 45, good: true,  ico: 6,  row: 4 },
+    resDown: { label: 'RES-',  step: 12, max: 36, good: false, ico: 7,  row: 4 },
+    spdUp:   { label: 'SPD+',  step: 12, max: 36, good: true,  ico: 8,  row: 4 },
+    spdDown: { label: 'SPD-',  step: 10, max: 30, good: false, ico: 9,  row: 4 },
+    critUp:  { label: 'CRIT+', step: 10, max: 30, good: true,  ico: 10, row: 4 },
+    avdUp:   { label: 'AVD+',  step: 10, max: 30, good: true,  ico: 8,  row: 4 },
+    dmgCut:  { label: '軽減',  step: 12, max: 36, good: true,  ico: 11, row: 4 },
+    shield:  { label: '障壁',  step: 15, max: 45, good: true,  ico: 12, row: 2 },
+    regen:   { label: '再生',  step: 6,  max: 18, good: true,  ico: 13, row: 2 },
+    invuln:  { label: '無敵',  step: 1,  max: 1,  good: true,  ico: 14, row: 2 }
   };
 
   // 4-Axis Formation Synergies (22 Total, evaluated for 4-hero & 8-hero parties + "1-more" preview!)

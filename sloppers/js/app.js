@@ -2,8 +2,8 @@
   'use strict';
 
   var D = SL.DOM;
-  var currentTab = 'home'; // 'home' | 'quest' | 'chara' | 'summon' | 'codex' | 'settings'
-  var subScreen = null;    // null | 'prep' | 'battle' | 'result'
+  var currentTab = 'quest'; // Integrated 5 Tabs: 'quest' | 'chara' | 'summon' | 'codex' | 'settings'
+  var subScreen = null;     // null | 'prep' | 'battle' | 'result'
   var lastResult = null;
   var currentTheme = 'road';
   var battleRefreshPending = false;
@@ -13,13 +13,13 @@
   var toastEl = null;
   var toastTimer = null;
 
+  // Integrated 5-Tab Bottom Navigation (Home + Sortie merged into '出撃'!)
   var TABS = [
-    { id: 'home',     label: 'ホーム' },
-    { id: 'quest',    label: '出撃' },
-    { id: 'chara',    label: 'キャラ' },
-    { id: 'summon',   label: '召喚' },
-    { id: 'codex',    label: '図鑑' },
-    { id: 'settings', label: '設定' }
+    { id: 'quest',    label: '出撃',   ic: 0 },
+    { id: 'chara',    label: 'キャラ', ic: 1 },
+    { id: 'summon',   label: '召喚',   ic: 2 },
+    { id: 'codex',    label: '図鑑',   ic: 3 },
+    { id: 'settings', label: '設定',   ic: 4 }
   ];
 
   function setTheme(themeKey) {
@@ -47,9 +47,11 @@
     var inBattle = (subScreen === 'battle');
     TABS.forEach(function (t) {
       var isAct = !subScreen && currentTab === t.id;
-      var btn = D.el('button', 'nav-btn' + (isAct ? ' is-active' : '') + (inBattle ? ' is-locked' : ''), t.label, { disabled: inBattle });
+      var btn = D.el('button', 'nav-btn' + (isAct ? ' is-active' : '') + (inBattle ? ' is-locked' : ''), '', { disabled: inBattle });
+      btn.appendChild(D.icon(t.ic, 5, 'ico-lg'));
+      btn.appendChild(D.el('span', '', t.label));
       btn.addEventListener('click', function () {
-        if (inBattle) return; // Strict combat lock: no switching to Chara/Party/Equip during battle!
+        if (inBattle) return;
         SL.Audio.playSe('tap');
         setTab(t.id);
       });
@@ -58,13 +60,13 @@
   }
 
   function renderActiveScreen() {
+    SL.ScreensC.closeCodexSheet();
     renderNav();
     if (subScreen === 'prep') { SL.ScreensA.renderPrep(bottomBody); return; }
     if (subScreen === 'battle') { SL.ScreensC.renderBattleUI(bottomBody); return; }
     if (subScreen === 'result') { SL.ScreensC.renderResult(bottomBody, lastResult); return; }
 
-    if (currentTab === 'home') { SL.Audio.playBgm('home'); SL.ScreensA.renderHome(bottomBody); }
-    else if (currentTab === 'quest') { SL.Audio.playBgm('home'); SL.ScreensA.renderQuest(bottomBody); }
+    if (currentTab === 'quest') { SL.Audio.playBgm('home'); SL.ScreensA.renderQuest(bottomBody); }
     else if (currentTab === 'chara') { SL.Audio.playBgm('home'); SL.ScreensB.renderChara(bottomBody); }
     else if (currentTab === 'summon') { SL.Audio.playBgm('summon'); SL.ScreensC.renderSummon(bottomBody); }
     else if (currentTab === 'codex') { SL.Audio.playBgm('home'); SL.ScreensC.renderCodex(bottomBody); }
@@ -73,6 +75,8 @@
 
   function setTab(tabId) {
     if (subScreen === 'battle') return;
+    if (tabId === 'home') tabId = 'quest'; // Legacy safety fallback
+    SL.ScreensA.resetSubOverlays();
     subScreen = null;
     currentTab = tabId;
     renderActiveScreen();
@@ -84,6 +88,8 @@
   }
 
   function launchBattle(stage, partyIds) {
+    SL.ScreensA.resetSubOverlays();
+    SL.ScreensC.closeCodexSheet();
     setTheme(stage.theme);
     subScreen = 'battle';
     SL.Battle.start(stage, partyIds, {
@@ -93,7 +99,8 @@
         battleRefreshPending = true;
         requestAnimationFrame(function () {
           battleRefreshPending = false;
-          if (subScreen === 'battle') SL.ScreensC.renderBattleUI(bottomBody);
+          // ZERO-FLICKER differential patch instead of full DOM tear-down!
+          if (subScreen === 'battle') SL.ScreensC.patchBattleUI();
         });
       },
       onAutoRestart: function () {
@@ -142,8 +149,8 @@
 
     SL.State.init().then(function (status) {
       setTheme('road');
-      // Straight to Home screen (NO unnecessary title screen!)
-      setTab('home');
+      // Straight to Integrated Sortie Hub (NO title screen!)
+      setTab('quest');
       if (status === 'recovered') toast('破損を検知したため予備記録から復旧しました');
       else if (status === 'tampered') toast('記録の整合性異常を検知し初期化しました');
     });

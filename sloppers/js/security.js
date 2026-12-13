@@ -136,7 +136,7 @@
         if (attrs[k] === false || attrs[k] === null || attrs[k] === undefined) continue;
         if (k === 'disabled' || k === 'checked' || k === 'selected') {
           node[k] = !!attrs[k];
-        } else if (k.indexOf('data-') === 0 || k === 'type' || k === 'role' || k === 'aria-label' || k === 'tabindex' || k === 'min' || k === 'max' || k === 'step' || k === 'value' || k === 'placeholder' || k === 'rows' || k === 'readonly') {
+        } else if (k.indexOf('data-') === 0 || k.indexOf('aria-') === 0 || k === 'type' || k === 'role' || k === 'tabindex' || k === 'min' || k === 'max' || k === 'step' || k === 'value' || k === 'placeholder' || k === 'rows' || k === 'readonly') {
           node.setAttribute(k, String(attrs[k]));
         }
       }
@@ -151,6 +151,65 @@
     return sp;
   }
 
+  // Tactile Mechanical Toggle Switch (non-button binary control with full label hit area!)
+  function toggle(label, checked, onChange, disabled) {
+    var btn = el('button', 'px-toggle-row' + (checked ? ' is-on' : '') + (disabled ? ' is-disabled' : ''), '', {
+      type: 'button',
+      role: 'switch',
+      'aria-checked': checked ? 'true' : 'false',
+      disabled: !!disabled
+    });
+    if (label) btn.appendChild(el('span', 'px-toggle-lbl', label));
+    btn.appendChild(el('span', 'px-toggle-img'));
+    btn.appendChild(el('span', 'px-toggle-state', disabled ? '対象外' : (checked ? 'ON' : 'OFF')));
+    if (!disabled && onChange) {
+      btn.addEventListener('click', function () {
+        if (SL.Audio) SL.Audio.playSe('tap');
+        onChange(!checked);
+      });
+    }
+    return btn;
+  }
+
+  // Japanese Myriad Inflation-Proof Number Formatter (万 / 億 / 兆 / 京 — max 5-6 chars, zero overflow!)
+  function fmtCompact(n) {
+    var num = Number(n);
+    if (!isFinite(num)) return '0';
+    var neg = num < 0;
+    var a = Math.abs(num);
+    var out = '';
+    if (a >= 1e16) out = (Math.floor((a / 1e16) * 10) / 10).toFixed(a >= 1e18 ? 0 : 1).replace(/\.0$/, '') + '京';
+    else if (a >= 1e12) out = (Math.floor((a / 1e12) * 10) / 10).toFixed(a >= 1e14 ? 0 : 1).replace(/\.0$/, '') + '兆';
+    else if (a >= 1e8)  out = (Math.floor((a / 1e8) * 10) / 10).toFixed(a >= 1e10 ? 0 : 1).replace(/\.0$/, '') + '億';
+    else if (a >= 1e4)  out = (Math.floor((a / 1e4) * 10) / 10).toFixed(a >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '万';
+    else out = Math.round(a).toLocaleString('ja-JP');
+    return (neg ? '-' : '') + out;
+  }
+
+  function fmtFull(n) {
+    var num = Number(n);
+    if (!isFinite(num)) return '0';
+    return Math.round(num).toLocaleString('ja-JP');
+  }
+
+  // Smooth Ease-Out Counter Roll-Up (Dopamine feedback without screen shake/flash!)
+  function rollUp(node, fromVal, toVal, formatter, durMs) {
+    if (!node) return;
+    var fmt = formatter || fmtCompact;
+    var start = performance.now();
+    var dur = durMs || 340;
+    if (fromVal === toVal) { node.textContent = fmt(toVal); return; }
+    function step(ts) {
+      var p = Math.min(1, (ts - start) / dur);
+      var eased = 1 - Math.pow(1 - p, 3);
+      var cur = Math.round(fromVal + (toVal - fromVal) * eased);
+      node.textContent = fmt(cur);
+      if (p < 1) requestAnimationFrame(step);
+      else node.textContent = fmt(toVal);
+    }
+    requestAnimationFrame(step);
+  }
+
   SL.Sec = {
     sanitizeObject: sanitizeObject,
     clampInt: clampInt,
@@ -161,6 +220,12 @@
     clear: clear,
     txt: txt,
     el: el,
-    icon: icon
+    icon: icon,
+    toggle: toggle
+  };
+  SL.Fmt = {
+    compact: fmtCompact,
+    full: fmtFull,
+    rollUp: rollUp
   };
 })(window.SL = window.SL || {});

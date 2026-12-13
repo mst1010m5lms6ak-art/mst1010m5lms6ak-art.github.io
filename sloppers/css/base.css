@@ -1,0 +1,180 @@
+/* =========================================================================
+   Sloppers Base Layout, SafeArea, iOS PWA Defense & Solid Adaptive Themes
+   - Opaque matte solid panels, zero purple-blue AI gradients
+   - Zero position:fixed on html/body; #app-shell 3-row SafeArea grid
+   - @media standalone strictly AFTER .app-shell base rules
+   ========================================================================= */
+
+:root {
+  --app-h: 100vh;
+  --safe-top: 2px;
+  --safe-bottom: 2px;
+
+  /* Default Adaptive Theme (road: Stone + Brass) */
+  --bg-void: #0e1217;
+  --bg-panel: #171d24;
+  --bg-surface: #212a34;
+  --bg-well: #11161d;
+  --border-dark: #090b0f;
+  --border-frame: #b89448;
+  --border-inner: #364252;
+  --accent: #52d49a;
+  --accent-hi: #f2c852;
+  --accent-warn: #e26452;
+  --txt-main: #edf2f6;
+  --txt-sub: #b4c2d2;
+  --txt-muted: #8c9eb4;
+}
+
+/* 10 Adaptive Solid Non-Glassmorphic Pixel Area Themes */
+.theme-road    { --bg-panel:#171e22; --bg-surface:#222c30; --border-frame:#c29a4c; --accent:#54d48c; --accent-hi:#f2cc58; }
+.theme-harbor  { --bg-panel:#141e28; --bg-surface:#1e2d3b; --border-frame:#56a8c8; --accent:#5cd6e8; --accent-hi:#e8c468; }
+.theme-foundry { --bg-panel:#201716; --bg-surface:#2e211e; --border-frame:#cc743c; --accent:#f29c46; --accent-hi:#ffd268; }
+.theme-neon    { --bg-panel:#13171d; --bg-surface:#1d242e; --border-frame:#3ec8be; --accent:#4ae4d6; --accent-hi:#f2c654; }
+.theme-orbital { --bg-panel:#161e2a; --bg-surface:#222e40; --border-frame:#a6b8ce; --accent:#72d2f4; --accent-hi:#f4d468; }
+.theme-rift    { --bg-panel:#1c1816; --bg-surface:#2a2320; --border-frame:#d49844; --accent:#f2b44c; --accent-hi:#72e0d4; }
+.theme-arena   { --bg-panel:#201815; --bg-surface:#30231e; --border-frame:#d88e3e; --accent:#f2aa48; --accent-hi:#ffd668; }
+.theme-raid    { --bg-panel:#221416; --bg-surface:#321e20; --border-frame:#cf5646; --accent:#f47c4c; --accent-hi:#f4ca58; }
+.theme-wb      { --bg-panel:#131c28; --bg-surface:#1e2c3e; --border-frame:#52ccb8; --accent:#64ecd8; --accent-hi:#f5d464; }
+.theme-train   { --bg-panel:#15201c; --bg-surface:#20302a; --border-frame:#62b882; --accent:#6ae09a; --accent-hi:#ebd26c; }
+
+/* 5-Layer iOS Double-Tap Zoom & Loupe Defense */
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.text-input-box, .text-area-box {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  font-size: 16px;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--bg-void);
+  color: var(--txt-main);
+  font-family: "SloppersPx", monospace;
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+
+/* Strict CSP SafeArea probe (no inline style) */
+.safe-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 3-Row SafeArea App Shell */
+.app-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0 auto;
+  max-width: 460px;
+  height: 100dvh;
+  height: var(--app-h, 100dvh);
+  display: grid;
+  grid-template-rows: max(2px, var(--safe-top)) minmax(0, 1fr) max(2px, var(--safe-bottom));
+  background-color: var(--bg-void);
+  border-left: 2px solid var(--border-dark);
+  border-right: 2px solid var(--border-dark);
+  overflow: hidden;
+}
+
+/* MUST appear AFTER .app-shell base rules! */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .app-shell {
+    height: 100vh;
+    height: var(--app-h, 100vh);
+  }
+}
+
+.safe-top {
+  background-color: #0b0e13;
+  border-bottom: 2px solid var(--border-frame);
+  z-index: 40;
+}
+
+.ios-statusbar-fix .safe-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: max(2px, var(--safe-top));
+}
+
+.safe-bottom {
+  background-color: #0b0e13;
+  border-top: 2px solid var(--border-frame);
+  z-index: 40;
+}
+
+/* Strict 50/50 Top (Read-Only) / Bottom (Interactive) Split */
+.app-main {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.top-zone {
+  position: relative;
+  pointer-events: none;
+  padding: 4px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg-well);
+  border-bottom: 2px solid var(--border-frame);
+}
+
+.bottom-zone {
+  position: relative;
+  padding: 4px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg-panel);
+}
+
+.bottom-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+
+canvas, img, .px-ico, .atb-face, .px-box, .px-btn, .seg-btn, .nav-btn, .top-title-row, .toast-box {
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}

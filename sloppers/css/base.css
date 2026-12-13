@@ -1,0 +1,202 @@
+/* =========================================================================
+   Sloppers Base Layout, SafeArea, iOS PWA 5-Layer Defense & Adaptive Themes
+   - Unquoted OS system font stack + balanced weight 600 base (ZERO thin/jaggy text!)
+   - Exact viewport-bound fixed shell (ZERO iOS PWA standalone bottom overflow!)
+   - Strict 50/50 Top (Read-Only, pointer-events: none) / Bottom (Interactive) split
+   - @media standalone strictly AFTER .app-shell base rules
+   ========================================================================= */
+
+:root {
+  --safe-top: 2px;
+  --safe-bottom: 2px;
+
+  /* Unquoted system keywords so iOS SF Pro / Hiragino Kaku Gothic resolves cleanly without thin W3 drop */
+  --font-ui: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Segoe UI", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
+
+  /* Default Adaptive Theme (road: Flush Machined Iron + Brass) */
+  --bg-void: #0a0d13;
+  --bg-panel: #121821;
+  --bg-surface: #1b2432;
+  --bg-well: #0d121a;
+  --border-dark: #070a0f;
+  --border-frame: #c8a04c;
+  --border-inner: #2c3d54;
+  --accent: #4ad896;
+  --accent-hi: #f4cc58;
+  --accent-warn: #e66250;
+  --txt-main: #f2f6fa;
+  --txt-sub: #bdcce0;
+  --txt-muted: #8b9eb6;
+}
+
+/* 10 Adaptive Solid Non-Glassmorphic Area Themes */
+.theme-road    { --bg-panel:#131a1f; --bg-surface:#1d2830; --border-frame:#cca24e; --accent:#50d68e; --accent-hi:#f5cf5a; }
+.theme-harbor  { --bg-panel:#101922; --bg-surface:#182636; --border-frame:#56a8cc; --accent:#5cd8ea; --accent-hi:#ecc868; }
+.theme-foundry { --bg-panel:#1a1312; --bg-surface:#281c1a; --border-frame:#d2783c; --accent:#f49e48; --accent-hi:#ffd46a; }
+.theme-neon    { --bg-panel:#10151b; --bg-surface:#19212b; --border-frame:#3ec8be; --accent:#4ce4d8; --accent-hi:#f4c854; }
+.theme-orbital { --bg-panel:#121924; --bg-surface:#1d283a; --border-frame:#a6bad2; --accent:#72d4f6; --accent-hi:#f6d668; }
+.theme-rift    { --bg-panel:#181412; --bg-surface:#251e1a; --border-frame:#d69a44; --accent:#f4b64c; --accent-hi:#72e2d6; }
+.theme-arena   { --bg-panel:#1c1412; --bg-surface:#291e1a; --border-frame:#da903e; --accent:#f4ac48; --accent-hi:#ffd868; }
+.theme-raid    { --bg-panel:#1d1113; --bg-surface:#2c1a1c; --border-frame:#d25846; --accent:#f67e4c; --accent-hi:#f6cc58; }
+.theme-wb      { --bg-panel:#0f1824; --bg-surface:#1a2738; --border-frame:#52ceb8; --accent:#64eed8; --accent-hi:#f6d664; }
+.theme-train   { --bg-panel:#111c18; --bg-surface:#1b2b25; --border-frame:#62ba82; --accent:#6ae29c; --accent-hi:#edd46c; }
+
+/* 5-Layer iOS Double-Tap Zoom & Loupe Defense */
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.text-input-box, .text-area-box {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  font-size: 16px;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--bg-void);
+  color: var(--txt-main);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-rendering: optimizeLegibility;
+}
+
+/* Strict CSP SafeArea probe (no inline style) */
+.safe-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 3-Row SafeArea App Shell — strictly bound by inset:0 to real visual viewport! */
+.app-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0 auto;
+  max-width: 460px;
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  display: grid;
+  grid-template-rows: max(2px, var(--safe-top)) minmax(0, 1fr) max(2px, var(--safe-bottom));
+  background-color: var(--bg-void);
+  border-left: 1px solid var(--border-dark);
+  border-right: 1px solid var(--border-dark);
+  overflow: hidden;
+}
+
+/* MUST appear AFTER .app-shell base rules! Bind strictly to viewport bounds (NEVER 100vh/screen.height overflow!) */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .app-shell {
+    top: 0;
+    bottom: 0;
+    height: auto;
+    max-height: 100%;
+  }
+}
+
+.safe-top {
+  background-color: #080b10;
+  border-bottom: 1px solid var(--border-frame);
+  z-index: 40;
+}
+
+.ios-statusbar-fix .safe-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: max(2px, var(--safe-top));
+}
+
+.safe-bottom {
+  background-color: #080b10;
+  border-top: 1px solid var(--border-frame);
+  z-index: 40;
+}
+
+/* Strict 50/50 Top (Read-Only) / Bottom (Interactive) Split */
+.app-main {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.top-zone {
+  position: relative;
+  pointer-events: none;
+  padding: 4px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg-well);
+  border-bottom: 2px solid var(--border-frame);
+}
+
+/* Battle mode: 100% full-bleed top-half battlefield canvas */
+.top-zone.is-battle {
+  padding: 0;
+  gap: 0;
+  background-color: #080b10;
+}
+
+/* Clean detail mode (Chara / Codex / Settings / Help): NO scrolling field */
+.top-zone.is-clean {
+  padding: 4px 6px 4px;
+  gap: 4px;
+}
+
+.bottom-zone {
+  position: relative;
+  padding: 4px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg-panel);
+}
+
+.bottom-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+
+/* Pixel-crisp rendering strictly for bitmap icons, toggle sprites & pure pixel showcases (NEVER text containers or HiDPI canvas!) */
+img, .px-ico, .atb-face, .px-toggle-img, .detail-stage-canvas {
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}

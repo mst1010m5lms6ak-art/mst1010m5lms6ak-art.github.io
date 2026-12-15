@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>GAME CRAFT ATLAS — ゲーム制作向け万能オフライン標本帳</title>
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/components.css">
+</head>
+<body>
+  <!-- SVG Filters (Zero-size, NOT display:none so Firefox/Safari url(#id) works reliably on file://) -->
+  <svg id="gca-svg-defs" class="sr-svg-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Machado 2009 Color Vision Deficiency Matrices (linearRGB space) -->
+      <filter id="cvd-protanopia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="
+          0.11480 0.88520 0.00000 0 0
+          0.11480 0.88520 0.00000 0 0
+          0.00392 0.03211 0.96397 0 0
+          0.00000 0.00000 0.00000 1 0"/>
+      </filter>
+      <filter id="cvd-deuteranopia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="
+          0.25338 0.74662 0.00000 0 0
+          0.25338 0.74662 0.00000 0 0
+         -0.00331 0.03554 0.96777 0 0
+          0.00000 0.00000 0.00000 1 0"/>
+      </filter>
+      <filter id="cvd-tritanopia" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="
+          0.97850 0.02150 0.00000 0 0
+          0.03043 0.96957 0.00000 0 0
+         -0.03212 1.03212 0.00000 0 0
+          0.00000 0.00000 0.00000 1 0"/>
+      </filter>
+      <filter id="cvd-grayscale" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="
+          0.2126 0.7152 0.0722 0 0
+          0.2126 0.7152 0.0722 0 0
+          0.2126 0.7152 0.0722 0 0
+          0.0000 0.0000 0.0000 1 0"/>
+      </filter>
+
+      <!-- Interactive Game SVG Filters (Updated live by mod-textures & mod-rendering) -->
+      <filter id="fx-water" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence id="fx-water-turb" type="fractalNoise" baseFrequency="0.02 0.05" numOctaves="2" seed="3" result="noise"/>
+        <feDisplacementMap id="fx-water-disp" in="SourceGraphic" in2="noise" scale="8" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="fx-heat" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence id="fx-heat-turb" type="turbulence" baseFrequency="0.015 0.08" numOctaves="2" seed="7" result="noise"/>
+        <feDisplacementMap id="fx-heat-disp" in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="B"/>
+      </filter>
+      <filter id="fx-outline" x="-20%" y="-20%" width="140%" height="140%">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="2" result="dilated"/>
+        <feFlood flood-color="#181A1F" result="color"/>
+        <feComposite in="color" in2="dilated" operator="in" result="outline"/>
+        <feMerge>
+          <feMergeNode in="outline"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+      <filter id="fx-posterize">
+        <feComponentTransfer>
+          <feFuncR type="discrete" tableValues="0 0.25 0.5 0.75 1"/>
+          <feFuncG type="discrete" tableValues="0 0.25 0.5 0.75 1"/>
+          <feFuncB type="discrete" tableValues="0 0.25 0.5 0.75 1"/>
+        </feComponentTransfer>
+      </filter>
+      <filter id="fx-sepia-vintage">
+        <feColorMatrix type="matrix" values="
+          0.393 0.769 0.189 0 0
+          0.349 0.686 0.168 0 0
+          0.272 0.534 0.131 0 0
+          0.000 0.000 0.000 1 0"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- App Shell -->
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar" role="banner">
+      <div class="topbar-left">
+        <button type="button" class="btn-icon mobile-menu-btn" id="btn-mobile-menu" aria-label="カテゴリメニューを開く" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+            <path d="M3 5h14M3 10h14M3 15h14"/>
+          </svg>
+        </button>
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">GCA</span>
+          <div class="brand-text">
+            <h1 class="brand-title">GAME CRAFT ATLAS</h1>
+            <p class="brand-sub">ゲーム制作向け万能オフライン標本帳（外部依存ゼロ）</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <label class="search-box" for="global-search">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>
+          </svg>
+          <input type="text" id="global-search" placeholder="全11ギャラリー横断検索（例: 最適配置, 特許, Hex, Apollo, 字幕, FM, WebGL...）" autocomplete="off">
+          <button type="button" id="btn-search-clear" class="search-clear" hidden aria-label="検索をクリア">×</button>
+        </label>
+        <div id="search-results-popover" class="search-popover" hidden role="region" aria-label="検索結果"></div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="btn btn-sm" id="btn-open-ip-guide" title="自由利用OKと指定方式厳守の一覧を見る">
+          <span class="use-dot use-dot-free" aria-hidden="true"></span>
+          <span class="use-dot use-dot-strict" aria-hidden="true"></span>
+          <span>利用区分</span>
+        </button>
+        <button type="button" class="btn btn-pin-drawer" id="btn-open-pins">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 2h8v12l-4-2.5L4 14V2z"/>
+          </svg>
+          <span>設計メモ</span>
+          <span class="badge-count" id="pin-count-badge">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Body Area -->
+    <div class="app-body">
+      <!-- Desktop Sidebar & Mobile Slide Drawer -->
+      <aside class="sidebar" id="sidebar" aria-label="ギャラリーカテゴリ">
+        <div class="sidebar-header-mobile">
+          <span class="sidebar-mobile-title">全11ギャラリー一覧</span>
+          <button type="button" class="btn-icon" id="btn-close-sidebar" aria-label="メニューを閉じる">×</button>
+        </div>
+        <div class="sidebar-section-label">基本5標本（必須基盤）</div>
+        <nav class="nav-list" id="nav-core"></nav>
+        <div class="sidebar-section-label">拡張4ラボ（表現・音・操作）</div>
+        <nav class="nav-list" id="nav-extra"></nav>
+        <div class="sidebar-section-label">設計＆知財（配置・権利監査）</div>
+        <nav class="nav-list" id="nav-guide"></nav>
+        <div class="sidebar-footer">
+          <div class="spec-meta">
+            <div><strong>動作形式:</strong> file:// 直開き対応</div>
+            <div><strong>外部通信:</strong> 0件（完全オフライン）</div>
+            <div><strong>除外設定:</strong> 画面揺れ・振動なし</div>
+          </div>
+        </div>
+      </aside>
+      <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+
+      <!-- Main Workspace -->
+      <main class="main-content" id="main-content" tabindex="-1">
+        <!-- Module panels are mounted here dynamically -->
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="クイック切替">
+      <button type="button" class="mbn-btn" data-jump="fonts">文字</button>
+      <button type="button" class="mbn-btn" data-jump="icons">記号</button>
+      <button type="button" class="mbn-btn" data-jump="rendering">描画</button>
+      <button type="button" class="mbn-btn" data-jump="ui">UI</button>
+      <button type="button" class="mbn-btn" data-jump="colors">配色</button>
+      <button type="button" class="mbn-btn mbn-more" id="mbn-more-btn">他6種</button>
+    </nav>
+  </div>
+
+  <!-- Pinned Design Spec Drawer -->
+  <aside class="pin-drawer" id="pin-drawer" hidden aria-label="採用ピン留め＆設計メモ">
+    <div class="pin-drawer-head">
+      <div>
+        <h2>採用ピン留め＆制作設計メモ</h2>
+        <p class="muted-sm">各ギャラリーで「採用」を押した要素が自動で仕様書にまとまります（ローカル自動保存）</p>
+      </div>
+      <button type="button" class="btn-icon" id="btn-close-pins" aria-label="閉じる">×</button>
+    </div>
+    <div class="pin-drawer-toolbar">
+      <button type="button" class="btn btn-primary" id="btn-copy-spec-md">Markdown仕様書をコピー</button>
+      <button type="button" class="btn" id="btn-copy-spec-json">JSONをコピー</button>
+      <button type="button" class="btn btn-danger-ghost" id="btn-clear-pins">全解除</button>
+    </div>
+    <div class="pin-drawer-body" id="pin-drawer-list"></div>
+    <div class="pin-drawer-preview">
+      <div class="pin-preview-head">
+        <span>出力プレビュー（そのまま開発メモ・AI指示に貼付可能）</span>
+      </div>
+      <pre id="pin-spec-preview" class="code-box"></pre>
+    </div>
+  </aside>
+
+  <!-- Global Copy / Status Toast -->
+  <div id="gca-toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Classic Scripts (Works 100% natively on file:// without CORS errors) -->
+  <script src="./js/core.js"></script>
+  <script src="./js/mod-fonts.js"></script>
+  <script src="./js/mod-icons.js"></script>
+  <script src="./js/mod-rendering.js"></script>
+  <script src="./js/mod-ui.js"></script>
+  <script src="./js/mod-colors.js"></script>
+  <script src="./js/mod-audio.js"></script>
+  <script src="./js/mod-easing.js"></script>
+  <script src="./js/mod-textures.js"></script>
+  <script src="./js/mod-camera.js"></script>
+  <script src="./js/mod-layout.js"></script>
+  <script src="./js/mod-ip.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>

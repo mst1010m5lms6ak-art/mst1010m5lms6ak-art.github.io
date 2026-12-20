@@ -530,7 +530,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
           dom.rarTag(eq.rarity),
           dom.el("span", "row-title", eqName + " Lv" + eq.lv + " +" + eq.refine + (isEq ? " [装着中]" : "") + (eq.locked ? " [鎖]" : ""))
         );
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        left.appendChild(dom.selectionPill(isSel));
         l1.append(left, dom.el("span", "row-meta tnum", (coreDef ? "コア有・" : "") + eq.ops.length + "OP"));
         row.append(l1, dom.el("div", "row-meta tnum", eq.ops.map(eqTpl.formatOp).join(" ／ ")));
         return row;

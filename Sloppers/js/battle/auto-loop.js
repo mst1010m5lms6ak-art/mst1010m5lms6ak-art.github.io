@@ -24,13 +24,22 @@ window.Sloppers.define("battle/auto-loop", function (get) {
       charsNew: [],
       charsDup: [],
       equipsKept: [],
-      equipsSold: [],
+      soldCount: 0,
+      soldByRarity: {},
+      overflowCount: 0,
       autoSellGold: 0,
       autoSellDust: 0,
       cores: [],
       highlights: [],
+      highlightCount: 0,
       recentFeed: []
     };
+
+    function addHighlight(text) {
+      session.highlightCount++;
+      session.highlights.unshift(text);
+      if (session.highlights.length > 6) session.highlights.pop();
+    }
 
     function pushFeed(text, level) {
       session.recentFeed.unshift({ text: text, level: level || "normal" });
@@ -69,15 +78,17 @@ window.Sloppers.define("battle/auto-loop", function (get) {
         session.charsNew.push(cn);
         const ch = roster.BY_ID[cn.charId];
         const tag = "[新規加入] [" + ch.rarity + "] " + ch.name;
-        session.highlights.push(tag);
+        addHighlight(tag);
         pushFeed(session.runs + "周目：" + tag, "mythic");
       }
       for (let i = 0; i < loot.charsDup.length; i++) {
         const cd = loot.charsDup[i];
-        session.charsDup.push(cd);
+        const prior = session.charsDup.find(function (item) { return item.charId === cd.charId; });
+        if (prior) prior.shards += cd.shards;
+        else session.charsDup.push({ charId: cd.charId, shards: cd.shards });
         const ch = roster.BY_ID[cd.charId];
         const tag = "[重複→欠片50] [" + ch.rarity + "] " + ch.name;
-        session.highlights.push(tag);
+        addHighlight(tag);
         pushFeed(session.runs + "周目：" + tag, "hi");
       }
 
@@ -91,7 +102,7 @@ window.Sloppers.define("battle/auto-loop", function (get) {
         const unownedTag = isUnowned ? "[未所持専用] " : "";
         if (eq.rarity === "LR" || eq.rarity === "MR") {
           const h = unownedTag + "[" + eq.rarity + "装備] " + (ch ? ch.name : "") + "・" + eName;
-          session.highlights.push(h);
+          addHighlight(h);
           pushFeed(session.runs + "周目：" + h, "mythic");
           loggedSpecialEq = true;
         } else if (eq.rarity === "SSR" || eq.rarity === "UR" || isUnowned) {
@@ -100,7 +111,13 @@ window.Sloppers.define("battle/auto-loop", function (get) {
         }
       }
       for (let i = 0; i < loot.equipsSold.length; i++) {
-        session.equipsSold.push(loot.equipsSold[i]);
+        const sold = loot.equipsSold[i];
+        session.soldCount++;
+        if (sold.reason === "枠上限超過") session.overflowCount++;
+        session.soldByRarity[sold.rarity] = (session.soldByRarity[sold.rarity] || 0) + 1;
+      }
+      if (loot.equipsSold.some(function (item) { return item.reason === "枠上限超過"; })) {
+        pushFeed(session.runs + "周目：装備枠が満杯のため超過分を自動売却", "hi");
       }
       session.autoSellGold += loot.autoSellGold || 0;
       session.autoSellDust += loot.autoSellDust || 0;
@@ -111,7 +128,7 @@ window.Sloppers.define("battle/auto-loop", function (get) {
         const def = coresData.BY_ID[ci.coreId];
         if (ci.rarity === "LR" || ci.rarity === "MR") {
           const h = "[" + ci.rarity + "コア] " + (def ? def.name : ci.coreId);
-          session.highlights.push(h);
+          addHighlight(h);
           pushFeed(session.runs + "周目：" + h, "mythic");
         } else if (ci.rarity === "SSR" || ci.rarity === "UR") {
           pushFeed(session.runs + "周目：[" + ci.rarity + "コア] " + (def ? def.name : ci.coreId), "hi");

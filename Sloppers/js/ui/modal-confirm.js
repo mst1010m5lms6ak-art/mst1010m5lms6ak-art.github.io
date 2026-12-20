@@ -13,6 +13,14 @@ window.Sloppers.define("ui/modal-confirm", function (get) {
     const card = dom.el("div", "modal-card");
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-modal", "true");
+    card.setAttribute("aria-label", opts.title || "確認");
+    dom.lockBackground(true);
+    card.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        close();
+      }
+    });
 
     const title = dom.el("div", "modal-title", opts.title || "確認");
     const body = dom.el("div", "modal-body", opts.body || "");
@@ -21,7 +29,8 @@ window.Sloppers.define("ui/modal-confirm", function (get) {
     function close() {
       root.hidden = true;
       dom.clear(root);
-      if (prevFocus && typeof prevFocus.focus === "function") prevFocus.focus();
+      dom.lockBackground(false);
+      if (prevFocus && prevFocus.isConnected) prevFocus.focus({ preventScroll: true });
     }
 
     const cancelBtn = dom.btn(opts.cancelLabel || "キャンセル", "btn", function () {
@@ -34,11 +43,18 @@ window.Sloppers.define("ui/modal-confirm", function (get) {
       if (typeof opts.onConfirm === "function") opts.onConfirm();
     });
 
-    actions.append(cancelBtn, okBtn);
+    if (opts.readOnly) {
+      card.classList.add("briefing");
+      body.classList.add("scroll-area");
+      body.tabIndex = 0;
+      actions.append(cancelBtn);
+    } else {
+      actions.append(cancelBtn, okBtn);
+    }
     card.append(title, body, actions);
     root.appendChild(card);
     root.hidden = false;
-    cancelBtn.focus();
+    cancelBtn.focus({ preventScroll: true });
   }
 
   return {

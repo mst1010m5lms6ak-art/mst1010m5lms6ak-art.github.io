@@ -12,6 +12,7 @@ window.Sloppers.define("core/storage", function (get) {
   let saveTimer = null;
   let lastSavedAt = 0;
   let integrityOk = true;
+  let writeFailed = false;
 
   function encodeEnvelope(stateObj) {
     const dataStr = JSON.stringify(stateObj);
@@ -25,6 +26,7 @@ window.Sloppers.define("core/storage", function (get) {
       return { ok: false, error: parsedEnv.error || "形式不正" };
     }
     const env = parsedEnv.value;
+    if (env.v !== schema.SCHEMA_VERSION) return { ok: false, error: "未対応の保存形式です" };
     if (typeof env.data !== "string" || typeof env.sig !== "string") {
       return { ok: false, error: "セーブ署名構造が欠損しています" };
     }
@@ -35,7 +37,21 @@ window.Sloppers.define("core/storage", function (get) {
     if (!parsedData.ok) {
       return { ok: false, error: parsedData.error };
     }
-    const normalized = schema.validateAndNormalize(parsedData.value, validCharsRef, validCoresRef);
+    const data = parsedData.value;
+    const sections = ["currencies", "materials", "chars", "classMastery", "parties", "progress", "autoSell", "settings"];
+    if (!data || data.version !== schema.SCHEMA_VERSION ||
+        sections.some(function (k) { return !data[k] || typeof data[k] !== "object" || Array.isArray(data[k]); }) ||
+        !Array.isArray(data.equips) || !Array.isArray(data.cores) ||
+        !Array.isArray(data.parties.normalPresets) || !Array.isArray(data.parties.wbPresets) ||
+        data.equips.length > schema.MAX_EQUIPS || data.cores.length > schema.MAX_CORES) {
+      return { ok: false, error: "保存データの構成が不正です" };
+    }
+    const normalized = schema.validateAndNormalize(data, validCharsRef, validCoresRef);
+    if (normalized.equips.length !== data.equips.length || normalized.cores.length !== data.cores.length ||
+        data.parties.normalPresets.length !== 8 || data.parties.wbPresets.length !== 4 ||
+        !schema.INITIAL_OWNED_IDS.every(function (id) { return data.chars[id] && data.chars[id].owned === true; })) {
+      return { ok: false, error: "所持品または編成データが不正です" };
+    }
     return { ok: true, state: normalized };
   }
 
@@ -44,7 +60,7 @@ window.Sloppers.define("core/storage", function (get) {
     validCoresRef = validCoreIdMap || null;
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
+      if (raw !== null) {
         const res = decodeEnvelope(raw);
         if (res.ok) {
           currentState = res.state;
@@ -58,7 +74,7 @@ window.Sloppers.define("core/storage", function (get) {
       integrityOk = false;
     }
     currentState = schema.createFreshSave();
-    saveNow();
+    if (integrityOk) saveNow();
     return currentState;
   }
 
@@ -69,25 +85,36 @@ window.Sloppers.define("core/storage", function (get) {
 
   function saveNow() {
     if (!currentState) return false;
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
+    if (!integrityOk) {
+      bus.emit("toast", "元データを保護中です。設定から読込または初期化を行ってください");
+      return false;
     }
+    return persist(currentState);
+  }
+
+  function persist(candidate) {
     try {
-      const encoded = encodeEnvelope(currentState);
+      const encoded = encodeEnvelope(candidate);
       window.localStorage.setItem(STORAGE_KEY, encoded);
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      currentState = candidate;
+      writeFailed = false;
       lastSavedAt = Date.now();
       integrityOk = true;
       bus.emit("save:updated", { at: lastSavedAt });
       return true;
     } catch (_err) {
+      writeFailed = true;
       bus.emit("toast", "保存領域への書き込みに失敗しました");
       return false;
     }
   }
 
   function scheduleSave() {
-    if (saveTimer) return;
+    if (saveTimer || !integrityOk) return;
     saveTimer = setTimeout(function () {
       saveTimer = null;
       saveNow();
@@ -102,15 +129,13 @@ window.Sloppers.define("core/storage", function (get) {
     const trimmed = typeof rawStr === "string" ? rawStr.trim() : "";
     const res = decodeEnvelope(trimmed);
     if (!res.ok) return { ok: false, error: res.error };
-    currentState = res.state;
-    saveNow();
+    if (!persist(res.state)) return { ok: false, error: "保存できないため進行状況を維持しました" };
     bus.emit("save:imported", currentState);
     return { ok: true };
   }
 
   function resetAll() {
-    currentState = schema.createFreshSave();
-    saveNow();
+    if (!persist(schema.createFreshSave())) return null;
     bus.emit("save:reset", currentState);
     return currentState;
   }
@@ -124,6 +149,7 @@ window.Sloppers.define("core/storage", function (get) {
   function getStatus() {
     return {
       integrityOk: integrityOk,
+      writeFailed: writeFailed,
       lastSavedAt: lastSavedAt
     };
   }

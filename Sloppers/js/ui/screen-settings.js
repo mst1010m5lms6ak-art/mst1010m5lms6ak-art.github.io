@@ -9,6 +9,7 @@ window.Sloppers.define("ui/screen-settings", function (get) {
   const bus = get("core/event-bus");
   const modal = get("ui/modal-confirm");
   const enemiesData = get("data/enemies");
+  const mainStages = get("data/stages-main").STAGES;
 
   const uiState = {
     ioText: ""
@@ -38,11 +39,12 @@ window.Sloppers.define("ui/screen-settings", function (get) {
     const eqKindSet = Object.create(null);
     for (let i = 0; i < save.equips.length; i++) eqKindSet[save.equips[i].charId + "_" + save.equips[i].slot] = true;
     const eqKindCnt = Object.keys(eqKindSet).length;
-    const mainClr = Object.keys(save.progress.mainCleared).filter(function (k) { return k.split("_").length === 3; }).length;
+    const mainClr = mainStages.filter(function (stage) { return save.progress.mainCleared[stage.id]; }).length;
+    const saved = status.integrityOk && !status.writeFailed;
 
     wrap.appendChild(dom.taperHead([
-      "設定・端末ダッシュボード",
-      dom.el("span", "top-sub " + (status.integrityOk ? "stat-pos" : "stat-warn"), status.integrityOk ? "整合性：正常" : "修復起動")
+      "設定・進行状況",
+      dom.el("span", "top-sub " + (saved ? "stat-pos" : "stat-warn"), !status.integrityOk ? "元データ保護中" : status.writeFailed ? "保存失敗" : "整合性：正常")
     ]));
 
     const meters = dom.el("div", "top-kv-grid top-kv-grid-2");
@@ -50,7 +52,7 @@ window.Sloppers.define("ui/screen-settings", function (get) {
       makeMeterTile("加入キャラ", ownedCount + " / 70", ownedCount / 70, "meter-fill-good"),
       makeMeterTile("敵・ボス図鑑", seenCount + " / " + totalEnemies, seenCount / Math.max(1, totalEnemies), "meter-fill-teal"),
       makeMeterTile("専用装備図鑑", eqKindCnt + " / 210", eqKindCnt / 210, ""),
-      makeMeterTile("メイン進行", mainClr + " / 60", mainClr / 60, "meter-fill-info"),
+      makeMeterTile("メイン進行", mainClr + " / " + mainStages.length, mainClr / mainStages.length, "meter-fill-info"),
       makeMeterTile("装備保管枠", mf.fmt(save.equips.length) + " / " + mf.fmt(schema.MAX_EQUIPS), save.equips.length / schema.MAX_EQUIPS, save.equips.length > 1300 ? "meter-fill-warn" : ""),
       makeMeterTile("コア保管枠", mf.fmt(save.cores.length) + " / " + mf.fmt(schema.MAX_CORES), save.cores.length / schema.MAX_CORES, save.cores.length > 850 ? "meter-fill-warn" : "")
     );
@@ -166,6 +168,9 @@ window.Sloppers.define("ui/screen-settings", function (get) {
     // セーブ書き出し・読み込み（署名整合性検証付き・この入力欄のみ選択/ペースト許可）
     const saveBox = dom.el("div", "panel list-stack");
     saveBox.appendChild(dom.el("div", "row-title", "セーブデータ管理（署名整合性検証付き）"));
+    if (!storage.getStatus().integrityOk) {
+      saveBox.appendChild(dom.el("div", "panel-tight stat-warn", "元データを読み込めなかったため保存を停止しています。バックアップの読込または初期化で保存を再開します。どちらも元データを上書きします。"));
+    }
     const ioArea = dom.el("textarea", "save-textarea allow-select");
     ioArea.placeholder = "書き出したセーブ文字列の表示／読み込みたいセーブ文字列の貼り付け";
     ioArea.spellcheck = false;
@@ -179,7 +184,11 @@ window.Sloppers.define("ui/screen-settings", function (get) {
     const btnGrid = dom.el("div", "row-line");
     btnGrid.append(
       dom.btn("手動保存", "btn btn-compact btn-good", function () {
-        storage.saveNow();
+        if (!storage.saveNow()) {
+          audio.playSe("error");
+          renderTop(save);
+          return;
+        }
         audio.playSe("confirm");
         bus.emit("toast", "現在の進行状況を保存しました");
         renderTop(save);
@@ -192,10 +201,10 @@ window.Sloppers.define("ui/screen-settings", function (get) {
           navigator.clipboard.writeText(str).then(function () {
             bus.emit("toast", "セーブ文字列をコピーしました");
           }).catch(function () {
-            bus.emit("toast", "下の入力欄へセーブ文字列を出力しました");
+            bus.emit("toast", "入力欄にセーブ文字列を書き出しました");
           });
         } else {
-          bus.emit("toast", "下の入力欄へセーブ文字列を出力しました");
+          bus.emit("toast", "入力欄にセーブ文字列を書き出しました");
         }
         audio.playSe("confirm");
       }),
@@ -259,7 +268,11 @@ window.Sloppers.define("ui/screen-settings", function (get) {
               okLabel: "完全に初期化",
               danger: true,
               onConfirm: function () {
-                storage.resetAll();
+                if (!storage.resetAll()) {
+                  audio.playSe("error");
+                  renderTop(save);
+                  return;
+                }
                 uiState.ioText = "";
                 audio.applySettings(storage.getState().settings);
                 bus.emit("toast", "データを初期化しました");

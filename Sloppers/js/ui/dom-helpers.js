@@ -44,26 +44,43 @@ window.Sloppers.define("ui/dom-helpers", function () {
     let startX = 0;
     let startY = 0;
     let dragged = false;
+    let activePointer = null;
 
     buttonEl.addEventListener("pointerdown", function (ev) {
+      activePointer = ev.pointerId;
       startX = ev.clientX;
       startY = ev.clientY;
       dragged = false;
     }, { passive: true });
 
     buttonEl.addEventListener("pointermove", function (ev) {
+      if (activePointer !== ev.pointerId) return;
       if (Math.abs(ev.clientX - startX) > 10 || Math.abs(ev.clientY - startY) > 10) {
         dragged = true;
       }
     }, { passive: true });
 
+    buttonEl.addEventListener("pointercancel", function () {
+      activePointer = null;
+      dragged = true;
+    });
+    buttonEl.addEventListener("pointerup", function () { activePointer = null; });
     buttonEl.addEventListener("click", function (ev) {
-      if (dragged) {
+      if (dragged && ev.detail !== 0) {
         dragged = false;
         return;
       }
       handler(ev);
     });
+  }
+
+  function selectionPill(selected) {
+    const pill = el("span", "sel-pill", "選択中");
+    if (!selected) {
+      pill.style.visibility = "hidden";
+      pill.setAttribute("aria-hidden", "true");
+    }
+    return pill;
   }
 
   function btn(text, className, onClick, opts) {
@@ -116,11 +133,21 @@ window.Sloppers.define("ui/dom-helpers", function () {
     return b;
   }
 
+  let pickerFocus = null;
+  function lockBackground(locked) {
+    for (const id of ["bot-body", "bottom-nav"]) {
+      document.getElementById(id).inert = locked;
+    }
+  }
+
   function closeBottomSheet() {
     const root = document.getElementById("picker-sheet-root");
     if (root) {
       root.hidden = true;
       clear(root);
+      lockBackground(false);
+      if (pickerFocus && pickerFocus.isConnected) pickerFocus.focus({ preventScroll: true });
+      pickerFocus = null;
     }
     if (activeEscHandler) {
       window.removeEventListener("keydown", activeEscHandler);
@@ -134,6 +161,11 @@ window.Sloppers.define("ui/dom-helpers", function () {
     if (!root) return;
     closeBottomSheet();
 
+    pickerFocus = document.activeElement;
+    lockBackground(true);
+    root.setAttribute("role", "dialog");
+    root.setAttribute("aria-modal", "true");
+    root.setAttribute("aria-label", cfg.title || "項目を選択");
     const head = el("div", "picker-sheet-head");
     head.append(
       el("span", "picker-sheet-title", cfg.title || "項目を選択"),
@@ -181,6 +213,7 @@ window.Sloppers.define("ui/dom-helpers", function () {
           if (typeof cfg.onSelect === "function") cfg.onSelect(o.value);
         }, { disabled: Boolean(o.disabled) });
 
+        item.setAttribute("aria-pressed", String(isSel));
         if (isGrid) {
           const topLine = el("div", "row-left");
           topLine.style.justifyContent = "center";
@@ -188,7 +221,7 @@ window.Sloppers.define("ui/dom-helpers", function () {
           topLine.appendChild(el("span", "row-title", o.label));
           item.appendChild(topLine);
           if (o.sub) item.appendChild(el("span", "row-meta", o.sub));
-          if (isSel) item.appendChild(el("span", "sel-pill", "選択中"));
+          item.appendChild(selectionPill(isSel));
         } else {
           const left = el("div", "row-left");
           if (o.rarity) left.appendChild(rarTag(o.rarity));
@@ -199,7 +232,7 @@ window.Sloppers.define("ui/dom-helpers", function () {
 
           const right = el("div", "row-left");
           if (o.rightText) right.appendChild(el("span", "row-meta tnum", o.rightText));
-          if (isSel) right.appendChild(el("span", "sel-pill", "選択中"));
+          right.appendChild(selectionPill(isSel));
           item.append(left, right);
         }
         frag.appendChild(item);
@@ -210,6 +243,9 @@ window.Sloppers.define("ui/dom-helpers", function () {
     body.appendChild(container);
     root.appendChild(body);
     root.hidden = false;
+    const current = container.querySelector(".is-selected");
+    if (current) current.scrollIntoView({ block: "nearest" });
+    head.querySelector("button").focus({ preventScroll: true });
 
     activeEscHandler = function (ev) {
       if (ev.key === "Escape") closeBottomSheet();
@@ -271,10 +307,12 @@ window.Sloppers.define("ui/dom-helpers", function () {
     slotIcon: slotIcon,
     onSafeTap: onSafeTap,
     btn: btn,
+    selectionPill: selectionPill,
     taperHead: taperHead,
     pickerTrigger: pickerTrigger,
     openBottomSheet: openBottomSheet,
     closeBottomSheet: closeBottomSheet,
+    lockBackground: lockBackground,
     rarTag: rarTag,
     elChip: elChip,
     kvBox: kvBox,

@@ -34,7 +34,7 @@ window.Sloppers.define("core/boot-loader", function () {
       if (typeof onReady === "function") onReady();
     }
 
-    overlay.addEventListener("click", finish, { once: true });
+    overlay.style.pointerEvents = "none";
 
     function frame(now) {
       if (finished) return;

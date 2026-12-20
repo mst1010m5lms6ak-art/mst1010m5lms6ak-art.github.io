@@ -64,6 +64,26 @@ window.Sloppers.define("battle/loot-resolver", function (get) {
     return { sell: true, reason: "自動売却フィルタ" };
   }
 
+  function stageRewards(stage, diff) {
+    const mult = diff.rewardMult || 1;
+    if (stage.mode === "main") {
+      return {
+        gold: Math.round((450 + stage.chapter * 240) * mult),
+        expChip: Math.max(2, Math.round((3 + stage.chapter * 1.4) * mult)),
+        limitCore: stage.stageNo >= 4 || diff.id !== "normal"
+          ? Math.max(1, Math.round(stage.chapter * 0.4 * mult)) : 0
+      };
+    }
+    if (stage.mode === "event") {
+      return {
+        eventToken: Math.round((24 + stage.stageNo * 8) * mult),
+        gold: Math.round(700 * mult),
+        skillBook: Math.max(2, Math.round(3 * mult))
+      };
+    }
+    return {};
+  }
+
   function resolveVictoryLoot(saveState, stage, diff, summary) {
     const loot = {
       currencies: {},
@@ -133,6 +153,7 @@ window.Sloppers.define("battle/loot-resolver", function (get) {
     // 完全フラット全210種（全70体×3部位）均等ドロップ（鍛造廃止後の純粋ハクスラ仕様）
     const allIds = roster.ALL.map(function (c) { return c.id; });
     const eqPool = allIds;
+    const rewards = stageRewards(stage, diff || { id: "normal" });
     const rMult = (diff && diff.rewardMult) || stage.rewardMult || 1;
 
     // 遭遇敵を図鑑登録
@@ -148,11 +169,9 @@ window.Sloppers.define("battle/loot-resolver", function (get) {
       saveState.progress.mainCleared[stage.id] = true;
       saveState.progress.mainCleared[clearKey] = true;
 
-      addCur("gold", Math.round((450 + stage.chapter * 240) * rMult));
-      addMat("expChip", Math.max(2, Math.round((3 + stage.chapter * 1.4) * rMult)));
-      if (stage.stageNo >= 4 || (diff && diff.id !== "normal")) {
-        addMat("limitCore", Math.max(1, Math.round(stage.chapter * 0.4 * rMult)));
-      }
+      addCur("gold", rewards.gold);
+      addMat("expChip", rewards.expChip);
+      if (rewards.limitCore) addMat("limitCore", rewards.limitCore);
       if (firstTime && stage.firstClearChar) {
         grantCharOrShards(saveState, stage.firstClearChar, loot, "初回進行報酬");
       }
@@ -176,9 +195,10 @@ window.Sloppers.define("battle/loot-resolver", function (get) {
 
     } else if (stage.mode === "event") {
       saveState.progress.eventCleared[stage.id] = true;
-      addCur("eventToken", Math.round((24 + stage.stageNo * 8) * rMult));
-      addCur("gold", Math.round(700 * rMult));
-      addMat("skillBook", Math.max(2, Math.round(3 * rMult)));
+      saveState.progress.eventCleared[stage.id + "_" + diff.id] = true;
+      addCur("eventToken", rewards.eventToken);
+      addCur("gold", rewards.gold);
+      addMat("skillBook", rewards.skillBook);
       if (stage.rareDropChar && rng.chance(diff.dropCharRate || 0.005)) {
         grantCharOrShards(saveState, stage.rareDropChar, loot, "青天井ドロップ");
       }
@@ -211,6 +231,7 @@ window.Sloppers.define("battle/loot-resolver", function (get) {
       addCur("arenaMedal", stage.medalReward || 24);
       addCur("reforgeOre", stage.oreReward || 6);
       addCur("gold", Math.round((stage.medalReward || 24) * 35));
+      dropEquip(eqPool, 2, 1);
       if (rng.chance(0.4)) dropCore(2, 1);
 
     } else if (stage.mode === "wb") {
@@ -234,6 +255,7 @@ window.Sloppers.define("battle/loot-resolver", function (get) {
   }
 
   return {
+    stageRewards: stageRewards,
     resolveVictoryLoot: resolveVictoryLoot,
     rollRarity: rollRarity
   };

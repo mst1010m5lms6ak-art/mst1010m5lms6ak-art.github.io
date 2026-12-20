@@ -39,9 +39,9 @@ window.Sloppers.define("ui/screen-growth", function (get) {
     audio.playSe("tab");
     if (ch.acquire.type === "exchange") {
       const shopMap = { arenaMedal: "arena", raidSeal: "raid", trainMark: "training", eventToken: "event", wbCrest: "wb" };
-      bus.emit("navigate", { screen: "sortie", params: { mode: "exchange", shopId: shopMap[ch.acquire.currency] || "all" } });
+      bus.emit("navigate", { screen: "sortie", params: { mode: "exchange", shopId: shopMap[ch.acquire.currency] || "all", charId: ch.id } });
     } else if (ch.acquire.stageId) {
-      bus.emit("navigate", { screen: "sortie", params: { stageId: ch.acquire.stageId } });
+      bus.emit("navigate", { screen: "sortie", params: { stageId: ch.acquire.stageId, charId: ch.id } });
     } else {
       bus.emit("navigate", { screen: "sortie", params: { mode: "main" } });
     }
@@ -275,7 +275,7 @@ window.Sloppers.define("ui/screen-growth", function (get) {
         const left = dom.el("div", "row-left");
         left.append(dom.rarTag(ch.rarity), dom.elChip(C, ch.element), dom.el("span", "row-title", ch.name));
         if (canUnlock) left.appendChild(dom.el("span", "badge-new", "解放可能"));
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        left.appendChild(dom.selectionPill(isSel));
         l1.append(left, dom.el("span", "row-meta", ch.acquire.label));
 
         card.appendChild(l1);

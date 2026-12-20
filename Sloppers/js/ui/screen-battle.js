@@ -65,6 +65,7 @@ window.Sloppers.define("ui/screen-battle", function (get) {
     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
     if (nextRunTimer) { clearTimeout(nextRunTimer); nextRunTimer = null; }
     if (skillHideTimer) { clearTimeout(skillHideTimer); skillHideTimer = null; }
+    if (skillPillEl) skillPillEl.classList.remove("is-show");
   }
 
   function getPlateRectInStage(uid) {
@@ -98,10 +99,8 @@ window.Sloppers.define("ui/screen-battle", function (get) {
   }
 
   function formatTimelineLabel(item) {
-    if (item.side === "ally" || item.name.length <= 4) return item.name;
-    const mark = (C.ELEMENTS[item.element] && C.ELEMENTS[item.element].mark) || "";
-    if (item.isBoss) return mark + "ボス";
-    return mark + "敵" + ((item.slotIdx || 0) + 1);
+    if (item.side === "ally") return item.name;
+    return item.isBoss ? "▲ボス" : "●敵" + ((item.slotIdx || 0) + 1);
   }
 
   function renderTimeline() {
@@ -127,6 +126,13 @@ window.Sloppers.define("ui/screen-battle", function (get) {
     plateRefs = Object.create(null);
 
     const st = battle.state;
+    const seen = storage.getState().progress.seenEnemies;
+    for (const id of st.seenEnemyIds) {
+      if (!seen[id]) {
+        seen[id] = true;
+        storage.scheduleSave();
+      }
+    }
     const eCnt = Math.max(1, Math.min(4, st.enemies.length));
     const eGrid = dom.el("div", "enemy-grid enemy-grid-" + eCnt);
     for (let i = 0; i < st.enemies.length; i++) {
@@ -241,6 +247,7 @@ window.Sloppers.define("ui/screen-battle", function (get) {
   function updateBottomLivePanel() {
     if (!toggleBtnEl) return;
     const save = storage.getState();
+    toggleBtnEl.setAttribute("aria-pressed", String(autoLoopEnabled));
     toggleBtnEl.textContent = autoLoopEnabled ? "自動周回 ON" : "自動周回 OFF";
     toggleBtnEl.className = "btn tnum " + (autoLoopEnabled ? "btn-primary" : "");
 
@@ -251,7 +258,8 @@ window.Sloppers.define("ui/screen-battle", function (get) {
 
     if (metricRunEl) {
       metricRunEl.textContent = autoSession
-        ? (autoLoopEnabled ? (autoSession.session.runs + 1) + "周目" : "最終周(" + (autoSession.session.runs + 1) + "周目)")
+        ? (battle && battle.state.finished ? autoSession.session.runs + "周終了" :
+          autoLoopEnabled ? (autoSession.session.runs + 1) + "周目" : "最終周(" + (autoSession.session.runs + 1) + "周目)")
         : "単発出撃";
     }
     if (metricStabEl) {
@@ -260,7 +268,7 @@ window.Sloppers.define("ui/screen-battle", function (get) {
     }
     if (metricLootEl) {
       metricLootEl.textContent = autoSession
-        ? "装備" + autoSession.session.equipsKept.length + " / 売" + autoSession.session.equipsSold.length
+        ? "装備" + autoSession.session.equipsKept.length + " / 売" + autoSession.session.soldCount
         : "通常戦";
     }
     if (liveTabStatusBtn && liveTabFeedBtn) {
@@ -312,6 +320,10 @@ window.Sloppers.define("ui/screen-battle", function (get) {
       audio.playSe("tap");
       if (!autoSession) autoSession = autoLoopMod.createSession(currentParams.stage, currentParams.difficulty);
       autoLoopEnabled = !autoLoopEnabled;
+      if (!autoLoopEnabled && nextRunTimer !== null) {
+        finishSession();
+        return;
+      }
       updateBottomLivePanel();
     });
     head.append(leftInfo, toggleBtnEl);
@@ -334,11 +346,13 @@ window.Sloppers.define("ui/screen-battle", function (get) {
     const subTabs = dom.el("div", "subtab-bar");
     liveTabStatusBtn = dom.btn("戦況・状態一覧", "subtab-btn", function () {
       audio.playSe("tab");
+      if (liveTab !== "status") liveScrollEl.scrollTop = 0;
       liveTab = "status";
       updateBottomLivePanel();
     });
     liveTabFeedBtn = dom.btn("周回・戦闘速報", "subtab-btn", function () {
       audio.playSe("tab");
+      if (liveTab !== "feed") liveScrollEl.scrollTop = 0;
       liveTab = "feed";
       updateBottomLivePanel();
     });
@@ -353,13 +367,18 @@ window.Sloppers.define("ui/screen-battle", function (get) {
     const actionBar = dom.el("div", "sticky-action-bar sticky-action-bar-1");
     actionBar.appendChild(dom.btn(currentParams.stage.mode === "wb" ? "スコア確定して終了" : "撤退して終了", "btn btn-danger", function () {
       audio.playSe("tap");
+      if (nextRunTimer !== null) {
+        finishSession();
+        return;
+      }
       stopLoop();
       const summary = battle ? battle.retreatFinish() : { victory: false, wbScore: 0, elapsedSec: 0, avgHpRatio: 0, contributions: [] };
       const save = storage.getState();
       let loot = null;
+      summary.retreated = !summary.victory;
       if (summary.victory) loot = lootMod.resolveVictoryLoot(save, currentParams.stage, currentParams.difficulty, summary);
       if (autoSession) {
-        if (summary.victory || autoSession.session.runs === 0) autoSession.recordRun(summary, loot, save);
+        if (summary.victory) autoSession.recordRun(summary, loot, save);
         showAutoLoopFinalResult(autoSession.session, true);
       } else {
         showSingleResult(summary, loot);
@@ -423,7 +442,11 @@ window.Sloppers.define("ui/screen-battle", function (get) {
         vfx.spawnText(getPlateRectInStage(ev.target.uid), txt, "#F0B429");
         audio.playSe("debuff");
         needLive = true;
+      } else if (ev.type === "skip") {
+        needTimeline = true;
+        needLive = true;
       } else if (ev.type === "dot") {
+        if (battle.state.isWB) updateWaveHeader();
         vfx.spawnText(getPlateRectInStage(ev.target.uid), ev.label + " -" + mf.fmt(ev.amount), "#F25C54");
         gaugeTracker.setTarget(ev.target.uid, ev.target.hp, ev.target.maxHp);
         needLive = true;
@@ -475,19 +498,26 @@ window.Sloppers.define("ui/screen-battle", function (get) {
       updateBottomLivePanel();
       if (autoLoopEnabled) {
         nextRunTimer = setTimeout(function () {
-          if (!isMounted) return;
+          nextRunTimer = null;
+          if (!isMounted || !autoLoopEnabled) return;
           startOneBattleRun();
         }, 450);
         return;
       }
-      audio.playSe("loop_done");
-      audio.playBgm("result");
-      showAutoLoopFinalResult(autoSession.session, true);
+      finishSession();
       return;
     }
 
     audio.playBgm("result");
     showSingleResult(summary, loot);
+  }
+
+  function finishSession() {
+    stopLoop();
+    autoLoopEnabled = false;
+    audio.playSe("loop_done");
+    audio.playBgm("result");
+    showAutoLoopFinalResult(autoSession.session, true);
   }
 
   function frameLoop(ts) {
@@ -543,7 +573,7 @@ window.Sloppers.define("ui/screen-battle", function (get) {
       const head = dom.el("div", "top-head");
       const title = currentParams.stage.mode === "wb"
         ? "ワールドボス 集計完了"
-        : (summary.victory ? "戦闘勝利" : "戦闘敗北");
+        : (summary.retreated ? "撤退完了" : summary.victory ? "戦闘勝利" : "戦闘敗北");
       head.append(
         dom.el("div", "top-title " + (summary.victory ? "stat-pos" : "stat-neg"), title),
         dom.el("span", "top-sub tnum", mf.fmtDuration(summary.elapsedSec))
@@ -566,8 +596,10 @@ window.Sloppers.define("ui/screen-battle", function (get) {
 
       // 今回の戦闘におけるキャラ別貢献度バー（与ダメ／回復）
       const contribBox = dom.el("div", "panel-tight contrib-list");
-      contribBox.appendChild(dom.el("div", "kv-label", "今回戦闘のパーティ貢献（与ダメ / 回復）"));
-      const contribs = summary.contributions || [];
+      const contribs = (summary.contributions || []).slice().sort(function (a, b) {
+        return (b.dealt + b.healed) - (a.dealt + a.healed);
+      });
+      contribBox.appendChild(dom.el("div", "kv-label", (contribs.length > 4 ? "貢献上位4人" : "パーティ貢献") + "（与ダメージと回復の合計）"));
       let maxVal = 1;
       for (let i = 0; i < contribs.length; i++) {
         maxVal = Math.max(maxVal, contribs[i].dealt + contribs[i].healed);
@@ -595,7 +627,9 @@ window.Sloppers.define("ui/screen-battle", function (get) {
         });
         curLine.textContent = parts.length ? "獲得：" + parts.join(" ／ ") : "獲得アイテムなし";
       } else {
-        curLine.textContent = "敗北のため獲得なし。編成・成長・装備を整えて再挑戦できます。";
+        curLine.textContent = summary.retreated
+          ? "報酬はありません。遭遇した敵は図鑑に記録されます。"
+          : "敗北のため獲得なし。編成・成長・装備を整えて再挑戦できます。";
       }
 
       top.append(head, kv, contribBox, curLine);
@@ -616,6 +650,14 @@ window.Sloppers.define("ui/screen-battle", function (get) {
         const list = dom.el("div", "list-stack");
         scroll.appendChild(list);
 
+        if (contribs.length > 4) {
+          const detail = dom.el("div", "panel list-stack");
+          detail.appendChild(dom.el("div", "row-title", "全員の貢献内訳"));
+          for (const c of contribs) {
+            detail.appendChild(dom.el("div", "row-meta tnum", c.name + "　与ダメージ " + mf.fmt(c.dealt) + " ／ 回復 " + mf.fmt(c.healed)));
+          }
+          list.appendChild(detail);
+        }
         if (loot) {
           Object.keys(loot.shards).forEach(function (cid) {
             const ch = roster.BY_ID[cid];
@@ -643,6 +685,9 @@ window.Sloppers.define("ui/screen-battle", function (get) {
             const cd = coresData.BY_ID[ci.coreId];
             list.appendChild(dom.el("div", "panel-tight row-meta", "[" + ci.rarity + "コア] " + (cd ? cd.name : ci.coreId)));
           });
+          if (loot.equipsSold.some(function (eq) { return eq.reason === "枠上限超過"; })) {
+            list.appendChild(dom.el("div", "panel-tight stat-warn", "装備枠が満杯のため超過分を自動売却しました"));
+          }
           if (loot.equipsSold.length > 0) {
             list.appendChild(dom.el("div", "panel-tight row-meta tnum", "自動売却：" + loot.equipsSold.length + "件（クレジット +" + mf.fmt(loot.autoSellGold) + " / コア結晶粉 +" + mf.fmt(loot.autoSellDust) + "）"));
           }
@@ -657,6 +702,7 @@ window.Sloppers.define("ui/screen-battle", function (get) {
           bar.appendChild(dom.btn("次へ(" + nextStage.name + ")", "btn btn-good", function () {
             audio.playSe("confirm");
             currentParams.stage = nextStage;
+            bus.emit("stageSelected", { stageId: nextStage.id });
             currentParams.recPower = Math.round(nextStage.recPowerBase * (currentParams.difficulty.scale || 1));
             nav.setNavLocked(true);
             buildBattleUi();
@@ -699,26 +745,29 @@ window.Sloppers.define("ui/screen-battle", function (get) {
     kv.append(
       dom.kvBox("総周回数", mf.fmt(sess.runs) + "周（勝" + sess.wins + "/敗" + sess.losses + "）"),
       dom.kvBox("平均時間", avgSec + "秒 / 周"),
-      dom.kvBox("装備保管 / 売却", sess.equipsKept.length + " / " + sess.equipsSold.length)
+      dom.kvBox("装備保管 / 売却", sess.equipsKept.length + " / " + sess.soldCount)
     );
 
     const curParts = [];
-    Object.keys(sess.currencies).forEach(function (k) {
-      curParts.push((C.CURRENCY_INFO[k] ? C.CURRENCY_INFO[k].name : k) + " +" + mf.fmt(sess.currencies[k]));
+    const totals = Object.assign({}, sess.currencies);
+    if (sess.autoSellGold) totals.gold = (totals.gold || 0) + sess.autoSellGold;
+    if (sess.autoSellDust) totals.coreDust = (totals.coreDust || 0) + sess.autoSellDust;
+    Object.keys(totals).forEach(function (k) {
+      curParts.push((C.CURRENCY_INFO[k] ? C.CURRENCY_INFO[k].name : k) + " +" + mf.fmt(totals[k]));
     });
-    const curBox = dom.el("div", "panel-tight row-meta tnum", curParts.length ? "通貨合計：" + curParts.join(" ／ ") : "通貨獲得なし");
+    const curBox = dom.el("div", "panel-tight row-meta tnum", curParts.length ? "通貨合計（売却分含む）：" + curParts.join(" ／ ") : "通貨獲得なし");
 
     const hl = dom.el("div", "highlight-strip");
-    hl.appendChild(dom.el("div", "highlight-title", "激レア・注目獲得ハイライト（" + sess.highlights.length + "件）"));
+    hl.appendChild(dom.el("div", "highlight-title", "激レア・注目獲得ハイライト（" + sess.highlightCount + "件）"));
     const hlList = dom.el("div", "highlight-list");
-    if (sess.highlights.length === 0) {
+    if (sess.highlightCount === 0) {
       hlList.appendChild(dom.el("span", "row-meta", "今回の周回ではLR/MR・新規加入なし"));
     } else {
-      for (let i = 0; i < Math.min(6, sess.highlights.length); i++) {
+      for (let i = 0; i < Math.min(6, sess.highlightCount); i++) {
         hlList.appendChild(dom.el("span", "st-badge st-buff", sess.highlights[i]));
       }
-      if (sess.highlights.length > 6) {
-        hlList.appendChild(dom.el("span", "row-meta", "ほか" + (sess.highlights.length - 6) + "件"));
+      if (sess.highlightCount > 6) {
+        hlList.appendChild(dom.el("span", "row-meta", "ほか" + (sess.highlightCount - 6) + "件"));
       }
     }
     hl.appendChild(hlList);
@@ -733,7 +782,7 @@ window.Sloppers.define("ui/screen-battle", function (get) {
         { id: "chars", label: "キャラ・欠片" },
         { id: "equips", label: "獲得装備(" + sess.equipsKept.length + ")" },
         { id: "mats", label: "コア・素材" },
-        { id: "sold", label: "自動売却(" + sess.equipsSold.length + ")" }
+        { id: "sold", label: "自動売却(" + sess.soldCount + ")" }
       ];
       for (let i = 0; i < tabs.length; i++) {
         const t = tabs[i];
@@ -802,9 +851,9 @@ window.Sloppers.define("ui/screen-battle", function (get) {
           list.appendChild(dom.el("div", "panel row-meta", "コア・素材の獲得はありません"));
         }
       } else {
-        list.appendChild(dom.el("div", "panel tnum row-title", "自動売却合計：" + mf.fmt(sess.equipsSold.length) + "件 ／ クレジット +" + mf.fmt(sess.autoSellGold) + " ／ コア結晶粉 +" + mf.fmt(sess.autoSellDust)));
-        const byRar = {};
-        sess.equipsSold.forEach(function (s) { byRar[s.rarity] = (byRar[s.rarity] || 0) + 1; });
+        list.appendChild(dom.el("div", "panel tnum row-title", "自動売却合計：" + mf.fmt(sess.soldCount) + "件 ／ クレジット +" + mf.fmt(sess.autoSellGold) + " ／ コア結晶粉 +" + mf.fmt(sess.autoSellDust)));
+        const byRar = sess.soldByRarity;
+        if (sess.overflowCount) list.appendChild(dom.el("div", "panel-tight stat-warn", "うち装備枠の超過分 " + mf.fmt(sess.overflowCount) + "件"));
         C.RARITY_LIST.forEach(function (r) {
           if (byRar[r]) list.appendChild(dom.el("div", "panel-tight row-meta tnum", "[" + r + "] 自動売却：" + mf.fmt(byRar[r]) + "件"));
         });

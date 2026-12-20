@@ -247,11 +247,15 @@ window.Sloppers.define("data/growth-tables", function (get) {
       cores: equippedCores
     };
 
-    const offStat = cls.dmgType === "mag" ? out.int : out.atk;
-    out.power = Math.round(
+    out.power = statPower(out, def.cls);
+    return out;
+  }
+
+  function statPower(out, classId) {
+    const offStat = C.CLASSES[classId].dmgType === "mag" ? out.int : out.atk;
+    return Math.round(
       out.hp * 0.24 + offStat * 3.8 + (out.def + out.res) * 1.45 + out.spd * 12 + out.crit * 25 + (out.cdmg - 150) * 10
     );
-    return out;
   }
 
   function computePartyPower(saveState, ids) {
@@ -276,6 +280,7 @@ window.Sloppers.define("data/growth-tables", function (get) {
     getBoardNodeCost: getBoardNodeCost,
     getMasteryUpCost: getMasteryUpCost,
     computeCharStats: computeCharStats,
+    statPower: statPower,
     computePartyPower: computePartyPower
   };
 });

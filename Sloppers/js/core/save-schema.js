@@ -229,7 +229,7 @@ window.Sloppers.define("core/save-schema", function (get) {
         const st = createEmptyCharState(src.owned);
         st.shards = sec.clampInt(src.shards, 0, 9999999, 0);
         st.capTier = sec.clampInt(src.capTier, 0, 5, 0);
-        st.transcend = sec.clampInt(src.transcend, 0, 9999, 0);
+        st.transcend = sec.clampInt(src.transcend, 0, Math.floor((Number.MAX_SAFE_INTEGER - 100) / 5), 0);
         const maxLv = 50 + st.capTier * 10 + st.transcend * 5;
         st.lv = sec.clampInt(src.lv, 1, maxLv, 1);
         st.star = sec.clampInt(src.star, 1, 7, 1);

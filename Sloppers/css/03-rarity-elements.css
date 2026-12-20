@@ -54,8 +54,8 @@
     border-style: solid;
     pointer-events: none;
   }
-  .rar-SSR::before { top: -2px; left: -2px; border-width: 2px 0 0 2px; }
-  .rar-SSR::after { bottom: -2px; right: -2px; border-width: 0 2px 2px 0; }
+  .rar-SSR::before { top: 0; left: 0; border-width: 2px 0 0 2px; }
+  .rar-SSR::after { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
 
   /* UR: 紅玉の戦術ハッチング下地＋対角双ブラケット */
   .rar-UR {
@@ -73,8 +73,8 @@
     border-style: solid;
     pointer-events: none;
   }
-  .rar-UR::before { top: -2px; right: -2px; border-width: 2px 2px 0 0; }
-  .rar-UR::after { bottom: -2px; left: -2px; border-width: 0 0 2px 2px; }
+  .rar-UR::before { top: 0; right: 0; border-width: 2px 2px 0 0; }
+  .rar-UR::after { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
 
   /* LR: 8角カット蒼玉鉱石フレーム＋シアン内縁 */
   .rar-LR {

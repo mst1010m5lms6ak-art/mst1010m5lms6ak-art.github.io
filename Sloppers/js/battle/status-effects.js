@@ -33,6 +33,7 @@ window.Sloppers.define("battle/status-effects", function (get) {
 
   function applyAilment(unit, id, turns) {
     if (!unit || !unit.alive || !C.AILMENTS[id]) return false;
+    if (id === "stun" && unit.recovering) return false;
     const cur = unit.ailments[id] || 0;
     unit.ailments[id] = Math.max(cur, turns);
     return true;
@@ -158,6 +159,7 @@ window.Sloppers.define("battle/status-effects", function (get) {
   // 下50%「戦況・状態一覧」用：フルテキスト＋倍率＋残ターン完全詳細
   function getDetailedBadges(unit) {
     const out = [];
+    if (unit.recovering) out.push({ text: "次の行動までBREAK・スタン無効", kind: "buff" });
     if (unit.isBroken) out.push({ text: "BREAK(被ダメ1.5倍・行動不能)", kind: "ailment" });
     if (unit.tauntTurns > 0) out.push({ text: "挑発(" + unit.tauntTurns + "T)", kind: "buff" });
     if (unit.shield > 0) out.push({ text: "シールド(" + Math.round(unit.shield).toLocaleString("en-US") + ")", kind: "buff" });

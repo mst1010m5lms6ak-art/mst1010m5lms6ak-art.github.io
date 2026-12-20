@@ -10,6 +10,17 @@ window.Sloppers.define("ui/screen-dex", function (get) {
   const roster = get("data/roster-index");
   const enemiesData = get("data/enemies");
   const coresData = get("data/cores");
+  const encounters = Object.create(null);
+  for (const key of ["main", "events", "raid", "training", "worldboss"]) {
+    const data = get("data/stages-" + key);
+    for (const stage of data.STAGES || data.BOSSES) {
+      stage.waves.forEach(function (wave, i) {
+        for (const id of wave) {
+          if (!encounters[id]) encounters[id] = stage.name + " 第" + (i + 1) + "波";
+        }
+      });
+    }
+  }
   const eqTpl = get("data/equip-templates");
 
   // 全210種専用装備カタログ（70キャラ×3部位）を事前構築
@@ -54,9 +65,9 @@ window.Sloppers.define("ui/screen-dex", function (get) {
     audio.playSe("tab");
     if (ch.acquire.type === "exchange") {
       const shopMap = { arenaMedal: "arena", raidSeal: "raid", trainMark: "training", eventToken: "event", wbCrest: "wb" };
-      bus.emit("navigate", { screen: "sortie", params: { mode: "exchange", shopId: shopMap[ch.acquire.currency] || "all" } });
+      bus.emit("navigate", { screen: "sortie", params: { mode: "exchange", shopId: shopMap[ch.acquire.currency] || "all", charId: ch.id } });
     } else if (ch.acquire.stageId) {
-      bus.emit("navigate", { screen: "sortie", params: { stageId: ch.acquire.stageId } });
+      bus.emit("navigate", { screen: "sortie", params: { stageId: ch.acquire.stageId, charId: ch.id } });
     } else {
       bus.emit("navigate", { screen: "sortie", params: { mode: "main" } });
     }
@@ -231,8 +242,8 @@ window.Sloppers.define("ui/screen-dex", function (get) {
         progBox.append(pLine, dom.meterBar(seenCount / Math.max(1, enemiesData.ALL.length), "meter-fill-teal"));
         const grow = dom.el("div", "top-grow");
         grow.append(
-          dom.el("div", "panel row-meta", "この敵・ボスとはまだ戦闘していません。メイン・イベント・レイド・鍛錬場・ワールドボスへ出撃して遭遇すると、スキル倍率・弱点属性・BREAK上限値が開示されます。"),
-          dom.el("div", "panel-tight row-meta stat-accent", "種別ヒント：" + (en.isBoss ? "強敵ボス（3スキル・高BREAK上限）" : "通常ユニット（2スキル）"))
+          dom.el("div", "panel row-meta", "遭遇するとスキル倍率・弱点属性・BREAK上限値を確認できます。"),
+          dom.el("div", "panel-tight row-meta stat-accent", "出現場所　" + (encounters[en.id] || "不明"))
         );
         wrap.append(progBox, grow);
       } else {
@@ -279,6 +290,7 @@ window.Sloppers.define("ui/screen-dex", function (get) {
       const grow = dom.el("div", "top-grow");
       grow.append(
         dom.el("div", "panel-tight row-meta", "属性相性：炎→風→水→炎（有利1.35倍 / 不利0.75倍）／ 光⇔闇（相互1.35倍）／ 無（等倍安定）"),
+        dom.el("div", "panel-tight row-meta", "ワールドボスは行動不能から復帰すると、次に動くまでBREAKとスタンを防ぎます。"),
         dom.el("div", "panel-tight row-meta", "BREAK：敵・ボスのゲージを0にすると行動遅延＋1T行動不能＋被ダメージ1.5倍＋ボス大技中断（闘技場はBREAKなし）"),
         dom.el("div", "panel-tight row-meta", "計算区分：物理はATK対DEF、魔法はINT対RES。同種バフ・デバフは高い倍率で上書き＆ターン更新。"),
         dom.el("div", "panel-tight row-meta stat-teal", "状態異常9種（下の一覧で各効果と戦闘プレート略称を確認可能）")
@@ -444,7 +456,7 @@ window.Sloppers.define("ui/screen-dex", function (get) {
         const l1 = dom.el("div", "row-line");
         const left = dom.el("div", "row-left");
         left.append(dom.rarTag(ch.rarity), dom.elChip(C, ch.element), dom.el("span", "row-title", ch.name));
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        left.appendChild(dom.selectionPill(isSel));
         l1.append(left, dom.el("span", "row-meta " + (owned ? "stat-pos" : ""), owned ? "所持済" : ch.acquire.label));
 
         const l2 = dom.el("div", "row-line");
@@ -511,7 +523,7 @@ window.Sloppers.define("ui/screen-dex", function (get) {
           dom.rarTag(ch.rarity),
           dom.el("span", "row-title", entry.name)
         );
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        left.appendChild(dom.selectionPill(isSel));
         l1.append(left, dom.el("span", "row-meta tnum " + (info ? "stat-pos" : ""), info ? "最高" + info.best.rarity + " (" + info.count + ")" : "未獲得"));
 
         const l2 = dom.el("div", "row-line");
@@ -550,7 +562,7 @@ window.Sloppers.define("ui/screen-dex", function (get) {
         const left = dom.el("div", "row-left");
         if (seen) left.appendChild(dom.elChip(C, en.element));
         left.appendChild(dom.el("span", "row-title", seen ? en.name : "未観測 (???)"));
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        left.appendChild(dom.selectionPill(isSel));
         l1.append(
           left,
           dom.el("span", "row-meta tnum", seen ? (en.isBoss ? "ボス" : "通常") + " / BRK " + mf.fmt(en.breakMax) : (en.isBoss ? "ボス・未遭遇" : "未遭遇"))
@@ -573,7 +585,7 @@ window.Sloppers.define("ui/screen-dex", function (get) {
         const l1 = dom.el("div", "row-line");
         const left = dom.el("div", "row-left");
         left.appendChild(dom.el("span", "row-title", cd.name));
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        left.appendChild(dom.selectionPill(isSel));
         l1.append(
           left,
           dom.el("span", "row-meta tnum stat-accent", "基準 " + cd.baseVal + cd.unit)

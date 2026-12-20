@@ -24,6 +24,50 @@ window.Sloppers.define("data/arena-presets", function (get) {
 
   const SQUAD_PREFIX = ["第1分隊", "第4軌道班", "赤錆組", "白磁警備", "塩湖偵察", "深夜配電班", "高炉保安", "カザミ空挺", "禁書管理班", "境界巡回隊", "鉄屑連合", "無差別試験隊"];
 
+  // 実際の4人の能力値から、指定戦力以下となる最高の育成段階を探す。
+  function makeTeam(ids, lv) {
+    const rank = Math.min(10, 1 + Math.floor(lv / 15));
+    const chars = {};
+    ids.forEach(function (id) {
+      chars[id] = {
+        owned: true, lv: lv, capTier: Math.min(5, Math.floor(lv / 20)),
+        transcend: Math.max(0, Math.floor((lv - 100) / 5)),
+        star: Math.min(7, 1 + Math.floor(lv / 25)),
+        awake: Math.min(10, Math.floor(lv / 18)),
+        skills: [rank, rank, rank], board: [], equipIds: {}
+      };
+    });
+    return { chars: chars, classMastery: {}, equips: [], cores: [] };
+  }
+
+  function matchPower(ids, target) {
+    const growth = get("data/growth-tables");
+    let low = 1;
+    let high = 240;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (growth.computePartyPower(makeTeam(ids, mid), ids) <= target) low = mid;
+      else high = mid - 1;
+    }
+    const team = makeTeam(ids, low);
+    const base = growth.computePartyPower(team, ids);
+    // Lv1未満の初級帯と上限を超える編成にも対応。会心ダメージは基準値からの差だけ補正。
+    const scale = target / Math.max(1, base);
+    let power = 0;
+    const stats = ids.map(function (id) {
+      const st = growth.computeCharStats(team, id);
+      ["hp", "atk", "int", "def", "res", "spd"].forEach(function (key) {
+        st[key] = Math.max(key === "spd" ? 20 : 1, Math.round(st[key] * scale));
+      });
+      st.crit = Math.min(100, Math.round(st.crit * scale));
+      st.cdmg = 150 + Math.round((st.cdmg - 150) * scale);
+      st.power = growth.statPower(st, roster.BY_ID[id].cls);
+      power += st.power;
+      return st;
+    });
+    return { team: team, stats: stats, power: power };
+  }
+
   function searchOpponents(playerPower, bandId, archId) {
     const band = BANDS.find(function (b) { return b.id === bandId; }) || BANDS[1];
     const arch = ARCHETYPES.find(function (a) { return a.id === archId; }) || ARCHETYPES[0];
@@ -45,7 +89,8 @@ window.Sloppers.define("data/arena-presets", function (get) {
       }
       const jitter = rng.rangeFloat(0.90, 1.12);
       const targetPower = Math.max(4500, Math.round((playerPower || 12000) * band.powerMult * jitter));
-      const lvEst = Math.max(5, Math.min(240, Math.round(Math.pow(targetPower / 4200, 0.52) * 16)));
+      const memberIds = picked.map(function (c) { return c.id; });
+      const match = matchPower(memberIds, targetPower);
       results.push({
         id: "arena_" + Date.now().toString(36) + "_" + k,
         mode: "arena",
@@ -53,11 +98,12 @@ window.Sloppers.define("data/arena-presets", function (get) {
         bandId: band.id,
         bandName: band.name,
         archName: arch.name,
-        recPowerBase: targetPower,
-        enemyLv: lvEst,
+        recPowerBase: match.power,
+        team: match.team,
+        enemyStats: match.stats,
         medalReward: Math.round(band.medalBase * jitter),
         oreReward: Math.round(band.oreBase * jitter),
-        memberIds: picked.map(function (c) { return c.id; })
+        memberIds: memberIds
       });
     }
     return results;

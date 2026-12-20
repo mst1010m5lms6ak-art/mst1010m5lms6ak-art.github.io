@@ -98,15 +98,44 @@
   }
 
   .syn-strip {
+    flex: 1 0 auto;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
+    justify-content: space-evenly;
+    gap: 3px;
+    padding: 5px 8px;
+    background: linear-gradient(100deg, #122128, #0c111a 80%);
+    border-left: 2px solid var(--cyber-teal);
+    font-size: 11px;
+    line-height: 1.32;
+    font-weight: 700;
+  }
+
+  .syn-count { color: var(--cyber-teal); letter-spacing: 0.06em; }
+  .syn-entry:not([hidden]) {
+    display: flex;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 4px;
-    padding: 2px 4px;
-    font-size: 10.5px;
-    font-weight: 800;
-    flex-shrink: 0;
+    gap: 5px;
+    border-top: 1px solid var(--border-main);
+    padding: 4px 0;
+  }
+  .syn-entry > :last-child { text-align: right; }
+  .syn-more { color: var(--text-sub); }
+  .enemy-hazards { font-size: 11px; color: #ffbeab; font-weight: 700; }
+  .sortie-preview.dense { gap: 3px; }
+  .dense .syn-strip { padding: 2px 5px; gap: 1px; }
+  .dense .syn-entry { padding: 1px 0; }
+  .dense .enemy-hazards { font-size: 10px; }
+  .compact .enemy-hazards, .compact .syn-more,
+  .minimal .enemy-tag-row { display: none; }
+  .minimal .syn-strip { flex: 0 0 auto; }
+  .briefing .modal-body { padding: 2px 4px; line-height: 1.6; }
+  .briefing .modal-actions { grid-template-columns: 1fr; }
+  .briefing .modal-title, .briefing .modal-actions { flex-shrink: 0; }
+  @media (min-height: 800px) and (min-width: 375px) {
+    .sortie-preview:not(.dense) .syn-strip { font-size: 12px; }
+    .sortie-preview:not(.dense) .enemy-tag-row { gap: 6px; }
   }
 
   .top-kv-grid {
@@ -457,7 +486,7 @@
     border: 1px solid var(--border-strong);
     border-radius: 2px;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 16px;
     color: var(--text-main);
     resize: vertical;
   }

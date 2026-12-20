@@ -12,9 +12,10 @@ window.Sloppers.define("ui/app", function (get) {
   // iOS Safari / PWA standalone のビューポート超過を防ぐ実高同期
   function syncViewportHeight() {
     const vv = window.visualViewport;
-    const h = vv && vv.height ? Math.round(vv.height) : window.innerHeight;
+    const h = vv && vv.height ? vv.height : window.innerHeight;
     if (h > 200) {
       document.documentElement.style.setProperty("--app-h", h + "px");
+      document.documentElement.style.setProperty("--app-top", (vv ? vv.offsetTop : 0) + "px");
     }
   }
 
@@ -90,6 +91,7 @@ window.Sloppers.define("ui/app", function (get) {
     }, { passive: true });
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", syncViewportHeight, { passive: true });
+      window.visualViewport.addEventListener("scroll", syncViewportHeight, { passive: true });
     }
 
     generateAppleTouchIcon();
@@ -132,7 +134,15 @@ window.Sloppers.define("ui/app", function (get) {
 
     // 起動即ホーム（短いローディングもどき演出を挟む）
     nav.navigate("sortie");
+    const shell = document.querySelector(".app-shell");
+    shell.inert = true;
     bootLoader.run(function () {
+      shell.inert = false;
+      if (!storage.getStatus().integrityOk) {
+        bus.emit("toast", "読込失敗。元データを保護し、自動保存を停止しています");
+      } else if (storage.getStatus().writeFailed) {
+        bus.emit("toast", "保存できません。設定からセーブ文字列を書き出してください");
+      }
       audio.playBgm("hub");
     });
   }

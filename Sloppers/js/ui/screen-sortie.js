@@ -136,7 +136,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
     if (stage.mode === "arena" && Array.isArray(stage.memberIds)) {
       for (let i = 0; i < stage.memberIds.length; i++) {
         const ch = roster.BY_ID[stage.memberIds[i]];
-        if (ch) out.push({ name: ch.name, element: ch.element, isBoss: false });
+        if (ch) out.push(ch);
       }
       return out;
     }
@@ -148,14 +148,96 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
           if (seen[eid]) continue;
           seen[eid] = true;
           const en = enemiesData.BY_ID[eid];
-          if (en) out.push({ name: en.name, element: en.element, isBoss: Boolean(en.isBoss), breakMax: en.breakMax });
+          if (en) out.push(en);
         }
       }
     }
     return out;
   }
 
+  let previewObserver = null;
+
+  function enemyEffects(enemy) {
+    return Array.from(new Set((enemy.skills || []).map(function (skill) {
+      return skill.ailment && C.AILMENTS[skill.ailment.id];
+    }).filter(Boolean).map(function (effect) { return effect.name; })));
+  }
+
+  function showBriefing(save) {
+    const ctx = getSelectedBattleContext(save);
+    const syn = roster.evaluateSynergies(ctx.party.filter(Boolean));
+    const lines = ["全員に適用 ／ シナジー " + syn.active.length + "件"];
+    syn.active.forEach(function (s) { lines.push("◆ " + s.name, s.desc); });
+    if (!syn.active.length) lines.push("同じ属性か種族の仲間を2人編成すると発動します。");
+    lines.push("", "敵ごとの相性");
+    collectStageEnemies(ctx.stage).forEach(function (e) {
+      const effects = enemyEffects(e);
+      lines.push("◆ " + e.name + "（" + C.ELEMENTS[e.element].name + "） " + getWeaknessHint(e.element),
+        [e.breakMax ? "BREAK " + e.breakMax : "BREAKなし", effects.join("・")].filter(Boolean).join(" ／ "));
+    });
+    lines.push("", "主な報酬", rewardPreview(save, ctx).join(" ／ "), "専用装備は全210種から均等に抽選");
+    get("ui/modal-confirm").open({ title: ctx.stage.name + " ／ 作戦詳細",
+      body: lines.join("\n"), readOnly: true, cancelLabel: "閉じる" });
+  }
+
+  // 表示領域に応じて詳細行を減らす。全件は下段の作戦詳細で確認できる。
+  function fitPreview(wrap) {
+    wrap.classList.remove("dense", "compact", "minimal");
+    const rows = Array.from(wrap.querySelectorAll(".syn-entry"));
+    const more = wrap.querySelector(".syn-more");
+    const over = function () { return wrap.scrollHeight > wrap.clientHeight; };
+    rows.forEach(function (row) { row.hidden = false; });
+    more.hidden = true;
+    if (over()) wrap.classList.add("dense");
+    for (let i = rows.length - 1; i >= 0 && over(); i--) {
+      rows[i].hidden = true;
+      more.hidden = false;
+      more.textContent = "作戦詳細で残り" + (rows.length - i) + "件を確認";
+    }
+    if (over()) wrap.classList.add("compact");
+    if (over()) wrap.classList.add("minimal");
+  }
+
+  function rewardPreview(save, ctx) {
+    const drops = [];
+    if (ctx.stage.firstClearChar && !save.progress.mainCleared[ctx.stage.id]) {
+      const fc = roster.BY_ID[ctx.stage.firstClearChar];
+      if (fc) drops.push("初回:[" + fc.rarity + "]" + fc.name);
+    }
+    if (ctx.stage.shardChar) {
+      const sc = roster.BY_ID[ctx.stage.shardChar];
+      if (sc) drops.push("欠片:" + sc.name);
+    }
+    if (ctx.stage.extremeShardChar && ctx.diff.id === "extreme") {
+      const ec = roster.BY_ID[ctx.stage.extremeShardChar];
+      if (ec) drops.push("極限欠片:" + ec.name);
+    }
+    if (ctx.stage.rareDropChar) {
+      const rc = roster.BY_ID[ctx.stage.rareDropChar];
+      const ratePct = ((ctx.diff.dropCharRate || 0.005) * 100).toFixed(1) + "%";
+      if (rc) drops.push("加入:[" + rc.rarity + "]" + rc.name + "(" + ratePct + ")");
+    }
+    if (ctx.stage.mode === "arena") {
+      drops.push("メダル+" + ctx.stage.medalReward + " / 鉱+" + ctx.stage.oreReward + " / 専用装備×1");
+    } else if (ctx.stage.mode === "raid") {
+      drops.push(C.MATERIAL_INFO[ctx.stage.awakeMat].name + " / 星結晶 / 全210種装備");
+    } else if (ctx.stage.mode === "training") {
+      drops.push(C.MATERIAL_INFO[ctx.stage.rewardMat].name + " / 鍛錬印 / チップ");
+    } else if (ctx.stage.mode === "wb") {
+      drops.push("精錬石・超越珠・コア・紋章");
+    } else {
+      const r = get("battle/loot-resolver").stageRewards(ctx.stage, ctx.diff);
+      if (r.expChip) drops.push("訓練チップ×" + r.expChip);
+      if (r.limitCore) drops.push("上限突破核×" + r.limitCore);
+      if (r.eventToken) drops.push("イベント証×" + r.eventToken, "戦術教本×" + r.skillBook);
+      drops.push(mf.fmt(r.gold) + "クレジット");
+    }
+
+    return drops;
+  }
+
   function renderTop(save) {
+    if (previewObserver) previewObserver.disconnect();
     dom.clear(topElRef);
     const wrap = dom.el("div", "top-preview");
 
@@ -186,7 +268,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
       const uLine = dom.el("div", "row-line");
       uLine.append(dom.el("span", "kv-label", "装備保管枠使用率"), dom.el("span", "kv-val tnum", mf.fmt(save.equips.length) + " / " + mf.fmt(schema.MAX_EQUIPS)));
       usageBox.append(uLine, dom.meterBar(save.equips.length / schema.MAX_EQUIPS, save.equips.length > 1350 ? "meter-fill-warn" : "meter-fill-teal"));
-      const note = dom.el("div", "panel row-meta", "全210種の専用装備が全モード均等ドロップします。未所持キャラ保護をONにすると、未加入キャラの専用装備は分解せず保管されます。");
+      const note = dom.el("div", "panel row-meta", "全210種の専用装備が全モード均等ドロップします。未所持キャラ保護をONにすると、未加入キャラの専用装備は空き枠があれば保管されます。満杯時は保護設定にかかわらず超過分を自動売却します。");
       grow.append(usageBox, note);
       wrap.append(kv, grow);
       topElRef.appendChild(wrap);
@@ -196,6 +278,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
     const ctx = getSelectedBattleContext(save);
     if (!ctx) return;
 
+    wrap.classList.add("sortie-preview");
     const waveTag = ctx.stage.mode === "main" || ctx.stage.mode === "event"
       ? "4WAVE · " + ctx.diff.name
       : (ctx.isWb ? "1WAVE · HP∞" : (ctx.stage.mode === "arena" ? "模擬戦 · BREAKなし" : "1WAVE"));
@@ -224,39 +307,10 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
       powBlock.appendChild(dom.el("div", "kv-label stat-teal", "相性：" + getWeaknessHint(ctx.stage.element)));
     }
 
-    const drops = [];
-    if (ctx.stage.firstClearChar && !save.progress.mainCleared[ctx.stage.id]) {
-      const fc = roster.BY_ID[ctx.stage.firstClearChar];
-      if (fc) drops.push("初回:[" + fc.rarity + "]" + fc.name);
-    }
-    if (ctx.stage.shardChar) {
-      const sc = roster.BY_ID[ctx.stage.shardChar];
-      if (sc) drops.push("欠片:" + sc.name);
-    }
-    if (ctx.stage.extremeShardChar && ctx.diff.id === "extreme") {
-      const ec = roster.BY_ID[ctx.stage.extremeShardChar];
-      if (ec) drops.push("極限欠片:" + ec.name);
-    }
-    if (ctx.stage.rareDropChar) {
-      const rc = roster.BY_ID[ctx.stage.rareDropChar];
-      const ratePct = ((ctx.diff.dropCharRate || 0.005) * 100).toFixed(1) + "%";
-      if (rc) drops.push("青天井:[" + rc.rarity + "]" + rc.name + "(" + ratePct + ")");
-    }
-    if (ctx.stage.mode === "arena") {
-      drops.push("メダル+" + ctx.stage.medalReward + " / 鉱+" + ctx.stage.oreReward);
-    } else if (ctx.stage.mode === "raid") {
-      drops.push(C.MATERIAL_INFO[ctx.stage.awakeMat].name + " / 星結晶 / 全210種装備");
-    } else if (ctx.stage.mode === "training") {
-      drops.push(C.MATERIAL_INFO[ctx.stage.rewardMat].name + " / 鍛錬印 / チップ");
-    } else if (ctx.stage.mode === "wb") {
-      drops.push("精錬石 / 超越珠 / MRコア / 紋章");
-    } else if (drops.length === 0) {
-      drops.push("全210種装備・コア・訓練チップ");
-    }
-
+    const drops = rewardPreview(save, ctx);
     const dropBlock = dom.el("div", "intel-block intel-block-teal");
     dropBlock.append(
-      dom.el("div", "kv-label", "獲得目玉（直掘り）"),
+      dom.el("div", "kv-label", "主な報酬"),
       dom.el("div", "skill-card-desc", drops.join("・"))
     );
     intelGrid.append(powBlock, dropBlock);
@@ -274,7 +328,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
     }
     const enemyList = collectStageEnemies(ctx.stage);
     const eRow = dom.el("div", "enemy-tag-row");
-    eRow.appendChild(dom.el("span", "kv-label", ctx.stage.mode === "arena" ? "相手編成：" : "出現ターゲット："));
+    eRow.appendChild(dom.el("span", "kv-label", ctx.stage.mode === "arena" ? "相手編成：" : "出現敵"));
     for (let i = 0; i < Math.min(5, enemyList.length); i++) {
       const e = enemyList[i];
       const mark = (C.ELEMENTS[e.element] && C.ELEMENTS[e.element].mark) || "";
@@ -283,13 +337,21 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
     }
     enemyStrip.appendChild(eRow);
 
-    // 発動シナジー帯（パネル化してiPhone 14縦長画面の密度を均整化）
+    const hazards = Array.from(new Set(enemyList.flatMap(enemyEffects)));
+    if (hazards.length) {
+      enemyStrip.appendChild(dom.el("div", "enemy-hazards", "状態異常　" + hazards.join("・")));
+    }
+
     const syn = roster.evaluateSynergies(ctx.party.filter(Boolean));
-    const synStrip = dom.el("div", "panel-tight syn-strip");
-    const synText = syn.active.length > 0
-      ? "✦ シナジー" + syn.active.length + "件：" + syn.active[0].name + "（" + syn.active[0].desc + "）"
-      : "シナジー未発動（同属性・同種族2体やクラス連携で自動発動）";
-    synStrip.appendChild(dom.el("span", syn.active.length > 0 ? "stat-pos" : "row-meta", synText));
+    const synStrip = dom.el("div", "syn-strip");
+    synStrip.appendChild(dom.el("div", "syn-count", "発動シナジー　" + syn.active.length + "件"));
+    if (!syn.active.length) synStrip.appendChild(dom.el("div", "row-meta", "同属性・同種族の仲間2人で発動"));
+    syn.active.forEach(function (s) {
+      const row = dom.el("div", "syn-entry");
+      row.append(dom.el("span", "", s.name), dom.el("span", "stat-pos tnum", s.desc.split("全員").pop()));
+      synStrip.appendChild(row);
+    });
+    synStrip.appendChild(dom.el("div", "syn-more"));
 
     // 出撃編成ミニプレート（新4種別×7レアリティ枠）
     const pAnchor = dom.el("div", "top-party-anchor");
@@ -310,6 +372,11 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
 
     wrap.append(intelGrid, enemyStrip, synStrip, pAnchor);
     topElRef.appendChild(wrap);
+    fitPreview(wrap);
+    if (typeof ResizeObserver !== "undefined") {
+      previewObserver = new ResizeObserver(function () { fitPreview(wrap); });
+      previewObserver.observe(wrap);
+    }
   }
 
   function startBattle(save, autoLoop) {
@@ -664,12 +731,14 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
         const curHave = save.currencies[it.currency] || 0;
-        const canBuy = curHave >= it.cost;
+        const full = it.kind === "coreBox" && save.cores.length >= schema.MAX_CORES;
+        const canBuy = !full && curHave >= it.cost;
         const curName = C.CURRENCY_INFO[it.currency] ? C.CURRENCY_INFO[it.currency].name : it.currency;
         const ch = it.kind === "char" ? roster.BY_ID[it.charId] : null;
         const isOwnedChar = Boolean(ch && save.chars[ch.id] && save.chars[ch.id].owned);
 
         const row = dom.el("div", "item-row" + (ch ? " el-stripe el-" + ch.element : ""));
+        if (ch) row.dataset.exchangeChar = ch.id;
         const l1 = dom.el("div", "row-line");
         const left = dom.el("div", "row-left");
         left.appendChild(dom.el("span", "row-title", it.name));
@@ -683,8 +752,8 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         const l2 = dom.el("div", "row-line");
         l2.append(
           dom.el("span", "row-meta", it.desc),
-          dom.btn("交換する", "btn btn-compact " + (canBuy ? "btn-primary" : ""), function () {
-            if ((save.currencies[it.currency] || 0) < it.cost) { audio.playSe("error"); return; }
+          dom.btn(full ? "コア満杯" : "交換する", "btn btn-compact " + (canBuy ? "btn-primary" : ""), function () {
+            if ((it.kind === "coreBox" && save.cores.length >= schema.MAX_CORES) || (save.currencies[it.currency] || 0) < it.cost) { audio.playSe("error"); return; }
             save.currencies[it.currency] -= it.cost;
             if (it.kind === "char") {
               if (!save.chars[it.charId]) save.chars[it.charId] = schema.createEmptyCharState(false);
@@ -707,14 +776,9 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
               bus.emit("toast", it.name + " を交換しました");
             } else if (it.kind === "coreBox") {
               const cDef = rng.pick(coresData.ALL);
-              if (save.cores.length < schema.MAX_CORES) {
-                save.cores.push({ uid: storage.nextUid("co"), coreId: cDef.id, rarity: it.rarity, lv: 1, locked: false });
-                audio.playSe("drop_high");
-                bus.emit("toast", "[" + it.rarity + "] " + cDef.name + " を獲得");
-              } else {
-                save.currencies.coreDust += 120;
-                bus.emit("toast", "コア上限のためコア結晶粉 +120 へ変換");
-              }
+              save.cores.push({ uid: storage.nextUid("co"), coreId: cDef.id, rarity: it.rarity, lv: 1, locked: false });
+              audio.playSe("drop_high");
+              bus.emit("toast", "[" + it.rarity + "] " + cDef.name + " を獲得");
             }
             storage.saveNow();
             renderAll(false);
@@ -778,7 +842,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         if (st.firstClearChar && !save.progress.mainCleared[st.id]) {
           left.appendChild(dom.el("span", "badge-new", "初回加入"));
         }
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        left.appendChild(dom.selectionPill(isSel));
         l1.append(left, dom.el("span", "row-meta tnum", (cleared ? "済 / " : "") + "推奨 " + mf.fmt(Math.round(st.recPowerBase * diff.scale))));
         row.appendChild(l1);
         list.appendChild(row);
@@ -789,6 +853,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
       for (let i = 0; i < stages.length; i++) {
         const st = stages[i];
         const isSel = uiState.eventStageId === st.id;
+        const cleared = save.progress.eventCleared[st.id + "_" + diff.id];
         const row = dom.btn("", "item-row el-stripe el-" + st.element + (isSel ? " is-selected" : ""), function () {
           audio.playSe("tap");
           uiState.eventStageId = st.id;
@@ -797,8 +862,8 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         const l1 = dom.el("div", "row-line");
         const left = dom.el("div", "row-left");
         left.appendChild(dom.el("span", "row-title", st.name));
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
-        l1.append(left, dom.el("span", "row-meta tnum", "推奨 " + mf.fmt(Math.round(st.recPowerBase * diff.scale))));
+        left.appendChild(dom.selectionPill(isSel));
+        l1.append(left, dom.el("span", "row-meta tnum", (cleared ? "済 / " : "") + "推奨 " + mf.fmt(Math.round(st.recPowerBase * diff.scale))));
         row.appendChild(l1);
         list.appendChild(row);
       }
@@ -814,7 +879,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         const l1 = dom.el("div", "row-line");
         const left = dom.el("div", "row-left");
         left.appendChild(dom.el("span", "row-title", opp.name + "（" + opp.bandName + "）"));
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        left.appendChild(dom.selectionPill(isSel));
         l1.append(left, dom.el("span", "row-meta tnum", "戦力 " + mf.fmt(opp.recPowerBase)));
         const names = opp.memberIds.map(function (id) { return roster.BY_ID[id] ? roster.BY_ID[id].name : ""; }).join("・");
         row.append(l1, dom.el("div", "row-meta", "相手編成：" + names));
@@ -833,8 +898,8 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         const l1 = dom.el("div", "row-line");
         const left = dom.el("div", "row-left");
         left.appendChild(dom.el("span", "row-title", st.name));
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
-        l1.append(left, dom.el("span", "row-meta tnum", "推奨 " + mf.fmt(st.recPowerBase)));
+        left.appendChild(dom.selectionPill(isSel));
+        l1.append(left, dom.el("span", "row-meta tnum", (save.progress.raidCleared[st.id] || save.progress.trainingCleared[st.id] ? "済 / " : "") + "推奨 " + mf.fmt(st.recPowerBase)));
         row.appendChild(l1);
         list.appendChild(row);
       }
@@ -851,8 +916,8 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         const l1 = dom.el("div", "row-line");
         const left = dom.el("div", "row-left");
         left.appendChild(dom.el("span", "row-title", st.name));
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
-        l1.append(left, dom.el("span", "row-meta tnum", "推奨 " + mf.fmt(st.recPowerBase)));
+        left.appendChild(dom.selectionPill(isSel));
+        l1.append(left, dom.el("span", "row-meta tnum", (save.progress.raidCleared[st.id] || save.progress.trainingCleared[st.id] ? "済 / " : "") + "推奨 " + mf.fmt(st.recPowerBase)));
         row.appendChild(l1);
         list.appendChild(row);
       }
@@ -869,7 +934,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         const l1 = dom.el("div", "row-line");
         const left = dom.el("div", "row-left");
         left.append(dom.elChip(C, wb.element), dom.el("span", "row-title", wb.name));
-        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        left.appendChild(dom.selectionPill(isSel));
         l1.append(left, dom.el("span", "row-meta tnum", "最高 " + mf.fmt(best)));
         row.appendChild(l1);
         list.appendChild(row);
@@ -878,8 +943,9 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
 
     botElRef.appendChild(scroll);
 
-    const actionBar = dom.el("div", "sticky-action-bar");
+    const actionBar = dom.el("div", "sticky-action-bar sticky-action-bar-3");
     actionBar.append(
+      dom.btn("作戦詳細", "btn", function () { showBriefing(save); }),
       dom.btn("単発出撃", "btn btn-primary", function () { startBattle(save, false); }),
       dom.btn("自動周回開始", "btn btn-good", function () { startBattle(save, true); })
     );
@@ -894,6 +960,8 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
     }, Boolean(resetScroll));
   }
 
+  bus.on("stageSelected", applyJumpParams);
+
   function applyJumpParams(params) {
     if (!params) return;
     if (params.mode) uiState.tab = params.mode;
@@ -903,6 +971,9 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         uiState.tab = "main";
         uiState.mainChapter = mainData.BY_ID[params.stageId].chapter;
         uiState.mainStageId = params.stageId;
+        if (params.charId && mainData.BY_ID[params.stageId].extremeShardChar === params.charId) {
+          uiState.mainDiffIdx = mainData.DIFFICULTIES.findIndex(function (d) { return d.id === "extreme"; });
+        }
       } else if (evData.BY_ID[params.stageId]) {
         uiState.tab = "event";
         uiState.eventId = evData.BY_ID[params.stageId].eventId;
@@ -930,8 +1001,16 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
       botElRef = botEl;
       applyJumpParams(params);
       renderAll(true);
+      const selected = uiState.tab === "exchange" && params && params.charId
+        ? Array.from(botEl.querySelectorAll("[data-exchange-char]")).find(function (row) {
+          return row.dataset.exchangeChar === params.charId;
+        })
+        : botEl.querySelector(".scroll-area .item-row.is-selected");
+      if (selected) selected.scrollIntoView({ block: "nearest" });
     },
     unmount: function () {
+      if (previewObserver) previewObserver.disconnect();
+      previewObserver = null;
       topElRef = null;
       botElRef = null;
     }

@@ -11,10 +11,10 @@ window.Sloppers.define("battle/battle-engine", function (get) {
   const ai = get("battle/smart-ai");
   const rng = get("core/rng");
 
-  function buildAllyUnit(saveState, charId, slotIdx, synBonus) {
+  function buildAllyUnit(saveState, charId, slotIdx, synBonus, arenaStats) {
     const def = roster.BY_ID[charId];
     const cs = saveState.chars[charId];
-    const stats = growth.computeCharStats(saveState, charId);
+    const stats = arenaStats || growth.computeCharStats(saveState, charId);
     const sb = synBonus || {};
     const maxHp = Math.round(stats.hp * (1 + (sb.hpPct || 0) / 100));
     const unit = {
@@ -125,23 +125,8 @@ window.Sloppers.define("battle/battle-engine", function (get) {
     };
   }
 
-  function buildArenaEnemyUnit(charId, slotIdx, enemyLv) {
-    const def = roster.BY_ID[charId];
-    const fakeState = {
-      chars: {},
-      classMastery: { knight: 0, warrior: 0, assassin: 0, archer: 0, mechanic: 0, wizard: 0, priest: 0 },
-      equips: [],
-      cores: []
-    };
-    const starEst = Math.min(7, 1 + Math.floor(enemyLv / 25));
-    const awakeEst = Math.min(10, Math.floor(enemyLv / 18));
-    fakeState.chars[charId] = {
-      owned: true, lv: enemyLv, capTier: Math.min(5, Math.floor(enemyLv / 20)),
-      transcend: Math.max(0, Math.floor((enemyLv - 100) / 5)),
-      star: starEst, awake: awakeEst, skills: [Math.min(10, 1 + Math.floor(enemyLv / 15)), Math.min(10, 1 + Math.floor(enemyLv / 15)), Math.min(10, 1 + Math.floor(enemyLv / 15))],
-      board: [], equipIds: {}
-    };
-    const u = buildAllyUnit(fakeState, charId, slotIdx, {});
+  function buildArenaEnemyUnit(charId, slotIdx, stage) {
+    const u = buildAllyUnit(stage.team, charId, slotIdx, {}, stage.enemyStats[slotIdx]);
     u.side = "enemy";
     u.uid = "ae_" + slotIdx + "_" + charId;
     // 闘技場はBREAKなし（Round 2 確定）
@@ -242,7 +227,7 @@ window.Sloppers.define("battle/battle-engine", function (get) {
       state.wave = waveNo;
       if (isArena) {
         state.enemies = stage.memberIds.map(function (cid, idx) {
-          return buildArenaEnemyUnit(cid, idx, stage.enemyLv);
+          return buildArenaEnemyUnit(cid, idx, stage);
         });
       } else {
         const list = stage.waves[waveNo - 1] || [];
@@ -313,10 +298,15 @@ window.Sloppers.define("battle/battle-engine", function (get) {
       }
 
       if (actor.isBroken || actor.ailments.stun > 0) {
+        if (actor.isWorldBoss) actor.recovering = true;
         eventsOut.push({ type: "skip", actor: actor, label: actor.isBroken ? "BREAK行動不能" : "スタン" });
         const endEv = stFx.tickEndOfTurn(actor);
         for (let i = 0; i < endEv.length; i++) {
-          if (endEv[i].type === "dot") applyDamage(actor, endEv[i].amount, eventsOut);
+          const ev = endEv[i];
+          if (ev.type === "dot") applyDamage(actor, ev.amount, eventsOut);
+          if (ev.type === "dot" || ev.type === "heal") {
+            eventsOut.push({ type: ev.type, target: actor, amount: ev.amount, label: ev.label });
+          }
         }
         return 0.28;
       }
@@ -352,12 +342,13 @@ window.Sloppers.define("battle/battle-engine", function (get) {
               t.alive = true;
               t.hp = Math.max(1, Math.round(t.maxHp * sk.revive));
               t.atb = 20;
+              actor.healedTotal = (actor.healedTotal || 0) + t.hp;
               eventsOut.push({ type: "revive", target: t, amount: t.hp });
             }
             continue;
           }
           if (sk.dmgType === "heal" && sk.mult > 0) {
-            const hAmt = dmgCalc.computeHeal(actor, t, sk, skLv);
+            const hAmt = Math.min(t.maxHp - t.hp, dmgCalc.computeHeal(actor, t, sk, skLv));
             t.hp = Math.min(t.maxHp, t.hp + hAmt);
             actor.healedTotal = (actor.healedTotal || 0) + hAmt;
             eventsOut.push({ type: "heal", target: t, amount: hAmt });
@@ -426,7 +417,7 @@ window.Sloppers.define("battle/battle-engine", function (get) {
           if (wasAlive && !def.alive) gotKill = true;
 
           // BREAK処理
-          if (def.alive && def.hasBreak && !def.isBroken && res.breakDmg > 0) {
+          if (def.alive && def.hasBreak && !def.isBroken && !def.recovering && res.breakDmg > 0) {
             def.breakGauge = Math.max(0, def.breakGauge - res.breakDmg);
             if (def.breakGauge <= 0) {
               def.isBroken = true;
@@ -504,6 +495,7 @@ window.Sloppers.define("battle/battle-engine", function (get) {
 
       // ワールドボス：10行動ごとにフェーズ進行＆段階強化（ターン制限なし）
       if (state.isWB && actor.side === "enemy" && actor.isWorldBoss) {
+        actor.recovering = false;
         state.wbBossActions++;
         const newPhase = 1 + Math.floor(state.wbBossActions / 10);
         if (newPhase > state.wbPhase) {
@@ -511,7 +503,9 @@ window.Sloppers.define("battle/battle-engine", function (get) {
           actor.atk = Math.round(actor.atk * 1.24);
           actor.int = Math.round(actor.int * 1.24);
           actor.spd = Math.round(actor.spd * 1.07);
-          actor.breakMax = Math.round(actor.breakMax * 1.15);
+          const previousMax = actor.breakMax;
+          actor.breakMax = Math.round(previousMax * 1.15);
+          actor.breakGauge += actor.breakMax - previousMax;
           eventsOut.push({ type: "wb_phase", phase: state.wbPhase });
         }
       }
@@ -533,6 +527,7 @@ window.Sloppers.define("battle/battle-engine", function (get) {
       return broke ? Math.max(baseCd, 0.62) : baseCd;
     }
 
+    let fillRate = 0;
     function step(dt) {
       const events = [];
       if (state.finished) return events;
@@ -570,34 +565,32 @@ window.Sloppers.define("battle/battle-engine", function (get) {
       // リアルタイムATBゲージ高速充填（空白待ちを最大0.20秒へ圧縮しつつ60fps滑らか動作）
       const allUnits = state.allies.concat(state.enemies);
       let minTimeToReady = Infinity;
+      let nextUnit = null;
       for (let i = 0; i < allUnits.length; i++) {
         const u = allUnits[i];
         if (!u.alive) continue;
         const effSpd = Math.max(20, u.spd * stFx.getStatModifier(u, "spd"));
         const rem = Math.max(0, 100 - u.atb);
         const tNeed = rem / effSpd;
-        if (tNeed < minTimeToReady) minTimeToReady = tNeed;
+        if (tNeed < minTimeToReady) {
+          minTimeToReady = tNeed;
+          nextUnit = u;
+        }
       }
       // 次の行動者が0.18秒以内で到達するよう進行倍率を動的圧縮（ぬるぬる維持＆無音空白ゼロ）
-      const dynRate = minTimeToReady > 0.18 ? (minTimeToReady / 0.18) : 1.35;
-      const fillRate = Math.max(1.35, Math.min(8.5, dynRate));
-
-      let readyUnit = null;
-      let bestOverflow = -1;
+      if (!fillRate) fillRate = Math.max(1.35, minTimeToReady / 0.18);
+      const advance = Math.min(minTimeToReady, fillRate * dt);
       for (let i = 0; i < allUnits.length; i++) {
         const u = allUnits[i];
         if (!u.alive) continue;
         const effSpd = Math.max(20, u.spd * stFx.getStatModifier(u, "spd"));
-        u.atb += effSpd * fillRate * dt;
-        if (u.atb >= 100 && u.atb > bestOverflow) {
-          bestOverflow = u.atb;
-          readyUnit = u;
-        }
+        u.atb = Math.min(100, u.atb + effSpd * advance);
       }
 
-      if (readyUnit) {
-        readyUnit.atb = 0;
-        state.actionCooldown = executeAction(readyUnit, events);
+      if (nextUnit && advance >= minTimeToReady) {
+        fillRate = 0;
+        nextUnit.atb = 0;
+        state.actionCooldown = executeAction(nextUnit, events);
       }
 
       return events;

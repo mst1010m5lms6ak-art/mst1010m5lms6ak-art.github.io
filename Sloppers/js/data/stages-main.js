@@ -75,7 +75,7 @@ window.Sloppers.define("data/stages-main", function () {
       const waves = [
         [p[0], p[1 % p.length], p[2 % p.length]],
         [p[1 % p.length], p[2 % p.length], p[3 % p.length]],
-        [p[0], p[2 % p.length], p[3 % p.length], p[1 % p.length]],
+        [p[0], p[2 % p.length], p[3 % p.length], p[4] || p[1 % p.length]],
         isBossStage
           ? [p[0], ch.boss, p[1 % p.length]]
           : [p[0], p[1 % p.length], p[2 % p.length], p[3 % p.length]]

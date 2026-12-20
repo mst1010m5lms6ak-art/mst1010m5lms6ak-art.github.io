@@ -1,0 +1,171 @@
+@layer components {
+  /* 7レアリティ鉱石・階級枠（点滅・フラッシュなし・幅ズレなし） */
+  .rar-box {
+    position: relative;
+    background: var(--bg-surface);
+    border: 2px solid var(--rar-N);
+    border-radius: var(--radius-sm);
+  }
+
+  .rar-N {
+    border-color: var(--rar-N);
+  }
+
+  .rar-R {
+    border-color: var(--rar-R);
+    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  }
+
+  .rar-SR {
+    border-color: var(--rar-SR);
+    box-shadow: inset 0 0 0 1px var(--bg-page), inset 0 0 0 2px var(--rar-SR);
+  }
+
+  .rar-SSR {
+    border-color: var(--rar-SSR);
+    box-shadow: inset 0 0 0 1px var(--bg-page), inset 0 0 0 2px rgba(227, 176, 43, 0.55);
+  }
+  .rar-SSR::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 5px;
+    height: 5px;
+    background: var(--rar-SSR);
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    pointer-events: none;
+  }
+
+  .rar-UR {
+    border-color: var(--rar-UR);
+    box-shadow: inset 0 0 0 1px var(--bg-page), inset 0 0 0 2px var(--rar-UR);
+  }
+  .rar-UR::before, .rar-UR::after {
+    content: "";
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: var(--rar-UR);
+    pointer-events: none;
+  }
+  .rar-UR::before { top: 0; left: 0; clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .rar-UR::after { bottom: 0; right: 0; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+
+  .rar-LR {
+    border-color: var(--rar-LR);
+    box-shadow: inset 0 0 0 1px var(--bg-page), inset 0 0 0 2px rgba(54, 204, 217, 0.72);
+    clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  }
+
+  .rar-MR {
+    background: var(--rar-MR-bg);
+    color: var(--rar-MR-text);
+    border-color: var(--rar-MR-edge);
+    box-shadow: inset 0 0 0 1px var(--rar-MR-bg), inset 0 0 0 2px var(--rar-MR-inner);
+  }
+  .rar-MR::before, .rar-MR::after {
+    content: "";
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    background: var(--rar-MR-edge);
+    pointer-events: none;
+  }
+  .rar-MR::before { top: 0; right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  .rar-MR::after { bottom: 0; left: 0; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+
+  .rar-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+  }
+
+  .rar-tag-N { background: var(--rar-N); color: #121316; }
+  .rar-tag-R { background: var(--rar-R); color: #FFFFFF; }
+  .rar-tag-SR { background: var(--rar-SR); color: #FFFFFF; }
+  .rar-tag-SSR { background: var(--rar-SSR); color: #121316; }
+  .rar-tag-UR { background: var(--rar-UR); color: #FFFFFF; }
+  .rar-tag-LR { background: var(--rar-LR); color: #121316; }
+  .rar-tag-MR { background: var(--rar-MR-edge); color: #111318; }
+
+  /* 6属性カラー＆左端アクセント帯 */
+  .el-fire { --el-c: var(--el-fire); }
+  .el-water { --el-c: var(--el-water); }
+  .el-wind { --el-c: var(--el-wind); }
+  .el-light { --el-c: var(--el-light); }
+  .el-dark { --el-c: var(--el-dark); }
+  .el-void { --el-c: var(--el-void); }
+
+  .el-stripe {
+    border-left: 4px solid var(--el-c, var(--border-main));
+  }
+
+  .el-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    border: 1px solid var(--el-c, var(--border-main));
+    background: var(--bg-surface-hi);
+    color: var(--text-main);
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.2;
+    flex-shrink: 0;
+  }
+
+  .el-chip-mark {
+    color: var(--el-c, var(--text-main));
+  }
+
+  .class-crest {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    color: var(--el-c, var(--text-sub));
+  }
+
+  /* 高コントラスト塗り潰し状態ピル（プレート内で絶対にはみ出さない極小幅設計） */
+  .st-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 3px;
+    height: 14px;
+    border-radius: 2px;
+    font-size: 9px;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .st-buff {
+    background: #225E3B;
+    color: #E5FFF0;
+    border: 1px solid var(--status-good);
+  }
+  .st-debuff {
+    background: #5E430F;
+    color: #FFF4D4;
+    border: 1px solid var(--status-warn);
+  }
+  .st-ailment {
+    background: #7A1E1E;
+    color: #FFE8E6;
+    border: 1px solid var(--status-bad);
+  }
+  .st-more {
+    background: var(--bg-surface-hi);
+    color: var(--text-main);
+    border: 1px solid var(--border-strong);
+  }
+}

@@ -1,0 +1,257 @@
+@layer stage {
+  /* 上半分50% 戦場：縦3段固定レイアウト */
+  .battle-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 5px;
+    padding: 6px;
+  }
+
+  /* 上段：行動順8手タイムライン＋WAVE/WB情報 */
+  .battle-hud-top {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 4px 6px;
+  }
+
+  .battle-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 900;
+  }
+
+  .battle-stage-label { color: var(--text-main); }
+  .battle-wave-badge { color: var(--accent-hi); flex-shrink: 0; }
+
+  .timeline-strip {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .tl-slot {
+    min-width: 0;
+    min-height: 17px;
+    padding: 1px 1px;
+    border-radius: 2px;
+    font-size: 9px;
+    font-weight: 800;
+    text-align: center;
+    line-height: 1.1;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-hi);
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    word-break: break-all;
+  }
+
+  .tl-slot.is-next {
+    background: var(--accent);
+    border-color: var(--accent-hi);
+    color: var(--accent-fg);
+    box-shadow: 0 0 0 1px var(--accent-hi);
+  }
+
+  .tl-slot.is-enemy {
+    background: #3E1818;
+    border-color: #A83E3E;
+    color: #FFE4E2;
+  }
+
+  .tl-slot.is-next.is-enemy {
+    background: #DF4B4B;
+    border-color: #FF9A94;
+    color: #FFFFFF;
+  }
+
+  /* 中段：敵陣セパレータ＋敵プレート群 */
+  .enemy-zone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 2px 0;
+    border-bottom: 1px dashed var(--border-subtle);
+  }
+
+  .enemy-grid {
+    width: 100%;
+    display: grid;
+    gap: 4px;
+    align-items: stretch;
+  }
+
+  .enemy-grid-1 { grid-template-columns: minmax(0, 1fr); max-width: 340px; }
+  .enemy-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .enemy-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .enemy-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  /* 下段：味方プレート群（通常4人 / WB 4x2=8人） */
+  .ally-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .ally-grid-8 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, auto);
+    gap: 3px;
+  }
+
+  /* 戦術ユニットプレート：固定行グリッドで横並びガタつき0px＋左属性帯 */
+  .unit-plate {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 4px 4px 4px 5px;
+    min-width: 0;
+    border-left-width: 3px;
+    transition: transform 0.13s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+  }
+
+  .unit-plate.is-acting-ally { transform: translateY(-5px); }
+  .unit-plate.is-acting-enemy { transform: translateY(5px); }
+  .unit-plate.is-dead { opacity: 0.34; }
+  .unit-plate.is-broken { border-color: var(--rar-SSR); }
+
+  .plate-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    min-width: 0;
+    padding-right: 3px;
+  }
+
+  .plate-head .row-left {
+    gap: 2px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  /* 敵名折り返しによる横並びバー位置ズレを完全解消する固定行ボックス */
+  .plate-name-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    min-height: 15px;
+  }
+
+  .plate-name-box-enemy {
+    min-height: 24px;
+    align-items: flex-start;
+  }
+
+  .plate-name {
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1.12;
+    color: var(--text-main);
+    word-break: break-all;
+  }
+
+  .unit-plate-compact .plate-name {
+    font-size: 10px;
+  }
+
+  .plate-hp-text {
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.12;
+    color: var(--text-sub);
+  }
+
+  .unit-plate-compact .plate-hp-text {
+    font-size: 9px;
+  }
+
+  /* バフ/デバフ/異常行：固定3スロット等分グリッドで絶対にはみ出さない設計 */
+  .plate-status-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    height: 15px;
+    align-items: center;
+  }
+
+  .plate-status-row-boss {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .plate-status-row .st-badge {
+    width: 100%;
+    padding: 0 1px;
+    font-size: 8.5px;
+  }
+
+  .plate-break-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .plate-break-lbl {
+    font-size: 9px;
+    font-weight: 900;
+    color: var(--rar-SSR);
+  }
+
+  /* 上層幾何学VFX Canvas */
+  .vfx-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* 現在のスキル発動テロップ */
+  .battle-skill-banner {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 44px;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    min-height: 22px;
+  }
+
+  .battle-skill-pill {
+    background: rgba(15, 17, 22, 0.94);
+    border: 1px solid var(--accent);
+    border-left: 4px solid var(--accent);
+    border-radius: 4px;
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 900;
+    color: var(--text-main);
+    opacity: 0;
+    transition: opacity 0.14s ease;
+  }
+
+  .battle-skill-pill.is-show {
+    opacity: 1;
+  }
+}

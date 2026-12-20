@@ -1,0 +1,84 @@
+:root {
+  color-scheme: dark;
+
+  /* 候補A 進化版：戦術計器・カーボン＆アンバー（ダーク専用・多層サーフェス） */
+  --bg-outer: #090A0C;
+  --bg-page: #131417;
+  --bg-surface: #1B1D22;
+  --bg-surface-hi: #24272F;
+  --bg-surface-alt: #17191E;
+  --bg-inset: #101216;
+  --bg-nav: #0E1014;
+
+  --border-main: #3A3E4A;
+  --border-strong: #585E70;
+  --border-subtle: #282B34;
+  --border-hi: rgba(255, 255, 255, 0.08);
+  --border-lo: rgba(0, 0, 0, 0.52);
+
+  --text-main: #F4F5F2;
+  --text-sub: #C8CDD8;
+  --text-dim: #9AA1B0;
+
+  --accent: #E88B2E;
+  --accent-hi: #F39E47;
+  --accent-press: #C26C19;
+  --accent-soft: #2E2115;
+  --accent-fg: #121316;
+
+  --status-good: #45D47A;
+  --status-good-bg: #143221;
+  --status-warn: #F0B429;
+  --status-warn-bg: #352811;
+  --status-bad: #F25C54;
+  --status-bad-bg: #3B1717;
+  --status-info: #4DA8FF;
+
+  --scroll-track: #14161B;
+  --scroll-thumb: #555B6B;
+  --scroll-thumb-hi: #737B90;
+
+  /* 6属性カラー */
+  --el-fire: #EB5A46;
+  --el-water: #3B97F2;
+  --el-wind: #34B878;
+  --el-light: #E6BC35;
+  --el-dark: #A66CF0;
+  --el-void: #A5AEBC;
+
+  /* 7レアリティ鉱石カラー */
+  --rar-N: #8C929C;
+  --rar-R: #4F94B8;
+  --rar-SR: #8388E0;
+  --rar-SSR: #E3B02B;
+  --rar-UR: #E34F4F;
+  --rar-LR: #36CCD9;
+  --rar-MR-bg: #111318;
+  --rar-MR-edge: #F4DB8D;
+  --rar-MR-inner: #B2C3D1;
+  --rar-MR-text: #F2F6FA;
+
+  --font-main: "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "Meiryo", monospace;
+
+  --nav-h: 52px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-main);
+    font-weight: 600;
+    font-size: 13px;
+    background: var(--bg-outer);
+    color: var(--text-main);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+  }
+}

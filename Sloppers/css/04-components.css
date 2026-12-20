@@ -1,0 +1,303 @@
+@layer components {
+  /* タクタイル計器パネル（明線ハイライト＋実線エッジ） */
+  .panel {
+    background: var(--bg-surface);
+    border: 2px solid var(--border-main);
+    border-radius: var(--radius-md);
+    padding: 8px;
+    box-shadow: inset 0 1px 0 var(--border-hi), 0 2px 0 var(--border-lo);
+  }
+
+  .panel-tight {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-main);
+    border-radius: var(--radius-sm);
+    padding: 5px 7px;
+    box-shadow: inset 0 1px 0 var(--border-hi);
+  }
+
+  .panel-danger {
+    background: #231416;
+    border: 2px solid var(--status-bad);
+    border-radius: var(--radius-md);
+    padding: 8px;
+  }
+
+  /* 44px最小タップ・タクタイル物理スイッチボタン（位置ズレ0px） */
+  .btn {
+    min-height: 44px;
+    padding: 6px 10px;
+    border-radius: var(--radius-md);
+    border: 2px solid var(--border-main);
+    background: var(--bg-surface-hi);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    line-height: 1.2;
+    box-shadow: inset 0 1px 0 var(--border-hi), inset 0 -2px 0 var(--border-lo);
+    transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+  }
+
+  .btn:hover:not(:disabled) {
+    background: #2D313B;
+    border-color: var(--border-strong);
+  }
+
+  .btn:active:not(:disabled) {
+    background: var(--bg-surface-alt);
+    box-shadow: inset 0 2px 0 var(--border-lo);
+  }
+
+  .btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent-hi);
+    color: var(--accent-fg);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -2px 0 rgba(0, 0, 0, 0.28);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hi);
+    border-color: #FFB060;
+  }
+
+  .btn-primary:active:not(:disabled) {
+    background: var(--accent-press);
+    border-color: var(--accent-press);
+  }
+
+  .btn-danger {
+    background: var(--status-bad-bg);
+    border-color: var(--status-bad);
+    color: #FFE0DE;
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: #522020;
+    border-color: #FF7B73;
+  }
+
+  .btn-good {
+    background: var(--status-good-bg);
+    border-color: var(--status-good);
+    color: #DBFFE8;
+  }
+
+  .btn-good:hover:not(:disabled) {
+    background: #1C472F;
+  }
+
+  .btn-compact {
+    min-height: 36px;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .btn-fixed-lock {
+    min-width: 84px;
+    flex-shrink: 0;
+  }
+
+  /* ネイティブセレクト（コンソール統一タクタイルデザイン・幅ズレなし） */
+  .ui-select {
+    min-height: 36px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    border: 2px solid var(--border-main);
+    background: var(--bg-surface-hi);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .ui-select option {
+    background: var(--bg-surface);
+    color: var(--text-main);
+  }
+
+  /* 固定コントロールバー（スクロール領域の上に常駐して迷子ゼロ） */
+  .control-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    background: var(--bg-surface-alt);
+    border-bottom: 1px solid var(--border-main);
+    flex-shrink: 0;
+  }
+
+  .control-bar-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+  }
+
+  /* 固定高さサブタブバー */
+  .subtab-bar {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    padding: 5px 8px;
+    background: var(--bg-nav);
+    border-bottom: 1px solid var(--border-main);
+    flex-shrink: 0;
+  }
+
+  .subtab-btn {
+    min-height: 34px;
+    padding: 3px 4px;
+    border-radius: var(--radius-sm);
+    border: 2px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.15;
+    box-shadow: inset 0 1px 0 var(--border-hi);
+    transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+  }
+
+  .subtab-btn.is-active {
+    background: var(--accent);
+    border-color: var(--accent-hi);
+    color: var(--accent-fg);
+  }
+
+  /* 2層ぬるぬるゲージ（GPU transform専用） */
+  .gauge-track {
+    position: relative;
+    width: 100%;
+    height: 7px;
+    background: rgba(130, 138, 154, 0.25);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .gauge-track-sm { height: 4px; }
+  .gauge-track-lg { height: 9px; }
+
+  .gauge-lag, .gauge-fill {
+    position: absolute;
+    inset: 0;
+    transform-origin: left center;
+    will-change: transform;
+  }
+
+  .gauge-lag {
+    background: #F4F4F0;
+    opacity: 0.68;
+  }
+
+  .gauge-hp-ally { background: var(--status-good); }
+  .gauge-hp-enemy { background: var(--el-fire); }
+  .gauge-break { background: var(--rar-SSR); }
+  .gauge-atb { background: var(--accent); }
+  .gauge-info { background: var(--status-info); }
+
+  /* 進捗メーターバー（欠片・OPレンジ・収集率・貢献度用） */
+  .meter-bar {
+    position: relative;
+    width: 100%;
+    height: 6px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    height: 100%;
+    background: var(--accent);
+    transform-origin: left center;
+  }
+
+  .meter-fill-good { background: var(--status-good); }
+  .meter-fill-info { background: var(--status-info); }
+  .meter-fill-warn { background: var(--status-warn); }
+  .meter-fill-bad  { background: var(--status-bad); }
+
+  /* 確認モーダル */
+  .modal-card {
+    width: 100%;
+    background: var(--bg-surface);
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+  }
+
+  .modal-title { font-size: 14px; font-weight: 900; }
+  .modal-body { font-size: 12px; color: var(--text-sub); line-height: 1.45; white-space: pre-line; }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* ローディングもどき */
+  .boot-panel {
+    width: 100%;
+    max-width: 280px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .boot-emblem {
+    width: 48px;
+    height: 48px;
+    border: 3px solid var(--accent);
+    transform: rotate(45deg);
+    box-shadow: inset 0 0 0 5px var(--bg-page), inset 0 0 0 8px var(--text-main);
+  }
+
+  .boot-title { font-size: 22px; font-weight: 900; letter-spacing: 0.14em; color: var(--text-main); }
+  .boot-bar-track { width: 100%; height: 8px; background: var(--bg-surface-hi); border: 1px solid var(--border-main); border-radius: 3px; overflow: hidden; }
+  .boot-bar-fill { width: 100%; height: 100%; background: var(--accent); transform-origin: left center; transform: scaleX(0); will-change: transform; }
+  .boot-status { font-size: 12px; color: var(--text-sub); }
+
+  .chip-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .chip-btn {
+    min-height: 32px;
+    padding: 3px 8px;
+    border-radius: var(--radius-sm);
+    border: 2px solid var(--border-main);
+    background: var(--bg-surface);
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .chip-btn.is-active {
+    background: var(--accent);
+    border-color: var(--accent-hi);
+    color: var(--accent-fg);
+  }
+
+  .stat-pos { color: var(--status-good); }
+  .stat-neg { color: var(--status-bad); }
+  .stat-warn { color: var(--status-warn); }
+  .stat-accent { color: var(--accent-hi); }
+}

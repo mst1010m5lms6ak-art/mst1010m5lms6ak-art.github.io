@@ -6,18 +6,20 @@
     height: 100%;
     display: grid;
     grid-template-rows: auto 1fr auto;
-    gap: 5px;
-    padding: 6px;
+    gap: 4px;
+    padding: 5px 6px;
   }
 
-  /* 上段：行動順8手タイムライン＋WAVE/WB情報 */
+  /* 上段：戦術ハッチング帯付き行動順8手タイムライン＋WAVE/WB計器 */
   .battle-hud-top {
     display: flex;
     flex-direction: column;
     gap: 3px;
-    background: var(--bg-surface);
+    background-color: var(--bg-surface);
+    background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.022) 0 2px, transparent 2px 9px);
     border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
+    border-left: 3px solid var(--orn-brass);
+    border-radius: 2px;
     padding: 4px 6px;
   }
 
@@ -31,7 +33,7 @@
   }
 
   .battle-stage-label { color: var(--text-main); }
-  .battle-wave-badge { color: var(--accent-hi); flex-shrink: 0; }
+  .battle-wave-badge { color: var(--cyber-teal); flex-shrink: 0; }
 
   .timeline-strip {
     display: grid;
@@ -66,25 +68,51 @@
   }
 
   .tl-slot.is-enemy {
-    background: #3E1818;
-    border-color: #A83E3E;
+    background: #3A161A;
+    border-color: #B24246;
     color: #FFE4E2;
   }
 
   .tl-slot.is-next.is-enemy {
-    background: #DF4B4B;
-    border-color: #FF9A94;
+    background: var(--tact-red);
+    border-color: #FFA08B;
     color: #FFFFFF;
   }
 
-  /* 中段：敵陣セパレータ＋敵プレート群 */
+  /* 中段：敵陣＋テーパード戦線セパレータ（中央ダイヤレティクル付き） */
   .enemy-zone {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     min-height: 0;
-    padding: 2px 0;
-    border-bottom: 1px dashed var(--border-subtle);
+    padding: 2px 0 6px;
+  }
+
+  .enemy-zone::after {
+    content: "";
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--orn-brass), var(--cyber-teal), var(--orn-brass), transparent);
+    opacity: 0.72;
+    pointer-events: none;
+  }
+
+  .enemy-zone::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -3px;
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--cyber-teal);
+    background: var(--bg-top);
+    transform: translateX(-50%) rotate(45deg);
+    z-index: 2;
+    pointer-events: none;
   }
 
   .enemy-grid {
@@ -113,7 +141,7 @@
     gap: 3px;
   }
 
-  /* 戦術ユニットプレート：固定行グリッドで横並びガタつき0px＋左属性帯 */
+  /* 戦術ユニットプレート */
   .unit-plate {
     display: flex;
     flex-direction: column;
@@ -121,14 +149,17 @@
     gap: 2px;
     padding: 4px 4px 4px 5px;
     min-width: 0;
-    border-left-width: 3px;
-    transition: transform 0.13s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
   }
 
   .unit-plate.is-acting-ally { transform: translateY(-5px); }
   .unit-plate.is-acting-enemy { transform: translateY(5px); }
-  .unit-plate.is-dead { opacity: 0.34; }
-  .unit-plate.is-broken { border-color: var(--rar-SSR); }
+  .unit-plate.is-dead { opacity: 0.32; }
+  /* BREAK時は黄金装甲ハイライト（ヒビ装飾なし） */
+  .unit-plate.is-broken {
+    border-color: var(--rar-SSR);
+    box-shadow: inset 0 0 0 1px var(--bg-top), inset 0 0 0 2px var(--rar-SSR);
+  }
 
   .plate-head {
     display: flex;
@@ -136,7 +167,7 @@
     justify-content: space-between;
     gap: 2px;
     min-width: 0;
-    padding-right: 3px;
+    padding-right: 5px;
   }
 
   .plate-head .row-left {
@@ -145,7 +176,6 @@
     min-width: 0;
   }
 
-  /* 敵名折り返しによる横並びバー位置ズレを完全解消する固定行ボックス */
   .plate-name-box {
     display: flex;
     align-items: center;
@@ -182,7 +212,7 @@
     font-size: 9px;
   }
 
-  /* バフ/デバフ/異常行：固定3スロット等分グリッドで絶対にはみ出さない設計 */
+  /* 固定等分グリッド状態ピル行（横はみ出し0px保証） */
   .plate-status-row {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -224,7 +254,7 @@
     z-index: 10;
   }
 
-  /* 現在のスキル発動テロップ */
+  /* 属性色付きスキル発動カットイン帯 */
   .battle-skill-banner {
     position: absolute;
     left: 8px;
@@ -239,19 +269,22 @@
   }
 
   .battle-skill-pill {
-    background: rgba(15, 17, 22, 0.94);
-    border: 1px solid var(--accent);
-    border-left: 4px solid var(--accent);
-    border-radius: 4px;
-    padding: 2px 9px;
+    background: rgba(8, 10, 16, 0.96);
+    border: 1px solid var(--orn-brass);
+    border-left: 4px solid var(--el-c, var(--orn-brass-hi));
+    border-right: 4px solid var(--el-c, var(--orn-brass-hi));
+    padding: 2px 10px;
     font-size: 11px;
     font-weight: 900;
     color: var(--text-main);
     opacity: 0;
-    transition: opacity 0.14s ease;
+    transform: translateY(-4px);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    clip-path: var(--cut-sm);
   }
 
   .battle-skill-pill.is-show {
     opacity: 1;
+    transform: translateY(0);
   }
 }

@@ -3,8 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <meta name="theme-color" content="#06080C" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sloppers" />
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; font-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <title>Sloppers</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="icon.svg" />
   <link rel="stylesheet" href="css/00-layers-reset.css" />
   <link rel="stylesheet" href="css/01-tokens.css" />
   <link rel="stylesheet" href="css/02-layout-5050.css" />
@@ -16,14 +25,16 @@
 </head>
 <body>
   <div id="app-viewport" class="app-viewport">
+    <div class="safe-cap safe-cap-top" aria-hidden="true"></div>
     <div id="app-shell" class="app-shell">
       <section id="top-zone" class="top-zone" aria-label="閲覧・戦場エリア"></section>
       <section id="bot-zone" class="bot-zone" aria-label="操作エリア">
         <div id="bot-body" class="bot-body"></div>
         <nav id="bottom-nav" class="bottom-nav" aria-label="メインナビゲーション"></nav>
+        <div id="picker-sheet-root" class="picker-sheet-root" hidden></div>
+        <div id="modal-root" class="modal-root" hidden></div>
       </section>
       <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
-      <div id="modal-root" class="modal-root" hidden></div>
       <div id="boot-overlay" class="boot-overlay" role="status" aria-label="起動中">
         <div class="boot-panel">
           <div class="boot-emblem" aria-hidden="true"></div>
@@ -35,6 +46,7 @@
         </div>
       </div>
     </div>
+    <div class="safe-cap safe-cap-bot" aria-hidden="true"></div>
   </div>
 
   <!-- Core (10) -->

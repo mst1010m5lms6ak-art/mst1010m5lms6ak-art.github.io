@@ -7,17 +7,21 @@ window.Sloppers.define("ui/screen-equip", function (get) {
   const storage = get("core/storage");
   const audio = get("core/audio-engine");
   const bus = get("core/event-bus");
+  const nav = get("ui/nav-shell");
   const roster = get("data/roster-index");
   const eqTpl = get("data/equip-templates");
   const coresData = get("data/cores");
-  const lootMod = get("battle/loot-resolver");
   const schema = get("core/save-schema");
   const modal = get("ui/modal-confirm");
   const vlist = get("ui/virtual-list");
 
+  const CORE_MAX_LV = 30;
+
+  // 鍛造を完全廃止し5サブタブ（着脱 / OP厳選 / 精錬 / コア / 売却）へ集約
   const uiState = {
-    subtab: "equip", // equip | reforge | refine | core | craft | bulk
+    subtab: "equip", // equip | reforge | refine | core | bulk
     charId: "c_n_01",
+    pickerTab: "owned", // owned | unowned
     slot: "weapon",
     selectedUid: null,
     eqPager: { page: 0 },
@@ -28,6 +32,22 @@ window.Sloppers.define("ui/screen-equip", function (get) {
 
   let topElRef = null;
   let botElRef = null;
+
+  function selectChar(save, cid) {
+    uiState.charId = cid;
+    if (save.chars[cid] && save.chars[cid].owned) {
+      nav.setSharedCharId(cid);
+    }
+    const cs = save.chars[cid];
+    const eqId = cs && cs.equipIds ? cs.equipIds[uiState.slot] : null;
+    if (eqId) {
+      uiState.selectedUid = eqId;
+    } else {
+      const first = save.equips.find(function (e) { return e.charId === cid && e.slot === uiState.slot; });
+      uiState.selectedUid = first ? first.uid : null;
+    }
+    uiState.eqPager.page = 0;
+  }
 
   function findEquip(save, uid) {
     if (!uid) return null;
@@ -52,6 +72,32 @@ window.Sloppers.define("ui/screen-equip", function (get) {
       if (ids && (ids.weapon === uid || ids.armor === uid || ids.acc === uid)) return true;
     }
     return false;
+  }
+
+  function scoreEquip(eq) {
+    if (!eq) return -1;
+    const rank = (C.RARITIES[eq.rarity] && C.RARITIES[eq.rarity].rank) || 0;
+    const st = eqTpl.computeEquipStats(eq);
+    const statSum = (st.hp || 0) * 0.14 + (st.atk || 0) + (st.int || 0) + (st.def || 0) + (st.res || 0) + (st.spd || 0) * 5 + (st.crit || 0) * 6;
+    return rank * 10000 + (eq.refine || 0) * 400 + (eq.lv || 1) * 35 + statSum;
+  }
+
+  function hasUpgradeForSlot(save, charId, slot) {
+    const cs = save.chars[charId];
+    if (!cs || !cs.owned) return false;
+    const cur = cs.equipIds ? findEquip(save, cs.equipIds[slot]) : null;
+    const curScore = scoreEquip(cur);
+    for (let i = 0; i < save.equips.length; i++) {
+      const e = save.equips[i];
+      if (e.charId === charId && e.slot === slot && (!cur || e.uid !== cur.uid)) {
+        if (scoreEquip(e) > curScore) return true;
+      }
+    }
+    return false;
+  }
+
+  function hasUpgradeForChar(save, charId) {
+    return hasUpgradeForSlot(save, charId, "weapon") || hasUpgradeForSlot(save, charId, "armor") || hasUpgradeForSlot(save, charId, "acc");
   }
 
   function getBulkTargets(save) {
@@ -80,13 +126,13 @@ window.Sloppers.define("ui/screen-equip", function (get) {
   }
 
   function renderSingleEquipCard(save, eq, isEquippedNow) {
-    const card = dom.el("div", "compare-card rar-box rar-" + eq.rarity);
+    const card = dom.el("div", "compare-card rar-box frame-equip rar-" + eq.rarity);
     const st = eqTpl.computeEquipStats(eq);
     const eqName = eqTpl.getEquipName(eq.charId, eq.slot);
 
     const hRow = dom.el("div", "row-line");
     const left = dom.el("div", "row-left");
-    left.append(dom.rarTag(eq.rarity), dom.el("span", "row-title", eqName));
+    left.append(dom.slotIcon(eq.slot), dom.rarTag(eq.rarity), dom.el("span", "row-title", eqName));
     const badgeTxt = (isEquippedNow ? "装着中" : "未装着") + (eq.locked ? "・ロック" : "");
     hRow.append(left, dom.el("span", "row-meta tnum " + (isEquippedNow ? "stat-pos" : ""), "Lv" + eq.lv + " +" + eq.refine + " " + badgeTxt));
 
@@ -104,7 +150,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
     const coreTxt = coreDef
       ? "コア：[" + coreInst.rarity + "] " + coreDef.name + " Lv" + coreInst.lv + "（" + coresData.getCoreEffectiveValue(coreInst) + coreDef.unit + "）"
       : "コア：未装着（着脱無料）";
-    const coreLine = dom.el("div", "row-meta stat-accent", coreTxt);
+    const coreLine = dom.el("div", "row-meta stat-teal", coreTxt);
 
     const opArea = dom.el("div", "op-top-grid");
     if (eq.ops && eq.ops.length > 0) {
@@ -114,7 +160,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
         const item = dom.el("div", "op-top-item");
         item.append(
           dom.el("div", "skill-card-desc tnum", (op.locked ? "[鎖]" : "") + eqTpl.formatOp(op)),
-          dom.meterBar(ratio, ratio >= 0.8 ? "meter-fill-good" : (ratio >= 0.45 ? "meter-fill-info" : ""))
+          dom.meterBar(ratio, ratio >= 0.8 ? "meter-fill-good" : (ratio >= 0.45 ? "meter-fill-teal" : ""))
         );
         opArea.appendChild(item);
       }
@@ -132,7 +178,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
       empty.append(dom.el("div", "kv-label", heading), dom.el("div", "row-meta", "未装備"));
       return empty;
     }
-    const card = dom.el("div", "compare-card rar-box rar-" + eq.rarity);
+    const card = dom.el("div", "compare-card rar-box frame-equip rar-" + eq.rarity);
     const st = eqTpl.computeEquipStats(eq);
     const baseSt = baseCompare ? eqTpl.computeEquipStats(baseCompare) : null;
     const eqName = eqTpl.getEquipName(eq.charId, eq.slot);
@@ -158,7 +204,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
 
     const coreInst = findCore(save, eq.coreUid);
     const coreDef = coreInst ? coresData.BY_ID[coreInst.coreId] : null;
-    card.appendChild(dom.el("div", "skill-card-desc stat-accent", "コア：" + (coreDef ? "[" + coreInst.rarity + "]" + coreDef.name : "なし")));
+    card.appendChild(dom.el("div", "skill-card-desc stat-teal", "コア：" + (coreDef ? "[" + coreInst.rarity + "]" + coreDef.name : "なし")));
 
     if (eq.ops && eq.ops.length > 0) {
       const opText = eq.ops.map(function (o) { return (o.locked ? "[鎖]" : "") + eqTpl.formatOp(o); }).join(" / ");
@@ -173,11 +219,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
 
     if (uiState.subtab === "bulk") {
       const bulk = getBulkTargets(save);
-      const head = dom.el("div", "top-head");
-      head.append(
-        dom.el("div", "top-title", "一括売却プレビュー"),
-        dom.el("span", "top-sub tnum", "保管枠 " + mf.fmt(save.equips.length) + " / " + mf.fmt(schema.MAX_EQUIPS))
-      );
+      wrap.appendChild(dom.taperHead(["一括売却プレビュー", dom.el("span", "top-sub tnum", mf.fmt(save.equips.length) + "/" + mf.fmt(schema.MAX_EQUIPS))]));
 
       const capBox = dom.el("div", "settings-meter-box");
       const capHead = dom.el("div", "row-line");
@@ -185,7 +227,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
         dom.el("span", "kv-label", "装備保管枠の使用状況"),
         dom.el("span", "row-meta tnum", Math.round((save.equips.length / schema.MAX_EQUIPS) * 100) + "%")
       );
-      capBox.append(capHead, dom.meterBar(save.equips.length / schema.MAX_EQUIPS, save.equips.length > 1300 ? "meter-fill-warn" : "meter-fill-info"));
+      capBox.append(capHead, dom.meterBar(save.equips.length / schema.MAX_EQUIPS, save.equips.length > 1300 ? "meter-fill-warn" : "meter-fill-teal"));
 
       const kv = dom.el("div", "top-kv-grid");
       kv.append(
@@ -199,25 +241,29 @@ window.Sloppers.define("ui/screen-equip", function (get) {
         const r = C.RARITY_LIST[i];
         if (bulk.byRar[r]) parts.push(r + ":" + bulk.byRar[r] + "件");
       }
-      const rarStrip = dom.el("div", "panel-tight row-meta tnum",
-        parts.length > 0 ? "対象内訳：" + parts.join(" ／ ") : "条件に一致する売却可能品はありません"
+      const grow = dom.el("div", "top-grow");
+      grow.append(
+        dom.el("div", "panel row-meta tnum", parts.length > 0 ? "対象内訳：" + parts.join(" ／ ") : "条件に一致する売却可能品はありません"),
+        dom.el("div", "panel-tight row-meta", "保護規約：装着中・ロック済み装備は自動除外。装着コアは自動で外れて保護されます。")
       );
-      const safeNote = dom.el("div", "panel-tight row-meta", "保護規約：装着中の専用装備・ロック済み装備は自動除外。装着コアは自動で外れて保護されます。");
 
-      wrap.append(head, capBox, kv, rarStrip, safeNote);
+      wrap.append(capBox, kv, grow);
       topElRef.appendChild(wrap);
       return;
     }
 
     const ch = roster.BY_ID[uiState.charId] || roster.ALL[0];
     const cs = save.chars[ch.id];
+    const isOwnedChar = Boolean(cs && cs.owned);
 
-    const head = dom.el("div", "top-head");
-    const left = dom.el("div", "row-left");
-    left.append(dom.rarTag(ch.rarity), dom.elChip(C, ch.element), dom.el("span", "top-title", ch.name + "・専用" + C.SLOT_LABELS[uiState.slot]));
-    head.append(left, dom.el("span", "top-sub tnum", "枠 " + mf.fmt(save.equips.length) + "/" + mf.fmt(schema.MAX_EQUIPS)));
+    wrap.appendChild(dom.taperHead([
+      dom.rarTag(ch.rarity),
+      dom.elChip(C, ch.element),
+      ch.name + (isOwnedChar ? "" : "(未所持)") + "・専用" + C.SLOT_LABELS[uiState.slot],
+      dom.el("span", "top-sub tnum", mf.fmt(save.equips.length) + "/" + mf.fmt(schema.MAX_EQUIPS))
+    ]));
 
-    const curUid = cs && cs.equipIds ? cs.equipIds[uiState.slot] : null;
+    const curUid = isOwnedChar && cs.equipIds ? cs.equipIds[uiState.slot] : null;
     const curEq = findEquip(save, curUid);
     const rawSel = findEquip(save, uiState.selectedUid);
     const selEq = (rawSel && rawSel.charId === ch.id && rawSel.slot === uiState.slot) ? rawSel : curEq;
@@ -230,23 +276,38 @@ window.Sloppers.define("ui/screen-equip", function (get) {
         renderCompareCardTop(save, curEq, "装着中", null),
         renderCompareCardTop(save, selEq, "選択候補", curEq)
       );
-      wrap.append(head, comp);
+      wrap.appendChild(comp);
     } else if (selEq) {
       const comp = dom.el("div", "compare-grid compare-grid-single");
       comp.appendChild(renderSingleEquipCard(save, selEq, Boolean(curEq && curEq.uid === selEq.uid)));
-      wrap.append(head, comp);
+      wrap.appendChild(comp);
     } else {
       const wCnt = save.equips.filter(function (e) { return e.charId === ch.id && e.slot === "weapon"; }).length;
       const aCnt = save.equips.filter(function (e) { return e.charId === ch.id && e.slot === "armor"; }).length;
       const acCnt = save.equips.filter(function (e) { return e.charId === ch.id && e.slot === "acc"; }).length;
+      const grow = dom.el("div", "top-grow");
       const emptyBox = dom.el("div", "panel list-stack");
       emptyBox.append(
         dom.el("div", "row-title", eqTpl.getEquipName(ch.id, uiState.slot) + "（未所持）"),
         dom.el("div", "row-meta tnum", ch.name + "の専用装備所持数：武器 " + wCnt + " ／ 防具 " + aCnt + " ／ アクセ " + acCnt),
-        dom.el("div", "row-meta", "メイン・レイド等の周回ドロップ、または「鍛造」タブから直接鍛造できます。")
+        dom.el("div", "row-meta", "専用装備は全モード（メイン・イベント・レイド・鍛錬場・WB）の完全均等ドロップで獲得できます。")
       );
-      wrap.append(head, emptyBox);
+      grow.appendChild(emptyBox);
+      wrap.appendChild(grow);
     }
+
+    // 対象キャラの3部位装着サマリ（縦長iPhone 14での空洞を解消し3部位全体を一望）
+    const slotSum = dom.el("div", "top-kv-grid");
+    ["weapon", "armor", "acc"].forEach(function (sl) {
+      const uid = isOwnedChar && cs.equipIds ? cs.equipIds[sl] : null;
+      const eq = findEquip(save, uid);
+      const bagCnt = save.equips.filter(function (e) { return e.charId === ch.id && e.slot === sl; }).length;
+      const txt = eq ? ("[" + eq.rarity + "] Lv" + eq.lv + " +" + eq.refine) : ("未装着(" + bagCnt + ")");
+      const box = dom.kvBox(C.SLOT_LABELS[sl] + (sl === uiState.slot ? "◀" : ""), txt, eq ? "stat-accent" : "");
+      if (sl === uiState.slot) box.style.borderLeftColor = "var(--orn-brass-hi)";
+      slotSum.appendChild(box);
+    });
+    wrap.appendChild(slotSum);
 
     const refineLine = selEq
       ? eqTpl.getRefinePassiveText(selEq)
@@ -255,17 +316,70 @@ window.Sloppers.define("ui/screen-equip", function (get) {
     topElRef.appendChild(wrap);
   }
 
+  function openEquipCharSheet(save) {
+    const eqCounts = Object.create(null);
+    for (let i = 0; i < save.equips.length; i++) {
+      const cid = save.equips[i].charId;
+      eqCounts[cid] = (eqCounts[cid] || 0) + 1;
+    }
+
+    function openForTab(tabId) {
+      uiState.pickerTab = tabId;
+      const ownedList = roster.ALL.filter(function (c) { return save.chars[c.id] && save.chars[c.id].owned; });
+      const unownedWithEq = roster.ALL.filter(function (c) {
+        return (!save.chars[c.id] || !save.chars[c.id].owned) && (eqCounts[c.id] || 0) > 0;
+      });
+      const list = tabId === "owned" ? ownedList : unownedWithEq;
+
+      dom.openBottomSheet({
+        title: "装備対象キャラを選択",
+        tabs: [
+          { id: "owned", label: "所持キャラ(" + ownedList.length + ")" },
+          { id: "unowned", label: "未所持・装備有(" + unownedWithEq.length + ")" }
+        ],
+        activeTab: tabId,
+        onTabChange: function (nextTab) {
+          audio.playSe("tab");
+          openForTab(nextTab);
+        },
+        layout: "list",
+        C: C,
+        value: uiState.charId,
+        emptyText: "未所持キャラ用の専用装備はまだ保管されていません",
+        options: list.map(function (c) {
+          const cnt = eqCounts[c.id] || 0;
+          const up = tabId === "owned" && hasUpgradeForChar(save, c.id);
+          return {
+            value: c.id,
+            label: c.name,
+            rarity: c.rarity,
+            element: c.element,
+            badgeText: up ? "↑更新可" : "",
+            badgeClass: "badge-upgrade",
+            rightText: "装備 " + cnt + "件"
+          };
+        }),
+        onSelect: function (val) {
+          audio.playSe("confirm");
+          selectChar(save, val);
+          renderAll(true);
+        }
+      });
+    }
+
+    openForTab(uiState.pickerTab);
+  }
+
   function renderBot(save) {
     dom.clear(botElRef);
 
-    // 固定1段目：1行6列コンパクトサブタブ（320pxでも1行に完全収束）
+    // 固定1段目：1行5列サブタブ（鍛造完全廃止）
     const tabBar = dom.el("div", "subtab-bar");
     const tabs = [
       { id: "equip",   label: "着脱" },
       { id: "reforge", label: "OP厳選" },
       { id: "refine",  label: "精錬" },
       { id: "core",    label: "コア" },
-      { id: "craft",   label: "鍛造" },
       { id: "bulk",    label: "売却" }
     ];
     for (let i = 0; i < tabs.length; i++) {
@@ -279,28 +393,49 @@ window.Sloppers.define("ui/screen-equip", function (get) {
     botElRef.appendChild(tabBar);
 
     const cs = save.chars[uiState.charId];
+    const isOwnedChar = Boolean(cs && cs.owned);
 
-    // 固定2段目：キャラ選択セレクト（所持装備件数付き）＋部位3ボタン
+    // 固定2段目：下半分50%限定カスタムキャラシートトリガー＋◀▶＋部位3ボタン（更新可バッジ付き）
     if (uiState.subtab !== "bulk") {
       const eqCounts = Object.create(null);
       for (let i = 0; i < save.equips.length; i++) {
         const cid = save.equips[i].charId;
         eqCounts[cid] = (eqCounts[cid] || 0) + 1;
       }
-      const owned = roster.ALL.filter(function (c) { return save.chars[c.id] && save.chars[c.id].owned; });
+      const cyclePool = roster.ALL.filter(function (c) {
+        return (save.chars[c.id] && save.chars[c.id].owned) || (eqCounts[c.id] || 0) > 0;
+      });
+      const curIdx = Math.max(0, cyclePool.findIndex(function (c) { return c.id === uiState.charId; }));
+      const curCh = roster.BY_ID[uiState.charId] || roster.ALL[0];
+      const charUp = hasUpgradeForChar(save, curCh.id);
+
       const bar = dom.el("div", "control-bar");
-      const sel = dom.selectBox(owned.map(function (c) {
-        const cnt = eqCounts[c.id] || 0;
-        return { value: c.id, label: "[" + c.rarity + "] " + c.name + "（装" + cnt + "）" };
-      }), uiState.charId, function (val) {
+      const prevB = dom.btn("◀", "btn btn-compact", function () {
         audio.playSe("tap");
-        uiState.charId = val;
-        uiState.selectedUid = save.chars[val] ? (save.chars[val].equipIds[uiState.slot] || null) : null;
-        uiState.eqPager.page = 0;
+        const nextIdx = (curIdx - 1 + cyclePool.length) % cyclePool.length;
+        selectChar(save, cyclePool[nextIdx].id);
         renderAll(true);
-      }, "装備対象キャラ選択");
-      sel.style.flex = "1 1 115px";
-      bar.appendChild(sel);
+      }, { ariaLabel: "前のキャラ" });
+
+      const cBtn = dom.pickerTrigger("", "[" + curCh.rarity + "] " + curCh.name + (isOwnedChar ? "" : "(未)") + "（" + (eqCounts[curCh.id] || 0) + "）", function () {
+        audio.playSe("tap");
+        uiState.pickerTab = isOwnedChar ? "owned" : "unowned";
+        openEquipCharSheet(save);
+      }, {
+        ariaLabel: "装備対象キャラ選択",
+        badgeText: charUp ? "↑更新" : "",
+        badgeClass: "badge-upgrade"
+      });
+      cBtn.style.flex = "1 1 115px";
+
+      const nextB = dom.btn("▶", "btn btn-compact", function () {
+        audio.playSe("tap");
+        const nextIdx = (curIdx + 1) % cyclePool.length;
+        selectChar(save, cyclePool[nextIdx].id);
+        renderAll(true);
+      }, { ariaLabel: "次のキャラ" });
+
+      bar.append(prevB, cBtn, nextB);
 
       const slots = [
         { id: "weapon", label: "武器" },
@@ -309,10 +444,17 @@ window.Sloppers.define("ui/screen-equip", function (get) {
       ];
       for (let i = 0; i < slots.length; i++) {
         const sl = slots[i];
-        bar.appendChild(dom.btn(sl.label, "chip-btn" + (uiState.slot === sl.id ? " is-active" : ""), function () {
+        const up = hasUpgradeForSlot(save, uiState.charId, sl.id);
+        bar.appendChild(dom.btn(sl.label + (up ? "↑" : ""), "chip-btn" + (uiState.slot === sl.id ? " is-active" : ""), function () {
           audio.playSe("tap");
           uiState.slot = sl.id;
-          uiState.selectedUid = save.chars[uiState.charId] ? (save.chars[uiState.charId].equipIds[sl.id] || null) : null;
+          const eqId = isOwnedChar && cs.equipIds ? cs.equipIds[sl.id] : null;
+          if (eqId) {
+            uiState.selectedUid = eqId;
+          } else {
+            const first = save.equips.find(function (e) { return e.charId === uiState.charId && e.slot === sl.id; });
+            uiState.selectedUid = first ? first.uid : null;
+          }
           uiState.eqPager.page = 0;
           renderAll(true);
         }));
@@ -327,21 +469,23 @@ window.Sloppers.define("ui/screen-equip", function (get) {
     const rawSel = findEquip(save, uiState.selectedUid);
     const activeEq = (rawSel && rawSel.charId === uiState.charId && rawSel.slot === uiState.slot)
       ? rawSel
-      : (cs ? findEquip(save, cs.equipIds[uiState.slot]) : null);
+      : (isOwnedChar && cs.equipIds ? findEquip(save, cs.equipIds[uiState.slot]) : null);
 
     if (uiState.subtab === "equip") {
-      if (activeEq && cs) {
-        const isEq = cs.equipIds[uiState.slot] === activeEq.uid;
+      if (activeEq) {
+        const isEq = isOwnedChar && cs.equipIds[uiState.slot] === activeEq.uid;
         const lvCost = Math.round(350 * activeEq.lv * (C.RARITIES[activeEq.rarity].equipMult || 1));
         const canLv = activeEq.lv < 50 && save.currencies.gold >= lvCost;
         const ctrl = dom.el("div", "panel row-line");
         ctrl.append(
-          dom.btn(isEq ? "外す" : "装備する", "btn btn-compact btn-primary btn-fixed-lock", function () {
-            cs.equipIds[uiState.slot] = isEq ? null : activeEq.uid;
-            storage.scheduleSave();
-            audio.playSe("confirm");
-            renderAll(false);
-          }),
+          isOwnedChar
+            ? dom.btn(isEq ? "外す" : "装備する", "btn btn-compact btn-primary btn-fixed-lock", function () {
+                cs.equipIds[uiState.slot] = isEq ? null : activeEq.uid;
+                storage.scheduleSave();
+                audio.playSe("confirm");
+                renderAll(false);
+              })
+            : dom.el("span", "badge-owned", "未所持キャラ(加入後装着可)"),
           dom.btn(activeEq.lv >= 50 ? "Lv最大" : "Lv+1(" + mf.fmt(lvCost) + ")", "btn btn-compact btn-good", function () {
             if (!canLv) { audio.playSe("error"); return; }
             save.currencies.gold -= lvCost;
@@ -362,27 +506,32 @@ window.Sloppers.define("ui/screen-equip", function (get) {
 
       const eqList = save.equips.filter(function (e) { return e.charId === uiState.charId && e.slot === uiState.slot; });
       eqList.sort(function (a, b) {
-        const aEq = cs && cs.equipIds[uiState.slot] === a.uid ? 1 : 0;
-        const bEq = cs && cs.equipIds[uiState.slot] === b.uid ? 1 : 0;
+        const aEq = isOwnedChar && cs.equipIds[uiState.slot] === a.uid ? 1 : 0;
+        const bEq = isOwnedChar && cs.equipIds[uiState.slot] === b.uid ? 1 : 0;
         return (bEq - aEq) || (C.RARITIES[b.rarity].rank - C.RARITIES[a.rarity].rank) || (b.lv - a.lv);
       });
 
       const listWrap = dom.el("div", "list-stack");
       vlist.renderChunkedList(listWrap, eqList, function (eq) {
-        const isEq = cs && cs.equipIds[uiState.slot] === eq.uid;
-        const row = dom.btn("", "item-row rar-box rar-" + eq.rarity + (activeEq && activeEq.uid === eq.uid ? " is-selected" : ""), function () {
+        const isEq = isOwnedChar && cs.equipIds[uiState.slot] === eq.uid;
+        const isSel = Boolean(activeEq && activeEq.uid === eq.uid);
+        const row = dom.btn("", "item-row rar-box frame-equip rar-" + eq.rarity + (isSel ? " is-selected" : ""), function () {
           audio.playSe("tap");
           uiState.selectedUid = eq.uid;
           renderAll(false);
         });
         const l1 = dom.el("div", "row-line");
+        const left = dom.el("div", "row-left");
         const eqName = eqTpl.getEquipName(eq.charId, eq.slot);
         const coreInst = findCore(save, eq.coreUid);
         const coreDef = coreInst ? coresData.BY_ID[coreInst.coreId] : null;
-        l1.append(
-          dom.el("span", "row-title", "[" + eq.rarity + "] " + eqName + " Lv" + eq.lv + " +" + eq.refine + (isEq ? " [装着中]" : "") + (eq.locked ? " [鎖]" : "")),
-          dom.el("span", "row-meta tnum", (coreDef ? "コア有・" : "") + eq.ops.length + "OP")
+        left.append(
+          dom.slotIcon(eq.slot),
+          dom.rarTag(eq.rarity),
+          dom.el("span", "row-title", eqName + " Lv" + eq.lv + " +" + eq.refine + (isEq ? " [装着中]" : "") + (eq.locked ? " [鎖]" : ""))
         );
+        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        l1.append(left, dom.el("span", "row-meta tnum", (coreDef ? "コア有・" : "") + eq.ops.length + "OP"));
         row.append(l1, dom.el("div", "row-meta tnum", eq.ops.map(eqTpl.formatOp).join(" ／ ")));
         return row;
       }, {
@@ -394,7 +543,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
 
     } else if (uiState.subtab === "reforge") {
       if (!activeEq) {
-        stack.appendChild(dom.el("div", "panel row-meta", "厳選する専用装備を先に獲得・選択してください"));
+        stack.appendChild(dom.el("div", "panel row-meta", "厳選する専用装備を先にドロップ獲得・選択してください"));
       } else {
         const lockedCount = activeEq.ops.filter(function (o) { return o.locked; }).length;
         const oreCost = 4 + (C.RARITIES[activeEq.rarity].rank || 0) * 2;
@@ -428,7 +577,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
               renderAll(false);
             })
           );
-          opBox.append(r, dom.meterBar(ratio, ratio >= 0.8 ? "meter-fill-good" : (ratio >= 0.45 ? "meter-fill-info" : "")));
+          opBox.append(r, dom.meterBar(ratio, ratio >= 0.8 ? "meter-fill-good" : (ratio >= 0.45 ? "meter-fill-teal" : "")));
           info.appendChild(opBox);
         }
 
@@ -500,7 +649,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
         const curCore = findCore(save, activeEq.coreUid);
         const headBox = dom.el("div", "panel row-line");
         headBox.append(
-          dom.el("span", "row-meta", "現在コア：" + (curCore ? "[" + curCore.rarity + "] " + coresData.BY_ID[curCore.coreId].name + " Lv" + curCore.lv : "なし")),
+          dom.el("span", "row-meta", "現在コア：" + (curCore ? "[" + curCore.rarity + "] " + coresData.BY_ID[curCore.coreId].name + " Lv" + curCore.lv + "/" + CORE_MAX_LV : "なし")),
           dom.btn("外す(無料)", "btn btn-compact btn-fixed-lock", function () {
             activeEq.coreUid = null;
             storage.scheduleSave();
@@ -526,11 +675,11 @@ window.Sloppers.define("ui/screen-equip", function (get) {
           const mountedOn = usedCoreMap[ci.uid];
           const isHere = mountedOn === activeEq.uid;
           const upDust = ci.lv * 12;
-          const canUp = ci.lv < 20 && save.currencies.coreDust >= upDust;
-          const row = dom.el("div", "item-row rar-box rar-" + ci.rarity);
+          const canUp = ci.lv < CORE_MAX_LV && save.currencies.coreDust >= upDust;
+          const row = dom.el("div", "item-row rar-box frame-equip rar-" + ci.rarity + (isHere ? " is-selected" : ""));
           const l1 = dom.el("div", "row-line");
           l1.append(
-            dom.el("span", "row-title", "[" + ci.rarity + "] " + (def ? def.name : ci.coreId) + " Lv" + ci.lv + (isHere ? " [装着中]" : (mountedOn ? " [他装備中]" : ""))),
+            dom.el("span", "row-title", "[" + ci.rarity + "] " + (def ? def.name : ci.coreId) + " Lv" + ci.lv + "/" + CORE_MAX_LV + (isHere ? " [装着中]" : (mountedOn ? " [他装備中]" : ""))),
             dom.el("span", "row-meta tnum", "結晶粉:" + mf.fmt(save.currencies.coreDust))
           );
           const l2 = dom.el("div", "row-meta", coresData.formatCoreEffect(ci));
@@ -550,7 +699,7 @@ window.Sloppers.define("ui/screen-equip", function (get) {
               audio.playSe("confirm");
               renderAll(false);
             }),
-            dom.btn(ci.lv >= 20 ? "Lv最大" : "強化(粉" + upDust + ")", "btn btn-compact btn-good", function () {
+            dom.btn(ci.lv >= CORE_MAX_LV ? "Lv最大" : "強化(粉" + upDust + ")", "btn btn-compact btn-good", function () {
               if (!canUp) { audio.playSe("error"); return; }
               save.currencies.coreDust -= upDust;
               ci.lv++;
@@ -586,38 +735,6 @@ window.Sloppers.define("ui/screen-equip", function (get) {
         stack.appendChild(cWrap);
       }
 
-    } else if (uiState.subtab === "craft") {
-      const dustCost = 18;
-      const goldCost = 1800;
-      const canCraft = save.equips.length < schema.MAX_EQUIPS && save.currencies.coreDust >= dustCost && save.currencies.gold >= goldCost;
-      const eqName = eqTpl.getEquipName(uiState.charId, uiState.slot);
-      const box = dom.el("div", "panel list-stack");
-      box.append(
-        dom.el("div", "row-title", roster.BY_ID[uiState.charId].name + "・" + eqName + " 鍛造"),
-        dom.el("div", "row-meta tnum", "必要：コア結晶粉 " + dustCost + "（所持 " + mf.fmt(save.currencies.coreDust) + "） ／ クレジット " + mf.fmt(goldCost) + "（所持 " + mf.fmt(save.currencies.gold) + "）")
-      );
-      const act = dom.el("div", "row-line");
-      act.append(
-        dom.btn("専用装備を鍛造する", "btn btn-primary", function () {
-          if (!canCraft) { audio.playSe("error"); return; }
-          save.currencies.coreDust -= dustCost;
-          save.currencies.gold -= goldCost;
-          const rar = lootMod.rollRarity(3);
-          const eq = eqTpl.createEquipInstance(storage.nextUid("eq"), uiState.charId, uiState.slot, rar);
-          save.equips.push(eq);
-          uiState.selectedUid = eq.uid;
-          storage.saveNow();
-          audio.playSe(rar === "MR" || rar === "LR" ? "drop_mythic" : "drop_high");
-          bus.emit("toast", "[" + rar + "] " + eqTpl.getEquipName(eq.charId, eq.slot) + " を鍛造しました");
-          renderAll(false);
-        }, { disabled: !canCraft }),
-        dom.btn("結晶粉入手(レイド)", "btn btn-compact", function () {
-          bus.emit("navigate", { screen: "sortie", params: { mode: "raid" } });
-        })
-      );
-      box.appendChild(act);
-      stack.appendChild(box);
-
     } else if (uiState.subtab === "bulk") {
       const bulk = getBulkTargets(save);
       const p1 = dom.el("div", "panel list-stack");
@@ -646,7 +763,6 @@ window.Sloppers.define("ui/screen-equip", function (get) {
 
       botElRef.appendChild(scroll);
 
-      // 一括売却CTAはスクロール外の固定バーへ配置（320×568でもナビに一切被らない）
       const sticky = dom.el("div", "sticky-action-bar sticky-action-bar-1");
       sticky.appendChild(dom.btn("条件に合う装備を一括売却（" + mf.fmt(bulk.targets.length) + "件）", "btn btn-danger", function () {
         if (bulk.targets.length === 0) return;
@@ -688,8 +804,12 @@ window.Sloppers.define("ui/screen-equip", function (get) {
       topElRef = topEl;
       botElRef = botEl;
       const save = storage.getState();
-      if (!save.chars[uiState.charId] || !save.chars[uiState.charId].owned) uiState.charId = "c_n_01";
-      uiState.selectedUid = save.chars[uiState.charId].equipIds[uiState.slot] || null;
+      const shared = nav.getSharedCharId();
+      if (shared && roster.BY_ID[shared] && ((save.chars[shared] && save.chars[shared].owned) || save.equips.some(function (e) { return e.charId === shared; }))) {
+        selectChar(save, shared);
+      } else {
+        selectChar(save, "c_n_01");
+      }
       renderAll(true);
     },
     unmount: function () {

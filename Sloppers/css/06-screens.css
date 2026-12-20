@@ -1,12 +1,11 @@
 @layer screens {
-  /* 上50% 計器盤プレビュー（黒空白を作らない均等グリッド構成） */
+  /* 上50% 戦術プレビュー（黒空白ゼロ：space-between廃止・主要ブロック自然伸長） */
   .top-preview {
     width: 100%;
     height: 100%;
     padding: 7px 8px;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     gap: 5px;
     overflow: hidden;
   }
@@ -17,12 +16,12 @@
     justify-content: space-between;
     gap: 6px;
     padding-bottom: 4px;
-    border-bottom: 1px solid var(--border-main);
+    border-bottom: 1px solid var(--orn-brass-soft);
     flex-shrink: 0;
   }
 
   .top-title {
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 900;
     color: var(--text-main);
     line-height: 1.2;
@@ -31,7 +30,82 @@
   .top-sub {
     font-size: 11px;
     font-weight: 800;
-    color: var(--text-sub);
+    color: var(--cyber-teal);
+    flex-shrink: 0;
+  }
+
+  /* 出撃上50% 戦術インテル2列ブロック＋敵構成＋シナジー（iPhone 14でも空洞ゼロ） */
+  .intel-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .intel-block {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-main);
+    border-left: 3px solid var(--orn-brass);
+    border-radius: 2px;
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .intel-block-teal {
+    border-left-color: var(--cyber-teal);
+  }
+
+  .enemy-intel-strip {
+    background: var(--bg-surface-alt);
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--tact-red);
+    border-radius: 2px;
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .enemy-tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .enemy-intel-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    background: rgba(232, 93, 59, 0.14);
+    border: 1px solid rgba(232, 93, 59, 0.55);
+    color: #FFDCD4;
+    font-size: 10px;
+    font-weight: 800;
+  }
+
+  .enemy-intel-tag-boss {
+    background: rgba(212, 158, 66, 0.18);
+    border-color: var(--orn-brass);
+    color: var(--orn-brass-hi);
+  }
+
+  .syn-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 2px 4px;
+    font-size: 10.5px;
+    font-weight: 800;
     flex-shrink: 0;
   }
 
@@ -39,6 +113,7 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
+    flex-shrink: 0;
   }
 
   .top-kv-grid-2 {
@@ -47,8 +122,9 @@
 
   .kv-box {
     background: var(--bg-surface);
-    border: 1px solid var(--border-main);
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    border-left: 2px solid var(--border-strong);
+    border-radius: 2px;
     padding: 4px 6px;
     display: flex;
     flex-direction: column;
@@ -67,37 +143,33 @@
     color: var(--text-main);
   }
 
-  /* リストスタック（重要：子要素の圧縮を完全禁止して縦重なりを根絶） */
+  /* リストスタック（子要素圧縮禁止で縦重なり0px） */
   .list-stack {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
   }
 
   .list-stack > * {
     flex-shrink: 0;
   }
 
+  /* 非選択行は不要枠を引き算し、選択行だけ明快に際立たせるリスト行 */
   .item-row {
     width: 100%;
     height: auto;
-    min-height: 48px;
+    min-height: 46px;
     padding: 7px 8px;
-    border-radius: var(--radius-md);
-    border: 2px solid var(--border-main);
+    border-radius: 2px;
+    border: 1px solid var(--border-subtle);
+    border-bottom-color: var(--border-main);
     background: var(--bg-surface);
     color: var(--text-main);
     text-align: left;
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    box-shadow: inset 0 1px 0 var(--border-hi);
+    gap: 4px;
     transition: background-color 0.1s ease, border-color 0.1s ease;
-  }
-
-  .item-row.is-selected {
-    background: var(--accent-soft);
-    border-color: var(--accent);
   }
 
   .row-line {
@@ -116,7 +188,7 @@
   }
 
   .row-title {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 900;
     color: var(--text-main);
     line-height: 1.2;
@@ -129,11 +201,12 @@
     line-height: 1.3;
   }
 
-  /* 戦力比較メーター（出撃上50%） */
+  /* 戦力比較メーター */
   .power-compare-bar {
     background: var(--bg-surface);
     border: 1px solid var(--border-main);
-    border-radius: var(--radius-sm);
+    border-left: 3px solid var(--orn-brass);
+    border-radius: 2px;
     padding: 5px 7px;
     display: flex;
     flex-direction: column;
@@ -143,9 +216,10 @@
   /* 自動周回コントロール（ON/OFFレイアウトシフト完全0px） */
   .autoloop-panel {
     background: var(--bg-surface);
-    border: 2px solid var(--border-main);
-    border-radius: var(--radius-md);
-    padding: 7px 8px;
+    border: 1px solid var(--border-main);
+    border-left: 3px solid var(--cyber-teal);
+    border-radius: 2px;
+    padding: 6px 8px;
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -164,8 +238,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
     background: var(--bg-inset);
-    border: 1px solid var(--border-main);
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    border-radius: 2px;
     padding: 4px;
     text-align: center;
     min-height: 34px;
@@ -185,12 +259,12 @@
     color: var(--text-dim);
   }
 
-  /* 戦闘下50% 戦況詳細カード（全バフ/デバフ/異常フル表示） */
+  /* 戦闘下50% 戦況詳細カード */
   .live-unit-card {
     background: var(--bg-surface);
-    border: 1px solid var(--border-main);
+    border: 1px solid var(--border-subtle);
     border-left: 4px solid var(--el-c, var(--border-main));
-    border-radius: var(--radius-sm);
+    border-radius: 2px;
     padding: 5px 7px;
     display: flex;
     flex-direction: column;
@@ -203,7 +277,7 @@
     gap: 3px;
   }
 
-  /* 装備比較（単体詳細モード／2列比較モード両対応） */
+  /* 装備比較・詳細カード（単体／2列比較両対応） */
   .compare-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -217,11 +291,11 @@
   }
 
   .compare-card {
-    padding: 6px 7px;
+    padding: 7px 8px;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 3px;
+    justify-content: flex-start;
+    gap: 5px;
     min-height: 0;
     overflow: hidden;
   }
@@ -246,8 +320,9 @@
 
   .settings-meter-box {
     background: var(--bg-surface);
-    border: 1px solid var(--border-main);
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--cyber-teal);
+    border-radius: 2px;
     padding: 5px 7px;
     display: flex;
     flex-direction: column;
@@ -261,12 +336,14 @@
     gap: 4px;
     flex: 1 1 auto;
     min-height: 0;
+    justify-content: space-evenly;
   }
 
   .skill-card-top {
     background: var(--bg-surface);
-    border: 1px solid var(--border-main);
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    border-left: 2px solid var(--orn-brass);
+    border-radius: 2px;
     padding: 4px 6px;
     display: flex;
     flex-direction: column;
@@ -286,7 +363,9 @@
     font-size: 10px;
     font-weight: 700;
     color: var(--text-sub);
-    line-height: 1.28;
+    line-height: 1.3;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 
   /* キャラ選択グリッド（下50%） */
@@ -297,7 +376,7 @@
   }
 
   .char-pick-card {
-    min-height: 62px;
+    min-height: 64px;
     padding: 5px;
     display: flex;
     flex-direction: column;
@@ -306,12 +385,7 @@
     text-align: left;
   }
 
-  .char-pick-card.is-selected {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-  }
-
-  /* 下部固定アクションバー（下50%内・ナビ被り完全ゼロ） */
+  /* 下部固定アクションバー */
   .sticky-action-bar {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -335,8 +409,8 @@
   .board-node {
     min-height: 52px;
     padding: 5px;
-    border-radius: var(--radius-sm);
-    border: 2px solid var(--border-main);
+    border-radius: 2px;
+    border: 1px solid var(--border-main);
     background: var(--bg-surface);
     display: flex;
     flex-direction: column;
@@ -371,17 +445,17 @@
   .range-input {
     width: 100%;
     height: 28px;
-    accent-color: var(--accent);
+    accent-color: var(--orn-brass);
     cursor: pointer;
   }
 
   .save-textarea {
     width: 100%;
-    min-height: 76px;
+    min-height: 74px;
     padding: 6px;
     background: var(--bg-inset);
-    border: 2px solid var(--border-main);
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    border-radius: 2px;
     font-family: var(--font-mono);
     font-size: 11px;
     color: var(--text-main);
@@ -390,9 +464,10 @@
 
   /* 激レアハイライト帯 */
   .highlight-strip {
-    background: #241D12;
-    border: 2px solid var(--rar-SSR);
-    border-radius: var(--radius-sm);
+    background: #1F190F;
+    border: 1px solid var(--rar-SSR);
+    border-left: 4px solid var(--rar-SSR);
+    border-radius: 2px;
     padding: 5px 7px;
     display: flex;
     flex-direction: column;
@@ -422,22 +497,59 @@
     color: var(--text-sub);
   }
 
+  .feed-line {
+    padding: 2px 5px;
+    border-left: 3px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.015);
+  }
+
+  .feed-line-hi {
+    border-left-color: var(--rar-SSR);
+    background: rgba(227, 179, 59, 0.11);
+    color: var(--orn-brass-hi);
+    font-weight: 900;
+  }
+
+  .feed-line-mythic {
+    border-left-color: var(--rar-LR);
+    background: rgba(60, 209, 222, 0.14);
+    color: #DDFBFF;
+    font-weight: 900;
+  }
+
   /* 欠片解放専用カード */
   .shard-card {
     width: 100%;
     height: auto;
     padding: 8px;
-    border-radius: var(--radius-md);
-    border: 2px solid var(--border-main);
+    border-radius: 2px;
+    border: 1px solid var(--border-main);
     background: var(--bg-surface);
     display: flex;
     flex-direction: column;
     gap: 6px;
-    box-shadow: inset 0 1px 0 var(--border-hi);
   }
 
-  .shard-card.is-selected {
-    background: var(--accent-soft);
-    border-color: var(--accent);
+  /* 図鑑・専用装備210種 詳細ブロック */
+  .dex-eq-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .top-grow {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 5px;
+    overflow: hidden;
+  }
+
+  .top-party-anchor {
+    margin-top: auto;
+    flex-shrink: 0;
   }
 }

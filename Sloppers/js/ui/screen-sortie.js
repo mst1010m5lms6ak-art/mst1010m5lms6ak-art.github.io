@@ -8,6 +8,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
   const audio = get("core/audio-engine");
   const bus = get("core/event-bus");
   const roster = get("data/roster-index");
+  const enemiesData = get("data/enemies");
   const growth = get("data/growth-tables");
   const mainData = get("data/stages-main");
   const evData = get("data/stages-events");
@@ -120,39 +121,74 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
     return null;
   }
 
+  function getWeaknessHint(elId) {
+    if (elId === "fire") return "水有利 +35%";
+    if (elId === "water") return "風有利 +35%";
+    if (elId === "wind") return "炎有利 +35%";
+    if (elId === "light") return "闇有利 +35%";
+    if (elId === "dark") return "光有利 +35%";
+    return "無属性等倍";
+  }
+
+  function collectStageEnemies(stage) {
+    const out = [];
+    const seen = Object.create(null);
+    if (stage.mode === "arena" && Array.isArray(stage.memberIds)) {
+      for (let i = 0; i < stage.memberIds.length; i++) {
+        const ch = roster.BY_ID[stage.memberIds[i]];
+        if (ch) out.push({ name: ch.name, element: ch.element, isBoss: false });
+      }
+      return out;
+    }
+    if (Array.isArray(stage.waves)) {
+      for (let w = 0; w < stage.waves.length; w++) {
+        const wave = stage.waves[w];
+        for (let i = 0; i < wave.length; i++) {
+          const eid = wave[i];
+          if (seen[eid]) continue;
+          seen[eid] = true;
+          const en = enemiesData.BY_ID[eid];
+          if (en) out.push({ name: en.name, element: en.element, isBoss: Boolean(en.isBoss), breakMax: en.breakMax });
+        }
+      }
+    }
+    return out;
+  }
+
   function renderTop(save) {
     dom.clear(topElRef);
     const wrap = dom.el("div", "top-preview");
 
     if (uiState.tab === "exchange") {
-      const head = dom.el("div", "top-head");
-      head.append(dom.el("div", "top-title", "統合交換所・保有通貨"), dom.el("span", "top-sub", "専用通貨で確定交換"));
+      wrap.appendChild(dom.taperHead(["統合交換所・保有通貨"]));
       const curGrid = dom.el("div", "top-kv-grid");
       ["arenaMedal", "raidSeal", "trainMark", "eventToken", "wbCrest", "gold", "reforgeOre", "refineStone", "coreDust"].forEach(function (k) {
         curGrid.appendChild(dom.kvBox(C.CURRENCY_INFO[k].name, mf.fmt(save.currencies[k] || 0)));
       });
-      const note = dom.el("div", "panel-tight row-meta", "闘技場・レイド・鍛錬場・イベント・WBの各専用通貨で、交換限定16キャラや精錬/再鍛造素材・MRコアを確定入手できます。");
-      wrap.append(head, curGrid, note);
+      const grow = dom.el("div", "top-grow");
+      grow.appendChild(dom.el("div", "panel row-meta", "各モード専用通貨で交換限定16キャラ・極限精錬石・限界超越珠・再鍛造鉱・MR級コアを確定入手できます。所持済みキャラは自動で欠片50個に変換されます。"));
+      wrap.append(curGrid, grow);
       topElRef.appendChild(wrap);
       return;
     }
 
     if (uiState.tab === "autosell") {
-      const head = dom.el("div", "top-head");
-      head.append(dom.el("div", "top-title", "出撃・自動売却フィルタ状態"), dom.el("span", "top-sub tnum", "装備枠 " + mf.fmt(save.equips.length) + " / " + mf.fmt(schema.MAX_EQUIPS)));
+      wrap.appendChild(dom.taperHead(["自動売却フィルタ状態"]));
       const f = save.autoSell;
       const kv = dom.el("div", "top-kv-grid");
       kv.append(
         dom.kvBox("自動分解ライン", f.maxRarity === "NONE" ? "OFF（全保管）" : f.maxRarity + "以下を分解", f.maxRarity === "NONE" ? "" : "stat-accent"),
         dom.kvBox("未所持キャラ保護", f.protectUnowned ? "保護 ON" : "保護 OFF", f.protectUnowned ? "stat-pos" : "stat-warn"),
-        dom.kvBox("1,500枠超過時", "自動で全分解", "stat-pos")
+        dom.kvBox("1,500枠超過時", "自動で全分解", "stat-teal")
       );
-      const usageBox = dom.el("div", "power-compare-bar");
+      const grow = dom.el("div", "top-grow");
+      const usageBox = dom.el("div", "settings-meter-box");
       const uLine = dom.el("div", "row-line");
       uLine.append(dom.el("span", "kv-label", "装備保管枠使用率"), dom.el("span", "kv-val tnum", mf.fmt(save.equips.length) + " / " + mf.fmt(schema.MAX_EQUIPS)));
-      usageBox.append(uLine, dom.meterBar(save.equips.length / schema.MAX_EQUIPS, save.equips.length > 1350 ? "meter-fill-warn" : "meter-fill-info"));
-      const note = dom.el("div", "panel-tight row-meta", "周回中に条件へ該当した装備はクレジット＋コア結晶粉へ自動分解され、自動周回・最終リザルトの「自動売却」タブへ全件集計されます。");
-      wrap.append(head, kv, usageBox, note);
+      usageBox.append(uLine, dom.meterBar(save.equips.length / schema.MAX_EQUIPS, save.equips.length > 1350 ? "meter-fill-warn" : "meter-fill-teal"));
+      const note = dom.el("div", "panel row-meta", "全210種の専用装備が全モード均等ドロップします。未所持キャラ保護をONにすると、未加入キャラの専用装備は分解せず保管されます。");
+      grow.append(usageBox, note);
+      wrap.append(kv, grow);
       topElRef.appendChild(wrap);
       return;
     }
@@ -160,44 +196,38 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
     const ctx = getSelectedBattleContext(save);
     if (!ctx) return;
 
-    const head = dom.el("div", "top-head");
-    const waveTag = ctx.stage.mode === "main" || ctx.stage.mode === "event" ? "4WAVE / " + ctx.diff.name : (ctx.isWb ? "1WAVE / HP∞" : (ctx.stage.mode === "arena" ? "模擬戦 / BREAKなし" : "1WAVE"));
-    const titleLeft = dom.el("div", "row-left");
-    if (ctx.stage.element) titleLeft.appendChild(dom.elChip(C, ctx.stage.element));
-    titleLeft.appendChild(dom.el("span", "top-title", ctx.stage.name));
-    head.append(titleLeft, dom.el("span", "top-sub", waveTag));
+    const waveTag = ctx.stage.mode === "main" || ctx.stage.mode === "event"
+      ? "4WAVE · " + ctx.diff.name
+      : (ctx.isWb ? "1WAVE · HP∞" : (ctx.stage.mode === "arena" ? "模擬戦 · BREAKなし" : "1WAVE"));
+    const titleNodes = [];
+    if (ctx.stage.element) titleNodes.push(dom.elChip(C, ctx.stage.element));
+    titleNodes.push(ctx.stage.name + " · " + waveTag);
+    wrap.appendChild(dom.taperHead(titleNodes));
 
-    // 視覚的な戦力比較メーター（現在戦力 vs 推奨戦力）
+    // 戦術インテル2列ブロック（左：戦力比＋判定、右：目玉ドロップ）
     const partyPower = growth.computePartyPower(save, ctx.party);
     const ratio = partyPower / Math.max(1, ctx.recPower);
     const stabText = ratio >= 1.15 ? "盤石" : (ratio >= 0.90 ? "適正" : "戦力不足");
     const stabCls = ratio >= 1.15 ? "stat-pos" : (ratio >= 0.90 ? "stat-accent" : "stat-warn");
     const meterCls = ratio >= 1.15 ? "meter-fill-good" : (ratio >= 0.90 ? "" : "meter-fill-bad");
 
-    const powBar = dom.el("div", "power-compare-bar");
-    const pRow = dom.el("div", "row-line");
-    pRow.append(
-      dom.el("span", "row-meta tnum", "現在戦力 " + mf.fmt(partyPower) + " / 推奨 " + mf.fmt(ctx.recPower)),
-      dom.el("span", "row-meta " + stabCls, "判定：" + stabText)
-    );
-    powBar.append(pRow, dom.meterBar(Math.min(1, ratio), meterCls));
+    const intelGrid = dom.el("div", "intel-grid");
 
-    // 獲得・制限・WBハイスコア情報
-    const infoBox = dom.el("div", "panel-tight list-stack");
-    infoBox.style.gap = "2px";
-    if (ctx.restriction) {
-      const validIds = ctx.party.filter(function (id) { return id && trainData.isCharAllowed(roster.BY_ID[id], ctx.restriction); });
-      const ok = validIds.length > 0 && ctx.party.every(function (id) { return !id || trainData.isCharAllowed(roster.BY_ID[id], ctx.restriction); });
-      infoBox.appendChild(dom.el("div", "row-meta " + (ok ? "stat-pos" : "stat-neg"), "制限：" + ctx.restriction.ruleText + "（" + (ok ? "適合OK" : "編成不適合") + "）"));
+    const powBlock = dom.el("div", "intel-block");
+    const pHead = dom.el("div", "row-line");
+    pHead.append(
+      dom.el("span", "kv-label tnum", "戦力 " + mf.fmt(partyPower) + " / " + mf.fmt(ctx.recPower)),
+      dom.el("span", "kv-label " + stabCls, stabText)
+    );
+    powBlock.append(pHead, dom.meterBar(Math.min(1, ratio), meterCls));
+    if (ctx.stage.element) {
+      powBlock.appendChild(dom.el("div", "kv-label stat-teal", "相性：" + getWeaknessHint(ctx.stage.element)));
     }
-    if (ctx.isWb) {
-      const best = save.progress.wbBestScore[ctx.stage.id] || 0;
-      infoBox.appendChild(dom.el("div", "row-meta tnum stat-accent", "8人編成・10行動毎フェーズ強化 ／ 自己最高: " + mf.fmt(best)));
-    }
+
     const drops = [];
     if (ctx.stage.firstClearChar && !save.progress.mainCleared[ctx.stage.id]) {
       const fc = roster.BY_ID[ctx.stage.firstClearChar];
-      if (fc) drops.push("初回加入:[" + fc.rarity + "]" + fc.name);
+      if (fc) drops.push("初回:[" + fc.rarity + "]" + fc.name);
     }
     if (ctx.stage.shardChar) {
       const sc = roster.BY_ID[ctx.stage.shardChar];
@@ -213,34 +243,72 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
       if (rc) drops.push("青天井:[" + rc.rarity + "]" + rc.name + "(" + ratePct + ")");
     }
     if (ctx.stage.mode === "arena") {
-      drops.push("闘技メダル+" + ctx.stage.medalReward + " / 再鍛造鉱+" + ctx.stage.oreReward);
+      drops.push("メダル+" + ctx.stage.medalReward + " / 鉱+" + ctx.stage.oreReward);
     } else if (ctx.stage.mode === "raid") {
-      drops.push(C.MATERIAL_INFO[ctx.stage.awakeMat].name + " / 属性高レア装備 / 星結晶");
+      drops.push(C.MATERIAL_INFO[ctx.stage.awakeMat].name + " / 星結晶 / 全210種装備");
     } else if (ctx.stage.mode === "training") {
-      drops.push(C.MATERIAL_INFO[ctx.stage.rewardMat].name + " / 鍛錬印 / 訓練チップ");
+      drops.push(C.MATERIAL_INFO[ctx.stage.rewardMat].name + " / 鍛錬印 / チップ");
     } else if (ctx.stage.mode === "wb") {
-      drops.push("極限精錬石 / 限界超越珠 / MR級コア / 討伐紋章");
+      drops.push("精錬石 / 超越珠 / MRコア / 紋章");
     } else if (drops.length === 0) {
-      drops.push("訓練チップ / 専用装備 / コア / 通貨");
+      drops.push("全210種装備・コア・訓練チップ");
     }
-    infoBox.appendChild(dom.el("div", "row-meta", "獲得：" + drops.join("・")));
 
-    // 出撃編成ミニプレート
+    const dropBlock = dom.el("div", "intel-block intel-block-teal");
+    dropBlock.append(
+      dom.el("div", "kv-label", "獲得目玉（直掘り）"),
+      dom.el("div", "skill-card-desc", drops.join("・"))
+    );
+    intelGrid.append(powBlock, dropBlock);
+
+    // 出現敵・ボス構成インテル（縦長iPhone 14の空洞を実益ある敵情報で埋める）
+    const enemyStrip = dom.el("div", "enemy-intel-strip");
+    if (ctx.restriction) {
+      const validIds = ctx.party.filter(function (id) { return id && trainData.isCharAllowed(roster.BY_ID[id], ctx.restriction); });
+      const ok = validIds.length > 0 && ctx.party.every(function (id) { return !id || trainData.isCharAllowed(roster.BY_ID[id], ctx.restriction); });
+      enemyStrip.appendChild(dom.el("div", "row-meta " + (ok ? "stat-pos" : "stat-neg"), "制限規約：" + ctx.restriction.ruleText + "（" + (ok ? "適合OK" : "編成不適合") + "）"));
+    }
+    if (ctx.isWb) {
+      const best = save.progress.wbBestScore[ctx.stage.id] || 0;
+      enemyStrip.appendChild(dom.el("div", "row-meta tnum stat-accent", "8人編成・10行動毎フェーズ強化 ／ 自己最高スコア：" + mf.fmt(best)));
+    }
+    const enemyList = collectStageEnemies(ctx.stage);
+    const eRow = dom.el("div", "enemy-tag-row");
+    eRow.appendChild(dom.el("span", "kv-label", ctx.stage.mode === "arena" ? "相手編成：" : "出現ターゲット："));
+    for (let i = 0; i < Math.min(5, enemyList.length); i++) {
+      const e = enemyList[i];
+      const mark = (C.ELEMENTS[e.element] && C.ELEMENTS[e.element].mark) || "";
+      const lbl = (e.isBoss ? "BOSS " : "") + mark + e.name;
+      eRow.appendChild(dom.el("span", "enemy-intel-tag" + (e.isBoss ? " enemy-intel-tag-boss" : ""), lbl));
+    }
+    enemyStrip.appendChild(eRow);
+
+    // 発動シナジー帯（パネル化してiPhone 14縦長画面の密度を均整化）
+    const syn = roster.evaluateSynergies(ctx.party.filter(Boolean));
+    const synStrip = dom.el("div", "panel-tight syn-strip");
+    const synText = syn.active.length > 0
+      ? "✦ シナジー" + syn.active.length + "件：" + syn.active[0].name + "（" + syn.active[0].desc + "）"
+      : "シナジー未発動（同属性・同種族2体やクラス連携で自動発動）";
+    synStrip.appendChild(dom.el("span", syn.active.length > 0 ? "stat-pos" : "row-meta", synText));
+
+    // 出撃編成ミニプレート（新4種別×7レアリティ枠）
+    const pAnchor = dom.el("div", "top-party-anchor");
     const pGrid = dom.el("div", ctx.isWb ? "ally-grid-8" : "ally-grid-4");
     for (let i = 0; i < ctx.party.length; i++) {
       const cid = ctx.party[i];
       if (cid && roster.BY_ID[cid]) {
         const ch = roster.BY_ID[cid];
         const st = growth.computeCharStats(save, cid);
-        pGrid.appendChild(plates.createPartyMiniPlate(ch, save.chars[cid], st, ctx.isWb));
+        pGrid.appendChild(plates.createPartyMiniPlate(ch, save.chars[cid], st, ctx.isWb, false));
       } else {
         const empty = dom.el("div", "panel-tight row-meta", "空き枠");
         empty.style.textAlign = "center";
         pGrid.appendChild(empty);
       }
     }
+    pAnchor.appendChild(pGrid);
 
-    wrap.append(head, powBar, infoBox, pGrid);
+    wrap.append(intelGrid, enemyStrip, synStrip, pAnchor);
     topElRef.appendChild(wrap);
   }
 
@@ -280,7 +348,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
   function renderBot(save) {
     dom.clear(botElRef);
 
-    // 固定1段目：モード切替（2行4列コンパクト）
+    // 固定1段目：モード切替（2行4列・非選択枠引き算）
     const modeBar = dom.el("div", "subtab-bar");
     modeBar.style.display = "grid";
     modeBar.style.gridTemplateColumns = "repeat(4, 1fr)";
@@ -305,66 +373,144 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
     }
     botElRef.appendChild(modeBar);
 
-    // 固定2段目：モード固有1行セレクタ（スクロール外なので320pxでもリストが即見える！）
+    // 固定2段目：下半分50%厳格限定カスタム選択トリガー
     if (uiState.tab === "main") {
       const bar = dom.el("div", "control-bar");
-      const chOpts = mainData.CHAPTERS.map(function (c) { return { value: c.ch, label: c.name }; });
-      const chSel = dom.selectBox(chOpts, uiState.mainChapter, function (val) {
+      const curCh = mainData.CHAPTERS.find(function (c) { return c.ch === uiState.mainChapter; }) || mainData.CHAPTERS[0];
+      const curDiff = mainData.DIFFICULTIES[uiState.mainDiffIdx] || mainData.DIFFICULTIES[0];
+      const chBtn = dom.pickerTrigger("", curCh.name, function () {
         audio.playSe("tap");
-        uiState.mainChapter = Number(val);
-        const first = mainData.STAGES.find(function (s) { return s.chapter === uiState.mainChapter; });
-        if (first) uiState.mainStageId = first.id;
-        renderAll(true);
-      }, "章を選択");
-      chSel.style.flex = "1 1 130px";
-      const dOpts = mainData.DIFFICULTIES.map(function (d, idx) { return { value: idx, label: d.name }; });
-      const dSel = dom.selectBox(dOpts, uiState.mainDiffIdx, function (val) {
+        dom.openBottomSheet({
+          title: "章を選択（全10章）",
+          layout: "list",
+          C: C,
+          value: uiState.mainChapter,
+          options: mainData.CHAPTERS.map(function (c) {
+            return { value: c.ch, label: c.name, element: c.el, rightText: "全" + c.stages + "戦" };
+          }),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.mainChapter = Number(val);
+            const first = mainData.STAGES.find(function (s) { return s.chapter === uiState.mainChapter; });
+            if (first) uiState.mainStageId = first.id;
+            renderAll(true);
+          }
+        });
+      }, { ariaLabel: "章を選択" });
+      chBtn.style.flex = "1 1 130px";
+
+      const dBtn = dom.pickerTrigger("", curDiff.name, function () {
         audio.playSe("tap");
-        uiState.mainDiffIdx = Number(val);
-        renderAll(false);
-      }, "難易度を選択");
-      bar.append(chSel, dSel);
+        dom.openBottomSheet({
+          title: "難易度を選択",
+          layout: "grid3",
+          value: uiState.mainDiffIdx,
+          options: mainData.DIFFICULTIES.map(function (d, idx) {
+            return { value: idx, label: d.name, sub: "報酬×" + d.rewardMult };
+          }),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.mainDiffIdx = Number(val);
+            renderAll(false);
+          }
+        });
+      }, { ariaLabel: "難易度を選択" });
+
+      bar.append(chBtn, dBtn);
       botElRef.appendChild(bar);
+
     } else if (uiState.tab === "event") {
       const bar = dom.el("div", "control-bar");
-      const evSel = dom.selectBox(evData.EVENTS.map(function (e) { return { value: e.id, label: e.name }; }), uiState.eventId, function (val) {
+      const curEv = evData.EVENTS.find(function (e) { return e.id === uiState.eventId; }) || evData.EVENTS[0];
+      const curDiff = evData.DIFFICULTIES[uiState.eventDiffIdx] || evData.DIFFICULTIES[0];
+      const evBtn = dom.pickerTrigger("", curEv.name, function () {
         audio.playSe("tap");
-        uiState.eventId = val;
-        uiState.eventStageId = val + "_1";
-        renderAll(true);
-      }, "イベントを選択");
-      evSel.style.flex = "1 1 120px";
-      const dSel = dom.selectBox(evData.DIFFICULTIES.map(function (d, idx) { return { value: idx, label: d.name }; }), uiState.eventDiffIdx, function (val) {
+        dom.openBottomSheet({
+          title: "イベントを選択",
+          layout: "list",
+          C: C,
+          value: uiState.eventId,
+          options: evData.EVENTS.map(function (e) {
+            return { value: e.id, label: e.name, element: e.el, rightText: "4WAVE" };
+          }),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.eventId = val;
+            uiState.eventStageId = val + "_1";
+            renderAll(true);
+          }
+        });
+      }, { ariaLabel: "イベントを選択" });
+      evBtn.style.flex = "1 1 120px";
+
+      const dBtn = dom.pickerTrigger("", curDiff.name, function () {
         audio.playSe("tap");
-        uiState.eventDiffIdx = Number(val);
-        renderAll(false);
-      }, "難易度");
+        dom.openBottomSheet({
+          title: "イベント難易度",
+          layout: "grid3",
+          value: uiState.eventDiffIdx,
+          options: evData.DIFFICULTIES.map(function (d, idx) {
+            return { value: idx, label: d.name, sub: "報酬×" + d.rewardMult };
+          }),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.eventDiffIdx = Number(val);
+            renderAll(false);
+          }
+        });
+      }, { ariaLabel: "難易度を選択" });
+
       const exBtn = dom.btn("交換", "btn btn-compact", function () {
         audio.playSe("tab");
         uiState.exchangeShop = "event";
         uiState.tab = "exchange";
         renderAll(true);
       });
-      bar.append(evSel, dSel, exBtn);
+      bar.append(evBtn, dBtn, exBtn);
       botElRef.appendChild(bar);
+
     } else if (uiState.tab === "arena") {
       const bar = dom.el("div", "control-bar");
-      const bSel = dom.selectBox(arenaData.BANDS.map(function (b) { return { value: b.id, label: b.name }; }), uiState.arenaBand, function (val) {
+      const curBand = arenaData.BANDS.find(function (b) { return b.id === uiState.arenaBand; }) || arenaData.BANDS[0];
+      const curArch = arenaData.ARCHETYPES.find(function (a) { return a.id === uiState.arenaArch; }) || arenaData.ARCHETYPES[0];
+
+      const bBtn = dom.pickerTrigger("", curBand.name, function () {
         audio.playSe("tap");
-        uiState.arenaBand = val;
-        const pp = growth.computePartyPower(save, getActivePartyForMode(save, "arena", false, null));
-        uiState.arenaOpponents = arenaData.searchOpponents(pp, uiState.arenaBand, uiState.arenaArch);
-        uiState.arenaSelIdx = 0;
-        renderAll(true);
-      }, "強さ帯");
-      const aSel = dom.selectBox(arenaData.ARCHETYPES.map(function (a) { return { value: a.id, label: a.name }; }), uiState.arenaArch, function (val) {
+        dom.openBottomSheet({
+          title: "対戦相手の強さ帯",
+          layout: "grid3",
+          value: uiState.arenaBand,
+          options: arenaData.BANDS.map(function (b) { return { value: b.id, label: b.name }; }),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.arenaBand = val;
+            const pp = growth.computePartyPower(save, getActivePartyForMode(save, "arena", false, null));
+            uiState.arenaOpponents = arenaData.searchOpponents(pp, uiState.arenaBand, uiState.arenaArch);
+            uiState.arenaSelIdx = 0;
+            renderAll(true);
+          }
+        });
+      }, { ariaLabel: "強さ帯を選択" });
+
+      const aBtn = dom.pickerTrigger("", curArch.name, function () {
         audio.playSe("tap");
-        uiState.arenaArch = val;
-        const pp = growth.computePartyPower(save, getActivePartyForMode(save, "arena", false, null));
-        uiState.arenaOpponents = arenaData.searchOpponents(pp, uiState.arenaBand, uiState.arenaArch);
-        uiState.arenaSelIdx = 0;
-        renderAll(true);
-      }, "相手傾向");
+        dom.openBottomSheet({
+          title: "対戦相手の戦術傾向",
+          layout: "grid2",
+          value: uiState.arenaArch,
+          options: arenaData.ARCHETYPES.map(function (a) { return { value: a.id, label: a.name }; }),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.arenaArch = val;
+            const pp = growth.computePartyPower(save, getActivePartyForMode(save, "arena", false, null));
+            uiState.arenaOpponents = arenaData.searchOpponents(pp, uiState.arenaBand, uiState.arenaArch);
+            uiState.arenaSelIdx = 0;
+            renderAll(true);
+          }
+        });
+      }, { ariaLabel: "相手傾向を選択" });
+      aBtn.style.flex = "1 1 82px";
+
       const refBtn = dom.btn("検索更新", "btn btn-compact btn-primary", function () {
         audio.playSe("confirm");
         const pp = growth.computePartyPower(save, getActivePartyForMode(save, "arena", false, null));
@@ -378,42 +524,81 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         uiState.tab = "exchange";
         renderAll(true);
       });
-      bar.append(bSel, aSel, refBtn, exBtn);
+      bar.append(bBtn, aBtn, refBtn, exBtn);
       botElRef.appendChild(bar);
+
     } else if (uiState.tab === "raid") {
       const bar = dom.el("div", "control-bar");
-      const rSel = dom.selectBox(raidData.RAID_BOSSES.map(function (rb) { return { value: rb.el, label: rb.name }; }), uiState.raidEl, function (val) {
+      const curRaid = raidData.RAID_BOSSES.find(function (rb) { return rb.el === uiState.raidEl; }) || raidData.RAID_BOSSES[0];
+      const rBtn = dom.pickerTrigger("", curRaid.name, function () {
         audio.playSe("tap");
-        uiState.raidEl = val;
-        uiState.raidStageId = "raid_" + val + "_1";
-        renderAll(true);
-      }, "属性レイド");
-      rSel.style.flex = "1 1 150px";
+        dom.openBottomSheet({
+          title: "属性レイドボスを選択（6属性）",
+          layout: "list",
+          C: C,
+          value: uiState.raidEl,
+          options: raidData.RAID_BOSSES.map(function (rb) {
+            return { value: rb.el, label: rb.name, element: rb.el, rightText: C.ELEMENTS[rb.el].name + "属性" };
+          }),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.raidEl = val;
+            uiState.raidStageId = "raid_" + val + "_1";
+            renderAll(true);
+          }
+        });
+      }, { ariaLabel: "属性レイドを選択" });
+      rBtn.style.flex = "1 1 150px";
+
       const exBtn = dom.btn("交換所", "btn btn-compact", function () {
         audio.playSe("tab");
         uiState.exchangeShop = "raid";
         uiState.tab = "exchange";
         renderAll(true);
       });
-      bar.append(rSel, exBtn);
+      bar.append(rBtn, exBtn);
       botElRef.appendChild(bar);
+
     } else if (uiState.tab === "training") {
       const bar = dom.el("div", "control-bar");
-      const catSel = dom.selectBox(trainData.CATEGORIES.map(function (c) { return { value: c.id, label: c.name }; }), uiState.trainCat, function (val) {
-        audio.playSe("tap");
-        uiState.trainCat = val;
-        const first = trainData.RESTRICTIONS.find(function (r) { return r.cat === val; });
-        if (first) { uiState.trainRestrId = first.id; uiState.trainStageId = first.id + "_1"; }
-        renderAll(true);
-      }, "制限カテゴリ");
+      const curCat = trainData.CATEGORIES.find(function (c) { return c.id === uiState.trainCat; }) || trainData.CATEGORIES[0];
       const rList = trainData.RESTRICTIONS.filter(function (r) { return r.cat === uiState.trainCat; });
-      const rSel = dom.selectBox(rList.map(function (r) { return { value: r.id, label: r.name }; }), uiState.trainRestrId, function (val) {
+      const curRestr = rList.find(function (r) { return r.id === uiState.trainRestrId; }) || rList[0];
+
+      const catBtn = dom.pickerTrigger("", curCat.name, function () {
         audio.playSe("tap");
-        uiState.trainRestrId = val;
-        uiState.trainStageId = val + "_1";
-        renderAll(true);
-      }, "詳細制限");
-      rSel.style.flex = "1 1 100px";
+        dom.openBottomSheet({
+          title: "鍛錬場カテゴリ（4種）",
+          layout: "grid2",
+          value: uiState.trainCat,
+          options: trainData.CATEGORIES.map(function (c) { return { value: c.id, label: c.name }; }),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.trainCat = val;
+            const first = trainData.RESTRICTIONS.find(function (r) { return r.cat === val; });
+            if (first) { uiState.trainRestrId = first.id; uiState.trainStageId = first.id + "_1"; }
+            renderAll(true);
+          }
+        });
+      }, { ariaLabel: "制限カテゴリを選択" });
+
+      const rBtn = dom.pickerTrigger("", curRestr ? curRestr.name : "", function () {
+        audio.playSe("tap");
+        dom.openBottomSheet({
+          title: curCat.name + "の詳細制限",
+          layout: "grid2",
+          value: uiState.trainRestrId,
+          options: rList.map(function (r) { return { value: r.id, label: r.name, sub: r.ruleText }; }),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.trainRestrId = val;
+            uiState.trainStageId = val + "_1";
+            renderAll(true);
+          }
+        });
+      }, { ariaLabel: "詳細制限を選択" });
+      rBtn.style.flex = "1 1 95px";
+
       const recBtn = dom.btn("制限おすすめ", "btn btn-compact btn-good", function () {
         const ctx = getSelectedBattleContext(save);
         const picked = autoRecommendParty(save, ctx.modeKey, false, ctx.restriction, ctx.stage.element);
@@ -421,8 +606,9 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         else { audio.playSe("confirm"); bus.emit("toast", "制限適合キャラを自動編成しました"); }
         renderAll(false);
       });
-      bar.append(catSel, rSel, recBtn);
+      bar.append(catBtn, rBtn, recBtn);
       botElRef.appendChild(bar);
+
     } else if (uiState.tab === "wb") {
       const bar = dom.el("div", "control-bar");
       bar.append(
@@ -441,22 +627,34 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         })
       );
       botElRef.appendChild(bar);
+
     } else if (uiState.tab === "exchange") {
       const bar = dom.el("div", "control-bar");
-      const sOpts = [{ value: "all", label: "統合交換所（全通貨）" }].concat(exData.SHOPS.map(function (s) {
-        return { value: s.id, label: s.name + "（所持:" + mf.fmt(save.currencies[s.currency] || 0) + "）" };
-      }));
-      const sSel = dom.selectBox(sOpts, uiState.exchangeShop, function (val) {
+      const curShop = exData.SHOPS.find(function (s) { return s.id === uiState.exchangeShop; });
+      const curLabel = curShop
+        ? curShop.name + "（所持:" + mf.fmt(save.currencies[curShop.currency] || 0) + "）"
+        : "統合交換所（全通貨）";
+      const sBtn = dom.pickerTrigger("", curLabel, function () {
         audio.playSe("tap");
-        uiState.exchangeShop = val;
-        renderAll(true);
-      }, "交換所切替");
-      sSel.style.width = "100%";
-      bar.appendChild(sSel);
+        dom.openBottomSheet({
+          title: "交換所を切り替え",
+          layout: "list",
+          value: uiState.exchangeShop,
+          options: [{ value: "all", label: "統合交換所（全通貨）", rightText: "全品表示" }].concat(exData.SHOPS.map(function (s) {
+            return { value: s.id, label: s.name, rightText: "所持 " + mf.fmt(save.currencies[s.currency] || 0) };
+          })),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.exchangeShop = val;
+            renderAll(true);
+          }
+        });
+      }, { ariaLabel: "交換所切替" });
+      sBtn.style.width = "100%";
+      bar.appendChild(sBtn);
       botElRef.appendChild(bar);
     }
 
-    // スクロール領域（block要素の中にlist-stackを内包して縦圧縮バグを永久根絶）
     const scroll = dom.el("div", "scroll-area");
     const list = dom.el("div", "list-stack");
     scroll.appendChild(list);
@@ -468,10 +666,18 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         const curHave = save.currencies[it.currency] || 0;
         const canBuy = curHave >= it.cost;
         const curName = C.CURRENCY_INFO[it.currency] ? C.CURRENCY_INFO[it.currency].name : it.currency;
-        const row = dom.el("div", "item-row");
+        const ch = it.kind === "char" ? roster.BY_ID[it.charId] : null;
+        const isOwnedChar = Boolean(ch && save.chars[ch.id] && save.chars[ch.id].owned);
+
+        const row = dom.el("div", "item-row" + (ch ? " el-stripe el-" + ch.element : ""));
         const l1 = dom.el("div", "row-line");
+        const left = dom.el("div", "row-left");
+        left.appendChild(dom.el("span", "row-title", it.name));
+        if (ch) {
+          left.appendChild(dom.el("span", isOwnedChar ? "badge-owned" : "badge-new", isOwnedChar ? "所持済→欠片+50" : "未所持・新規加入"));
+        }
         l1.append(
-          dom.el("span", "row-title", it.name),
+          left,
           dom.el("span", "row-meta tnum " + (canBuy ? "stat-accent" : "stat-neg"), curName + " " + mf.fmt(it.cost))
         );
         const l2 = dom.el("div", "row-line");
@@ -559,8 +765,9 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
       const diff = mainData.DIFFICULTIES[uiState.mainDiffIdx];
       for (let i = 0; i < stages.length; i++) {
         const st = stages[i];
+        const isSel = uiState.mainStageId === st.id;
         const cleared = Boolean(save.progress.mainCleared[st.id + "_" + diff.id]);
-        const row = dom.btn("", "item-row el-stripe el-" + st.element + (uiState.mainStageId === st.id ? " is-selected" : ""), function () {
+        const row = dom.btn("", "item-row el-stripe el-" + st.element + (isSel ? " is-selected" : ""), function () {
           audio.playSe("tap");
           uiState.mainStageId = st.id;
           renderAll(false);
@@ -569,8 +776,9 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         const left = dom.el("div", "row-left");
         left.append(dom.elChip(C, st.element), dom.el("span", "row-title", st.name));
         if (st.firstClearChar && !save.progress.mainCleared[st.id]) {
-          left.appendChild(dom.el("span", "st-badge st-buff", "初回加入"));
+          left.appendChild(dom.el("span", "badge-new", "初回加入"));
         }
+        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
         l1.append(left, dom.el("span", "row-meta tnum", (cleared ? "済 / " : "") + "推奨 " + mf.fmt(Math.round(st.recPowerBase * diff.scale))));
         row.appendChild(l1);
         list.appendChild(row);
@@ -580,26 +788,34 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
       const diff = evData.DIFFICULTIES[uiState.eventDiffIdx];
       for (let i = 0; i < stages.length; i++) {
         const st = stages[i];
-        const row = dom.btn("", "item-row el-stripe el-" + st.element + (uiState.eventStageId === st.id ? " is-selected" : ""), function () {
+        const isSel = uiState.eventStageId === st.id;
+        const row = dom.btn("", "item-row el-stripe el-" + st.element + (isSel ? " is-selected" : ""), function () {
           audio.playSe("tap");
           uiState.eventStageId = st.id;
           renderAll(false);
         });
         const l1 = dom.el("div", "row-line");
-        l1.append(dom.el("span", "row-title", st.name), dom.el("span", "row-meta tnum", "推奨 " + mf.fmt(Math.round(st.recPowerBase * diff.scale))));
+        const left = dom.el("div", "row-left");
+        left.appendChild(dom.el("span", "row-title", st.name));
+        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        l1.append(left, dom.el("span", "row-meta tnum", "推奨 " + mf.fmt(Math.round(st.recPowerBase * diff.scale))));
         row.appendChild(l1);
         list.appendChild(row);
       }
     } else if (uiState.tab === "arena") {
       for (let i = 0; i < uiState.arenaOpponents.length; i++) {
         const opp = uiState.arenaOpponents[i];
-        const row = dom.btn("", "item-row" + (uiState.arenaSelIdx === i ? " is-selected" : ""), function () {
+        const isSel = uiState.arenaSelIdx === i;
+        const row = dom.btn("", "item-row" + (isSel ? " is-selected" : ""), function () {
           audio.playSe("tap");
           uiState.arenaSelIdx = i;
           renderAll(false);
         });
         const l1 = dom.el("div", "row-line");
-        l1.append(dom.el("span", "row-title", opp.name + "（" + opp.bandName + "）"), dom.el("span", "row-meta tnum", "戦力 " + mf.fmt(opp.recPowerBase)));
+        const left = dom.el("div", "row-left");
+        left.appendChild(dom.el("span", "row-title", opp.name + "（" + opp.bandName + "）"));
+        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        l1.append(left, dom.el("span", "row-meta tnum", "戦力 " + mf.fmt(opp.recPowerBase)));
         const names = opp.memberIds.map(function (id) { return roster.BY_ID[id] ? roster.BY_ID[id].name : ""; }).join("・");
         row.append(l1, dom.el("div", "row-meta", "相手編成：" + names));
         list.appendChild(row);
@@ -608,13 +824,17 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
       const stages = raidData.STAGES.filter(function (s) { return s.element === uiState.raidEl; });
       for (let i = 0; i < stages.length; i++) {
         const st = stages[i];
-        const row = dom.btn("", "item-row el-stripe el-" + st.element + (uiState.raidStageId === st.id ? " is-selected" : ""), function () {
+        const isSel = uiState.raidStageId === st.id;
+        const row = dom.btn("", "item-row el-stripe el-" + st.element + (isSel ? " is-selected" : ""), function () {
           audio.playSe("tap");
           uiState.raidStageId = st.id;
           renderAll(false);
         });
         const l1 = dom.el("div", "row-line");
-        l1.append(dom.el("span", "row-title", st.name), dom.el("span", "row-meta tnum", "推奨 " + mf.fmt(st.recPowerBase)));
+        const left = dom.el("div", "row-left");
+        left.appendChild(dom.el("span", "row-title", st.name));
+        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        l1.append(left, dom.el("span", "row-meta tnum", "推奨 " + mf.fmt(st.recPowerBase)));
         row.appendChild(l1);
         list.appendChild(row);
       }
@@ -622,21 +842,26 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
       const stages = trainData.STAGES.filter(function (s) { return s.restriction.id === uiState.trainRestrId; });
       for (let i = 0; i < stages.length; i++) {
         const st = stages[i];
-        const row = dom.btn("", "item-row el-stripe el-" + st.element + (uiState.trainStageId === st.id ? " is-selected" : ""), function () {
+        const isSel = uiState.trainStageId === st.id;
+        const row = dom.btn("", "item-row el-stripe el-" + st.element + (isSel ? " is-selected" : ""), function () {
           audio.playSe("tap");
           uiState.trainStageId = st.id;
           renderAll(false);
         });
         const l1 = dom.el("div", "row-line");
-        l1.append(dom.el("span", "row-title", st.name), dom.el("span", "row-meta tnum", "推奨 " + mf.fmt(st.recPowerBase)));
+        const left = dom.el("div", "row-left");
+        left.appendChild(dom.el("span", "row-title", st.name));
+        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
+        l1.append(left, dom.el("span", "row-meta tnum", "推奨 " + mf.fmt(st.recPowerBase)));
         row.appendChild(l1);
         list.appendChild(row);
       }
     } else if (uiState.tab === "wb") {
       for (let i = 0; i < wbData.BOSSES.length; i++) {
         const wb = wbData.BOSSES[i];
+        const isSel = uiState.wbId === wb.id;
         const best = save.progress.wbBestScore[wb.id] || 0;
-        const row = dom.btn("", "item-row el-stripe el-" + wb.element + (uiState.wbId === wb.id ? " is-selected" : ""), function () {
+        const row = dom.btn("", "item-row el-stripe el-" + wb.element + (isSel ? " is-selected" : ""), function () {
           audio.playSe("tap");
           uiState.wbId = wb.id;
           renderAll(false);
@@ -644,6 +869,7 @@ window.Sloppers.define("ui/screen-sortie", function (get) {
         const l1 = dom.el("div", "row-line");
         const left = dom.el("div", "row-left");
         left.append(dom.elChip(C, wb.element), dom.el("span", "row-title", wb.name));
+        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
         l1.append(left, dom.el("span", "row-meta tnum", "最高 " + mf.fmt(best)));
         row.appendChild(l1);
         list.appendChild(row);

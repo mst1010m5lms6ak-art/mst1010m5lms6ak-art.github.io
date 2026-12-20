@@ -7,17 +7,25 @@ window.Sloppers.define("ui/screen-growth", function (get) {
   const storage = get("core/storage");
   const audio = get("core/audio-engine");
   const bus = get("core/event-bus");
+  const nav = get("ui/nav-shell");
   const roster = get("data/roster-index");
   const growth = get("data/growth-tables");
   const schema = get("core/save-schema");
 
   const uiState = {
     subtab: "level",
-    selectedCharId: "c_n_01"
+    selectedCharId: "c_n_01",
+    unlockSourceFilter: "all", // all | ready | shard | exchange | stage
+    unlockRarFilter: "all"
   };
 
   let topElRef = null;
   let botElRef = null;
+
+  function selectChar(cid) {
+    uiState.selectedCharId = cid;
+    nav.setSharedCharId(cid);
+  }
 
   function jumpToMaterial(matKey) {
     const info = C.MATERIAL_INFO[matKey] || C.CURRENCY_INFO[matKey];
@@ -56,10 +64,12 @@ window.Sloppers.define("ui/screen-growth", function (get) {
     }
     const nextStats = growth.computeCharStats(save, ch.id, nextCs);
 
-    const head = dom.el("div", "top-head");
-    const left = dom.el("div", "row-left");
-    left.append(dom.rarTag(ch.rarity), dom.elChip(C, ch.element), dom.el("span", "top-title", ch.name));
-    head.append(left, dom.el("span", "top-sub tnum", "Lv" + cs.lv + "/" + growth.getMaxLv(cs) + " ★" + cs.star + " 覚" + cs.awake));
+    wrap.appendChild(dom.taperHead([
+      dom.rarTag(ch.rarity),
+      dom.elChip(C, ch.element),
+      ch.name,
+      dom.el("span", "top-sub tnum", "Lv" + cs.lv + "/" + growth.getMaxLv(cs) + " ★" + cs.star + " 覚" + cs.awake)
+    ]));
 
     function statVal(k) {
       const d = nextStats[k] - curStats[k];
@@ -80,12 +90,12 @@ window.Sloppers.define("ui/screen-growth", function (get) {
     for (let i = 0; i < ch.skills.length; i++) {
       const sCard = dom.el("div", "skill-card-top");
       const sh = dom.el("div", "skill-card-head");
-      sh.append(dom.el("span", "", "S" + (i + 1) + " " + ch.skills[i].name), dom.el("span", "tnum", "Lv" + (cs.skills[i] || 1)));
+      sh.append(dom.el("span", "", "S" + (i + 1) + " " + ch.skills[i].name), dom.el("span", "tnum stat-teal", "Lv" + (cs.skills[i] || 1)));
       sCard.append(sh, dom.el("div", "skill-card-desc tnum", roster.formatSkillSummary(ch.skills[i], cs.skills[i] || 1)));
       skillBox.appendChild(sCard);
     }
 
-    wrap.append(head, kv, skillBox);
+    wrap.append(kv, skillBox);
     topElRef.appendChild(wrap);
   }
 
@@ -107,39 +117,107 @@ window.Sloppers.define("ui/screen-growth", function (get) {
         audio.playSe("tab");
         uiState.subtab = t.id;
         if (t.id !== "unlock" && (!save.chars[uiState.selectedCharId] || !save.chars[uiState.selectedCharId].owned)) {
-          uiState.selectedCharId = "c_n_01";
+          selectChar("c_n_01");
         }
         renderAll(true);
       }));
     }
     botElRef.appendChild(tabBar);
 
-    // 固定2段目：所持キャラ選択バー（欠片解放以外の全タブ共通でスクロール領域を広く確保）
     const owned = roster.ALL.filter(function (c) { return save.chars[c.id] && save.chars[c.id].owned; });
+
+    // 固定2段目：下半分50%厳格限定カスタムシートトリガー
     if (uiState.subtab !== "unlock") {
       const bar = dom.el("div", "control-bar");
       const curIdx = Math.max(0, owned.findIndex(function (c) { return c.id === uiState.selectedCharId; }));
+      const curCh = owned[curIdx] || owned[0];
       const prevB = dom.btn("◀", "btn btn-compact", function () {
         audio.playSe("tap");
         const nextIdx = (curIdx - 1 + owned.length) % owned.length;
-        uiState.selectedCharId = owned[nextIdx].id;
+        selectChar(owned[nextIdx].id);
         renderAll(false);
       }, { ariaLabel: "前のキャラ" });
-      const sel = dom.selectBox(owned.map(function (c) {
-        return { value: c.id, label: "[" + c.rarity + "] " + c.name + "（Lv" + save.chars[c.id].lv + "）" };
-      }), uiState.selectedCharId, function (val) {
+
+      const curLabel = "[" + curCh.rarity + "] " + curCh.name + "（Lv" + save.chars[curCh.id].lv + "）";
+      const pickB = dom.pickerTrigger("", curLabel, function () {
         audio.playSe("tap");
-        uiState.selectedCharId = val;
-        renderAll(false);
-      }, "育成キャラ選択");
-      sel.style.flex = "1 1 140px";
+        dom.openBottomSheet({
+          title: "育成キャラを選択（所持 " + owned.length + "体）",
+          layout: "list",
+          C: C,
+          value: uiState.selectedCharId,
+          options: owned.map(function (c) {
+            const st = save.chars[c.id];
+            return {
+              value: c.id,
+              label: c.name,
+              rarity: c.rarity,
+              element: c.element,
+              rightText: "Lv" + st.lv + " ★" + st.star
+            };
+          }),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            selectChar(val);
+            renderAll(false);
+          }
+        });
+      }, { ariaLabel: "育成キャラ選択" });
+      pickB.style.flex = "1 1 140px";
+
       const nextB = dom.btn("▶", "btn btn-compact", function () {
         audio.playSe("tap");
         const nextIdx = (curIdx + 1) % owned.length;
-        uiState.selectedCharId = owned[nextIdx].id;
+        selectChar(owned[nextIdx].id);
         renderAll(false);
       }, { ariaLabel: "次のキャラ" });
-      bar.append(prevB, sel, nextB);
+
+      bar.append(prevB, pickB, nextB);
+      botElRef.appendChild(bar);
+    } else {
+      // 欠片解放：入手種別・レア絞り込み（下半分カスタムシート）
+      const bar = dom.el("div", "control-bar");
+      const srcLabels = { all: "全入手経路", ready: "解放可能のみ", shard: "欠片収集", exchange: "交換所", stage: "進行/ドロップ" };
+      const sBtn = dom.pickerTrigger("", srcLabels[uiState.unlockSourceFilter] || "全入手経路", function () {
+        audio.playSe("tap");
+        dom.openBottomSheet({
+          title: "未所持キャラの入手種別絞り込み",
+          layout: "grid2",
+          value: uiState.unlockSourceFilter,
+          options: [
+            { value: "all", label: "すべて" },
+            { value: "ready", label: "今すぐ解放可能" },
+            { value: "shard", label: "欠片収集" },
+            { value: "exchange", label: "交換所限定" },
+            { value: "stage", label: "進行・青天井" }
+          ],
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.unlockSourceFilter = val;
+            renderAll(true);
+          }
+        });
+      }, { ariaLabel: "入手種別絞り込み" });
+      sBtn.style.flex = "1 1 115px";
+
+      const rBtn = dom.pickerTrigger("", uiState.unlockRarFilter === "all" ? "全レア" : uiState.unlockRarFilter, function () {
+        audio.playSe("tap");
+        dom.openBottomSheet({
+          title: "レアリティ絞り込み",
+          layout: "grid3",
+          value: uiState.unlockRarFilter,
+          options: [{ value: "all", label: "全レア" }].concat(C.RARITY_LIST.map(function (r) {
+            return { value: r, label: r, rarity: r };
+          })),
+          onSelect: function (val) {
+            audio.playSe("confirm");
+            uiState.unlockRarFilter = val;
+            renderAll(true);
+          }
+        });
+      }, { ariaLabel: "レアリティ絞り込み" });
+
+      bar.append(sBtn, rBtn);
       botElRef.appendChild(bar);
     }
 
@@ -148,32 +226,62 @@ window.Sloppers.define("ui/screen-growth", function (get) {
     scroll.appendChild(list);
 
     if (uiState.subtab === "unlock") {
-      // 欠片解放リスト：専用.shard-card＋進捗メーターバーで縦はみ出し・重なり0.0px
-      const locked = roster.ALL.filter(function (c) { return !save.chars[c.id] || !save.chars[c.id].owned; });
+      // 解放可能キャラを先頭自動ソート＋入手種別/レア絞り込み
+      const locked = roster.ALL.filter(function (c) {
+        if (save.chars[c.id] && save.chars[c.id].owned) return false;
+        if (uiState.unlockRarFilter !== "all" && c.rarity !== uiState.unlockRarFilter) return false;
+        const cs = save.chars[c.id] || schema.createEmptyCharState(false);
+        const need = C.RARITIES[c.rarity].unlockShards;
+        const ready = c.acquire.type === "shard" && cs.shards >= need;
+        if (uiState.unlockSourceFilter === "ready" && !ready) return false;
+        if (uiState.unlockSourceFilter === "shard" && c.acquire.type !== "shard") return false;
+        if (uiState.unlockSourceFilter === "exchange" && c.acquire.type !== "exchange") return false;
+        if (uiState.unlockSourceFilter === "stage" && (c.acquire.type === "shard" || c.acquire.type === "exchange")) return false;
+        return true;
+      });
+
+      locked.sort(function (a, b) {
+        const csa = save.chars[a.id] || schema.createEmptyCharState(false);
+        const csb = save.chars[b.id] || schema.createEmptyCharState(false);
+        const ra = a.acquire.type === "shard" && csa.shards >= C.RARITIES[a.rarity].unlockShards ? 1 : 0;
+        const rb = b.acquire.type === "shard" && csb.shards >= C.RARITIES[b.rarity].unlockShards ? 1 : 0;
+        if (rb !== ra) return rb - ra;
+        const ratioA = a.acquire.type === "shard" ? csa.shards / Math.max(1, C.RARITIES[a.rarity].unlockShards) : -1;
+        const ratioB = b.acquire.type === "shard" ? csb.shards / Math.max(1, C.RARITIES[b.rarity].unlockShards) : -1;
+        if (ratioB !== ratioA) return ratioB - ratioA;
+        return (C.RARITIES[a.rarity].rank || 0) - (C.RARITIES[b.rarity].rank || 0);
+      });
+
       if (locked.length === 0) {
-        list.appendChild(dom.el("div", "panel row-title stat-pos", "全70キャラ解放済みです"));
+        list.appendChild(dom.el("div", "panel row-meta", uiState.unlockSourceFilter === "all" && uiState.unlockRarFilter === "all"
+          ? "全70キャラ解放済みです"
+          : "条件に一致する未所持キャラがいません"));
       }
       for (let i = 0; i < locked.length; i++) {
         const ch = locked[i];
         const cs = save.chars[ch.id] || schema.createEmptyCharState(false);
         const need = C.RARITIES[ch.rarity].unlockShards;
         const canUnlock = ch.acquire.type === "shard" && cs.shards >= need;
+        const isSel = uiState.selectedCharId === ch.id;
 
-        const card = dom.el("div", "shard-card el-stripe el-" + ch.element + (uiState.selectedCharId === ch.id ? " is-selected" : ""));
+        const card = dom.el("div", "shard-card rar-box frame-char rar-" + ch.rarity + " el-stripe el-" + ch.element + (isSel ? " is-selected" : ""));
         dom.onSafeTap(card, function () {
+          audio.playSe("tap");
           uiState.selectedCharId = ch.id;
-          renderTop(save);
+          renderAll(false);
         });
 
         const l1 = dom.el("div", "row-line");
         const left = dom.el("div", "row-left");
         left.append(dom.rarTag(ch.rarity), dom.elChip(C, ch.element), dom.el("span", "row-title", ch.name));
+        if (canUnlock) left.appendChild(dom.el("span", "badge-new", "解放可能"));
+        if (isSel) left.appendChild(dom.el("span", "sel-pill", "選択中"));
         l1.append(left, dom.el("span", "row-meta", ch.acquire.label));
 
         card.appendChild(l1);
 
         if (ch.acquire.type === "shard") {
-          card.appendChild(dom.meterBar(cs.shards / Math.max(1, need), canUnlock ? "meter-fill-good" : ""));
+          card.appendChild(dom.meterBar(cs.shards / Math.max(1, need), canUnlock ? "meter-fill-good" : "meter-fill-teal"));
         }
 
         const l2 = dom.el("div", "row-line");
@@ -227,7 +335,7 @@ window.Sloppers.define("ui/screen-growth", function (get) {
       const lvBox = dom.el("div", "panel list-stack");
       lvBox.append(
         dom.el("div", "row-title tnum", "レベル強化（Lv" + cs.lv + " / 上限 " + maxLv + "）"),
-        dom.meterBar(cs.lv / Math.max(1, maxLv), "meter-fill-info"),
+        dom.meterBar(cs.lv / Math.max(1, maxLv), "meter-fill-teal"),
         dom.el("div", "row-meta tnum", "訓練チップ " + mf.fmt(lvCost.expChip) + "（所持 " + mf.fmt(save.materials.expChip) + "） ／ クレジット " + mf.fmt(lvCost.gold))
       );
       const lvBtns = dom.el("div", "row-line");
@@ -378,7 +486,7 @@ window.Sloppers.define("ui/screen-growth", function (get) {
         const box = dom.el("div", "panel list-stack");
         box.append(
           dom.el("div", "row-title tnum", "S" + (i + 1) + " " + ch.skills[i].name + "（Lv" + sLv + " / 10）"),
-          dom.meterBar(sLv / 10, "meter-fill-info"),
+          dom.meterBar(sLv / 10, "meter-fill-teal"),
           dom.el("div", "row-meta tnum", roster.formatSkillSummary(ch.skills[i], sLv))
         );
         const r = dom.el("div", "row-line");
@@ -478,7 +586,15 @@ window.Sloppers.define("ui/screen-growth", function (get) {
     mount: function (topEl, botEl, params) {
       topElRef = topEl;
       botElRef = botEl;
-      if (params && params.charId && roster.BY_ID[params.charId]) uiState.selectedCharId = params.charId;
+      const save = storage.getState();
+      const shared = nav.getSharedCharId();
+      if (params && params.charId && roster.BY_ID[params.charId]) {
+        selectChar(params.charId);
+      } else if (shared && save.chars[shared] && save.chars[shared].owned) {
+        uiState.selectedCharId = shared;
+      } else if (!save.chars[uiState.selectedCharId] || !save.chars[uiState.selectedCharId].owned) {
+        selectChar("c_n_01");
+      }
       renderAll(true);
     },
     unmount: function () {

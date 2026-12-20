@@ -1,42 +1,62 @@
 :root {
   color-scheme: dark;
 
-  /* 候補A 進化版：戦術計器・カーボン＆アンバー（ダーク専用・多層サーフェス） */
-  --bg-outer: #090A0C;
-  --bg-page: #131417;
-  --bg-surface: #1B1D22;
-  --bg-surface-hi: #24272F;
-  --bg-surface-alt: #17191E;
-  --bg-inset: #101216;
-  --bg-nav: #0E1014;
+  /* 4案融合テーマ：漆黒引き算下地(D) × 真鍮金線・装丁(A) × 戦術ハッチング・鋭角(B) × 象牙文字・電脳シアン(C) */
+  --safe-bg: #050609;
+  --safe-line: #8F723D;
 
-  --border-main: #3A3E4A;
-  --border-strong: #585E70;
-  --border-subtle: #282B34;
-  --border-hi: rgba(255, 255, 255, 0.08);
-  --border-lo: rgba(0, 0, 0, 0.52);
+  --bg-outer: #050609;
+  --bg-top: #080A0F;
+  --bg-page: #0B0D13;
+  --bg-surface: #131720;
+  --bg-surface-hi: #1B212E;
+  --bg-surface-alt: #0E121A;
+  --bg-inset: #07090E;
+  --bg-nav: #080A0F;
 
-  --text-main: #F4F5F2;
-  --text-sub: #C8CDD8;
-  --text-dim: #9AA1B0;
+  --border-main: #353D4F;
+  --border-strong: #546078;
+  --border-subtle: #222836;
+  --border-hi: rgba(243, 238, 224, 0.09);
+  --border-lo: rgba(0, 0, 0, 0.62);
 
-  --accent: #E88B2E;
-  --accent-hi: #F39E47;
-  --accent-press: #C26C19;
-  --accent-soft: #2E2115;
-  --accent-fg: #121316;
+  /* 真鍮金線・電脳シアン・戦術朱赤の3アクセント階層 */
+  --orn-brass: #C89B4B;
+  --orn-brass-hi: #F0CA7D;
+  --orn-brass-soft: rgba(200, 155, 75, 0.24);
+  --cyber-teal: #42D6B8;
+  --cyber-teal-bg: #102B2A;
+  --cyber-teal-soft: rgba(66, 214, 184, 0.22);
+  --tact-red: #E85D3B;
+
+  /* 選択中ハイライト（一目で判別・幅ズレ0px） */
+  --sel-bg: #231E14;
+  --sel-border: #F0CA7D;
+  --sel-glow: rgba(240, 202, 125, 0.35);
+
+  /* 象牙系高コントラスト文字階層（WCAG AA 4.5:1以上） */
+  --text-main: #F3EEE0;
+  --text-sub: #C6CCDA;
+  --text-dim: #929BAE;
+
+  /* 主要アクション（鍛造真鍮ゴールド） */
+  --accent: #D49E42;
+  --accent-hi: #F2CC7E;
+  --accent-press: #A8792A;
+  --accent-soft: #261F13;
+  --accent-fg: #110E08;
 
   --status-good: #45D47A;
-  --status-good-bg: #143221;
+  --status-good-bg: #122E1E;
   --status-warn: #F0B429;
-  --status-warn-bg: #352811;
+  --status-warn-bg: #33250F;
   --status-bad: #F25C54;
-  --status-bad-bg: #3B1717;
+  --status-bad-bg: #381517;
   --status-info: #4DA8FF;
 
-  --scroll-track: #14161B;
-  --scroll-thumb: #555B6B;
-  --scroll-thumb-hi: #737B90;
+  --scroll-track: #0C0F16;
+  --scroll-thumb: #4A5468;
+  --scroll-thumb-hi: #6D7A94;
 
   /* 6属性カラー */
   --el-fire: #EB5A46;
@@ -47,23 +67,26 @@
   --el-void: #A5AEBC;
 
   /* 7レアリティ鉱石カラー */
-  --rar-N: #8C929C;
-  --rar-R: #4F94B8;
-  --rar-SR: #8388E0;
-  --rar-SSR: #E3B02B;
-  --rar-UR: #E34F4F;
-  --rar-LR: #36CCD9;
-  --rar-MR-bg: #111318;
-  --rar-MR-edge: #F4DB8D;
-  --rar-MR-inner: #B2C3D1;
-  --rar-MR-text: #F2F6FA;
+  --rar-N: #8C95A4;
+  --rar-R: #4F9DC4;
+  --rar-SR: #8E92EB;
+  --rar-SSR: #E3B33B;
+  --rar-UR: #E85252;
+  --rar-LR: #3CD1DE;
+  --rar-MR-bg: #0D1017;
+  --rar-MR-edge: #F2D682;
+  --rar-MR-inner: #B8CAD8;
+  --rar-MR-text: #F6F4EC;
 
-  --font-main: "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "Meiryo", monospace;
+  /* システム標準太字スタック（外部フォントゼロ・iOS/Android/Win共通高視認） */
+  --font-main: "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", monospace;
 
   --nav-h: 52px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --cut-sm: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  --cut-diag: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
 }
 
 @layer base {

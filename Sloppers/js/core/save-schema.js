@@ -158,7 +158,7 @@ window.Sloppers.define("core/save-schema", function (get) {
         if (!uid || validCoreUids[uid]) continue;
         if (validCoreIdMap && !validCoreIdMap[coreId]) continue;
         const rarity = VALID_RARITIES.indexOf(item.rarity) !== -1 ? item.rarity : "N";
-        const lv = sec.clampInt(item.lv, 1, 20, 1);
+        const lv = sec.clampInt(item.lv, 1, 30, 1);
         validCoreUids[uid] = true;
         out.cores.push({
           uid: uid,

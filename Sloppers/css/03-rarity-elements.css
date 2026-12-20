@@ -1,86 +1,188 @@
 @layer components {
-  /* 7レアリティ鉱石・階級枠（点滅・フラッシュなし・幅ズレなし） */
+  /* ============================================================
+     4種別（キャラ/敵/ボス/装備）× 7レアリティ（N〜MR）完全差別化枠システム
+     （イラスト禁止・点滅/フラッシュ禁止・幅ズレ0px・選択中明快ハイライト）
+     ============================================================ */
   .rar-box {
     position: relative;
     background: var(--bg-surface);
-    border: 2px solid var(--rar-N);
+    border: 2px solid var(--rc, var(--rar-N));
     border-radius: var(--radius-sm);
+    box-shadow: inset 0 1px 0 var(--border-hi);
   }
 
+  /* 7レアリティ段階装丁 */
+  /* N: 鍛鉄シンプル単枠 */
   .rar-N {
+    --rc: var(--rar-N);
     border-color: var(--rar-N);
   }
 
+  /* R: 鋼青の2角斜め面取り＋極細内線 */
   .rar-R {
+    --rc: var(--rar-R);
     border-color: var(--rar-R);
-    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+    box-shadow: inset 0 0 0 1px var(--bg-top), inset 0 0 0 2px rgba(79, 157, 196, 0.45);
   }
 
+  /* SR: 紫水晶の二重細線＋4隅リベット鋲 */
   .rar-SR {
+    --rc: var(--rar-SR);
     border-color: var(--rar-SR);
-    box-shadow: inset 0 0 0 1px var(--bg-page), inset 0 0 0 2px var(--rar-SR);
+    box-shadow: inset 0 0 0 1px var(--bg-top), inset 0 0 0 2px rgba(142, 146, 235, 0.72);
+    background-image:
+      radial-gradient(circle at 4px 4px, #C7C9FF 1.2px, transparent 1.4px),
+      radial-gradient(circle at calc(100% - 4px) 4px, #C7C9FF 1.2px, transparent 1.4px),
+      radial-gradient(circle at 4px calc(100% - 4px), #C7C9FF 1.2px, transparent 1.4px),
+      radial-gradient(circle at calc(100% - 4px) calc(100% - 4px), #C7C9FF 1.2px, transparent 1.4px);
   }
 
+  /* SSR: 真鍮金の二重彫金＋対角L字コーナー金具 */
   .rar-SSR {
+    --rc: var(--rar-SSR);
     border-color: var(--rar-SSR);
-    box-shadow: inset 0 0 0 1px var(--bg-page), inset 0 0 0 2px rgba(227, 176, 43, 0.55);
+    background-image: linear-gradient(180deg, rgba(227, 179, 59, 0.13) 0%, transparent 45%);
+    box-shadow: inset 0 0 0 1px var(--bg-top), inset 0 0 0 2px rgba(227, 179, 59, 0.76);
   }
-  .rar-SSR::after {
+  .rar-SSR::before, .rar-SSR::after {
     content: "";
     position: absolute;
-    top: 0;
-    right: 0;
-    width: 5px;
-    height: 5px;
-    background: var(--rar-SSR);
-    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    width: 7px;
+    height: 7px;
+    border-color: #FFE494;
+    border-style: solid;
     pointer-events: none;
   }
+  .rar-SSR::before { top: -2px; left: -2px; border-width: 2px 0 0 2px; }
+  .rar-SSR::after { bottom: -2px; right: -2px; border-width: 0 2px 2px 0; }
 
+  /* UR: 紅玉の戦術ハッチング下地＋対角双ブラケット */
   .rar-UR {
+    --rc: var(--rar-UR);
     border-color: var(--rar-UR);
-    box-shadow: inset 0 0 0 1px var(--bg-page), inset 0 0 0 2px var(--rar-UR);
+    background-image: repeating-linear-gradient(135deg, rgba(232, 82, 82, 0.085) 0 3px, transparent 3px 8px);
+    box-shadow: inset 0 0 0 1px var(--bg-top), inset 0 0 0 2px var(--rar-UR);
   }
   .rar-UR::before, .rar-UR::after {
     content: "";
     position: absolute;
-    width: 6px;
-    height: 6px;
-    background: var(--rar-UR);
+    width: 8px;
+    height: 8px;
+    border-color: #FFA0A0;
+    border-style: solid;
     pointer-events: none;
   }
-  .rar-UR::before { top: 0; left: 0; clip-path: polygon(0 0, 100% 0, 0 100%); }
-  .rar-UR::after { bottom: 0; right: 0; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+  .rar-UR::before { top: -2px; right: -2px; border-width: 2px 2px 0 0; }
+  .rar-UR::after { bottom: -2px; left: -2px; border-width: 0 0 2px 2px; }
 
+  /* LR: 8角カット蒼玉鉱石フレーム＋シアン内縁 */
   .rar-LR {
+    --rc: var(--rar-LR);
     border-color: var(--rar-LR);
-    box-shadow: inset 0 0 0 1px var(--bg-page), inset 0 0 0 2px rgba(54, 204, 217, 0.72);
+    background-image: linear-gradient(160deg, rgba(60, 209, 222, 0.15) 0%, transparent 55%);
     clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+    box-shadow: inset 0 0 0 1px var(--bg-top), inset 0 0 0 2px rgba(60, 209, 222, 0.85);
   }
 
+  /* MR: 黒曜石×金銀三重彫刻＋上部ダイヤ王冠印 */
   .rar-MR {
-    background: var(--rar-MR-bg);
+    --rc: var(--rar-MR-edge);
+    background-color: var(--rar-MR-bg);
+    background-image: radial-gradient(circle at 50% 0%, rgba(242, 214, 130, 0.17), transparent 62%);
     color: var(--rar-MR-text);
     border-color: var(--rar-MR-edge);
-    box-shadow: inset 0 0 0 1px var(--rar-MR-bg), inset 0 0 0 2px var(--rar-MR-inner);
+    box-shadow:
+      inset 0 0 0 1px var(--rar-MR-bg),
+      inset 0 0 0 2px var(--rar-MR-inner),
+      inset 0 0 0 4px var(--rar-MR-bg),
+      inset 0 0 0 5px rgba(242, 214, 130, 0.42);
   }
-  .rar-MR::before, .rar-MR::after {
+  .rar-MR::before {
     content: "";
     position: absolute;
-    width: 5px;
-    height: 5px;
+    top: -3px;
+    left: 50%;
+    width: 6px;
+    height: 6px;
     background: var(--rar-MR-edge);
+    transform: translateX(-50%) rotate(45deg);
     pointer-events: none;
   }
-  .rar-MR::before { top: 0; right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
-  .rar-MR::after { bottom: 0; left: 0; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+
+  /* 4種別シルエット差別化（キャラ / 敵 / ボス / 専用装備） */
+  .frame-char {
+    border-left-width: 3px;
+  }
+
+  .frame-enemy {
+    background-color: #161116;
+    border-left-width: 3px;
+    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+  }
+
+  .frame-boss {
+    background-color: #171014;
+    background-image:
+      repeating-linear-gradient(-45deg, rgba(232, 93, 59, 0.08) 0 3px, transparent 3px 9px);
+    border-width: 2px;
+    border-left-width: 4px;
+    border-right-width: 4px;
+    box-shadow:
+      inset 0 0 0 1px var(--bg-top),
+      inset 0 0 0 2px rgba(232, 93, 59, 0.65);
+  }
+
+  .frame-equip {
+    background-color: #11161E;
+    border-left-width: 4px;
+    background-image: linear-gradient(135deg, rgba(66, 214, 184, 0.06) 0%, transparent 50%);
+  }
+
+  /* キャラ枠の下枠Lvノッチ（編成・出撃ミニプレート用） */
+  .u-lv-notch {
+    align-self: flex-end;
+    margin-top: 1px;
+    padding: 0 4px;
+    border-radius: 2px;
+    background: var(--bg-inset);
+    border: 1px solid var(--rc, var(--border-main));
+    font-size: 9px;
+    font-weight: 900;
+    color: var(--text-main);
+    line-height: 1.25;
+  }
+
+  /* 選択中ハイライト（どのレアリティ枠でも一目で「選択中」が分かる・幅ズレ0px） */
+  .is-selected {
+    background-color: var(--sel-bg) !important;
+    border-color: var(--sel-border) !important;
+    box-shadow:
+      inset 3px 0 0 var(--orn-brass-hi),
+      0 0 0 1px var(--sel-border),
+      0 2px 10px var(--sel-glow) !important;
+  }
+
+  .sel-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 5px;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--orn-brass);
+    color: var(--accent-fg);
+    font-size: 9px;
+    font-weight: 900;
+    line-height: 1;
+    flex-shrink: 0;
+  }
 
   .rar-tag {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     padding: 1px 4px;
-    border-radius: 3px;
+    border-radius: 2px;
     font-size: 10px;
     font-weight: 900;
     line-height: 1.2;
@@ -88,13 +190,13 @@
     flex-shrink: 0;
   }
 
-  .rar-tag-N { background: var(--rar-N); color: #121316; }
+  .rar-tag-N { background: var(--rar-N); color: #0E1015; }
   .rar-tag-R { background: var(--rar-R); color: #FFFFFF; }
   .rar-tag-SR { background: var(--rar-SR); color: #FFFFFF; }
-  .rar-tag-SSR { background: var(--rar-SSR); color: #121316; }
+  .rar-tag-SSR { background: var(--rar-SSR); color: #120F08; }
   .rar-tag-UR { background: var(--rar-UR); color: #FFFFFF; }
-  .rar-tag-LR { background: var(--rar-LR); color: #121316; }
-  .rar-tag-MR { background: var(--rar-MR-edge); color: #111318; }
+  .rar-tag-LR { background: var(--rar-LR); color: #081215; }
+  .rar-tag-MR { background: var(--rar-MR-edge); color: #110E08; }
 
   /* 6属性カラー＆左端アクセント帯 */
   .el-fire { --el-c: var(--el-fire); }
@@ -113,9 +215,9 @@
     align-items: center;
     gap: 2px;
     padding: 1px 5px;
-    border-radius: 3px;
+    border-radius: 2px;
     border: 1px solid var(--el-c, var(--border-main));
-    background: var(--bg-surface-hi);
+    background: var(--bg-inset);
     color: var(--text-main);
     font-size: 10px;
     font-weight: 800;
@@ -127,14 +229,14 @@
     color: var(--el-c, var(--text-main));
   }
 
-  .class-crest {
+  .class-crest, .slot-crest {
     width: 13px;
     height: 13px;
     flex-shrink: 0;
-    color: var(--el-c, var(--text-sub));
+    color: var(--el-c, var(--orn-brass-hi));
   }
 
-  /* 高コントラスト塗り潰し状態ピル（プレート内で絶対にはみ出さない極小幅設計） */
+  /* 高コントラスト塗り潰し状態ピル */
   .st-badge {
     display: inline-flex;
     align-items: center;
@@ -149,17 +251,17 @@
     flex-shrink: 0;
   }
   .st-buff {
-    background: #225E3B;
+    background: #1C5436;
     color: #E5FFF0;
     border: 1px solid var(--status-good);
   }
   .st-debuff {
-    background: #5E430F;
+    background: #593E0D;
     color: #FFF4D4;
     border: 1px solid var(--status-warn);
   }
   .st-ailment {
-    background: #7A1E1E;
+    background: #731B1E;
     color: #FFE8E6;
     border: 1px solid var(--status-bad);
   }

@@ -17,6 +17,7 @@ window.Sloppers.define("ui/nav-shell", function (get) {
 
   let currentScreenId = "sortie";
   let navLocked = false;
+  let sharedCharId = "c_n_01"; // 成長↔装備 間の直前キャラ自動引き継ぎ
   let screens = Object.create(null);
   let navButtons = Object.create(null);
 
@@ -70,6 +71,12 @@ window.Sloppers.define("ui/nav-shell", function (get) {
 
   function navigate(screenId, params) {
     if (!screens[screenId]) return;
+    dom.closeBottomSheet();
+    const modalRoot = document.getElementById("modal-root");
+    if (modalRoot) {
+      modalRoot.hidden = true;
+      dom.clear(modalRoot);
+    }
     const prev = screens[currentScreenId];
     if (prev && typeof prev.unmount === "function") {
       prev.unmount();
@@ -105,6 +112,8 @@ window.Sloppers.define("ui/nav-shell", function (get) {
     navigate: navigate,
     setNavLocked: setNavLocked,
     showToast: showToast,
+    getSharedCharId: function () { return sharedCharId; },
+    setSharedCharId: function (id) { if (id) sharedCharId = id; },
     getCurrentScreen: function () { return currentScreenId; }
   };
 });

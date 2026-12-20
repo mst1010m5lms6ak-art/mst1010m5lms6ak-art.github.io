@@ -35,17 +35,22 @@ window.Sloppers.define("ui/screen-settings", function (get) {
     const ownedCount = Object.keys(save.chars).filter(function (k) { return save.chars[k].owned; }).length;
     const seenCount = Object.keys(save.progress.seenEnemies).length;
     const totalEnemies = enemiesData.ALL.length;
+    const eqKindSet = Object.create(null);
+    for (let i = 0; i < save.equips.length; i++) eqKindSet[save.equips[i].charId + "_" + save.equips[i].slot] = true;
+    const eqKindCnt = Object.keys(eqKindSet).length;
+    const mainClr = Object.keys(save.progress.mainCleared).filter(function (k) { return k.split("_").length === 3; }).length;
 
-    const head = dom.el("div", "top-head");
-    head.append(
-      dom.el("div", "top-title", "設定・端末ダッシュボード"),
+    wrap.appendChild(dom.taperHead([
+      "設定・端末ダッシュボード",
       dom.el("span", "top-sub " + (status.integrityOk ? "stat-pos" : "stat-warn"), status.integrityOk ? "整合性：正常" : "修復起動")
-    );
+    ]));
 
     const meters = dom.el("div", "top-kv-grid top-kv-grid-2");
     meters.append(
       makeMeterTile("加入キャラ", ownedCount + " / 70", ownedCount / 70, "meter-fill-good"),
-      makeMeterTile("敵・ボス図鑑", seenCount + " / " + totalEnemies, seenCount / Math.max(1, totalEnemies), "meter-fill-info"),
+      makeMeterTile("敵・ボス図鑑", seenCount + " / " + totalEnemies, seenCount / Math.max(1, totalEnemies), "meter-fill-teal"),
+      makeMeterTile("専用装備図鑑", eqKindCnt + " / 210", eqKindCnt / 210, ""),
+      makeMeterTile("メイン進行", mainClr + " / 60", mainClr / 60, "meter-fill-info"),
       makeMeterTile("装備保管枠", mf.fmt(save.equips.length) + " / " + mf.fmt(schema.MAX_EQUIPS), save.equips.length / schema.MAX_EQUIPS, save.equips.length > 1300 ? "meter-fill-warn" : ""),
       makeMeterTile("コア保管枠", mf.fmt(save.cores.length) + " / " + mf.fmt(schema.MAX_CORES), save.cores.length / schema.MAX_CORES, save.cores.length > 850 ? "meter-fill-warn" : "")
     );
@@ -58,9 +63,10 @@ window.Sloppers.define("ui/screen-settings", function (get) {
       dom.kvBox("表示構成", (set.dmgSize === "large" ? "数値大" : "標準") + "・速報" + set.feedLines + "行")
     );
 
-    const note = dom.el("div", "panel-tight row-meta", "セーブデータは署名検証付きで自動保護されます。文字列書き出しやJSON保存でいつでもバックアップ可能です。");
+    const grow = dom.el("div", "top-grow");
+    grow.appendChild(dom.el("div", "panel-tight row-meta", "音声は端末のマナーモード設定に準拠します。セーブデータは署名検証付きで自動保護され、文字列・JSON出力でバックアップ可能です。"));
 
-    wrap.append(head, meters, kv, note);
+    wrap.append(meters, kv, grow);
     topElRef.appendChild(wrap);
   }
 
@@ -157,10 +163,10 @@ window.Sloppers.define("ui/screen-settings", function (get) {
     dRow2.append(dom.el("span", "row-title", "自動周回ドロップ速報行数"), dBtns2);
     dispBox.append(dRow1, dRow2);
 
-    // セーブ書き出し・読み込み（署名整合性検証付き）
+    // セーブ書き出し・読み込み（署名整合性検証付き・この入力欄のみ選択/ペースト許可）
     const saveBox = dom.el("div", "panel list-stack");
     saveBox.appendChild(dom.el("div", "row-title", "セーブデータ管理（署名整合性検証付き）"));
-    const ioArea = dom.el("textarea", "save-textarea");
+    const ioArea = dom.el("textarea", "save-textarea allow-select");
     ioArea.placeholder = "書き出したセーブ文字列の表示／読み込みたいセーブ文字列の貼り付け";
     ioArea.spellcheck = false;
     ioArea.autocomplete = "off";

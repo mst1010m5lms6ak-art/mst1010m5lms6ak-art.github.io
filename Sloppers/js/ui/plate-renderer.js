@@ -6,10 +6,13 @@ window.Sloppers.define("ui/plate-renderer", function (get) {
   const mf = get("core/math-format");
   const stFx = get("battle/status-effects");
 
-  // 戦術ユニットプレート（横並び完全整列・状態ピル固定等分グリッドで横はみ出し0.0px保証）
+  // 4種別×7レアリティ完全差別化プレート（横並び完全整列・状態ピル固定等分グリッドで横はみ出し0px保証）
   function createBattlePlate(unit, compact) {
     const isAlly = unit.side === "ally";
-    const plate = dom.el("div", "unit-plate rar-box rar-" + unit.rarity + " el-" + unit.element + (compact ? " unit-plate-compact" : ""));
+    const frameCls = isAlly ? "frame-char" : (unit.isBoss ? "frame-boss" : "frame-enemy");
+    const plate = dom.el("div",
+      "unit-plate rar-box " + frameCls + " rar-" + unit.rarity + " el-" + unit.element + (compact ? " unit-plate-compact" : "")
+    );
     plate.dataset.uid = unit.uid;
     plate.style.borderLeftColor = (C.ELEMENTS[unit.element] && C.ELEMENTS[unit.element].color) || "var(--border-main)";
 
@@ -120,8 +123,12 @@ window.Sloppers.define("ui/plate-renderer", function (get) {
     }
   }
 
-  function createPartyMiniPlate(charDef, charState, stats, compact) {
-    const card = dom.el("div", "unit-plate rar-box rar-" + charDef.rarity + " el-" + charDef.element + (compact ? " unit-plate-compact" : ""));
+  function createPartyMiniPlate(charDef, charState, stats, compact, isSelected) {
+    const card = dom.el("div",
+      "unit-plate rar-box frame-char rar-" + charDef.rarity + " el-" + charDef.element +
+      (compact ? " unit-plate-compact" : "") +
+      (isSelected ? " is-selected" : "")
+    );
     card.style.borderLeftColor = (C.ELEMENTS[charDef.element] && C.ELEMENTS[charDef.element].color) || "var(--border-main)";
 
     const head = dom.el("div", "plate-head");
@@ -135,9 +142,13 @@ window.Sloppers.define("ui/plate-renderer", function (get) {
     head.append(left, mark);
 
     const nm = dom.el("div", "plate-name", charDef.name);
-    const meta = dom.el("div", "plate-hp-text tnum", "Lv" + (charState ? charState.lv : 1) + " ★" + (charState ? charState.star : 1));
-    const pow = dom.el("div", "plate-hp-text tnum stat-accent", stats ? mf.fmt(stats.power) : "0");
-    card.append(head, nm, meta, pow);
+    const foot = dom.el("div", "row-line");
+    foot.style.gap = "2px";
+    const pow = dom.el("span", "plate-hp-text tnum stat-accent", stats ? mf.fmt(stats.power) : "0");
+    const lvNotch = dom.el("span", "u-lv-notch tnum", "Lv" + (charState ? charState.lv : 1) + (compact ? "" : " ★" + (charState ? charState.star : 1)));
+    foot.append(pow, lvNotch);
+
+    card.append(head, nm, foot);
     return card;
   }
 

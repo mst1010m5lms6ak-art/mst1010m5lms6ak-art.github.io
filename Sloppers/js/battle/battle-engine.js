@@ -233,7 +233,7 @@ window.Sloppers.define("battle/battle-engine", function (get) {
       elapsedSec: 0,
       finished: false,
       victory: false,
-      actionCooldown: 0.35,
+      actionCooldown: 0.22,
       seenEnemyIds: [],
       synergies: syn.active
     };
@@ -309,7 +309,7 @@ window.Sloppers.define("battle/battle-engine", function (get) {
         const sd = Math.max(1, Math.round(refHp * 0.04));
         applyDamage(actor, sd, eventsOut);
         eventsOut.push({ type: "dot", target: actor, amount: sd, label: "感電" });
-        if (!actor.alive) return 0.45;
+        if (!actor.alive) return 0.28;
       }
 
       if (actor.isBroken || actor.ailments.stun > 0) {
@@ -318,7 +318,7 @@ window.Sloppers.define("battle/battle-engine", function (get) {
         for (let i = 0; i < endEv.length; i++) {
           if (endEv[i].type === "dot") applyDamage(actor, endEv[i].amount, eventsOut);
         }
-        return 0.45;
+        return 0.28;
       }
 
       const decision = ai.decideAction(actor, ownSide, oppSide, { wave: state.wave, maxWaves: state.maxWaves });
@@ -527,8 +527,10 @@ window.Sloppers.define("battle/battle-engine", function (get) {
         }
       }
 
-      // 1行動0.5〜0.9秒のキビキビ黄金テンポ
-      return decision.skillIdx === 2 ? 0.86 : (decision.skillIdx === 1 ? 0.68 : 0.54);
+      // キビキビ強弱リズム（S1:0.34s / S2:0.44s / S3:0.58s / BREAK余韻:0.62s）
+      const baseCd = decision.skillIdx === 2 ? 0.58 : (decision.skillIdx === 1 ? 0.44 : 0.34);
+      const broke = eventsOut.some(function (ev) { return ev.type === "break"; });
+      return broke ? Math.max(baseCd, 0.62) : baseCd;
     }
 
     function step(dt) {
@@ -555,7 +557,7 @@ window.Sloppers.define("battle/battle-engine", function (get) {
       if (!enemiesAlive && !state.isWB) {
         if (state.wave < state.maxWaves) {
           spawnWave(state.wave + 1);
-          state.actionCooldown = 0.42;
+          state.actionCooldown = 0.25;
           events.push({ type: "wave", wave: state.wave, maxWaves: state.maxWaves });
           return events;
         }
@@ -565,12 +567,23 @@ window.Sloppers.define("battle/battle-engine", function (get) {
         return events;
       }
 
-      // リアルタイムATBゲージ進行（誰も動かない空白を抑えてぬるぬる高速充填）
+      // リアルタイムATBゲージ高速充填（空白待ちを最大0.20秒へ圧縮しつつ60fps滑らか動作）
       const allUnits = state.allies.concat(state.enemies);
+      let minTimeToReady = Infinity;
+      for (let i = 0; i < allUnits.length; i++) {
+        const u = allUnits[i];
+        if (!u.alive) continue;
+        const effSpd = Math.max(20, u.spd * stFx.getStatModifier(u, "spd"));
+        const rem = Math.max(0, 100 - u.atb);
+        const tNeed = rem / effSpd;
+        if (tNeed < minTimeToReady) minTimeToReady = tNeed;
+      }
+      // 次の行動者が0.18秒以内で到達するよう進行倍率を動的圧縮（ぬるぬる維持＆無音空白ゼロ）
+      const dynRate = minTimeToReady > 0.18 ? (minTimeToReady / 0.18) : 1.35;
+      const fillRate = Math.max(1.35, Math.min(8.5, dynRate));
+
       let readyUnit = null;
       let bestOverflow = -1;
-      const fillRate = 0.92; // 黄金テンポ調整係数
-
       for (let i = 0; i < allUnits.length; i++) {
         const u = allUnits[i];
         if (!u.alive) continue;

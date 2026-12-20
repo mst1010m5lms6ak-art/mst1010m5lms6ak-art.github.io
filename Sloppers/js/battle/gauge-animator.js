@@ -28,7 +28,7 @@ window.Sloppers.define("battle/gauge-animator", function (get) {
       if (!it) return;
       if (maxVal !== undefined) it.maxVal = Math.max(1, maxVal);
       if (val < it.targetVal) {
-        it.holdTimer = 0.22; // 被弾後の残像ホールド余韻
+        it.holdTimer = 0.16; // キビキビテンポに同期した残像ホールド
       }
       it.targetVal = Math.max(0, Math.min(it.maxVal, val));
     }
@@ -69,7 +69,7 @@ window.Sloppers.define("battle/gauge-animator", function (get) {
         } else {
           const lDiff = it.curVal - it.lagVal;
           if (Math.abs(lDiff) > 0.5) {
-            it.lagVal += lDiff * Math.min(1, dt * 5.2);
+            it.lagVal += lDiff * Math.min(1, dt * 7.0);
           } else {
             it.lagVal = it.curVal;
           }

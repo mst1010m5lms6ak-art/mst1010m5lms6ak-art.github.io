@@ -13,6 +13,8 @@ window.Sloppers.define("ui/screen-battle", function (get) {
   const eqTpl = get("data/equip-templates");
   const coresData = get("data/cores");
   const wbData = get("data/stages-worldboss");
+  const mainData = get("data/stages-main");
+  const evData = get("data/stages-events");
   const stFx = get("battle/status-effects");
   const engineMod = get("battle/battle-engine");
   const vfxMod = get("battle/vfx-canvas");
@@ -75,12 +77,14 @@ window.Sloppers.define("ui/screen-battle", function (get) {
 
   function showSkillBanner(actor, skill) {
     if (!skillPillEl) return;
+    const elCol = (C.ELEMENTS[actor.element] && C.ELEMENTS[actor.element].color) || "var(--orn-brass-hi)";
+    skillPillEl.style.setProperty("--el-c", elCol);
     skillPillEl.textContent = actor.name + "：" + skill.name;
     skillPillEl.classList.add("is-show");
     if (skillHideTimer) clearTimeout(skillHideTimer);
     skillHideTimer = setTimeout(function () {
       if (skillPillEl) skillPillEl.classList.remove("is-show");
-    }, 620);
+    }, 460);
   }
 
   function triggerPlateLunge(unit) {
@@ -219,10 +223,14 @@ window.Sloppers.define("ui/screen-battle", function (get) {
       }
       const lines = autoSession && autoSession.session.recentFeed.length > 0
         ? autoSession.session.recentFeed.slice(0, maxLines)
-        : [defaultLine];
+        : [{ text: defaultLine, level: "normal" }];
       const feed = dom.el("div", "panel log-feed");
       for (let i = 0; i < lines.length; i++) {
-        feed.appendChild(dom.el("div", "", "・" + lines[i]));
+        const it = lines[i];
+        const txt = typeof it === "string" ? it : it.text;
+        const lvl = typeof it === "string" ? "normal" : it.level;
+        const cls = lvl === "mythic" ? "feed-line feed-line-mythic" : (lvl === "hi" ? "feed-line feed-line-hi" : "feed-line");
+        feed.appendChild(dom.el("div", cls, txt));
       }
       liveBodyEl.appendChild(feed);
     }
@@ -351,7 +359,7 @@ window.Sloppers.define("ui/screen-battle", function (get) {
       let loot = null;
       if (summary.victory) loot = lootMod.resolveVictoryLoot(save, currentParams.stage, currentParams.difficulty, summary);
       if (autoSession) {
-        if (summary.victory || autoSession.session.runs === 0) autoSession.recordRun(summary, loot);
+        if (summary.victory || autoSession.session.runs === 0) autoSession.recordRun(summary, loot, save);
         showAutoLoopFinalResult(autoSession.session, true);
       } else {
         showSingleResult(summary, loot);
@@ -463,13 +471,13 @@ window.Sloppers.define("ui/screen-battle", function (get) {
     }
 
     if (autoSession) {
-      autoSession.recordRun(summary, loot);
+      autoSession.recordRun(summary, loot, save);
       updateBottomLivePanel();
       if (autoLoopEnabled) {
         nextRunTimer = setTimeout(function () {
           if (!isMounted) return;
           startOneBattleRun();
-        }, 420);
+        }, 450);
         return;
       }
       audio.playSe("loop_done");
@@ -511,9 +519,23 @@ window.Sloppers.define("ui/screen-battle", function (get) {
     rafId = requestAnimationFrame(frameLoop);
   }
 
-  // 単発出撃・通常リザルト画面（貢献度バーグラフ＋装備ロック対応で黒空白ゼロ）
+  function findNextStage(stage) {
+    if (!stage) return null;
+    if (stage.mode === "main") {
+      const idx = mainData.STAGES.findIndex(function (s) { return s.id === stage.id; });
+      if (idx !== -1 && idx + 1 < mainData.STAGES.length) return mainData.STAGES[idx + 1];
+    } else if (stage.mode === "event") {
+      const sameEv = evData.STAGES.filter(function (s) { return s.eventId === stage.eventId; });
+      const idx = sameEv.findIndex(function (s) { return s.id === stage.id; });
+      if (idx !== -1 && idx + 1 < sameEv.length) return sameEv[idx + 1];
+    }
+    return null;
+  }
+
+  // 単発出撃・通常リザルト画面（貢献度バーグラフ＋装備ロック＋次ステージ進軍対応）
   function showSingleResult(summary, loot) {
     nav.setNavLocked(false);
+    const nextStage = summary.victory ? findNextStage(currentParams.stage) : null;
 
     function renderSingle(resetScroll) {
       dom.clear(topElRef);
@@ -601,10 +623,12 @@ window.Sloppers.define("ui/screen-battle", function (get) {
           });
           loot.equipsKept.forEach(function (eq) {
             const ch = roster.BY_ID[eq.charId];
-            const row = dom.el("div", "item-row rar-box rar-" + eq.rarity);
+            const row = dom.el("div", "item-row rar-box frame-equip rar-" + eq.rarity);
             const l1 = dom.el("div", "row-line");
+            const left = dom.el("div", "row-left");
+            left.append(dom.slotIcon(eq.slot), dom.el("span", "row-title", "[" + eq.rarity + "] " + (ch ? ch.name : "") + "・" + eqTpl.getEquipName(eq.charId, eq.slot)));
             l1.append(
-              dom.el("span", "row-title", "[" + eq.rarity + "] " + (ch ? ch.name : "") + "・" + eqTpl.getEquipName(eq.charId, eq.slot)),
+              left,
               dom.btn(eq.locked ? "ロック済" : "ロック", "btn btn-compact btn-fixed-lock " + (eq.locked ? "btn-primary" : ""), function () {
                 audio.playSe("tap");
                 eq.locked = !eq.locked;
@@ -628,15 +652,25 @@ window.Sloppers.define("ui/screen-battle", function (get) {
         }
         botElRef.appendChild(scroll);
 
-        const bar = dom.el("div", "sticky-action-bar");
+        const bar = dom.el("div", nextStage ? "sticky-action-bar sticky-action-bar-3" : "sticky-action-bar");
+        if (nextStage) {
+          bar.appendChild(dom.btn("次へ(" + nextStage.name + ")", "btn btn-good", function () {
+            audio.playSe("confirm");
+            currentParams.stage = nextStage;
+            currentParams.recPower = Math.round(nextStage.recPowerBase * (currentParams.difficulty.scale || 1));
+            nav.setNavLocked(true);
+            buildBattleUi();
+            startOneBattleRun();
+          }));
+        }
         bar.append(
-          dom.btn("もう一度出撃", "btn btn-primary", function () {
+          dom.btn(nextStage ? "再戦" : "もう一度出撃", "btn btn-primary", function () {
             audio.playSe("confirm");
             nav.setNavLocked(true);
             buildBattleUi();
             startOneBattleRun();
           }),
-          dom.btn("出撃画面へ戻る", "btn", function () {
+          dom.btn(nextStage ? "出撃へ戻る" : "出撃画面へ戻る", "btn", function () {
             audio.playSe("tap");
             bus.emit("navigate", { screen: "sortie", params: { mode: currentParams.returnTab } });
           })

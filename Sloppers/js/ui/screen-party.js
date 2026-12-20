@@ -49,44 +49,43 @@ window.Sloppers.define("ui/screen-party", function (get) {
     const power = growth.computePartyPower(save, ids);
     const syn = roster.evaluateSynergies(ids);
 
-    const head = dom.el("div", "top-head");
     const title = uiState.isWb
-      ? "WB8人・" + save.parties.wbPresets[save.parties.activeWbIdx].name
-      : "通常4人・" + save.parties.normalPresets[save.parties.activeNormalIdx].name;
-    head.append(dom.el("div", "top-title", title), dom.el("span", "top-sub tnum stat-accent", "合計戦力 " + mf.fmt(power)));
+      ? "WB8人 · " + save.parties.wbPresets[save.parties.activeWbIdx].name
+      : "通常4人 · " + save.parties.normalPresets[save.parties.activeNormalIdx].name;
+    wrap.appendChild(dom.taperHead([title, dom.el("span", "top-sub tnum", "戦力 " + mf.fmt(power))]));
 
     const grid = dom.el("div", uiState.isWb ? "ally-grid-8" : "ally-grid-4");
     for (let i = 0; i < ids.length; i++) {
       const cid = ids[i];
+      const isSlotSel = i === uiState.selectedSlot;
       if (cid && roster.BY_ID[cid]) {
         const ch = roster.BY_ID[cid];
         const st = growth.computeCharStats(save, cid);
-        const card = plates.createPartyMiniPlate(ch, save.chars[cid], st, uiState.isWb);
-        if (i === uiState.selectedSlot) card.style.outline = "2px solid var(--accent)";
-        grid.appendChild(card);
+        grid.appendChild(plates.createPartyMiniPlate(ch, save.chars[cid], st, uiState.isWb, isSlotSel));
       } else {
-        const empty = dom.el("div", "panel-tight row-meta", "枠" + (i + 1) + " 空き");
+        const empty = dom.el("div", "panel-tight row-meta" + (isSlotSel ? " is-selected" : ""), "枠" + (i + 1) + " 空き");
         empty.style.textAlign = "center";
-        if (i === uiState.selectedSlot) empty.style.borderColor = "var(--accent)";
         grid.appendChild(empty);
       }
     }
 
-    const synBox = dom.el("div", "panel-tight list-stack");
+    const grow = dom.el("div", "top-grow");
+    const synBox = dom.el("div", "panel list-stack");
     synBox.style.gap = "2px";
-    synBox.appendChild(dom.el("div", "kv-label", "発動シナジー（" + syn.active.length + "件）"));
+    synBox.appendChild(dom.el("div", "kv-label stat-teal", "発動シナジー（" + syn.active.length + "件） ／ 編集中：枠" + (uiState.selectedSlot + 1)));
     if (syn.active.length === 0) {
-      synBox.appendChild(dom.el("div", "row-meta", "同種族2体・同属性2体・クラス連携・特定ペアで自動発動"));
+      synBox.appendChild(dom.el("div", "row-meta", "同種族2体・同属性2体・クラス連携・特定ペアで自動発動します"));
     } else {
       for (let i = 0; i < Math.min(3, syn.active.length); i++) {
-        synBox.appendChild(dom.el("div", "skill-card-desc stat-pos", "・" + syn.active[i].name + "（" + syn.active[i].desc + "）"));
+        synBox.appendChild(dom.el("div", "skill-card-desc stat-pos", "✦ " + syn.active[i].name + "（" + syn.active[i].desc + "）"));
       }
       if (syn.active.length > 3) {
         synBox.appendChild(dom.el("div", "kv-label", "ほか +" + (syn.active.length - 3) + "件発動中"));
       }
     }
+    grow.appendChild(synBox);
 
-    wrap.append(head, grid, synBox);
+    wrap.append(grid, grow);
     topElRef.appendChild(wrap);
   }
 
@@ -115,26 +114,65 @@ window.Sloppers.define("ui/screen-party", function (get) {
     const presets = uiState.isWb ? save.parties.wbPresets : save.parties.normalPresets;
     const activeIdx = uiState.isWb ? save.parties.activeWbIdx : save.parties.activeNormalIdx;
 
-    // 固定2段目：プリセット選択＋おすすめ＋外す＋属性/クラス絞り込みをコンパクト集約
+    // 固定2段目：下半分50%限定カスタムシートトリガー群＋おすすめ＋枠外す
     const ctrl = dom.el("div", "control-bar");
-    const pSel = dom.selectBox(presets.map(function (p, i) { return { value: i, label: p.name }; }), activeIdx, function (val) {
+    const pBtn = dom.pickerTrigger("", presets[activeIdx].name, function () {
       audio.playSe("tap");
-      if (uiState.isWb) save.parties.activeWbIdx = Number(val);
-      else save.parties.activeNormalIdx = Number(val);
-      syncModeMemory(save);
-      storage.scheduleSave();
-      renderAll(false);
-    }, "プリセット");
-    const elSel = dom.selectBox([{ value: "all", label: "全属性" }].concat(C.ELEMENT_LIST.map(function (id) { return { value: id, label: C.ELEMENTS[id].name + "属性" }; })), uiState.filterEl, function (val) {
+      dom.openBottomSheet({
+        title: uiState.isWb ? "WB編成プリセット（4枠）" : "通常編成プリセット（8枠）",
+        layout: "grid2",
+        value: activeIdx,
+        options: presets.map(function (p, i) {
+          const pw = growth.computePartyPower(save, p.ids);
+          return { value: i, label: p.name, sub: "戦力 " + mf.fmt(pw) };
+        }),
+        onSelect: function (val) {
+          audio.playSe("confirm");
+          if (uiState.isWb) save.parties.activeWbIdx = Number(val);
+          else save.parties.activeNormalIdx = Number(val);
+          syncModeMemory(save);
+          storage.scheduleSave();
+          renderAll(false);
+        }
+      });
+    }, { ariaLabel: "プリセット選択" });
+
+    const elLabel = uiState.filterEl === "all" ? "全属性" : C.ELEMENTS[uiState.filterEl].name;
+    const elBtn = dom.pickerTrigger("", elLabel, function () {
       audio.playSe("tap");
-      uiState.filterEl = val;
-      renderAll(true);
-    }, "属性絞込");
-    const clsSel = dom.selectBox([{ value: "all", label: "全クラス" }].concat(C.CLASS_LIST.map(function (id) { return { value: id, label: C.CLASSES[id].name }; })), uiState.filterCls, function (val) {
+      dom.openBottomSheet({
+        title: "属性で絞り込み",
+        layout: "grid3",
+        value: uiState.filterEl,
+        options: [{ value: "all", label: "全属性" }].concat(C.ELEMENT_LIST.map(function (id) {
+          return { value: id, label: C.ELEMENTS[id].mark + " " + C.ELEMENTS[id].name, element: id };
+        })),
+        onSelect: function (val) {
+          audio.playSe("confirm");
+          uiState.filterEl = val;
+          renderAll(true);
+        }
+      });
+    }, { ariaLabel: "属性絞り込み" });
+
+    const clsLabel = uiState.filterCls === "all" ? "全職" : C.CLASSES[uiState.filterCls].short;
+    const clsBtn = dom.pickerTrigger("", clsLabel, function () {
       audio.playSe("tap");
-      uiState.filterCls = val;
-      renderAll(true);
-    }, "クラス絞込");
+      dom.openBottomSheet({
+        title: "クラスで絞り込み",
+        layout: "grid2",
+        value: uiState.filterCls,
+        options: [{ value: "all", label: "全クラス" }].concat(C.CLASS_LIST.map(function (id) {
+          return { value: id, label: C.CLASSES[id].name };
+        })),
+        onSelect: function (val) {
+          audio.playSe("confirm");
+          uiState.filterCls = val;
+          renderAll(true);
+        }
+      });
+    }, { ariaLabel: "クラス絞り込み" });
+
     const recBtn = dom.btn("おすすめ", "btn btn-compact btn-good", function () {
       const owned = roster.ALL.filter(function (c) { return save.chars[c.id] && save.chars[c.id].owned; });
       owned.sort(function (a, b) { return growth.computeCharStats(save, b.id).power - growth.computeCharStats(save, a.id).power; });
@@ -152,7 +190,7 @@ window.Sloppers.define("ui/screen-party", function (get) {
       audio.playSe("tap");
       renderAll(false);
     });
-    ctrl.append(pSel, elSel, clsSel, recBtn, clrBtn);
+    ctrl.append(pBtn, elBtn, clsBtn, recBtn, clrBtn);
     botElRef.appendChild(ctrl);
 
     // 固定3段目：配置先スロット1行（4枠 or 8枠）
@@ -168,7 +206,6 @@ window.Sloppers.define("ui/screen-party", function (get) {
     }
     botElRef.appendChild(slotBar);
 
-    // スクロール領域：所持キャラカード（初期表示から即ズラッと見えてタップ編成可能！）
     const scroll = dom.el("div", "scroll-area");
     const owned = roster.ALL.filter(function (c) {
       if (!save.chars[c.id] || !save.chars[c.id].owned) return false;
@@ -184,7 +221,7 @@ window.Sloppers.define("ui/screen-party", function (get) {
       const cs = save.chars[ch.id];
       const st = growth.computeCharStats(save, ch.id);
       const inSlot = ids.indexOf(ch.id);
-      const card = dom.btn("", "char-pick-card rar-box rar-" + ch.rarity + " el-stripe el-" + ch.element + (inSlot !== -1 ? " is-selected" : ""), function () {
+      const card = dom.btn("", "char-pick-card rar-box frame-char rar-" + ch.rarity + " el-stripe el-" + ch.element + (inSlot !== -1 ? " is-selected" : ""), function () {
         audio.playSe("tap");
         const prevSlot = ids.indexOf(ch.id);
         if (prevSlot !== -1) {

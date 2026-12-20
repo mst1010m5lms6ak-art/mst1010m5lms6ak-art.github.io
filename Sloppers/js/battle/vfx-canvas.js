@@ -46,7 +46,7 @@ window.Sloppers.define("battle/vfx-canvas", function (get) {
         color: color || "#F4F4F0",
         isCrit: Boolean(isCrit),
         t: 0,
-        dur: 0.72
+        dur: 0.58
       });
       isDirty = true;
     }
@@ -117,16 +117,22 @@ window.Sloppers.define("battle/vfx-canvas", function (get) {
         ctx.strokeStyle = fx.color;
 
         if (fx.kind === "slash") {
-          const len = 34 + p * 32;
+          const len = 32 + p * 28;
           ctx.lineWidth = 3 * (1 - p) + 1;
           ctx.beginPath();
           ctx.moveTo(fx.x - Math.cos(fx.angle) * len, fx.y - Math.sin(fx.angle) * len);
           ctx.lineTo(fx.x + Math.cos(fx.angle) * len, fx.y + Math.sin(fx.angle) * len);
           ctx.stroke();
 
+          // 戦術ターゲットレティクル4隅ブラケット
+          const r = 16 - p * 5;
+          const b = 5;
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.arc(fx.x, fx.y, 8 + p * 26, 0, Math.PI * 2);
+          ctx.moveTo(fx.x - r, fx.y - r + b); ctx.lineTo(fx.x - r, fx.y - r); ctx.lineTo(fx.x - r + b, fx.y - r);
+          ctx.moveTo(fx.x + r - b, fx.y - r); ctx.lineTo(fx.x + r, fx.y - r); ctx.lineTo(fx.x + r, fx.y - r + b);
+          ctx.moveTo(fx.x - r, fx.y + r - b); ctx.lineTo(fx.x - r, fx.y + r); ctx.lineTo(fx.x - r + b, fx.y + r);
+          ctx.moveTo(fx.x + r - b, fx.y + r); ctx.lineTo(fx.x + r, fx.y + r); ctx.lineTo(fx.x + r, fx.y + r - b);
           ctx.stroke();
         } else if (fx.kind === "mag") {
           const r = 10 + p * 30;

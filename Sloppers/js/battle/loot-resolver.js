@@ -130,9 +130,9 @@ window.Sloppers.define("battle/loot-resolver", function (get) {
       }
     }
 
-    const ownedIds = Object.keys(saveState.chars).filter(function (k) { return saveState.chars[k].owned; });
+    // 完全フラット全210種（全70体×3部位）均等ドロップ（鍛造廃止後の純粋ハクスラ仕様）
     const allIds = roster.ALL.map(function (c) { return c.id; });
-    const eqPool = ownedIds.length > 0 && rng.chance(0.7) ? ownedIds : allIds;
+    const eqPool = allIds;
     const rMult = (diff && diff.rewardMult) || stage.rewardMult || 1;
 
     // 遭遇敵を図鑑登録
@@ -192,9 +192,8 @@ window.Sloppers.define("battle/loot-resolver", function (get) {
       addCur("gold", Math.round(800 * rMult));
       addMat(stage.awakeMat, Math.max(2, Math.round(3 * rMult)));
       addMat("starCrystal", Math.max(1, Math.round(1.5 * rMult)));
-      // 属性一致キャラ優先の高レア専用装備
-      const elIds = roster.ALL.filter(function (c) { return c.element === stage.element; }).map(function (c) { return c.id; });
-      dropEquip(elIds.length ? elIds : eqPool, stage.equipTier || 2, 2);
+      // 専用装備は全70体×3部位（210種）完全フラット均等ドロップ
+      dropEquip(eqPool, stage.equipTier || 2, 2);
       if (stage.rareDropChar && rng.chance(stage.dropCharRate || 0.008)) {
         grantCharOrShards(saveState, stage.rareDropChar, loot, "青天井ドロップ");
       }

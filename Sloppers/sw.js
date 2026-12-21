@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'sloppers-shell-v3';
+const CACHE_NAME = 'sloppers-shell-v4';
 const CORE_ASSETS = [
   './',
   './index.html',

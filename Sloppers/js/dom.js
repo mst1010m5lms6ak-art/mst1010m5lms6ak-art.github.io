@@ -173,21 +173,4 @@ export function installMobileGuards() {
     },
     { passive: false }
   );
-
-  // SafeArea initial-0px probe refresh on orientation/pageshow/resize
-  const refreshSafeArea = () => {
-    const probe = document.getElementById('safeProbe');
-    if (!probe) return;
-    const cs = getComputedStyle(probe);
-    const root = document.documentElement;
-    if (cs.paddingTop && cs.paddingTop !== '0px') root.style.setProperty('--safe-top', cs.paddingTop);
-    if (cs.paddingBottom && cs.paddingBottom !== '0px') root.style.setProperty('--safe-bottom', cs.paddingBottom);
-    if (cs.paddingLeft && cs.paddingLeft !== '0px') root.style.setProperty('--safe-left', cs.paddingLeft);
-    if (cs.paddingRight && cs.paddingRight !== '0px') root.style.setProperty('--safe-right', cs.paddingRight);
-  };
-
-  requestAnimationFrame(() => requestAnimationFrame(refreshSafeArea));
-  window.addEventListener('resize', refreshSafeArea, { passive: true });
-  window.addEventListener('orientationchange', refreshSafeArea, { passive: true });
-  window.addEventListener('pageshow', refreshSafeArea, { passive: true });
 }

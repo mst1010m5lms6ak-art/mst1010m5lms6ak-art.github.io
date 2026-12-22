@@ -3,11 +3,12 @@
 import {
   ELEMENTS,
   getElementMultiplier,
-  SKILL_KINDS,
-  SKILL_SCOPES,
   AILMENTS,
-  FORMATION_LABELS,
+  EQUIP_SLOTS,
+  FORMATION_HATE,
   LEVEL_CAP,
+  AWAKEN_CAP,
+  SKILL_LV_CAP,
   SKILL_BOOK_INVENTORY_CAP,
   expForNextLevel,
   formatTimeSec
@@ -20,32 +21,12 @@ import { MATERIAL_BY_ID, BOOK_ARCHETYPE_BY_ID, REFINE_INPUT } from '../data/mate
 import { ACTIVE_BY_ID } from '../data/skills.js';
 import { passiveShort, activeShort, shortNumber } from '../data/labels.js';
 import { computeAdventurerStats, getBookSlotsResolved } from '../engine/stats.js';
-import { createForecaster, forecastLabel } from '../engine/forecast.js';
+import { LOG_LINE_EM, textEm } from '../engine/combat.js';
+import { createForecaster, forecastFigure } from '../engine/forecast.js';
 import { el, setBarScale } from '../dom.js';
-
-function createElementBadge(elId) {
-  const info = ELEMENTS[elId] || ELEMENTS.none;
-  return el('span', `badge-el ${info.cls}`, info.label);
-}
-
-function createSkillBadges(skill) {
-  const wrap = el('div', 'badge-row');
-  const k = SKILL_KINDS[skill.kind] || SKILL_KINDS.phys;
-  const sc = SKILL_SCOPES[skill.scope] || SKILL_SCOPES.single;
-  wrap.appendChild(createElementBadge(skill.element || 'none'));
-  wrap.appendChild(el('span', `badge-tag ${k.cls}`, k.label));
-  wrap.appendChild(el('span', 'badge-tag tag-scope', sc.label));
-  if (skill.kind !== 'buff') {
-    const multLabel = skill.kind === 'heal' ? `回復 ${skill.mult}%` : `倍率 ${skill.mult}%`;
-    wrap.appendChild(el('span', 'badge-mult num', multLabel));
-  }
-  if (typeof skill.sp === 'number' && skill.sp > 0) {
-    const spEl = el('span', 'num', `SP ${skill.sp}`);
-    spEl.classList.add('badge-tag', 'tag-mag');
-    wrap.appendChild(spEl);
-  }
-  return wrap;
-}
+import {
+  elementMark, facts, weaknessMarks, skillFacts, screenHead, setFigure, entry, statTable, combatStats
+} from './parts.js';
 
 /* A support skill's strength is its buff, so spell the current figures out */
 function buffFigures(skill) {
@@ -53,34 +34,11 @@ function buffFigures(skill) {
   return [skill.buff, skill.buff2].filter(Boolean).map((b) => `${names[b.stat]}+${b.pct}%`).join('・');
 }
 
-function createStatCell(label, valText, stateCls = '') {
-  const cell = el('div', 'stat-cell');
-  cell.appendChild(el('span', 'stat-k', label));
-  cell.appendChild(el('span', `stat-v num ${stateCls}`.trim(), valText));
-  return cell;
-}
-
-function formatEquipStatsMap(stats) {
-  const keys = [
-    ['hp', 'HP'], ['sp', 'SP'], ['spd', 'SPD'],
-    ['atk', 'ATK'], ['def', 'DEF'], ['crt', 'CRT'],
-    ['int', 'INT'], ['res', 'RES'], ['crtd', 'CRT.D']
-  ];
-  return keys.map(([k, label]) => {
-    const v = (stats && stats[k]) ? stats[k] : 0;
-    const suffix = (k === 'crt' || k === 'crtd') ? '%' : '';
-    return {
-      label,
-      text: v > 0 ? `+${v}${suffix}` : `+0${suffix}`,
-      cls: v > 0 ? 'is-up' : 'is-zero'
-    };
-  });
-}
-
 const BUFF_MARKS = Object.freeze({ atk: '攻', int: '魔', def: '防', res: '抗', spd: '速', crt: '会' });
 
-/* At most two short marks fit between the HP and SP figures: ailments first, then buffs in force */
+/* At most two short marks fit at the end of a row: ailments first, then buffs in force */
 function conditionText(unit) {
+  if (unit.hp <= 0) return '倒れた';
   const marks = Object.keys(unit.ailments).filter((k) => unit.ailments[k] > 0).map((k) => AILMENTS[k].label);
   if (unit.tauntTurns > 0) marks.push('挑発');
   for (const b of unit.buffs) {
@@ -89,25 +47,42 @@ function conditionText(unit) {
   return marks.slice(0, 2).join(' ');
 }
 
-const RESULT_LABEL = Object.freeze({ clear: '踏破完了', withdraw: '引き上げ', defeat: '全滅' });
+/* Joins items into as few lines as fit beside the label column */
+function packLines(items) {
+  const lines = [];
+  for (const item of items) {
+    const joined = lines.length > 0 ? `${lines[lines.length - 1]}・${item}` : '';
+    if (joined && textEm(joined) <= LOG_LINE_EM) lines[lines.length - 1] = joined;
+    else lines.push(item);
+  }
+  return lines;
+}
+
+const labelled = (label, tone, lines) => lines.map((text, i) => ({ label: i === 0 ? label : '', tone, text }));
+
+const RESULT = Object.freeze({
+  clear: { text: '踏破完了', cls: 'is-good' },
+  withdraw: { text: '引き上げ', cls: 'is-mid' },
+  defeat: { text: '全滅', cls: 'is-alert' }
+});
 
 // How long the claim result stays on screen after a squad is sent straight back out
 const REPORT_VISIBLE_SEC = 20;
 
-export function createUpperView(container, store) {
+export function createUpperView(container, tripFill, store) {
   const forecaster = createForecaster(() => {
-    if (modeKey === 'dispatch' && dispatchRefs) showForecast();
+    if (modeKey === 'dispatch' && refs) showForecast();
   });
 
-  // Persistent Dispatch Monitor refs for 60fps zero-reflow bar interpolation
   let modeKey = '';
-  let dispatchRefs = null;
+  let refs = null;
   let lastLogSeq = -1;
   let lastRunIdentity = '';
   let shownProgress = -1;
   let fittedRows = -1; // measured log height in rows; -1 asks for a fresh measurement
+  let haulKey = '';
 
-  // Smoothly interpolated display ratios (60fps GPU scaleX only)
+  // Smoothly interpolated display ratios (scaleX only)
   const anim = {
     progress: 0,
     targetProgress: 0,
@@ -119,134 +94,119 @@ export function createUpperView(container, store) {
     targetUnitSp: [0, 0, 0, 0]
   };
 
+  function makeBar(cls) {
+    const track = el('div', 'bar-track');
+    const fill = el('div', `bar-fill ${cls}`);
+    track.appendChild(fill);
+    return { track, fill };
+  }
+
   function mountDispatchMonitor() {
-    container.replaceChildren();
+    const head = screenHead();
+    head.fig.setAttribute('aria-live', 'off');
 
-    const topBar = el('div', 'top-bar');
-    const topLeft = el('div', 'top-bar-left');
-    const topSub = el('div', 'top-sub truncate');
-    const topTitle = el('div', 'top-title truncate');
-    topLeft.append(topSub, topTitle);
-    const topRight = el('div', 'top-bar-right');
-    const topStatus = el('div', 'top-status num');
-    const topTime = el('div', 'top-time num');
-    topRight.append(topStatus, topTime);
-    topBar.append(topLeft, topRight);
-
-    const progTrack = el('div', 'bar-track');
-    const progFill = el('div', 'bar-fill bar-patina');
-    progTrack.appendChild(progFill);
-
-    const enemyStrip = el('div', 'enemy-strip');
-    const enemyHead = el('div', 'enemy-head');
-    const enemyIdent = el('div', 'enemy-ident');
-    const enemyElem = el('span', 'badge-el el-none', '無');
-    const enemyName = el('span', 'truncate');
-    enemyIdent.append(enemyElem, enemyName);
-    const enemyCount = el('span', 'enemy-count num');
-    enemyHead.append(enemyIdent, enemyCount);
-    const enemySubRow = el('div', 'enemy-sub-row');
-    const enemySubLeft = el('span', 'truncate');
-    const enemyHpText = el('span', 'enemy-hp-text num');
-    enemySubRow.append(enemySubLeft, enemyHpText);
-    const enemyBars = el('div', 'enemy-bars');
-    const enemyBarRefs = [];
+    const foe = el('div', 'foe');
+    const foeLine = el('div', 'foe-line');
+    const foeMark = el('span');
+    const foeName = el('span', 'foe-name truncate');
+    const foeNote = el('span', 'foe-note num');
+    const foeSide = el('span', 'foe-side num');
+    foeLine.append(foeMark, foeName, foeNote, foeSide);
+    const foeBars = el('div', 'foe-under foe-bars');
+    const foeBarRefs = [];
     for (let i = 0; i < 4; i += 1) {
-      const track = el('div', 'bar-track');
-      const fill = el('div', 'bar-fill bar-lacquer');
-      track.appendChild(fill);
-      enemyBars.appendChild(track);
-      enemyBarRefs.push({ track, fill });
+      const bar = makeBar('bar-lacquer');
+      foeBars.appendChild(bar.track);
+      foeBarRefs.push(bar);
     }
-    enemyStrip.append(enemyHead, enemySubRow, enemyBars);
+    const foeText = el('div', 'foe-under facts num');
+    foe.append(foeLine, foeBars, foeText);
 
-    const lootSummaryBox = el('div', 'loot-summary-box');
-    lootSummaryBox.hidden = true;
-    const lootHead = el('div', 'loot-summary-head');
-    const lootTitle = el('span');
-    const lootGExp = el('span', 'num');
-    lootHead.append(lootTitle, lootGExp);
-    const lootMatsLine = el('div', 'loot-summary-line');
-    const lootBooksLine = el('div', 'loot-summary-line');
-    const lootExtraLine = el('div', 'loot-summary-line');
-    lootExtraLine.hidden = true;
-    lootSummaryBox.append(lootHead, lootMatsLine, lootBooksLine, lootExtraLine);
-
-    const partyGrid = el('div', 'party-grid-4');
-    const unitRefs = [];
+    const crew = el('div', 'crew');
+    const units = [];
     for (let i = 0; i < 4; i += 1) {
-      const card = el('div', 'unit-card');
-      const head = el('div', 'unit-head');
-      const nameWrap = el('div', 'unit-name-wrap');
-      const nameEl = el('span', 'truncate');
-      nameWrap.appendChild(nameEl);
-      const badgeEl = el('span', 'badge-el el-none', '無');
-      head.append(nameWrap, badgeEl);
-
-      const bars = el('div', 'unit-bars');
-      const hpTrack = el('div', 'bar-track bar-thin');
-      const hpFill = el('div', 'bar-fill bar-patina');
-      hpTrack.appendChild(hpFill);
-      const spTrack = el('div', 'bar-track bar-thin');
-      const spFill = el('div', 'bar-fill bar-blue');
-      spTrack.appendChild(spFill);
-      bars.append(hpTrack, spTrack);
-
-      const nums = el('div', 'unit-nums num');
-      const hpTxt = el('span');
-      const ailTxt = el('span', 'unit-ails');
-      const spTxt = el('span');
-      nums.append(hpTxt, ailTxt, spTxt);
-
-      card.append(head, bars, nums);
-      partyGrid.appendChild(card);
-      unitRefs.push({ card, nameEl, badgeEl, hpFill, spFill, hpTxt, spTxt, ailTxt });
+      const row = el('div', 'crew-row');
+      const mark = el('span');
+      const name = el('span', 'crew-name truncate');
+      const gauge = (label, cls) => {
+        const box = el('div', 'crew-gauge num');
+        const line = el('div', 'crew-gauge-line');
+        const value = el('span');
+        line.append(el('span', '', label), value);
+        const bar = makeBar(cls);
+        box.append(line, bar.track);
+        return { box, value, fill: bar.fill };
+      };
+      const hp = gauge('HP', 'bar-patina');
+      const sp = gauge('SP', 'bar-blue');
+      const note = el('span', 'crew-note num');
+      row.append(mark, name, note, hp.box, sp.box);
+      crew.appendChild(row);
+      units.push({ row, mark, name, hpFill: hp.fill, hpTxt: hp.value, spFill: sp.fill, spTxt: sp.value, note });
     }
 
+    const haulBox = el('div', 'haul-box');
+    haulBox.hidden = true;
     const logBox = el('div', 'log-box');
 
-    container.append(topBar, progTrack, enemyStrip, partyGrid, lootSummaryBox, logBox);
-
-    dispatchRefs = {
-      topSub, topTitle, topStatus, topTime,
-      progFill,
-      enemyElem, enemyName, enemyCount, enemySubLeft, enemyHpText, enemyBarRefs,
-      lootSummaryBox, lootTitle, lootGExp, lootMatsLine, lootBooksLine, lootExtraLine,
-      unitRefs,
-      logBox
-    };
+    container.replaceChildren(head.root, foe, crew, haulBox, logBox);
+    refs = { head, foeMark, foeName, foeNote, foeSide, foeBars, foeBarRefs, foeText, units, haulBox, logBox };
     lastLogSeq = -1;
     lastRunIdentity = '';
+    haulKey = '';
+  }
+
+  function setMark(node, elId) {
+    const info = ELEMENTS[elId];
+    node.className = info ? `el-mark ${info.cls}` : 'el-mark el-none';
+    node.textContent = info ? info.label : '';
+  }
+
+  function setFacts(node, parts) {
+    const fresh = facts('', parts);
+    node.replaceChildren(...fresh.childNodes);
+  }
+
+  function logRow({ label, tone, text }) {
+    const row = el('div', `log-row tone-${tone || 'info'}`);
+    row.append(el('span', 'log-time num', label), el('span', 'log-msg', text));
+    return row;
   }
 
   /* Label + text rows in the log box. The last row may wrap into whatever height is left. */
-  function renderInfoRows(logBox, rows, wrapLast) {
-    logBox.replaceChildren();
-    const maxRows = calcVisibleLogRows(logBox);
-    rows.slice(0, maxRows).forEach((item, i, shown) => {
-      const row = el('div', `log-row tone-${item.tone || 'info'}`);
-      const msg = el('span', 'log-msg', item.text);
-      row.append(el('span', 'log-time num', item.label), msg);
-      if (wrapLast && i === shown.length - 1 && shown.length === rows.length) {
-        row.classList.add('is-wrap');
-        msg.style.webkitLineClamp = String(maxRows - i);
-      }
-      logBox.appendChild(row);
-    });
+  function renderInfoRows(rows, wrapLast) {
+    const { logBox } = refs;
+    logBox.classList.remove('is-live');
+    const maxRows = calcVisibleLogRows();
+    const shown = rows.slice(0, maxRows).map(logRow);
+    if (wrapLast && shown.length > 0 && shown.length === rows.length) {
+      const last = shown[shown.length - 1];
+      last.classList.add('is-wrap');
+      last.lastChild.style.webkitLineClamp = String(maxRows - shown.length + 1);
+    }
+    logBox.replaceChildren(...shown);
   }
 
-  function setLootBoxVisible(visible) {
-    if (dispatchRefs.lootSummaryBox.hidden === !visible) return;
-    dispatchRefs.lootSummaryBox.hidden = !visible;
+  /* What a trip brought back, above the log. null hides it. */
+  function setHaul(rows) {
+    const key = rows ? rows.map((r) => r.label + r.text).join('|') : '';
+    if (key === haulKey) return;
+    haulKey = key;
+    refs.haulBox.hidden = !rows;
+    refs.haulBox.replaceChildren(...(rows || []).map(logRow));
     fittedRows = -1;
     lastLogSeq = -1; // the log box changed height, so refit its rows
   }
 
-  /* One bar per enemy, sharing the width of the strip */
-  function setEnemyBars(ratios) {
-    dispatchRefs.enemyBarRefs.forEach(({ track }, i) => {
-      track.hidden = i >= ratios.length;
-      anim.targetEnemyHp[i] = i < ratios.length ? ratios[i] : 0;
+  /* One bar per enemy sharing the width, or a line of text in the same place */
+  function setFoeUnder(ratios, text = null) {
+    refs.foeBars.hidden = !ratios;
+    refs.foeText.hidden = Boolean(ratios);
+    if (text) setFacts(refs.foeText, text);
+    refs.foeBarRefs.forEach(({ track }, i) => {
+      const used = Boolean(ratios) && i < ratios.length;
+      track.hidden = !used;
+      anim.targetEnemyHp[i] = used ? ratios[i] : 0;
     });
   }
 
@@ -254,24 +214,23 @@ export function createUpperView(container, store) {
     const state = store.getState();
     const ui = store.getUi();
     if (state.runs[ui.squadIdx]) return;
-    const status = dispatchRefs.topStatus;
     if (!state.squads[ui.squadIdx].some(Boolean)) {
-      status.className = 'top-status num';
-      status.textContent = 'メンバー未配置';
+      setFigure(refs.head.fig, '未編成');
+      refs.head.note.textContent = '';
       return;
     }
-    const f = forecastLabel(forecaster.get(ui.squadIdx, ui.dungeonId, state));
-    status.className = `top-status num${f.cls}`;
-    status.textContent = f.text;
+    const f = forecastFigure(forecaster.get(ui.squadIdx, ui.dungeonId, state));
+    setFigure(refs.head.fig, f.text, f.cls);
+    refs.head.note.textContent = '踏破見込み';
   }
 
   /* The clock runs between combat steps too, so it never appears stuck */
   function tickClock() {
-    if (modeKey !== 'dispatch' || !dispatchRefs) return;
+    if (modeKey !== 'dispatch' || !refs) return;
     const run = store.getState().runs[store.getUi().squadIdx];
     if (!run || run.status !== 'running') return;
     const text = runClockText(run);
-    if (dispatchRefs.topTime.textContent !== text) dispatchRefs.topTime.textContent = text;
+    if (refs.head.note.textContent !== text) refs.head.note.textContent = text;
   }
 
   function runClockText(run) {
@@ -280,40 +239,56 @@ export function createUpperView(container, store) {
   }
 
   /* Whole rows only: with no room for even one, the box is hidden rather than showing half a line */
-  function calcVisibleLogRows(logBox) {
+  function calcVisibleLogRows() {
     if (fittedRows >= 0) return fittedRows;
+    const { logBox } = refs;
     logBox.hidden = false;
-    const rowGap = 3;
-    const padding = 10;
-    const rowH = (document.body.classList.contains('font-large') ? 20 : 18) + rowGap;
-    const rows = Math.max(0, Math.floor((logBox.clientHeight - padding + rowGap) / rowH));
-    logBox.hidden = rows === 0;
-    fittedRows = rows;
-    return rows;
+    const rowH = parseFloat(getComputedStyle(document.body).getPropertyValue('--line')) || 21;
+    fittedRows = Math.max(0, Math.floor(logBox.clientHeight / rowH));
+    logBox.hidden = fittedRows === 0;
+    return fittedRows;
   }
 
   window.addEventListener(
     'resize',
     () => {
-      if (modeKey === 'dispatch' && dispatchRefs) {
+      if (modeKey === 'dispatch' && refs) {
         lastLogSeq = -1;
         lastRunIdentity = '';
         fittedRows = -1;
         syncDispatchMonitor(true);
+      } else if (modeKey) {
+        render('full');
       }
     },
     { passive: true }
   );
 
+  function showUnit(i, unit) {
+    const ref = refs.units[i];
+    ref.row.className = `crew-row${unit ? (unit.hp <= 0 ? ' is-down-unit' : '') : ' is-empty'}`;
+    setMark(ref.mark, unit ? unit.element : '');
+    ref.name.textContent = unit ? unit.name : '空き';
+    ref.hpTxt.textContent = unit ? unit.hp : '';
+    ref.spTxt.textContent = unit ? unit.sp : '';
+    ref.note.textContent = unit ? unit.note : '';
+    ref.note.classList.toggle('is-plain', Boolean(unit && unit.plain));
+    anim.targetUnitHp[i] = unit && unit.maxHp > 0 ? unit.hp / unit.maxHp : 0;
+    anim.targetUnitSp[i] = unit && unit.maxSp > 0 ? unit.sp / unit.maxSp : 0;
+  }
+
+  function liveRatio(run) {
+    return Math.min(0.98, Math.max(run.progress / 100, (run.elapsedSec / run.targetDurationSec) * 0.94));
+  }
+
   function syncDispatchMonitor(snapBars = false) {
-    if (!dispatchRefs) mountDispatchMonitor();
+    if (!refs) mountDispatchMonitor();
     const state = store.getState();
     const ui = store.getUi();
     const sqIdx = ui.squadIdx;
     const run = state.runs[sqIdx];
-    const r = dispatchRefs;
-
     const report = ui.claimReports[sqIdx];
+
     const runId = run ? `${sqIdx}:${run.startedAt}:${run.status}` : `idle:${sqIdx}:${ui.dungeonId}:${report ? 'report' : ''}`;
     const switched = runId !== lastRunIdentity;
     if (switched) {
@@ -323,201 +298,8 @@ export function createUpperView(container, store) {
       lastLogSeq = -1;
     }
 
-    if (run) {
-      const dungeon = DUNGEON_BY_ID.get(run.dungeonId);
-      r.topSub.textContent = `第${sqIdx + 1}部隊 / ${dungeon ? dungeon.area : ''}`;
-      r.topTitle.textContent = dungeon ? dungeon.name : '';
-
-      const isReady = run.status === 'ready';
-      const isBoss = run.inBattle && run.isBossFight;
-      r.topStatus.className = `top-status num${isReady ? ' is-ready' : (isBoss ? ' is-boss' : '')}`;
-      if (isReady) {
-        r.topStatus.textContent = RESULT_LABEL[run.result] || '帰還';
-        r.topTime.textContent = `所要 ${formatTimeSec(run.elapsedSec)}`;
-      } else if (isBoss) {
-        r.topStatus.textContent = 'BOSS交戦中';
-        r.topTime.textContent = runClockText(run);
-      } else {
-        r.topStatus.textContent = `探索 ${run.progress}%`;
-        r.topTime.textContent = runClockText(run);
-      }
-
-      // Smooth continuous progress between discrete steps
-      const liveProg = isReady
-        ? (run.result === 'clear' ? 1 : run.progress / 100)
-        : Math.min(0.98, Math.max(run.progress / 100, (run.elapsedSec / run.targetDurationSec) * 0.94));
-      anim.targetProgress = liveProg;
-
-      // Enemy strip + Return Loot Summary
-      if (!isReady) {
-        const showReport = Boolean(report) && run.elapsedSec < REPORT_VISIBLE_SEC;
-        setLootBoxVisible(showReport);
-        if (showReport) {
-          const news = report.rows.filter((x) => x.label !== 'Lv').map((x) => `${x.label}：${x.text}`);
-          r.lootTitle.textContent = '受取結果';
-          r.lootGExp.textContent = report.summary;
-          r.lootMatsLine.textContent = `レベル：${report.rows.find((x) => x.label === 'Lv').text}`;
-          r.lootBooksLine.textContent = news[0] || '';
-          r.lootBooksLine.hidden = news.length < 1;
-          r.lootExtraLine.textContent = news.slice(1).join(' / ');
-          r.lootExtraLine.hidden = news.length < 2;
-        }
-      }
-
-      if (run.inBattle && run.enemies.length > 0) {
-        const living = run.enemies.filter((e) => e.hp > 0);
-        const lead = living[0] || run.enemies[0];
-        const elInfo = ELEMENTS[lead.element] || ELEMENTS.none;
-        r.enemyElem.className = `badge-el ${elInfo.cls}`;
-        r.enemyElem.textContent = elInfo.label;
-        r.enemyName.textContent = lead.isBoss ? `BOSS ${lead.name}` : lead.name;
-        r.enemyCount.textContent = living.length > 1 ? `他${living.length - 1}体` : (lead.isBoss ? '単独ボス' : (lead.isElite ? '強個体' : ''));
-        const sumHp = run.enemies.reduce((acc, e) => acc + e.hp, 0);
-        const sumMax = run.enemies.reduce((acc, e) => acc + e.maxHp, 0);
-        r.enemySubLeft.textContent = run.isBossFight ? `最奥決戦 ${Math.max(1, run.roundNumber)}巡目` : `交戦中 ${Math.max(1, run.roundNumber)}巡目`;
-        r.enemyHpText.textContent = `HP ${sumHp.toLocaleString()} / ${sumMax.toLocaleString()}`;
-        setEnemyBars(run.enemies.map((e) => (e.maxHp > 0 ? e.hp / e.maxHp : 0)));
-      } else if (isReady) {
-        r.enemyElem.className = 'badge-el el-none';
-        r.enemyElem.textContent = '済';
-        r.enemyName.textContent = run.result === 'clear' ? `討伐済：${dungeon ? dungeon.boss.name : ''}` : 'ここまでの獲得分を持ち帰りました';
-        r.enemyCount.textContent = run.result === 'clear' ? '踏破' : '帰還';
-        const isFirstClear = run.result === 'clear' && dungeon && !(state.clearedDungeons[run.dungeonId] > 0);
-        r.enemySubLeft.textContent = isFirstClear ? `初回踏破ボーナス +${dungeon.firstClearGold.toLocaleString()}G` : '下エリアのボタンから受取できます';
-        r.enemyHpText.textContent = `撃破 ${Object.values(run.kills).reduce((a, b) => a + b, 0)}体`;
-        setEnemyBars([0]);
-
-        // Populate Return Loot Summary box
-        setLootBoxVisible(true);
-        r.lootBooksLine.hidden = false;
-        r.lootTitle.textContent = '持ち帰った戦利品';
-        r.lootGExp.textContent = `+${run.loot.gold.toLocaleString()}G / EXP+${run.loot.exp.toLocaleString()}`;
-        const matEntries = Object.entries(run.loot.materials).map(([id, q]) => `${MATERIAL_BY_ID.get(id)?.name || id}×${q}`);
-        r.lootMatsLine.textContent = `素材：${matEntries.length > 0 ? matEntries.join('・') : 'なし'}`;
-        // A dungeon drops two kinds of books at most, so each kind gets a line of its own.
-        const bookCounts = new Map();
-        for (const b of run.loot.books) bookCounts.set(b.archetypeId, (bookCounts.get(b.archetypeId) || 0) + 1);
-        const bookLines = [...bookCounts].map(([id, n]) => `書：${BOOK_ARCHETYPE_BY_ID.get(id)?.name || 'スキル書'}×${n}`);
-        r.lootBooksLine.textContent = bookLines[0] || '書：なし';
-        r.lootExtraLine.hidden = bookLines.length < 2;
-        r.lootExtraLine.textContent = bookLines[1] || '';
-      } else {
-        r.enemyElem.className = 'badge-el el-none';
-        r.enemyElem.textContent = '道';
-        r.enemyName.textContent = '探索中';
-        r.enemyCount.textContent = '';
-        const matTotal = Object.values(run.loot.materials).reduce((a, b) => a + b, 0);
-        r.enemySubLeft.textContent = '次の部屋へ移動しています';
-        r.enemyHpText.textContent = `${run.loot.gold.toLocaleString()}G・素材${matTotal}・書${run.loot.books.length}`;
-        setEnemyBars([0]);
-      }
-
-      // 4 party slots
-      for (let i = 0; i < 4; i += 1) {
-        const u = run.party.find((p) => p.slotIndex === i);
-        const ref = r.unitRefs[i];
-        if (!u) {
-          ref.card.className = 'unit-card is-empty';
-          ref.nameEl.textContent = `${i + 1}. 空き枠`;
-          ref.badgeEl.className = 'badge-el el-none';
-          ref.badgeEl.textContent = '-';
-          ref.hpTxt.textContent = 'HP --';
-          ref.spTxt.textContent = 'SP --';
-          ref.ailTxt.textContent = '';
-          anim.targetUnitHp[i] = 0;
-          anim.targetUnitSp[i] = 0;
-        } else {
-          ref.card.className = `unit-card${u.hp <= 0 ? ' is-ko' : ''}`;
-          ref.nameEl.textContent = u.name;
-          const ei = ELEMENTS[u.element] || ELEMENTS.none;
-          ref.badgeEl.className = `badge-el ${ei.cls}`;
-          ref.badgeEl.textContent = ei.label;
-          ref.hpTxt.textContent = `HP ${u.hp}`;
-          ref.spTxt.textContent = `SP ${u.sp}`;
-          ref.ailTxt.textContent = isReady ? '' : conditionText(u);
-          anim.targetUnitHp[i] = u.maxHp > 0 ? u.hp / u.maxHp : 0;
-          anim.targetUnitSp[i] = u.maxSp > 0 ? u.sp / u.maxSp : 0;
-        }
-      }
-
-      // Logs — only update DOM when logSeq advances or view switched; strictly fit measured height
-      if (run.logSeq !== lastLogSeq || switched) {
-        lastLogSeq = run.logSeq;
-        r.logBox.replaceChildren();
-        const maxRows = calcVisibleLogRows(r.logBox);
-        const visibleLogs = run.logs.slice(0, maxRows);
-        for (const item of visibleLogs) {
-          const row = el('div', `log-row tone-${item.tone || 'info'}`);
-          row.appendChild(el('span', 'log-time num', item.t));
-          row.appendChild(el('span', 'log-msg', item.text));
-          r.logBox.appendChild(row);
-        }
-      }
-    } else {
-      // Idle squad preview of selected dungeon
-      setLootBoxVisible(false);
-      const dungeon = DUNGEON_BY_ID.get(ui.dungeonId) || DUNGEON_BY_ID.get('d01');
-      const members = state.squads[sqIdx];
-      r.topSub.textContent = `第${sqIdx + 1}部隊 待機中 / ${dungeon.area}`;
-      r.topTitle.textContent = dungeon.name;
-      showForecast();
-      r.topTime.textContent = `目安 ${formatTimeSec(dungeon.durationSec)}`;
-      anim.targetProgress = 0;
-
-      const bossEl = ELEMENTS[dungeon.boss.element] || ELEMENTS.none;
-      r.enemyElem.className = `badge-el ${bossEl.cls}`;
-      r.enemyElem.textContent = bossEl.label;
-      r.enemyName.textContent = `BOSS ${dungeon.boss.name}`;
-      r.enemyCount.textContent = `推奨Lv.${dungeon.recLv}`;
-      const isUncleared = !(state.clearedDungeons[dungeon.id] > 0);
-      r.enemySubLeft.textContent = isUncleared ? `初回踏破 +${dungeon.firstClearGold.toLocaleString()}G` : `踏破 ${state.clearedDungeons[dungeon.id]}回`;
-      r.enemyHpText.textContent = `弱点 ${dungeon.weaknessHint}`;
-      setEnemyBars([1]);
-
-      for (let i = 0; i < 4; i += 1) {
-        const advId = members[i];
-        const ref = r.unitRefs[i];
-        if (!advId || !state.adventurers[advId]) {
-          ref.card.className = 'unit-card is-empty';
-          ref.nameEl.textContent = `${i + 1}. 空き枠`;
-          ref.badgeEl.className = 'badge-el el-none';
-          ref.badgeEl.textContent = '-';
-          ref.hpTxt.textContent = 'HP --';
-          ref.spTxt.textContent = 'SP --';
-          ref.ailTxt.textContent = '';
-          anim.targetUnitHp[i] = 0;
-          anim.targetUnitSp[i] = 0;
-        } else {
-          const calc = computeAdventurerStats(state.adventurers[advId], state);
-          ref.card.className = 'unit-card';
-          ref.nameEl.textContent = calc.def.name;
-          const ei = ELEMENTS[calc.def.element] || ELEMENTS.none;
-          ref.badgeEl.className = `badge-el ${ei.cls}`;
-          ref.badgeEl.textContent = ei.label;
-          ref.hpTxt.textContent = `HP ${calc.stats.hp}`;
-          ref.spTxt.textContent = `SP ${calc.stats.sp}`;
-          ref.ailTxt.textContent = `Lv.${state.adventurers[advId].level}`;
-          anim.targetUnitHp[i] = 1;
-          anim.targetUnitSp[i] = 1;
-        }
-      }
-
-      if (switched) {
-        if (report) {
-          renderInfoRows(r.logBox, [...report.rows, { label: '受取', tone: 'loot', text: report.summary }], false);
-        } else {
-          const matNames = dungeon.mats.map((id) => MATERIAL_BY_ID.get(id)?.name || '').filter(Boolean).join('・');
-          const bookNames = dungeon.books.map((id) => BOOK_ARCHETYPE_BY_ID.get(id)?.name || '').filter(Boolean).join('/');
-          const trait = dungeon.bonus ? [{ label: '特色', tone: 'heal', text: dungeon.bonus.label }] : [];
-          renderInfoRows(r.logBox, [
-            ...trait,
-            { label: '素材', tone: 'loot', text: matNames },
-            { label: '書', tone: 'crit', text: bookNames },
-            { label: '場所', tone: 'info', text: dungeon.desc }
-          ], true);
-        }
-      }
-    }
+    if (run) showRun(run, sqIdx, state, report, switched);
+    else showIdle(sqIdx, ui, state, report, switched);
 
     if (snapBars) {
       anim.progress = anim.targetProgress;
@@ -530,22 +312,152 @@ export function createUpperView(container, store) {
     }
   }
 
-  function applyBarTransforms() {
-    if (!dispatchRefs) return;
-    setBarScale(dispatchRefs.progFill, anim.progress);
+  function showRun(run, sqIdx, state, report, switched) {
+    const r = refs;
+    const dungeon = DUNGEON_BY_ID.get(run.dungeonId);
+    const isReady = run.status === 'ready';
+
+    r.head.title.textContent = dungeon.name;
+    if (switched) setFacts(r.head.sub, [`第${sqIdx + 1}部隊`, dungeon.area]);
+
+    if (isReady) {
+      const result = RESULT[run.result] || RESULT.defeat;
+      setFigure(r.head.fig, result.text, result.cls);
+      r.head.note.textContent = `所要 ${formatTimeSec(run.elapsedSec)}`;
+    } else {
+      if (run.inBattle && run.isBossFight) setFigure(r.head.fig, 'ボス戦', 'is-alert');
+      else setFigure(r.head.fig, `${run.progress}%`);
+      r.head.note.textContent = runClockText(run);
+    }
+
+    anim.targetProgress = isReady ? (run.result === 'clear' ? 1 : run.progress / 100) : liveRatio(run);
+
+    if (isReady) {
+      const isClear = run.result === 'clear';
+      setMark(r.foeMark, isClear ? dungeon.boss.element : '');
+      r.foeName.textContent = isClear ? dungeon.boss.name : '踏破ならず';
+      r.foeNote.textContent = isClear ? '討伐' : '';
+      r.foeSide.textContent = `撃破 ${Object.values(run.kills).reduce((a, b) => a + b, 0)}体`;
+      const isFirstClear = isClear && !(state.clearedDungeons[run.dungeonId] > 0);
+      setFoeUnder(null, [
+        isFirstClear ? el('span', 'is-new', `初回踏破 +${dungeon.firstClearGold.toLocaleString()}G`) : null,
+        isClear ? null : '途中までの獲得分は持ち帰っています'
+      ]);
+
+      const mats = Object.entries(run.loot.materials).map(([id, q]) => `${MATERIAL_BY_ID.get(id)?.name || id}×${q}`);
+      const bookCounts = new Map();
+      for (const b of run.loot.books) bookCounts.set(b.archetypeId, (bookCounts.get(b.archetypeId) || 0) + 1);
+      const books = [...bookCounts].map(([id, n]) => `${BOOK_ARCHETYPE_BY_ID.get(id)?.name || 'スキル書'}×${n}`);
+      setHaul([
+        { label: '獲得', tone: 'plain', text: `+${run.loot.gold.toLocaleString()}G  EXP+${run.loot.exp.toLocaleString()}` },
+        ...labelled('素材', 'plain', mats.length > 0 ? packLines(mats) : ['なし']),
+        ...labelled('書', 'plain', books.length > 0 ? books : ['なし'])
+      ]);
+    } else {
+      const showReport = Boolean(report) && run.elapsedSec < REPORT_VISIBLE_SEC;
+      setHaul(showReport ? [{ label: '受取', tone: 'plain', text: report.summary }, ...report.rows].slice(0, 4) : null);
+
+      if (run.inBattle && run.enemies.length > 0) {
+        const living = run.enemies.filter((e) => e.hp > 0);
+        const lead = living[0] || run.enemies[0];
+        setMark(r.foeMark, lead.element);
+        r.foeName.textContent = lead.name;
+        r.foeNote.textContent = living.length > 1 ? `他${living.length - 1}体` : (lead.isElite ? '強個体' : '');
+        const sumHp = run.enemies.reduce((acc, e) => acc + e.hp, 0);
+        r.foeSide.textContent = `${Math.max(1, run.roundNumber)}巡目  HP ${sumHp.toLocaleString()}`;
+        setFoeUnder(run.enemies.map((e) => (e.maxHp > 0 ? e.hp / e.maxHp : 0)));
+      } else {
+        const matTotal = Object.values(run.loot.materials).reduce((a, b) => a + b, 0);
+        setMark(r.foeMark, '');
+        r.foeName.textContent = '次の部屋へ移動中';
+        r.foeNote.textContent = '';
+        r.foeSide.textContent = '';
+        setFoeUnder(null, [`${run.loot.gold.toLocaleString()}G`, `素材${matTotal}`, `書${run.loot.books.length}`]);
+      }
+    }
+
     for (let i = 0; i < 4; i += 1) {
-      setBarScale(dispatchRefs.enemyBarRefs[i].fill, anim.enemyHp[i]);
-      setBarScale(dispatchRefs.unitRefs[i].hpFill, anim.unitHp[i]);
-      setBarScale(dispatchRefs.unitRefs[i].spFill, anim.unitSp[i]);
+      const u = run.party.find((p) => p.slotIndex === i);
+      showUnit(i, u ? {
+        element: u.element, name: u.name, hp: u.hp, maxHp: u.maxHp, sp: u.sp, maxSp: u.maxSp,
+        note: isReady && u.hp > 0 ? '' : conditionText(u)
+      } : null);
+    }
+
+    // Touch the log only when it has grown or the view switched; show whole rows only
+    if (run.logSeq !== lastLogSeq || switched) {
+      const seenUpTo = lastLogSeq < 0 ? run.logSeq : lastLogSeq;
+      lastLogSeq = run.logSeq;
+      r.logBox.classList.toggle('is-live', !isReady);
+      r.logBox.replaceChildren(...run.logs.slice(0, calcVisibleLogRows()).map((item) => {
+        const row = logRow({ label: item.t, tone: item.tone, text: item.text });
+        if (item.id > seenUpTo) row.classList.add('is-fresh');
+        return row;
+      }));
     }
   }
 
-  /* 60fps compositor animation tick: returns true while still interpolating */
+  function showIdle(sqIdx, ui, state, report, switched) {
+    const r = refs;
+    setHaul(null);
+    const dungeon = DUNGEON_BY_ID.get(ui.dungeonId) || DUNGEONS[0];
+    const cleared = state.clearedDungeons[dungeon.id] || 0;
+
+    r.head.title.textContent = dungeon.name;
+    setFacts(r.head.sub, [`第${sqIdx + 1}部隊`, dungeon.area, `目安 ${formatTimeSec(dungeon.durationSec)}`]);
+    showForecast();
+    anim.targetProgress = 0;
+
+    setMark(r.foeMark, dungeon.boss.element);
+    r.foeName.textContent = dungeon.boss.name;
+    r.foeNote.textContent = 'ボス';
+    r.foeSide.textContent = `推奨Lv.${dungeon.recLv}`;
+    setFoeUnder(null, [
+      weaknessMarks(dungeon.weaknessHint),
+      cleared > 0 ? `踏破 ${cleared}回` : el('span', 'is-new', `初回踏破 +${dungeon.firstClearGold.toLocaleString()}G`)
+    ]);
+
+    for (let i = 0; i < 4; i += 1) {
+      const adv = state.adventurers[state.squads[sqIdx][i]];
+      if (!adv) {
+        showUnit(i, null);
+        continue;
+      }
+      const calc = computeAdventurerStats(adv, state);
+      const { hp, sp } = calc.stats;
+      showUnit(i, { element: calc.def.element, name: calc.def.name, hp, maxHp: hp, sp, maxSp: sp, note: `Lv.${adv.level}`, plain: true });
+    }
+
+    if (!switched && fittedRows >= 0) return;
+    if (report) {
+      renderInfoRows([{ label: '受取', tone: 'plain', text: report.summary }, ...report.rows], false);
+      return;
+    }
+    const names = (ids, map) => ids.map((id) => map.get(id)?.name || '').filter(Boolean);
+    renderInfoRows([
+      ...(dungeon.bonus ? [{ label: '特色', tone: 'crit', text: dungeon.bonus.label }] : []),
+      ...labelled('敵', 'plain', packLines(dungeon.normals.map((n) => n.name))),
+      ...labelled('素材', 'plain', packLines(names(dungeon.mats, MATERIAL_BY_ID))),
+      ...labelled('書', 'plain', packLines(names(dungeon.books, BOOK_ARCHETYPE_BY_ID))),
+      { label: '場所', tone: 'info', text: dungeon.desc }
+    ], true);
+  }
+
+  function applyBarTransforms() {
+    if (!refs) return;
+    setBarScale(tripFill, anim.progress);
+    for (let i = 0; i < 4; i += 1) {
+      setBarScale(refs.foeBarRefs[i].fill, anim.enemyHp[i]);
+      setBarScale(refs.units[i].hpFill, anim.unitHp[i]);
+      setBarScale(refs.units[i].spFill, anim.unitSp[i]);
+    }
+  }
+
+  /* Compositor-only animation tick: returns true while still interpolating */
   function animateFrame(dtMs) {
-    if (modeKey !== 'dispatch' || !dispatchRefs) return false;
+    if (modeKey !== 'dispatch' || !refs) return false;
     const state = store.getState();
-    const reduce = state.settings.reduceMotion;
-    const alpha = reduce ? 1 : Math.min(1, dtMs / 110);
+    const alpha = state.settings.reduceMotion ? 1 : Math.min(1, dtMs / 110);
     let moving = false;
 
     const step = (cur, tgt) => {
@@ -555,12 +467,8 @@ export function createUpperView(container, store) {
       return cur + diff * alpha;
     };
 
-    // Also smoothly advance live progress bar ratio while running
     const run = state.runs[store.getUi().squadIdx];
-    if (run && run.status === 'running') {
-      const liveRatio = Math.min(0.98, Math.max(run.progress / 100, (run.elapsedSec / run.targetDurationSec) * 0.94));
-      anim.targetProgress = liveRatio;
-    }
+    if (run && run.status === 'running') anim.targetProgress = liveRatio(run);
 
     anim.progress = step(anim.progress, anim.targetProgress);
     for (let i = 0; i < 4; i += 1) {
@@ -576,515 +484,318 @@ export function createUpperView(container, store) {
     return moving;
   }
 
-  /* ==================== PARTY PREVIEW ==================== */
+  /* Head plus any number of blocks. Colour text (is-spare) goes first when the screen is too short. */
+  function show(head, ...blocks) {
+    const body = el('div', 'entries');
+    body.append(...blocks.filter(Boolean));
+    container.replaceChildren(head.root, body);
+    for (const spare of [...body.querySelectorAll('.is-spare')].reverse()) {
+      if (body.scrollHeight <= body.clientHeight) break;
+      spare.hidden = true;
+    }
+  }
+
+  const quiet = (text) => el('div', 'entry-text is-quiet', text);
+  const nameLine = (text) => el('div', 'entry-name', text);
+
+  /* ==================== PARTY ==================== */
   function renderPartyUpper() {
-    container.replaceChildren();
     const state = store.getState();
     const ui = store.getUi();
     const sqIdx = ui.squadIdx;
     const members = state.squads[sqIdx];
     const run = state.runs[sqIdx];
-    const isReady = Boolean(run && run.status === 'ready');
-    const isRunning = Boolean(run && run.status === 'running');
 
-    let totalPower = 0;
-    const calcs = members.map((id) => {
-      if (!id || !state.adventurers[id]) return null;
-      const c = computeAdventurerStats(state.adventurers[id], state);
-      if (c) totalPower += c.power;
-      return c;
+    const calcs = members.map((id) => (state.adventurers[id] ? computeAdventurerStats(state.adventurers[id], state) : null));
+    const power = calcs.reduce((sum, c) => sum + (c ? c.power : 0), 0);
+    const hateTotal = calcs.reduce((sum, c, i) => sum + (c ? FORMATION_HATE[i] : 0), 0);
+
+    const head = screenHead(
+      `第${sqIdx + 1}部隊`,
+      facts('', [`${calcs.filter(Boolean).length}名`, run ? (run.status === 'ready' ? '受取待ち' : '派遣中') : '待機中']),
+      power.toLocaleString(),
+      '戦力'
+    );
+
+    const crew = el('div', 'crew');
+    calcs.forEach((c, i) => {
+      const row = el('div', `crew-row is-lineup num${c ? '' : ' is-empty'}${ui.partySlotIdx === i ? ' is-selected' : ''}`);
+      const adv = c && state.adventurers[members[i]];
+      row.append(
+        el('span', 'crew-cell', i + 1),
+        c ? elementMark(c.def.element) : el('span'),
+        el('span', 'crew-name truncate', c ? c.def.name : '空き'),
+        el('span', 'crew-cell', c ? `Lv.${adv.level}` : ''),
+        el('span', 'crew-cell', c ? `覚醒${adv.awaken}` : ''),
+        el('span', 'crew-cell', c ? `狙われ率${Math.round((FORMATION_HATE[i] / hateTotal) * 100)}%` : '')
+      );
+      crew.appendChild(row);
     });
 
-    const topBar = el('div', 'top-bar');
-    const left = el('div', 'top-bar-left');
-    left.append(
-      el('div', 'top-sub truncate', '隊列（1枠ほど狙われやすい）'),
-      el('div', 'top-title', `第${sqIdx + 1}部隊（${members.filter(Boolean).length} / 4名）`)
-    );
-    const right = el('div', 'top-bar-right');
-    const statusTxt = isReady ? '受取待ち' : (isRunning ? '派遣中' : `戦力 ${totalPower.toLocaleString()}`);
-    right.append(
-      el('div', `top-status num${isReady || isRunning ? ' is-boss' : ''}`, statusTxt),
-      el('div', 'top-time', isReady || isRunning ? '編成は帰還・受取後' : '1〜4名で派遣可')
-    );
-    topBar.append(left, right);
-
-    const grid = el('div', 'party-grid-4');
-    for (let i = 0; i < 4; i += 1) {
-      const c = calcs[i];
-      const advId = members[i];
-      const card = el('div', `unit-card${!c ? ' is-empty' : ''}`);
-      const head = el('div', 'unit-head');
-      const nw = el('div', 'unit-name-wrap');
-      nw.appendChild(el('span', 'truncate', c ? `${i + 1}. ${c.def.name}` : `${i + 1}. 空き枠`));
-      head.append(nw, createElementBadge(c ? c.def.element : 'none'));
-
-      const sub = el('div', 'unit-nums num');
-      if (c) {
-        const adv = state.adventurers[advId];
-        const eqMark = `武${adv.equip.weapon ? '●' : '○'} 防${adv.equip.armor ? '●' : '○'} 装${adv.equip.accessory ? '●' : '○'}`;
-        sub.append(el('span', '', `Lv.${adv.level} 覚${adv.awaken}`), el('span', '', eqMark));
-        card.append(head, sub);
-      } else {
-        sub.append(el('span', '', FORMATION_LABELS[i]));
-        card.append(head, sub);
-      }
-      grid.appendChild(card);
+    const picked = calcs[ui.partySlotIdx];
+    if (!picked) {
+      show(head, crew, entry('隊列', '1番目ほど敵に狙われやすい並びです。打たれ強い人を前に置くと、後ろの3人が倒れにくくなります。'));
+      return;
     }
-
-    const activeSlotAdvId = members[ui.partySlotIdx];
-    const panel = el('div', 'upper-panel');
-    if (activeSlotAdvId && state.adventurers[activeSlotAdvId]) {
-      const adv = state.adventurers[activeSlotAdvId];
-      const c = computeAdventurerStats(adv, state);
-      const head = el('div', 'info-block-head');
-      head.append(
-        el('span', 'truncate', `${c.def.name}（${FORMATION_LABELS[ui.partySlotIdx]}）`),
-        el('span', 'num', `戦力 ${c.power.toLocaleString()}`)
-      );
-      const sg = el('div', 'stat-grid-3');
-      sg.append(
-        createStatCell('HP', c.stats.hp),
-        createStatCell('SP', c.stats.sp),
-        createStatCell('SPD', c.stats.spd),
-        createStatCell('ATK', c.stats.atk),
-        createStatCell('DEF', c.stats.def),
-        createStatCell('CRT', `${c.stats.crt}%`),
-        createStatCell('INT', c.stats.int),
-        createStatCell('RES', c.stats.res),
-        createStatCell('CRT.D', `${c.stats.crtd}%`)
-      );
-      const accName = adv.equip.accessory ? EQUIPMENT_BY_ID.get(adv.equip.accessory)?.name : 'なし';
-      const wName = adv.equip.weapon ? EQUIPMENT_BY_ID.get(adv.equip.weapon)?.name : 'なし';
-      const aName = adv.equip.armor ? EQUIPMENT_BY_ID.get(adv.equip.armor)?.name : 'なし';
-      panel.append(head, sg, el('div', 'info-desc truncate', `武：${wName} / 防：${aName} / 装：${accName}`));
-    } else {
-      panel.append(
-        el('div', 'info-block-head', `${ui.partySlotIdx + 1}枠は未配置です`),
-        el('div', 'flavor-note', '下エリアからメンバー配置・装備変更・おまかせ装備を操作できます。前衛（1枠）ほど敵の単体攻撃を引き受けます。')
-      );
-    }
-
-    container.append(topBar, grid, panel);
+    const adv = state.adventurers[members[ui.partySlotIdx]];
+    show(
+      head, crew, combatStats(picked.stats),
+      equipEntries(adv)
+    );
   }
 
-  /* ==================== ROSTER / SKILL BOOK PREVIEW ==================== */
-  function renderBookInspectUpper(book, advLevel = LEVEL_CAP) {
-    container.replaceChildren();
+  function equipEntries(adv) {
+    const box = el('div');
+    for (const slot of Object.values(EQUIP_SLOTS)) {
+      const eq = EQUIPMENT_BY_ID.get(adv.equip[slot.id]);
+      box.appendChild(entry(slot.label, eq ? facts('entry-text', [elementMark(eq.element), eq.name]) : quiet('なし')));
+    }
+    return box;
+  }
+
+  /* ==================== ADVENTURER / SKILL BOOK ==================== */
+  function renderBookUpper(book, advLevel) {
     const arch = BOOK_ARCHETYPE_BY_ID.get(book.archetypeId);
-    const finalSkill = arch ? ACTIVE_BY_ID.get(arch.finalSkillId) : null;
-    const holderId = store.getBookHolder(book.uid);
-    const holderName = holderId ? (ADVENTURER_BY_ID.get(holderId)?.name || '') : 'なし';
+    const finalSkill = ACTIVE_BY_ID.get(arch.finalSkillId);
+    const holder = ADVENTURER_BY_ID.get(store.getBookHolder(book.uid));
+    const steps = getBookSlotsResolved(book, advLevel);
 
-    const nodes = getBookSlotsResolved(book, advLevel);
-    const topBar = el('div', 'top-bar');
-    const left = el('div', 'top-bar-left');
-    left.append(
-      el('div', 'top-sub truncate', `スキル書 / 装着：${holderName}${book.locked ? '（保護中）' : ''}`),
-      el('div', 'top-title truncate', arch ? arch.name : 'スキル書')
+    const head = screenHead(
+      arch.name,
+      facts('num', [holder ? `${holder.name}が装着中` : '空き', `売値 ${arch.sellGold.toLocaleString()}G`, book.locked ? el('span', 'is-new', '保護中') : null]),
+      `${steps.filter((n) => n.unlocked).length}/10`,
+      '使える段'
     );
-    const right = el('div', 'top-bar-right');
-    right.append(
-      el('div', 'top-status num', `${nodes.filter((n) => n.unlocked).length} / 10 習得`),
-      el('div', 'top-time num', `売却 ${(arch ? arch.sellGold : 400).toLocaleString()}G`)
-    );
-    topBar.append(left, right);
 
-    const panel = el('div', 'upper-panel');
-    const grid = el('div', 'book-nodes-grid');
-    for (const n of nodes) {
-      const item = el('div', `book-node${!n.unlocked ? ' is-locked' : ''}${n.isFinal ? ' is-final' : ''}`);
-      item.appendChild(el('span', 'book-lv num', String(n.reqLv)));
-      if (n.type === 'passive') {
-        item.append(el('span', 'badge-el el-passive', '常'), el('span', 'truncate', passiveShort(n.data)));
-      } else {
-        item.append(createElementBadge(n.data.element), el('span', 'truncate', activeShort(n.data)));
-      }
+    const grid = el('div', 'book-grid');
+    for (const n of steps) {
+      const item = el('div', `book-step${n.unlocked ? '' : ' is-locked'}`);
+      const isPassive = n.type === 'passive';
+      item.append(
+        el('span', 'book-lv num', n.reqLv),
+        isPassive ? el('span', 'book-kind', '常') : elementMark(n.data.element),
+        el('span', 'truncate', isPassive ? passiveShort(n.data) : activeShort(n.data))
+      );
       grid.appendChild(item);
     }
-    panel.appendChild(grid);
 
-    if (finalSkill) {
-      const fin = el('div', 'info-block');
-      const fh = el('div', 'info-block-stack');
-      fh.append(el('div', 'skill-name-line', `Lv.100固定大技：${finalSkill.name}`), createSkillBadges(finalSkill));
-      fin.append(fh, el('div', 'info-desc', finalSkill.desc));
-      panel.appendChild(fin);
-    }
-
-    container.append(topBar, panel);
+    show(head, grid, entry('大技', [nameLine(finalSkill.name), skillFacts(finalSkill), quiet(finalSkill.desc)]));
   }
 
   function renderRosterUpper() {
     const state = store.getState();
     const ui = store.getUi();
 
-    // Show 10-slot skill book detail when selected in 所持書 OR 書・技 (loadout / pickBook)
-    if ((ui.rosterSub === 'books' || ui.rosterSub === 'loadout' || ui.rosterDetailMode === 'pickBook') && ui.selectedBookUid) {
+    if (ui.rosterSub !== 'list' && ui.selectedBookUid) {
       const book = state.books.find((b) => b.uid === ui.selectedBookUid);
       if (book) {
-        const adv = state.adventurers[ui.rosterAdvId];
-        renderBookInspectUpper(book, adv ? adv.level : LEVEL_CAP);
+        // The inventory is judged on its own; inside an adventurer's screens, by that adventurer's level
+        const adv = ui.rosterSub === 'books' ? null : state.adventurers[ui.rosterAdvId];
+        renderBookUpper(book, adv ? adv.level : LEVEL_CAP);
         return;
       }
     }
 
-    container.replaceChildren();
-    const advId = ui.rosterAdvId || 'berta';
-    const def = ADVENTURER_BY_ID.get(advId);
-    if (!def) return;
-    const owned = state.adventurers[advId];
-    const previewState = owned || {
+    const def = ADVENTURER_BY_ID.get(ui.rosterAdvId) || ADVENTURERS[0];
+    const owned = state.adventurers[def.id];
+    const shown = owned || {
       id: def.id, level: 1, exp: 0, awaken: 0, skillLv: 1,
       equip: { weapon: null, armor: null, accessory: null },
       bookUids: [null, null, null], disabledSkills: {}
     };
-    const calc = computeAdventurerStats(previewState, state);
+    const calc = computeAdventurerStats(shown, state);
+    const skill = calc.activeSkills[0].data;
 
-    const topBar = el('div', 'top-bar');
-    const left = el('div', 'top-bar-left');
-    left.append(
-      el('div', 'top-sub truncate', `${def.title}${owned ? ` / 覚醒 ${owned.awaken}/5` : ' / 未雇用'}`),
-      el('div', 'top-title truncate', def.name)
+    const head = owned
+      ? screenHead(
+        def.name,
+        facts('num', [elementMark(def.element), def.title, `覚醒${owned.awaken}/${AWAKEN_CAP}`]),
+        `Lv.${owned.level}`,
+        owned.level >= LEVEL_CAP ? '最大' : `次まで ${(expForNextLevel(owned.level) - owned.exp).toLocaleString()}`
+      )
+      : screenHead(
+        def.name,
+        facts('num', [elementMark(def.element), def.title]),
+        `${def.hireCost.toLocaleString()}G`,
+        store.isAdventurerUnlocked(def.id) ? '雇用費' : '雇用費（未解放）'
+      );
+
+    show(
+      head,
+      combatStats(calc.stats),
+      entry('固有技', [
+        nameLine(`${skill.name}  Lv.${shown.skillLv}/${SKILL_LV_CAP}`),
+        skillFacts(skill),
+        quiet(skill.kind === 'buff' ? `${buffFigures(skill)}。${skill.desc}` : skill.desc)
+      ]),
+      entry('常時', [nameLine(def.uniquePassive.name), quiet(def.uniquePassive.desc)]),
+      entry('人物', quiet(def.flavor), 'is-spare')
     );
-    const right = el('div', 'top-bar-right');
-    const badgeWrap = el('div', 'badge-row');
-    badgeWrap.append(
-      createElementBadge(def.element),
-      el('span', 'top-status num', owned ? `Lv.${owned.level}` : `${def.hireCost.toLocaleString()}G`)
-    );
-    const expNeed = owned ? expForNextLevel(owned.level) : 0;
-    const expStr = owned
-      ? (owned.level >= LEVEL_CAP ? 'MAX' : `EXP ${owned.exp}/${expNeed}`)
-      : (store.isAdventurerUnlocked(def.id) ? '雇用可能' : '未解放');
-    right.append(badgeWrap, el('div', 'top-time num', expStr));
-    topBar.append(left, right);
-
-    const panel = el('div', 'upper-panel');
-    const sg = el('div', 'stat-grid-3');
-    sg.append(
-      createStatCell('HP', calc.stats.hp),
-      createStatCell('SP', calc.stats.sp),
-      createStatCell('SPD', calc.stats.spd),
-      createStatCell('ATK', calc.stats.atk),
-      createStatCell('DEF', calc.stats.def),
-      createStatCell('CRT', `${calc.stats.crt}%`),
-      createStatCell('INT', calc.stats.int),
-      createStatCell('RES', calc.stats.res),
-      createStatCell('CRT.D', `${calc.stats.crtd}%`)
-    );
-
-    const uqSkill = calc.activeSkills[0].data;
-    const skBlock = el('div', 'info-block');
-    const skStack = el('div', 'info-block-stack');
-    skStack.append(el('div', 'skill-name-line', `固有技Lv.${previewState.skillLv}：${uqSkill.name}`), createSkillBadges(uqSkill));
-    skBlock.append(skStack, el('div', 'info-desc', uqSkill.kind === 'buff' ? `${buffFigures(uqSkill)}。${uqSkill.desc}` : uqSkill.desc));
-
-    const pasBlock = el('div', 'info-block');
-    const pasHead = el('div', 'info-block-head');
-    pasHead.append(el('span', 'truncate', `固有パッシブ：${def.uniquePassive.name}`), el('span', 'badge-tag tag-buff', '常時'));
-    pasBlock.append(pasHead, el('div', 'info-desc', def.uniquePassive.desc));
-
-    const flavor = el('div', 'flavor-note', def.flavor);
-    panel.append(sg, skBlock, pasBlock, flavor);
-    container.append(topBar, panel);
   }
 
-  /* ==================== EQUIPMENT PREVIEW ==================== */
-  function renderEquipUpper() {
-    container.replaceChildren();
+  /* ==================== EQUIPMENT ==================== */
+  function renderMaterialUpper() {
     const state = store.getState();
-    const ui = store.getUi();
-
-    if (ui.equipSlotFilter === 'mats') {
-      const mat = MATERIAL_BY_ID.get(ui.selectedEquipId) || MATERIAL_BY_ID.get('m01_a');
-      const dng = mat ? DUNGEON_BY_ID.get(mat.dungeonId) : null;
-      const topBar = el('div', 'top-bar');
-      const left = el('div', 'top-bar-left');
-      left.append(
-        el('div', 'top-sub', '素材詳細'),
-        el('div', 'top-title truncate', mat.name)
-      );
-      const right = el('div', 'top-bar-right');
-      right.append(
-        el('div', 'top-status num', `所持 ${state.materials[mat.id] || 0}`),
-        el('div', 'top-time num', `Tier ${mat.tier}`)
-      );
-      topBar.append(left, right);
-
-      const panel = el('div', 'upper-panel');
-      const info = el('div', 'info-block');
-      info.append(
-        el('div', 'info-block-head', `主な入手先：${dng ? dng.name : '不明'}`),
-        el('div', 'info-desc', '探索・戦闘・鍵のかかった箱・ボス討伐で手に入ります。')
-      );
-      panel.appendChild(info);
-      const plan = store.getRefinePlan(mat.id);
-      if (plan.target) {
-        const refine = el('div', 'info-block');
-        const line = plan.cost
-          ? `${REFINE_INPUT}個と${plan.cost.toLocaleString()}Gで「${plan.target.name}」1個になります。`
-          : `${DUNGEON_BY_ID.get(plan.target.dungeonId).name}が解放されると精錬できます。`;
-        refine.append(el('div', 'info-block-head', '精錬'), el('div', 'info-desc', line));
-        panel.appendChild(refine);
-      }
-      const uses = EQUIPMENT.filter((e) => e.mats[mat.id]);
-      const useBlock = el('div', 'info-block');
-      useBlock.append(
-        el('div', 'info-block-head', `使い道（${uses.length}種）`),
-        ...uses.map((e) => el('div', 'info-desc truncate', `${e.name} ×${e.mats[mat.id]}（所持${state.equipmentOwned[e.id] || 0}）`))
-      );
-      panel.append(useBlock, el('div', 'flavor-note', mat.desc));
-      container.append(topBar, panel);
-      return;
-    }
-
-    const eq = EQUIPMENT_BY_ID.get(ui.selectedEquipId) || EQUIPMENT_BY_ID.get('w01_crowbar');
-    const owned = state.equipmentOwned[eq.id] || 0;
-    const free = store.getEquipFreeCount(eq.id);
-    const slotLabel = eq.slot === 'weapon' ? '武器' : (eq.slot === 'armor' ? '防具' : '装飾');
-
-    const topBar = el('div', 'top-bar');
-    const left = el('div', 'top-bar-left');
-    left.append(
-      el('div', 'top-sub', `装備製造詳細 / ${slotLabel}・Tier ${eq.tier}`),
-      el('div', 'top-title truncate', eq.name)
+    const mat = MATERIAL_BY_ID.get(store.getUi().selectedEquipId) || MATERIAL_BY_ID.get('m01_a');
+    const head = screenHead(
+      mat.name,
+      facts('num', ['素材', `等級${mat.tier}`]),
+      (state.materials[mat.id] || 0).toLocaleString(),
+      '所持'
     );
-    const right = el('div', 'top-bar-right');
-    const rw = el('div', 'badge-row');
-    rw.append(createElementBadge(eq.element), el('span', 'top-status num', `${eq.cost.toLocaleString()}G`));
-    right.append(rw, el('div', 'top-time num', `所持 ${owned}（空き ${free}）`));
-    topBar.append(left, right);
-
-    const panel = el('div', 'upper-panel');
-    const sg = el('div', 'stat-grid-3');
-    for (const item of formatEquipStatsMap(eq.stats)) {
-      sg.appendChild(createStatCell(item.label, item.text, item.cls));
+    const plan = store.getRefinePlan(mat.id);
+    let refine = null;
+    if (plan.target) {
+      refine = entry('精錬', plan.cost
+        ? `${REFINE_INPUT}個と${plan.cost.toLocaleString()}Gで「${plan.target.name}」1個`
+        : `${DUNGEON_BY_ID.get(plan.target.dungeonId).name}が解放されると行えます`);
     }
-    panel.appendChild(sg);
-
-    if (eq.passive) {
-      const pb = el('div', 'info-block');
-      const ph = el('div', 'info-block-head');
-      ph.append(el('span', 'truncate', `${slotLabel}固有パッシブ：${eq.passive.name}`), el('span', 'badge-tag tag-buff', '固有'));
-      pb.append(ph, el('div', 'info-desc', eq.passive.desc));
-      panel.appendChild(pb);
-    }
-
-    const matBlock = el('div', 'info-block');
-    const matLine = el('div', 'info-desc num');
-    Object.entries(eq.mats).forEach(([mId, need], i) => {
-      const m = MATERIAL_BY_ID.get(mId);
-      const have = state.materials[mId] || 0;
-      if (i > 0) matLine.append(' ・ ');
-      matLine.appendChild(el('span', have < need ? 'is-short' : '', `${m ? m.name : mId} ${have}/${need}`));
-    });
-    matBlock.append(el('div', 'info-block-head', '必要素材（所持/必要）'), matLine);
-    panel.appendChild(matBlock);
-    panel.appendChild(el('div', 'flavor-note', eq.flavor));
-    container.append(topBar, panel);
+    const uses = EQUIPMENT.filter((e) => e.mats[mat.id]);
+    show(
+      head,
+      entry('入手先', dungeonLabel(DUNGEON_BY_ID.get(mat.dungeonId))),
+      refine,
+      entry('使い道', uses.map((e) => facts('entry-text num', [`${e.name} ×${e.mats[mat.id]}`, el('span', 'is-zero', `所持${state.equipmentOwned[e.id] || 0}`)]))),
+      entry('由来', quiet(mat.desc), 'is-spare')
+    );
   }
 
+  function renderEquipUpper(equipId) {
+    const state = store.getState();
+    const eq = EQUIPMENT_BY_ID.get(equipId) || EQUIPMENT[0];
+    const head = screenHead(
+      eq.name,
+      facts('num', [elementMark(eq.element), EQUIP_SLOTS[eq.slot].label, `等級${eq.tier}`, `所持${state.equipmentOwned[eq.id] || 0}`, `空き${store.getEquipFreeCount(eq.id)}`]),
+      `${eq.cost.toLocaleString()}G`,
+      '製造費'
+    );
+    const gain = (key, unit = '') => (eq.stats[key] > 0 ? [`+${eq.stats[key]}${unit}`] : ['0', 'is-zero']);
+    const stats = statTable([
+      ['HP', ...gain('hp')], ['ATK', ...gain('atk')], ['INT', ...gain('int')],
+      ['SP', ...gain('sp')], ['DEF', ...gain('def')], ['RES', ...gain('res')],
+      ['SPD', ...gain('spd')], ['CRT', ...gain('crt', '%')], ['CRT.D', ...gain('crtd', '%')]
+    ]);
+    const mats = Object.entries(eq.mats).map(([id, need]) => {
+      const have = state.materials[id] || 0;
+      return facts('entry-text num', [MATERIAL_BY_ID.get(id).name, el('span', have < need ? 'is-short' : 'is-up', `${have}/${need}`)]);
+    });
+    show(
+      head, stats,
+      eq.passive ? entry('常時', [nameLine(eq.passive.name), quiet(eq.passive.desc)]) : null,
+      entry('材料', mats),
+      entry('由来', quiet(eq.flavor), 'is-spare')
+    );
+  }
+
+  /* ==================== ARCHIVE ==================== */
   function renderGoalUpper(goal, state) {
     const done = Boolean(state.goals[goal.id]);
     const now = goalProgress(goal, state);
-    const topBar = el('div', 'top-bar');
-    const left = el('div', 'top-bar-left');
-    left.append(
-      el('div', 'top-sub num', `目標 / 達成 ${GOALS.filter((g) => state.goals[g.id]).length}/${GOALS.length}`),
-      el('div', 'top-title truncate', goal.name)
+    const head = screenHead(
+      goal.name,
+      facts('num', ['目標', `${GOALS.filter((g) => state.goals[g.id]).length}/${GOALS.length}件達成`]),
+      done ? '達成済み' : `${shortNumber(now)}/${shortNumber(goal.need)}`,
+      done ? '' : '進み',
+      done ? 'is-good' : ''
     );
-    const right = el('div', 'top-bar-right');
-    right.append(
-      el('div', 'top-status num', done ? '達成済' : `${now.toLocaleString()} / ${goal.need.toLocaleString()}`),
-      el('div', 'top-time num', `報酬 ${goal.gold.toLocaleString()}G`)
+    show(
+      head,
+      entry('条件', goal.text),
+      entry('報酬', `${goal.gold.toLocaleString()}G`),
+      entry('受取', quiet('達成したあと、次に戦利品を受け取るときに資金へ加わります。期限はありません。'))
     );
-    topBar.append(left, right);
-
-    const track = el('div', 'bar-track');
-    const fill = el('div', 'bar-fill bar-patina');
-    track.appendChild(fill);
-    setBarScale(fill, done ? 1 : now / goal.need);
-
-    const panel = el('div', 'upper-panel');
-    const blk = el('div', 'info-block');
-    blk.append(el('div', 'info-block-head', '内容'), el('div', 'info-desc', goal.text));
-    panel.append(blk, el('div', 'flavor-note', '達成した目標の報酬は、次に部隊の戦利品を受け取るときに一緒に入ります。期限はありません。'));
-    container.append(topBar, track, panel);
+    setBarScale(tripFill, done ? 1 : now / goal.need);
   }
 
-  /* ==================== ARCHIVE PREVIEW ==================== */
+  function renderStatsUpper(state) {
+    const sum = (map) => Object.values(map).reduce((a, b) => a + b, 0);
+    const head = screenHead(
+      'これまでの戦績',
+      facts('num', [`派遣 ${state.stats.totalDispatches.toLocaleString()}回`, `踏破 ${state.stats.totalClears.toLocaleString()}回`]),
+      `${Object.keys(state.clearedDungeons).length}/${DUNGEONS.length}`,
+      '踏破した場所'
+    );
+    show(
+      head,
+      statTable([
+        ['撃破', shortNumber(sum(state.kills))], ['強個体', shortNumber(state.stats.eliteKills)], ['敵の種類', `${Object.keys(state.kills).length}/${ENEMY_BY_ID.size}`],
+        ['製造', shortNumber(state.stats.totalCrafts)], ['精錬', shortNumber(state.stats.totalRefines)], ['装備の種類', `${Object.keys(state.equipmentOwned).length}/${EQUIPMENT.length}`],
+        ['拾った書', shortNumber(state.stats.totalBooksObtained)], ['雇用', `${Object.keys(state.adventurers).length}/${ADVENTURERS.length}`], ['目標', `${GOALS.filter((g) => state.goals[g.id]).length}/${GOALS.length}`]
+      ]),
+      entry('資金', `${state.gold.toLocaleString()}G`)
+    );
+  }
+
+  function renderBigSkillUpper(arch) {
+    const fin = ACTIVE_BY_ID.get(arch.finalSkillId);
+    show(
+      screenHead(fin.name, facts('', ['大技', arch.name]), 'Lv.100', '習得'),
+      entry('効果', [skillFacts(fin), el('div', 'entry-text', fin.desc)]),
+      entry('入手先', dungeonLabel(DUNGEON_BY_ID.get(arch.dungeonId))),
+      entry('各段', quiet('Lv.10〜90の9段は、同じ題の書でも拾うたびに中身が変わります。'))
+    );
+  }
+
+  function renderEnemyUpper(enemy, state) {
+    const head = screenHead(
+      enemy.name,
+      facts('', [elementMark(enemy.element), enemy.isBoss ? 'ボス' : null, enemy.dungeonName]),
+      (state.kills[enemy.id] || 0).toLocaleString(),
+      '撃破'
+    );
+    const st = enemy.stats;
+    const marks = (test) => {
+      const hits = Object.values(ELEMENTS).filter((e) => test(getElementMultiplier(e.id, enemy.element)));
+      return hits.length > 0 ? hits.map((e) => elementMark(e.id)) : ['なし'];
+    };
+    const affinity = facts('entry-text', [
+      ...marks((m) => m > 1),
+      el('span', 'is-zero', '耐性'),
+      ...marks((m) => m < 1)
+    ]);
+    const skills = (enemy.skills || []).map((sk) => {
+      const ail = sk.ailment ? AILMENTS[sk.ailment] : null;
+      const chance = ail ? `${Math.round(sk.ailmentChance * 100)}%で${ail.label}` : null;
+      return entry('技', [nameLine(sk.name), skillFacts(sk, chance && el('span', 'is-new', chance)), ail ? el('div', 'entry-text is-quiet is-spare', `${ail.label}は${ail.turns}ターン、${ail.desc}`) : null]);
+    });
+    show(
+      head,
+      statTable([
+        ['HP', st.hp.toLocaleString()], ['ATK', st.atk.toLocaleString()], ['INT', st.int.toLocaleString()],
+        ['SPD', st.spd.toLocaleString()], ['DEF', st.def.toLocaleString()], ['RES', st.res.toLocaleString()]
+      ]),
+      entry('弱点', affinity),
+      ...skills,
+      entry('正体', quiet(enemy.flavor), 'is-spare')
+    );
+  }
+
   function renderArchiveUpper() {
-    container.replaceChildren();
     const state = store.getState();
-    const ui = store.getUi();
-
-    if (ui.archiveSub === 'goals') {
-      renderGoalUpper(GOAL_BY_ID.get(ui.selectedArchiveId) || GOALS[0], state);
-      return;
-    }
-
-    if (ui.archiveSub === 'stats') {
-      const topBar = el('div', 'top-bar');
-      const left = el('div', 'top-bar-left');
-      left.append(el('div', 'top-sub', 'これまでの記録'), el('div', 'top-title', '派遣・踏破統計'));
-      topBar.append(left, el('div', 'top-status num', `${Object.keys(state.clearedDungeons).length} / ${DUNGEONS.length}か所`));
-
-      const panel = el('div', 'upper-panel');
-      const sg = el('div', 'stat-grid-3');
-      const totalKills = Object.values(state.kills).reduce((a, b) => a + b, 0);
-      const seenEnemies = Object.keys(state.kills).length;
-      const craftedKinds = Object.keys(state.equipmentOwned).length;
-      sg.append(
-        createStatCell('総派遣', state.stats.totalDispatches),
-        createStatCell('総踏破', state.stats.totalClears),
-        createStatCell('所持G', shortNumber(state.gold)),
-        createStatCell('撃破数', shortNumber(totalKills)),
-        createStatCell('敵図鑑', `${seenEnemies}/${ENEMY_BY_ID.size}`),
-        createStatCell('装備種', `${craftedKinds}/${EQUIPMENT.length}`),
-        createStatCell('製造回数', state.stats.totalCrafts),
-        createStatCell('書獲得', state.stats.totalBooksObtained),
-        createStatCell('雇用数', `${Object.keys(state.adventurers).length}/${ADVENTURERS.length}`)
-      );
-      const extra = el('div', 'stat-grid-3');
-      extra.append(
-        createStatCell('強個体', state.stats.eliteKills.toLocaleString()),
-        createStatCell('精錬', state.stats.totalRefines.toLocaleString()),
-        createStatCell('目標', `${GOALS.filter((g) => state.goals[g.id]).length}/${GOALS.length}`)
-      );
-      panel.append(sg, extra, el('div', 'flavor-note', '下の一覧は行き先ごとの踏破回数です。弱点はボスのものを先頭に書いています。'));
-      container.append(topBar, panel);
-      return;
-    }
-
-    if (ui.archiveSub === 'equips') {
-      const eq = EQUIPMENT_BY_ID.get(ui.selectedArchiveId) || EQUIPMENT_BY_ID.get('w01_crowbar');
-      const prev = ui.selectedEquipId;
-      const prevF = ui.equipSlotFilter;
-      ui.selectedEquipId = eq.id;
-      ui.equipSlotFilter = eq.slot;
-      renderEquipUpper();
-      ui.selectedEquipId = prev;
-      ui.equipSlotFilter = prevF;
-      return;
-    }
-
-    if (ui.archiveSub === 'books') {
-      const arch = BOOK_ARCHETYPE_BY_ID.get(ui.selectedArchiveId) || BOOK_ARCHETYPE_BY_ID.get('bk_01');
-      const fin = ACTIVE_BY_ID.get(arch.finalSkillId);
-      const dng = DUNGEON_BY_ID.get(arch.dungeonId);
-      const topBar = el('div', 'top-bar');
-      const left = el('div', 'top-bar-left');
-      left.append(
-        el('div', 'top-sub truncate', `大技 / ${dng ? dungeonLabel(dng) : ''}`),
-        el('div', 'top-title truncate', arch.name)
-      );
-      topBar.append(left, el('div', 'top-status num', 'Lv.100固定技'));
-      const panel = el('div', 'upper-panel');
-      if (fin) {
-        const blk = el('div', 'info-block');
-        const st = el('div', 'info-block-stack');
-        st.append(el('div', 'skill-name-line', fin.name), createSkillBadges(fin));
-        blk.append(st, el('div', 'info-desc', fin.desc));
-        panel.appendChild(blk);
-      }
-      panel.appendChild(el('div', 'flavor-note', 'Lv.10〜Lv.90の9枠（パッシブ5＋アクティブ4）はドロップのたびにランダム抽選されます。'));
-      container.append(topBar, panel);
-      return;
-    }
-
-    // Enemies & Bosses
-    const enemy = ENEMY_BY_ID.get(ui.selectedArchiveId) || ENEMY_BY_ID.get('e01_1');
-    const kills = state.kills[enemy.id] || 0;
-    const topBar = el('div', 'top-bar');
-    const left = el('div', 'top-bar-left');
-    left.append(
-      el('div', 'top-sub truncate', `${enemy.isBoss ? '単独BOSS' : '通常敵'} / ${enemy.dungeonName}`),
-      el('div', 'top-title truncate', enemy.name)
-    );
-    const right = el('div', 'top-bar-right');
-    const br = el('div', 'badge-row');
-    br.append(createElementBadge(enemy.element), el('span', 'top-status num', `撃破 ${kills}`));
-    right.append(br);
-    topBar.append(left, right);
-
-    const panel = el('div', 'upper-panel');
-    const sg = el('div', 'stat-grid-3');
-    sg.append(
-      createStatCell('HP', enemy.stats.hp.toLocaleString()),
-      createStatCell('ATK', enemy.stats.atk.toLocaleString()),
-      createStatCell('DEF', enemy.stats.def.toLocaleString()),
-      createStatCell('INT', enemy.stats.int.toLocaleString()),
-      createStatCell('RES', enemy.stats.res.toLocaleString()),
-      createStatCell('SPD', enemy.stats.spd.toLocaleString())
-    );
-    panel.appendChild(sg);
-
-    const weak = Object.values(ELEMENTS).filter((e) => getElementMultiplier(e.id, enemy.element) > 1);
-    const resist = Object.values(ELEMENTS).filter((e) => getElementMultiplier(e.id, enemy.element) < 1);
-    const affinity = el('div', 'affinity-row');
-    affinity.append(el('span', 'stat-k', '弱点'), ...(weak.length ? weak.map((e) => createElementBadge(e.id)) : [el('span', '', 'なし')]));
-    affinity.append(el('span', 'stat-k', '耐性'), ...(resist.length ? resist.map((e) => createElementBadge(e.id)) : [el('span', '', 'なし')]));
-    panel.appendChild(affinity);
-
-    const skills = enemy.skills || [];
-    const compact = skills.length > 2; // three skills only fit with their effects written as tags
-    for (const sk of skills) {
-      const blk = el('div', 'info-block');
-      const st = el('div', 'info-block-stack');
-      const badges = createSkillBadges(sk);
-      if (compact && sk.ailment) {
-        badges.appendChild(el('span', 'badge-tag tag-ail', `${AILMENTS[sk.ailment].label}${Math.round(sk.ailmentChance * 100)}%`));
-      }
-      st.append(el('div', 'skill-name-line', sk.name), badges);
-      blk.appendChild(st);
-      if (!compact && sk.ailment && AILMENTS[sk.ailment]) {
-        const ail = AILMENTS[sk.ailment];
-        blk.appendChild(el('div', 'info-desc', `${Math.round(sk.ailmentChance * 100)}%で${ail.label}（${ail.turns}ターン）：${ail.desc}`));
-      }
-      panel.appendChild(blk);
-    }
-
-    const flavor = el('div', 'flavor-note', enemy.flavor);
-    panel.appendChild(flavor);
-    container.append(topBar, panel);
-    if (panel.scrollHeight > panel.clientHeight) flavor.hidden = true;
+    const { archiveSub, selectedArchiveId: id } = store.getUi();
+    if (archiveSub === 'goals') renderGoalUpper(GOAL_BY_ID.get(id) || GOALS[0], state);
+    else if (archiveSub === 'stats') renderStatsUpper(state);
+    else if (archiveSub === 'equips') renderEquipUpper(id);
+    else if (archiveSub === 'books') renderBigSkillUpper(BOOK_ARCHETYPE_BY_ID.get(id) || BOOK_ARCHETYPE_BY_ID.get('bk_01'));
+    else renderEnemyUpper(ENEMY_BY_ID.get(id) || ENEMY_BY_ID.get('e01_1'), state);
   }
 
-  /* ==================== SETTINGS PREVIEW ==================== */
+  /* ==================== SETTINGS ==================== */
   function renderSettingsUpper() {
-    container.replaceChildren();
     const state = store.getState();
-
-    const topBar = el('div', 'top-bar');
-    const left = el('div', 'top-bar-left');
-    left.append(el('div', 'top-sub', '記録と表示の状態'), el('div', 'top-title', '設定と記録'));
-    topBar.append(left, el('div', `top-status${store.hasSaveFailed() ? ' is-boss' : ''}`, store.hasSaveFailed() ? '保存できていません' : '自動保存中'));
-
-    const panel = el('div', 'upper-panel');
-    const sg = el('div', 'stat-grid-3');
-    sg.append(
-      createStatCell('文字サイズ', state.settings.fontLarge ? '大' : '標準'),
-      createStatCell('画面の動き', state.settings.reduceMotion ? '控えめ' : '標準'),
-      createStatCell('所持書', `${state.books.length}/${SKILL_BOOK_INVENTORY_CAP}`)
+    const failed = store.hasSaveFailed();
+    show(
+      screenHead('設定', '', failed ? '保存できていません' : '保存済み', '', failed ? 'is-alert' : 'is-good'),
+      entry('記録', [el('div', 'entry-text', store.getIntegrity()), quiet('進み具合は自動で残ります。控えも1つ取ってあり、片方が壊れても続きから遊べます。')]),
+      entry('文字', state.settings.fontLarge ? '大' : '標準'),
+      entry('動き', state.settings.reduceMotion ? '控えめ' : '標準'),
+      entry('本棚', `${state.books.length}冊（${SKILL_BOOK_INVENTORY_CAP}冊まで）`)
     );
-
-    const blk = el('div', 'info-block');
-    const hd = el('div', 'info-block-head');
-    hd.append(el('span', '', '記録の状態'), el('span', `badge-tag ${store.hasSaveFailed() ? 'tag-phys' : 'tag-heal'}`, store.hasSaveFailed() ? '要確認' : '保存済'));
-    blk.append(hd, el('div', 'info-desc', store.getIntegrity()));
-
-    panel.append(
-      sg,
-      blk,
-      el('div', 'flavor-note', '進み具合は自動で残ります。控えも1つ取ってあり、片方が壊れても続きから遊べます。')
-    );
-    container.append(topBar, panel);
   }
 
   /* ==================== PUBLIC RENDER API ==================== */
   function render(kind = 'full') {
-    const tab = store.getUi().tab;
+    const { tab, equipSlotFilter, selectedEquipId } = store.getUi();
     if (tab === 'dispatch') {
       if (modeKey !== 'dispatch') {
         modeKey = 'dispatch';
@@ -1099,10 +810,12 @@ export function createUpperView(container, store) {
     if (kind === 'tick' || (kind === 'status' && tab !== 'party')) return; // Other tabs don't rebuild on background combat ticks
 
     modeKey = tab;
-    dispatchRefs = null;
+    refs = null;
+    setBarScale(tripFill, 0);
     if (tab === 'party') renderPartyUpper();
     else if (tab === 'roster') renderRosterUpper();
-    else if (tab === 'equip') renderEquipUpper();
+    else if (tab === 'equip' && equipSlotFilter === 'mats') renderMaterialUpper();
+    else if (tab === 'equip') renderEquipUpper(selectedEquipId);
     else if (tab === 'archive') renderArchiveUpper();
     else renderSettingsUpper();
   }

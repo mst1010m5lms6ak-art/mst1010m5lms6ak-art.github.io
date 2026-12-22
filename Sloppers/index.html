@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Sloppers">
-  <meta name="theme-color" content="#121314">
+  <meta name="theme-color" content="#1B231F">
   <meta name="format-detection" content="telephone=no, email=no, address=no">
   <meta name="referrer" content="no-referrer">
   <title>Sloppers</title>
@@ -21,15 +21,13 @@
   <div class="safe-top-shield" aria-hidden="true"></div>
 
   <div id="frameLock" class="frame-lock" hidden>
-    <div class="frame-lock-card">
-      <div class="frame-lock-title">表示が制限されました</div>
-      <p class="frame-lock-desc">別のページ内への埋め込み表示は許可されていません。直接ページを開いてください。</p>
-    </div>
+    <div class="frame-lock-title">表示が制限されました</div>
+    <p class="frame-lock-desc">別のページ内への埋め込み表示は許可されていません。直接ページを開いてください。</p>
   </div>
 
   <main id="appShell" class="app-shell" aria-label="Sloppers">
     <section id="upperHalf" class="half-upper" aria-label="情報表示エリア"></section>
-    <div class="split-divider" aria-hidden="true"></div>
+    <div class="trip-line" aria-hidden="true"><div id="tripFill" class="bar-fill bar-patina"></div></div>
     <section id="lowerHalf" class="half-lower" aria-label="操作エリア">
       <div id="lowerBody" class="lower-body"></div>
       <nav id="navShell" class="nav-shell" aria-label="メインメニュー">
@@ -38,12 +36,12 @@
     </section>
   </main>
 
-  <div id="confirmOverlay" class="modal-backdrop" hidden>
-    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-      <div id="confirmTitle" class="modal-title"></div>
-      <p id="confirmBody" class="modal-body"></p>
-      <div class="modal-actions">
-        <button id="confirmCancel" type="button" class="btn btn-sub">やめる</button>
+  <div id="confirmOverlay" class="confirm" hidden>
+    <div class="confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div id="confirmTitle" class="confirm-title"></div>
+      <p id="confirmBody" class="confirm-body"></p>
+      <div class="confirm-actions">
+        <button id="confirmCancel" type="button" class="btn">やめる</button>
         <button id="confirmOk" type="button" class="btn btn-lacquer">実行する</button>
       </div>
     </div>

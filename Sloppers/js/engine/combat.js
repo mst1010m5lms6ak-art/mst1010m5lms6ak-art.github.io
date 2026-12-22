@@ -52,9 +52,9 @@ function compactTag(skill) {
 }
 
 // Widest line that fits every supported phone, large text included, in full-width characters
-const LOG_LINE_EM = 23;
+export const LOG_LINE_EM = 23;
 
-function textEm(text) {
+export function textEm(text) {
   let em = 0;
   for (const ch of text) em += ch.charCodeAt(0) < 0x100 ? 0.6 : 1;
   return em;
@@ -375,7 +375,7 @@ function spawnBossEncounter(run, dungeon) {
   const bossUnit = buildEnemyUnit(dungeon.boss, true, 0);
   startBattle(run, [bossUnit], true);
   run.bossSpawned = true;
-  pushLog(run, 'boss', `BOSS「${bossUnit.name}」出現`);
+  pushLog(run, 'boss', `ボス「${bossUnit.name}」出現`);
 }
 
 function buildRoundOrder(run, rng) {

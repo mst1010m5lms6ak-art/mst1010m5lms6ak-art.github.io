@@ -33,7 +33,7 @@ async function bootstrap() {
   const lowerBodyEl = document.getElementById('lowerBody');
   const navGridEl = document.getElementById('navGrid');
 
-  const upperView = createUpperView(upperEl, store);
+  const upperView = createUpperView(upperEl, document.getElementById('tripFill'), store);
   const lowerView = createLowerView(lowerBodyEl, navGridEl, store);
 
   function applyBodySettings() {
@@ -73,7 +73,6 @@ async function bootstrap() {
       lastLogicCheckAt = now;
       store.tickRuns(Date.now());
       upperView.tickClock();
-      lowerView.tickClock();
     }
 
     const moving = upperView.animateFrame(dt);

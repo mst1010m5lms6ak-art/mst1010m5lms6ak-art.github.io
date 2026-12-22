@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'sloppers-shell-v6';
+const CACHE_NAME = 'sloppers-shell-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const CORE_ASSETS = [
   './js/engine/forecast.js',
   './js/engine/storage.js',
   './js/state/store.js',
+  './js/ui/parts.js',
   './js/ui/upperView.js',
   './js/ui/lowerView.js'
 ];

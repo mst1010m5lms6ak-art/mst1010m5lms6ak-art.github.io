@@ -61,9 +61,9 @@ export function createForecaster(onReady) {
   };
 }
 
-export function forecastLabel(pct) {
-  if (pct === null) return { text: '見込み 計算中', cls: '' };
-  if (pct >= 90) return { text: `踏破見込み ${pct}%`, cls: '' };
-  if (pct >= 40) return { text: `踏破見込み ${pct}%`, cls: ' is-mid' };
-  return { text: pct === 0 ? '踏破見込み ほぼ無し' : `踏破見込み ${pct}%`, cls: ' is-boss' };
+export function forecastFigure(pct) {
+  if (pct === null) return { text: '計算中', cls: '' };
+  if (pct >= 90) return { text: `${pct}%`, cls: 'is-good' };
+  if (pct >= 40) return { text: `${pct}%`, cls: 'is-mid' };
+  return { text: pct === 0 ? 'ほぼ無し' : `${pct}%`, cls: 'is-alert' };
 }

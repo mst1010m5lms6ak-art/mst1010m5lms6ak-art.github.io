@@ -29,24 +29,21 @@ export function btn(className, text, onClick, opts = {}) {
   return node;
 }
 
+/* Solid shapes, readable at 18px */
 const NAV_ICON_PATHS = Object.freeze({
-  dispatch: 'M3 10h13M11 5l5 5-5 5',
-  party:    'M4 5h12M4 10h12M4 15h8',
-  roster:   'M10 9.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM4.2 16.5c.8-2.6 3-4 5.8-4s5 1.4 5.8 4',
-  equip:    'M13.5 3.5l3 3-9.5 9.5H4v-3l9.5-9.5z',
-  archive:  'M4 4h12v12H4zM7 8h6M7 11.5h4',
-  settings: 'M10 6.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4'
+  dispatch: 'M1 8h10V3l8 7-8 7v-5H1z',
+  party:    'M2 3h16v2.6H2zM2 7h13v2.6H2zM2 11h10v2.6H2zM2 15h7v2.6H2z',
+  roster:   'M10 1.8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM2 18c0-4.2 3-6.6 8-6.6s8 2.4 8 6.6z',
+  equip:    'M3 2.5h11V8H3zM14 2.5L18.5 5 14 8zM7 8h3.6v10H7z',
+  archive:  'M1 4l8-1v13l-8 1zM11 3l8 1v13l-8-1z',
+  settings: 'M2 4h8v2H2zM10 2h3v6h-3zM13 4h5v2h-5zM2 14h4v2H2zM6 12h3v6H6zM9 14h9v2H9z'
 });
 
 export function createNavIcon(name) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'nav-icon');
   svg.setAttribute('viewBox', '0 0 20 20');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.9');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('fill', 'currentColor');
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(SVG_NS, 'path');
   path.setAttribute('d', NAV_ICON_PATHS[name] || NAV_ICON_PATHS.dispatch);

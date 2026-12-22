@@ -53,7 +53,7 @@ export function createStore(initialState, initialIntegrity) {
     equipSub: 'craft', // craft | owned | mats
     equipSlotFilter: 'weapon', // weapon | armor | accessory
     equipSort: 'tier', // tier | craftable
-    selectedEquipId: 'w01_crowbar',
+    selectedEquipId: null, // chosen by suggestRecipe() when the tab is first opened
     // Archive sub-state
     archiveSub: 'enemies', // enemies | equips | books | stats | goals
     selectedArchiveId: 'e01_1',
@@ -178,6 +178,13 @@ export function createStore(initialState, initialIntegrity) {
     return state.gold >= eq.cost && hasCraftMaterials(equipId);
   }
 
+  /* What to show first in a slot: the strongest piece that can be made now, or else the strongest known */
+  function suggestRecipe(slot) {
+    const known = EQUIPMENT.filter((e) => e.slot === slot && isEquipRecipeUnlocked(e));
+    const ready = known.filter((e) => canCraftEquip(e.id));
+    return (ready.length > 0 ? ready : known).reduce((best, e) => (e.tier > best.tier ? e : best)).id;
+  }
+
   function hasReadyReturn() {
     return state.runs.some((r) => r && r.status === 'ready');
   }
@@ -191,6 +198,9 @@ export function createStore(initialState, initialIntegrity) {
     ui.tab = tab;
     clearClaimReports();
     if (tab === 'party') ui.partyActionMode = 'slots';
+    if (tab === 'equip' && !ui.selectedEquipId) {
+      ui.selectedEquipId = suggestRecipe(ui.equipSlotFilter);
+    }
     if (tab === 'roster' && !state.adventurers[ui.rosterAdvId]) {
       ui.rosterAdvId = 'berta';
     }
@@ -361,7 +371,7 @@ export function createStore(initialState, initialIntegrity) {
     const gold = run.loot.gold + (firstClear ? dungeon.firstClearGold : 0);
     ui.claimReports[squadIdx] = {
       dungeonId,
-      summary: `+${gold.toLocaleString()}G / EXP+${run.loot.exp.toLocaleString()}`,
+      summary: `+${gold.toLocaleString()}G  EXP+${run.loot.exp.toLocaleString()}`,
       rows
     };
     return ui.claimReports[squadIdx];
@@ -745,6 +755,7 @@ export function createStore(initialState, initialIntegrity) {
     getBookHolder,
     canCraftEquip,
     hasCraftMaterials,
+    suggestRecipe,
     hasReadyReturn,
     getRefinePlan,
     // Mutations

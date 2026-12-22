@@ -26,7 +26,6 @@ export const SKILL_BOOK_INVENTORY_CAP = 200;
 export const BOOK_UNLOCK_LEVELS = deepFreeze([10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
 
 export const FORMATION_HATE = deepFreeze([40, 28, 18, 14]);
-export const FORMATION_LABELS = deepFreeze(['前衛・よく狙われる', '中衛・やや狙われる', '後衛・狙われにくい', '最後衛・最も安全']);
 
 export const ELEMENTS = deepFreeze({
   fire:  { id: 'fire',  label: '炎', cls: 'el-fire' },

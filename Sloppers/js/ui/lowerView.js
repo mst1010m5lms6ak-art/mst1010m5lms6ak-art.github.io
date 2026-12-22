@@ -1,7 +1,7 @@
 'use strict';
 
 import {
-  ELEMENTS,
+  EQUIP_SLOTS,
   SQUAD_COUNT,
   SQUAD_SIZE,
   SKILL_BOOK_SLOTS,
@@ -10,8 +10,7 @@ import {
   SKILL_KINDS,
   SKILL_SCOPES,
   awakenGoldCost,
-  skillEnhanceGoldCost,
-  formatTimeSec
+  skillEnhanceGoldCost
 } from '../data/constants.js';
 import { ADVENTURERS, ADVENTURER_BY_ID } from '../data/adventurers.js';
 import { EQUIPMENT, EQUIPMENT_BY_ID } from '../data/equipment.js';
@@ -23,6 +22,7 @@ import { personalName, statDiffs, bookPassiveLine, shortNumber } from '../data/l
 import { computeAdventurerStats, scoreBookForAdv, resolveUniqueSkill } from '../engine/stats.js';
 import { isRunOvertime } from '../engine/combat.js';
 import { el, btn, createNavIcon, bindScrollMemory, rememberScroll, showConfirm } from '../dom.js';
+import { elementMark, facts, weaknessMarks } from './parts.js';
 
 const NAV_TABS = Object.freeze([
   { id: 'dispatch', label: '派遣' },
@@ -33,25 +33,20 @@ const NAV_TABS = Object.freeze([
   { id: 'settings', label: '設定' }
 ]);
 
-function makeElBadge(elId) {
-  const info = ELEMENTS[elId] || ELEMENTS.none;
-  return el('span', `badge-el ${info.cls}`, info.label);
-}
+const SLOT_TABS = Object.values(EQUIP_SLOTS).map((s) => [s.id, s.label]);
 
-function getSquadShortStatus(state, idx) {
+// The two ways to close a trip are spelled out until the player has done it a few times
+const HINT_UNTIL_DISPATCHES = 5;
+
+function squadStatus(state, idx) {
   const run = state.runs[idx];
   if (run) {
-    if (run.status === 'ready') return { text: '帰還完了', ready: true };
-    if (run.inBattle && run.isBossFight) return { text: 'BOSS戦', ready: false };
-    return { text: `進行 ${run.progress}%`, ready: false };
+    if (run.status === 'ready') return { text: '帰還', ready: true };
+    if (run.inBattle && run.isBossFight) return { text: 'ボス戦', ready: false };
+    return { text: `${run.progress}%`, ready: false };
   }
   const cnt = state.squads[idx].filter(Boolean).length;
-  return { text: cnt > 0 ? `待機(${cnt}名)` : '未編成', ready: false };
-}
-
-function runTimeText(run) {
-  const left = run.targetDurationSec - run.elapsedSec;
-  return left >= 0 ? `目安残り ${formatTimeSec(left)}` : `目安を ${formatTimeSec(-left)} 超過`;
+  return { text: cnt > 0 ? `待機 ${cnt}名` : '未編成', ready: false };
 }
 
 function tallyText(run, id) {
@@ -59,14 +54,40 @@ function tallyText(run, id) {
   return [shortNumber(t.dealt), shortNumber(t.healed), shortNumber(t.taken), String(t.kills)];
 }
 
-function equipLine(adv) {
-  const nameOf = (slot) => (adv.equip[slot] ? EQUIPMENT_BY_ID.get(adv.equip[slot]).name : 'なし');
-  return `武:${nameOf('weapon')} / 防:${nameOf('armor')} / 装:${nameOf('accessory')}`;
-}
-
 function runLootText(run) {
   const mats = Object.values(run.loot.materials).reduce((a, b) => a + b, 0);
-  return `+${run.loot.gold.toLocaleString()}G ・ EXP+${run.loot.exp.toLocaleString()} ・ 素材${mats} ・ 書${run.loot.books.length}`;
+  return `+${run.loot.gold.toLocaleString()}G  EXP+${run.loot.exp.toLocaleString()}  素材${mats}  書${run.loot.books.length}`;
+}
+
+/* Equipment a member still lacks matters more in a list than the names of what they wear */
+function gearFacts(adv) {
+  const missing = Object.values(EQUIP_SLOTS).filter((s) => !adv.equip[s.id]).map((s) => s.label);
+  return missing.length > 0 ? el('span', 'is-new', `${missing.join('・')}なし`) : null;
+}
+
+/* children: strings become the title and the lines under it */
+function rowInfo(title, ...lines) {
+  const info = el('div', 'row-info');
+  const titleEl = el('div', 'row-title truncate');
+  titleEl.append(...[].concat(title));
+  info.appendChild(titleEl);
+  for (const line of lines) {
+    if (line) info.appendChild(line instanceof Node ? line : el('div', 'row-sub num truncate', line));
+  }
+  return info;
+}
+
+const subFacts = (...parts) => facts('row-sub num', parts);
+
+/* For text that is only useful when it can be read to the end. Always two lines tall, so rows stay even. */
+const subWrapped = (...parts) => facts('row-sub is-wrapped num', parts);
+
+const roundGold = (n) => (n >= 10_000 ? `${(n / 10_000).toLocaleString()}万G` : `${n.toLocaleString()}G`);
+
+function rowEnd(content, className = '') {
+  const box = el('div', `row-end num ${className}`.trim());
+  if (content) box.append(content);
+  return box;
 }
 
 export function createLowerView(bodyEl, navEl, store) {
@@ -74,56 +95,84 @@ export function createLowerView(bodyEl, navEl, store) {
   let navDotRef = null;
   let runRefs = null;
 
-  /* ==================== BOTTOM 6-TAB NAV ==================== */
+  /* ==================== SHARED PIECES ==================== */
   function renderNav() {
     navEl.replaceChildren();
     const activeTab = store.getUi().tab;
-    const anyReady = store.hasReadyReturn();
-
     for (const t of NAV_TABS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `nav-btn${activeTab === t.id ? ' is-active' : ''}`;
+      const b = btn(`nav-btn${activeTab === t.id ? ' is-active' : ''}`, '', () => store.setTab(t.id));
       b.setAttribute('aria-current', activeTab === t.id ? 'page' : 'false');
-      b.appendChild(createNavIcon(t.id));
-      b.appendChild(el('span', '', t.label));
+      b.append(createNavIcon(t.id), el('span', '', t.label));
       if (t.id === 'dispatch') {
-        const dot = el('span', 'nav-dot');
-        dot.hidden = !anyReady;
-        navDotRef = dot;
-        b.appendChild(dot);
+        navDotRef = el('span', 'dot');
+        navDotRef.hidden = !store.hasReadyReturn();
+        b.appendChild(navDotRef);
       }
-      b.addEventListener('click', () => store.setTab(t.id));
       navEl.appendChild(b);
     }
   }
 
-  /* ==================== 4-SQUAD SELECTOR STRIP ==================== */
-  function buildSquadStrip() {
+  function addSquadStrip() {
     const state = store.getState();
-    const ui = store.getUi();
-    const strip = el('div', 'squad-strip');
-    const refs = [];
-
+    const strip = el('div', 'strip');
+    squadBtnRefs = [];
     for (let i = 0; i < SQUAD_COUNT; i += 1) {
-      const info = getSquadShortStatus(state, i);
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `squad-btn${ui.squadIdx === i ? ' is-active' : ''}${info.ready ? ' is-ready' : ''}`;
-      const nameSpan = el('span', 'squad-btn-name', `第${i + 1}部隊`);
-      const stateSpan = el('span', 'squad-btn-state num', info.text);
-      const dot = el('span', 'squad-dot');
+      const info = squadStatus(state, i);
+      const b = btn(`strip-btn is-squad${store.getUi().squadIdx === i ? ' is-active' : ''}${info.ready ? ' is-ready' : ''}`, '', () => store.selectSquad(i));
+      const stateSpan = el('span', 'squad-state num', info.text);
+      const dot = el('span', 'dot');
       dot.hidden = !info.ready;
-      b.append(nameSpan, stateSpan, dot);
-      b.addEventListener('click', () => store.selectSquad(i));
+      b.append(el('span', '', `第${i + 1}部隊`), stateSpan, dot);
       strip.appendChild(b);
-      refs.push({ btn: b, stateSpan, dot });
+      squadBtnRefs.push({ btn: b, stateSpan, dot });
     }
-
-    squadBtnRefs = refs;
-    return strip;
+    bodyEl.appendChild(strip);
   }
 
+  function addTabs(tabs, activeKey, onPick) {
+    const strip = el('div', 'strip');
+    for (const [key, label] of tabs) {
+      strip.appendChild(btn(`strip-btn${activeKey === key ? ' is-active' : ''}`, label, () => onPick(key)));
+    }
+    bodyEl.appendChild(strip);
+  }
+
+  function addHead(title, ...rest) {
+    const head = el('div', 'list-head');
+    head.append(el('div', 'list-head-title truncate num', title), ...rest);
+    bodyEl.appendChild(head);
+  }
+
+  const goldText = () => el('div', 'gold num', `${store.getState().gold.toLocaleString()}G`);
+
+  function makeRow({ selected = false, locked = false, ready = false, onTap = null }, ...children) {
+    const row = el('div', `list-row${selected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}${ready ? ' is-ready' : ''}${onTap ? '' : ' is-static'}`);
+    row.append(...children.filter(Boolean));
+    if (onTap) row.addEventListener('click', onTap);
+    return row;
+  }
+
+  const rowBtn = (cls, label, onClick, disabled = false) =>
+    btn(`btn${cls ? ` ${cls}` : ''}`, label, onClick, { disabled, stopPropagation: true });
+
+  /* An empty list says what to do and takes the player there */
+  function emptyRow(title, line, label, tab) {
+    return makeRow({}, rowInfo(title, line), rowBtn('', label, () => store.setTab(tab)));
+  }
+
+  function change(patch) {
+    Object.assign(store.getUi(), patch);
+    store.emit('full');
+  }
+
+  function addList(rows, memoryKey, focusRow = null) {
+    const list = el('div', 'list-scroll');
+    list.append(...rows.filter(Boolean));
+    bodyEl.appendChild(list);
+    bindScrollMemory(list, memoryKey, focusRow);
+  }
+
+  /* ==================== LIGHT UPDATES ==================== */
   function updateTally(run) {
     for (const { id, cells } of runRefs.tally) {
       tallyText(run, id).forEach((text, i) => {
@@ -132,35 +181,13 @@ export function createLowerView(bodyEl, navEl, store) {
     }
   }
 
-  /* Who did what on this trip */
-  function buildTallyRow(run) {
-    const box = el('div', 'list-row is-static tally');
-    box.append(...['', '与ダメージ', '回復', '被ダメージ', '撃破'].map((t) => el('span', 'tally-head', t)));
-    const refs = run.party.map((u) => {
-      const cells = tallyText(run, u.id).map((t) => el('span', 'tally-num num', t));
-      box.append(el('span', 'tally-name truncate', personalName(u.name)), ...cells);
-      return { id: u.id, cells };
-    });
-    return { box, refs };
-  }
-
-  /* The clock moves between combat steps too */
-  function tickClock() {
-    if (!runRefs) return;
-    const run = store.getState().runs[store.getUi().squadIdx];
-    if (!run || run.status !== 'running') return;
-    const text = runTimeText(run);
-    if (runRefs.time.textContent !== text) runRefs.time.textContent = text;
-  }
-
-  /* Lightweight tick update: updates squad-strip badges & nav dot WITHOUT touching lists */
+  /* Updates the squad strip, the dots and the running figures without touching any list */
   function updateTick() {
     const state = store.getState();
     if (navDotRef) navDotRef.hidden = !store.hasReadyReturn();
     if (runRefs) {
       const run = state.runs[store.getUi().squadIdx];
       if (run && run.status === 'running') {
-        runRefs.time.textContent = runTimeText(run);
         runRefs.loot.textContent = runLootText(run);
         runRefs.withdraw.hidden = !isRunOvertime(run);
         updateTally(run);
@@ -168,9 +195,9 @@ export function createLowerView(bodyEl, navEl, store) {
     }
     if (!squadBtnRefs) return;
     for (let i = 0; i < SQUAD_COUNT; i += 1) {
-      const info = getSquadShortStatus(state, i);
+      const info = squadStatus(state, i);
       const ref = squadBtnRefs[i];
-      ref.stateSpan.textContent = info.text;
+      if (ref.stateSpan.textContent !== info.text) ref.stateSpan.textContent = info.text;
       ref.dot.hidden = !info.ready;
       ref.btn.classList.toggle('is-ready', info.ready);
     }
@@ -179,136 +206,49 @@ export function createLowerView(bodyEl, navEl, store) {
   /* ==================== TAB 1: DISPATCH ==================== */
   function renderDispatch() {
     const state = store.getState();
-    const ui = store.getUi();
-    const sqIdx = ui.squadIdx;
+    const sqIdx = store.getUi().squadIdx;
     const run = state.runs[sqIdx];
-    const members = state.squads[sqIdx].filter(Boolean);
 
-    bodyEl.appendChild(buildSquadStrip());
+    addSquadStrip();
 
-    const headRow = el('div', 'bar-1row');
-    headRow.appendChild(
-      el('div', 'bar-1row-title truncate', run ? `第${sqIdx + 1}部隊の派遣状況` : `第${sqIdx + 1}部隊の派遣先`)
-    );
     const readyCount = state.runs.filter((r) => r && r.status === 'ready').length;
+    const headTitle = run ? (run.status === 'ready' ? '戦利品' : '道中の記録') : '行き先';
     if (readyCount >= 2) {
-      const bulk = el('div', 'row-actions');
-      bulk.append(
-        btn('btn btn-compact btn-sub', `全受取(${readyCount})`, () => store.claimAllReady(false)),
-        btn('btn btn-compact btn-lacquer', `全再派遣(${readyCount})`, () => store.claimAllReady(true))
+      addHead(
+        headTitle,
+        btn('btn btn-narrow', `全受取(${readyCount})`, () => store.claimAllReady(false)),
+        btn('btn btn-narrow btn-lacquer', `全再派遣(${readyCount})`, () => store.claimAllReady(true))
       );
-      headRow.appendChild(bulk);
     } else {
-      headRow.appendChild(el('div', 'bar-1row-meta num', `${state.gold.toLocaleString()} G`));
-    }
-    bodyEl.appendChild(headRow);
-
-    // Sticky Claim / Re-dispatch Banner OUTSIDE scrollable list so it NEVER scrolls out of sight
-    if (run && run.status === 'ready') {
-      const outcome = { clear: '踏破完了', withdraw: '引き上げて帰還' }[run.result] || '全滅して帰還';
-      const banner = el('div', 'list-row is-ready sticky-banner');
-      const info = el('div', 'row-info');
-      info.append(
-        el('div', 'row-title truncate', outcome),
-        el('div', 'row-sub num truncate', `+${run.loot.gold.toLocaleString()}G EXP+${run.loot.exp.toLocaleString()}`)
-      );
-      const acts = el('div', 'row-actions');
-      acts.append(
-        btn('btn btn-compact btn-sub', '受取', () => store.claimSquad(sqIdx, false), { stopPropagation: true }),
-        btn('btn btn-compact btn-lacquer', '再派遣', () => store.claimSquad(sqIdx, true), { stopPropagation: true })
-      );
-      banner.append(info, acts);
-      bodyEl.appendChild(banner);
+      addHead(headTitle, goldText());
     }
 
-    const list = el('div', 'list-scroll');
-
-    if (run) {
-      if (run.status === 'running') {
-        list.append(...buildRunningRows(sqIdx, run));
-      } else {
-        const hint = el('div', 'list-row is-static');
-        const hi = el('div', 'row-info');
-        hi.append(
-          el('div', 'row-title', '受取：行き先を選び直す'),
-          el('div', 'row-sub', '再派遣：受け取って同じ場所へすぐ出発')
-        );
-        hint.appendChild(hi);
-        list.append(hint, buildTallyRow(run).box);
-      }
-      list.append(...buildOtherSquadRows(state, sqIdx));
-      bodyEl.appendChild(list);
-      bindScrollMemory(list, `dispatch_out_${sqIdx}`);
+    if (!run) {
+      renderDestinations(state, sqIdx);
       return;
     }
 
-    if (members.length === 0) {
-      const row = el('div', 'list-row is-ready');
-      const info = el('div', 'row-info');
-      info.append(
-        el('div', 'row-title', `第${sqIdx + 1}部隊にメンバーがいません`),
-        el('div', 'row-sub', '編成タブで1〜4名を配置すると派遣できます')
+    if (run.status === 'ready') {
+      // Outside the scrolling list, so it can never scroll out of sight
+      const outcome = { clear: '踏破完了', withdraw: '引き上げて帰還' }[run.result] || '全滅して帰還';
+      const acts = el('div', 'row-actions');
+      acts.append(
+        rowBtn('btn-narrow', '受取', () => store.claimSquad(sqIdx, false)),
+        rowBtn('btn-narrow btn-lacquer', '再派遣', () => store.claimSquad(sqIdx, true))
       );
-      row.appendChild(info);
-      row.appendChild(btn('btn btn-patina', '編成へ', () => store.setTab('party'), { stopPropagation: true }));
-      list.appendChild(row);
+      const banner = makeRow({ ready: true }, rowInfo(outcome, `+${run.loot.gold.toLocaleString()}G  EXP+${run.loot.exp.toLocaleString()}`), acts);
+      bodyEl.appendChild(banner);
+      addList([
+        buildTally(run).box,
+        state.stats.totalDispatches <= HINT_UNTIL_DISPATCHES
+          ? el('div', 'note', '「受取」のあとは行き先を選び直せます。「再派遣」は受け取って同じ場所へ出発します。')
+          : null,
+        ...buildOtherSquadRows(state, sqIdx)
+      ], `dispatch_out_${sqIdx}`);
+      return;
     }
 
-    let selectedRow = null;
-    for (const d of DUNGEONS) {
-      const unlocked = store.isDungeonUnlocked(d.id);
-      const cleared = state.clearedDungeons[d.id] || 0;
-      const isSelected = ui.dungeonId === d.id;
-      const canDispatchHere = unlocked && members.length > 0;
-
-      const row = el('div', `list-row${isSelected ? ' is-selected' : ''}${!unlocked ? ' is-disabled' : ''}`);
-      if (isSelected) selectedRow = row;
-      row.addEventListener('click', () => store.selectDungeon(d.id));
-
-      const info = el('div', 'row-info');
-      const rh = el('div', 'row-head');
-      rh.append(
-        el('span', 'row-title truncate', dungeonLabel(d))
-      );
-      const sub = el('div', 'row-sub truncate', unlocked ? `Lv.${d.recLv} ・ 弱点:${d.weaknessHint}${d.bonus ? ` ・ ${d.bonus.label}` : ''} ・ ` : `${DUNGEON_BY_ID.get(d.unlockBy).order}. ${DUNGEON_BY_ID.get(d.unlockBy).name}の踏破で解放`);
-      if (unlocked) {
-        sub.appendChild(cleared > 0
-          ? el('span', '', `踏破${cleared}回`)
-          : el('span', 'is-new', `初回+${d.firstClearGold.toLocaleString()}G`));
-      }
-      info.append(rh, sub);
-      row.appendChild(info);
-
-      if (unlocked) {
-        row.appendChild(btn(
-          isSelected ? 'btn btn-lacquer' : 'btn btn-sub',
-          isSelected ? '派遣する' : '選択',
-          () => {
-            if (isSelected) store.dispatchSquad(sqIdx, d.id);
-            else store.selectDungeon(d.id);
-          },
-          { stopPropagation: true, disabled: isSelected && !canDispatchHere }
-        ));
-      } else {
-        row.appendChild(btn('btn btn-sub', '未解放', null, { disabled: true }));
-      }
-      list.appendChild(row);
-    }
-
-    bodyEl.appendChild(list);
-    bindScrollMemory(list, `dispatch_dungeons_${sqIdx}`, selectedRow);
-  }
-
-  /* While a squad is out: what it has gathered so far, and a way back from a stalemate */
-  function buildRunningRows(sqIdx, run) {
-    const rows = [];
-    const d = DUNGEON_BY_ID.get(run.dungeonId);
-
-    const row = el('div', 'list-row is-static is-selected');
-    const info = el('div', 'row-info');
-    const time = el('div', 'row-sub num', runTimeText(run));
-    info.append(el('div', 'row-title truncate', `派遣中：${d ? d.name : ''}`), time);
-    const withdraw = btn('btn btn-danger-outline', '引き上げる', () => {
+    const withdraw = rowBtn('btn-danger', '引き上げる', () => {
       showConfirm(
         `第${sqIdx + 1}部隊の引き上げ`,
         '戦闘を切り上げて帰還します。ここまでに得た資金・EXP・素材・スキル書は持ち帰りますが、踏破にはなりません。',
@@ -317,19 +257,57 @@ export function createLowerView(bodyEl, navEl, store) {
       );
     });
     withdraw.hidden = !isRunOvertime(run);
-    row.append(info, withdraw);
-    rows.push(row);
-
-    const lootRow = el('div', 'list-row is-static');
-    const lootInfo = el('div', 'row-info');
     const loot = el('div', 'row-sub num truncate', runLootText(run));
-    lootInfo.append(el('div', 'row-title', 'ここまでの獲得分'), loot);
-    lootRow.appendChild(lootInfo);
-    rows.push(lootRow);
-    const tally = buildTallyRow(run);
-    rows.push(tally.box);
-    runRefs = { time, loot, withdraw, tally: tally.refs };
-    return rows;
+    const tally = buildTally(run);
+    runRefs = { loot, withdraw, tally: tally.refs };
+    addList([
+      makeRow({}, rowInfo('ここまでの獲得分', loot), withdraw),
+      tally.box,
+      ...buildOtherSquadRows(state, sqIdx)
+    ], `dispatch_out_${sqIdx}`);
+  }
+
+  function renderDestinations(state, sqIdx) {
+    const { dungeonId } = store.getUi();
+    const hasMembers = state.squads[sqIdx].some(Boolean);
+    const rows = [];
+    if (!hasMembers) {
+      rows.push(makeRow({ ready: true }, rowInfo('メンバーがいません', '1名から派遣できます'), rowBtn('btn-patina', '編成へ', () => store.setTab('party'))));
+    }
+
+    let selectedRow = null;
+    for (const d of DUNGEONS) {
+      const no = el('span', 'row-no num', `${d.side ? '寄' : ''}${d.order}`);
+      if (!store.isDungeonUnlocked(d.id)) {
+        rows.push(makeRow({ locked: true }, no, rowInfo(d.name, `${dungeonLabel(DUNGEON_BY_ID.get(d.unlockBy))}の踏破で解放`)));
+        continue;
+      }
+      const cleared = state.clearedDungeons[d.id] || 0;
+      const isSelected = dungeonId === d.id;
+      let end = cleared > 0 ? `踏破 ${cleared}回` : el('span', 'is-new', `初回 +${roundGold(d.firstClearGold)}`);
+      if (isSelected) end = rowBtn('btn-lacquer', '派遣する', () => store.dispatchSquad(sqIdx, d.id), !hasMembers);
+      const row = makeRow(
+        { selected: isSelected, onTap: () => store.selectDungeon(d.id) },
+        no,
+        rowInfo(d.name, subFacts(`Lv.${d.recLv}`, weaknessMarks(d.weaknessHint), d.bonus && el('span', 'is-new', d.bonus.label))),
+        rowEnd(end)
+      );
+      if (isSelected) selectedRow = row;
+      rows.push(row);
+    }
+    addList(rows, `dispatch_dungeons_${sqIdx}`, selectedRow);
+  }
+
+  /* Who did what on this trip */
+  function buildTally(run) {
+    const box = el('div', 'tally');
+    box.append(...['', '与ダメージ', '回復', '被ダメージ', '撃破'].map((t) => el('span', 'tally-head', t)));
+    const refs = run.party.map((u) => {
+      const cells = tallyText(run, u.id).map((t) => el('span', 'tally-num num', t));
+      box.append(el('span', 'truncate', personalName(u.name)), ...cells);
+      return { id: u.id, cells };
+    });
+    return { box, refs };
   }
 
   /* Other squads that are waiting for the player */
@@ -340,16 +318,12 @@ export function createLowerView(bodyEl, navEl, store) {
       const size = state.squads[i].filter(Boolean).length;
       const isBack = Boolean(other && other.status === 'ready');
       if (i === sqIdx || (other && !isBack) || size === 0) continue;
-      const dest = isBack ? DUNGEON_BY_ID.get(other.dungeonId) : null;
-      const r = el('div', `list-row${isBack ? ' is-ready' : ''}`);
-      const ri = el('div', 'row-info');
-      ri.append(
-        el('div', 'row-title', isBack ? `第${i + 1}部隊が帰還しています` : `第${i + 1}部隊は待機中`),
-        el('div', 'row-sub truncate', isBack ? (dest ? dest.name : '') : `${size}名で出発できます`)
-      );
-      r.append(ri, btn(isBack ? 'btn btn-lacquer' : 'btn btn-sub', isBack ? '受取へ' : '派遣先へ', () => store.selectSquad(i), { stopPropagation: true }));
-      r.addEventListener('click', () => store.selectSquad(i));
-      rows.push(r);
+      const go = () => store.selectSquad(i);
+      rows.push(makeRow(
+        { ready: isBack, onTap: go },
+        rowInfo(isBack ? `第${i + 1}部隊が帰還しています` : `第${i + 1}部隊は待機中`, isBack ? DUNGEON_BY_ID.get(other.dungeonId).name : `${size}名`),
+        rowBtn('', isBack ? '受取へ' : '行き先へ', go)
+      ));
     }
     return rows;
   }
@@ -357,29 +331,22 @@ export function createLowerView(bodyEl, navEl, store) {
   /* Shared by the party tab and the adventurer tab. Every row shows what changes against the current gear. */
   function renderEquipPicker({ adv, slot, busy, onSlot, onBack, memoryKey }) {
     const state = store.getState();
-    const seg = el('div', 'seg-bar');
-    for (const [sKey, sLabel] of [['weapon', '武器'], ['armor', '防具'], ['accessory', '装飾']]) {
-      seg.appendChild(btn(`seg-btn${slot === sKey ? ' is-active' : ''}`, sLabel, () => onSlot(sKey)));
-    }
-    seg.appendChild(btn('seg-btn seg-fixed', '戻る', onBack));
-    bodyEl.appendChild(seg);
+    addTabs(SLOT_TABS, slot, onSlot);
+    const curDef = EQUIPMENT_BY_ID.get(adv.equip[slot]);
+    addHead(`${personalName(ADVENTURER_BY_ID.get(adv.id).name)}の${EQUIP_SLOTS[slot].label}`, btn('btn btn-narrow', '戻る', onBack));
 
-    const list = el('div', 'list-scroll');
-    const curEqId = adv.equip[slot];
-    const curDef = curEqId ? EQUIPMENT_BY_ID.get(curEqId) : null;
+    const rows = [];
     if (curDef) {
-      const curRow = el('div', 'list-row is-static is-selected');
-      const info = el('div', 'row-info');
-      const rh = el('div', 'row-head');
-      rh.append(makeElBadge(curDef.element), el('span', 'row-title truncate', curDef.name));
-      info.append(rh, el('div', 'row-sub', '装備中（下の数値はこの装備との差）'));
-      curRow.append(info, btn('btn btn-sub', '外す', () => store.setAdventurerEquip(adv.id, slot, null), { disabled: busy }));
-      list.appendChild(curRow);
+      rows.push(makeRow(
+        { selected: true },
+        rowInfo([elementMark(curDef.element), curDef.name], '装備中。下の数値はこれとの差'),
+        rowBtn('', '外す', () => store.setAdventurerEquip(adv.id, slot, null), busy)
+      ));
     }
 
     const now = computeAdventurerStats(adv, state);
     const choices = EQUIPMENT
-      .filter((e) => e.slot === slot && e.id !== curEqId && (state.equipmentOwned[e.id] || 0) > 0)
+      .filter((e) => e.slot === slot && e !== curDef && (state.equipmentOwned[e.id] || 0) > 0)
       .map((eq) => {
         const next = computeAdventurerStats({ ...adv, equip: { ...adv.equip, [slot]: eq.id } }, state);
         return { eq, gain: next.power - now.power, diffs: statDiffs(now, next) };
@@ -387,31 +354,22 @@ export function createLowerView(bodyEl, navEl, store) {
       .sort((a, b) => b.gain - a.gain);
 
     if (choices.length === 0) {
-      list.appendChild(el('div', 'empty-state', curDef
-        ? 'この部位の装備はほかに持っていません。装備タブで製造できます。'
-        : 'この部位の装備を持っていません。装備タブで製造できます。'));
+      rows.push(emptyRow(curDef ? '替えの装備がありません' : 'まだ持っていません', '装備タブで製造できます', '製造へ', 'equip'));
     }
     for (const { eq, gain, diffs } of choices) {
-      const free = store.getEquipFreeCount(eq.id);
-      const canPut = !busy && free > 0;
+      const free = store.getEquipFreeCount(eq.id) > 0;
+      const canPut = !busy && free;
       const equip = () => store.setAdventurerEquip(adv.id, slot, eq.id);
-      const row = el('div', `list-row${canPut ? '' : ' is-disabled'}`);
-      const info = el('div', 'row-info');
-      const rh = el('div', 'row-head');
-      rh.append(makeElBadge(eq.element), el('span', 'row-title truncate', eq.name));
-      const sub = el('div', 'row-sub num truncate');
-      sub.append(
-        el('span', gain >= 0 ? 'is-up' : 'is-down', `戦力${gain >= 0 ? '+' : ''}${gain.toLocaleString()}`),
-        el('span', '', ` ${diffs.slice(0, 2).join(' ')}`)
-      );
-      info.append(rh, sub);
-      row.append(info, btn('btn btn-patina', free > 0 ? '装備' : '使用中', equip, { disabled: !canPut, stopPropagation: true }));
-      if (canPut) row.addEventListener('click', equip);
-      list.appendChild(row);
+      rows.push(makeRow(
+        { locked: !canPut, onTap: canPut ? equip : null },
+        rowInfo([elementMark(eq.element), eq.name], subFacts(
+          el('span', gain >= 0 ? 'is-up' : 'is-down', `戦力${gain >= 0 ? '+' : ''}${gain.toLocaleString()}`),
+          ...diffs.slice(0, 2)
+        )),
+        rowBtn('btn-soft', free ? '装備' : '使用中', equip, !canPut)
+      ));
     }
-
-    bodyEl.appendChild(list);
-    bindScrollMemory(list, memoryKey);
+    addList(rows, memoryKey);
   }
 
   /* ==================== TAB 2: PARTY ==================== */
@@ -421,879 +379,479 @@ export function createLowerView(bodyEl, navEl, store) {
     const sqIdx = ui.squadIdx;
     const locked = store.isSquadLocked(sqIdx);
 
-    bodyEl.appendChild(buildSquadStrip());
-
-    if (ui.partyActionMode === 'pickMember') {
-      const head = el('div', 'bar-1row');
-      head.append(
-        el('div', 'bar-1row-title', `第${sqIdx + 1}部隊 ${ui.partySlotIdx + 1}枠のメンバー選択`),
-        btn('btn btn-compact btn-sub', '戻る', () => {
-          ui.partyActionMode = 'slots';
-          store.emit('full');
-        })
-      );
-      bodyEl.appendChild(head);
-
-      const list = el('div', 'list-scroll');
-      const clearRow = el('div', 'list-row');
-      clearRow.append(
-        el('div', 'row-info', ''),
-        btn('btn btn-sub', '外す', () => store.assignSquadSlot(sqIdx, ui.partySlotIdx, null), { stopPropagation: true })
-      );
-      clearRow.firstChild.append(
-        el('div', 'row-title', 'この枠を空にする'),
-        el('div', 'row-sub', '1〜3名編成のままでも派遣できます')
-      );
-      clearRow.addEventListener('click', () => store.assignSquadSlot(sqIdx, ui.partySlotIdx, null));
-      list.appendChild(clearRow);
-
-      // Unassigned adventurers first, otherwise the usual order
-      const candidates = ADVENTURERS.filter((d) => state.adventurers[d.id]);
-      candidates.sort((a, b) => Number(store.getSquadIndexOfAdventurer(a.id) >= 0) - Number(store.getSquadIndexOfAdventurer(b.id) >= 0));
-      for (const def of candidates) {
-        const adv = state.adventurers[def.id];
-        const curSq = store.getSquadIndexOfAdventurer(def.id);
-        const busy = store.isAdventurerDispatched(def.id);
-        const calc = computeAdventurerStats(adv, state);
-        const row = el('div', `list-row${busy ? ' is-disabled' : ''}`);
-        const info = el('div', 'row-info');
-        const rh = el('div', 'row-head');
-        rh.append(makeElBadge(def.element), el('span', 'row-title truncate', `${def.name} Lv.${adv.level}`));
-        const locTxt = curSq >= 0 ? `第${curSq + 1}部隊${busy ? `(${store.getAdventurerBusyLabel(def.id)})` : ''}` : '待機';
-        info.append(rh, el('div', 'row-sub num', `戦力 ${calc.power.toLocaleString()} ・ ${locTxt}`));
-        row.append(
-          info,
-          btn(
-            'btn btn-patina',
-            busy ? '配置不可' : (curSq >= 0 ? '入れ替え' : '配置'),
-            () => store.assignSquadSlot(sqIdx, ui.partySlotIdx, def.id),
-            { disabled: busy, stopPropagation: true }
-          )
-        );
-        if (!busy) row.addEventListener('click', () => store.assignSquadSlot(sqIdx, ui.partySlotIdx, def.id));
-        list.appendChild(row);
-      }
-
-      bodyEl.appendChild(list);
-      bindScrollMemory(list, 'party_pick_member');
-      return;
-    }
-
     if (ui.partyActionMode === 'pickEquip') {
-      const advId = state.squads[sqIdx][ui.partySlotIdx];
-      const adv = advId ? state.adventurers[advId] : null;
-      if (!adv || locked) {
-        ui.partyActionMode = 'slots';
-      } else {
+      const adv = state.adventurers[state.squads[sqIdx][ui.partySlotIdx]];
+      if (adv && !locked) {
         renderEquipPicker({
           adv,
           slot: ui.partyEquipSlot,
           busy: false,
-          onSlot: (s) => {
-            ui.partyEquipSlot = s;
-            store.emit('full');
-          },
-          onBack: () => {
-            ui.partyActionMode = 'slots';
-            store.emit('full');
-          },
+          onSlot: (s) => change({ partyEquipSlot: s }),
+          onBack: () => change({ partyActionMode: 'slots' }),
           memoryKey: `party_equip_${ui.partyEquipSlot}`
         });
         return;
       }
+      ui.partyActionMode = 'slots';
     }
 
-    // Default: 4 formation slots
+    addSquadStrip();
+    if (ui.partyActionMode === 'pickMember') {
+      renderMemberPicker(state, sqIdx, ui.partySlotIdx);
+      return;
+    }
+
     const run = state.runs[sqIdx];
-    const isReady = Boolean(run && run.status === 'ready');
-    const head = el('div', 'bar-1row');
-    if (isReady) {
-      head.append(
-        el('div', 'bar-1row-title', `第${sqIdx + 1}部隊（帰還完了・受取待ち）`),
-        btn('btn btn-compact btn-lacquer', '受取へ', () => store.setTab('dispatch'))
-      );
+    if (run && run.status === 'ready') {
+      addHead('受取が済むと編成できます', btn('btn btn-lacquer', '受取へ', () => store.setTab('dispatch')));
     } else {
-      head.append(
-        el('div', 'bar-1row-title', `第${sqIdx + 1}部隊 編成`),
-        btn(
-          'btn btn-compact btn-patina',
-          locked ? '派遣中' : 'おまかせ装備',
-          () => store.autoEquipSquad(sqIdx),
-          { disabled: locked || state.squads[sqIdx].filter(Boolean).length === 0 }
-        )
+      addHead(
+        locked ? '派遣中は編成できません' : '隊列',
+        btn('btn btn-patina', 'おまかせ装備', () => store.autoEquipSquad(sqIdx), { disabled: locked || !state.squads[sqIdx].some(Boolean) })
       );
     }
-    bodyEl.appendChild(head);
 
-    const list = el('div', 'list-scroll');
+    const rows = [];
     for (let i = 0; i < SQUAD_SIZE; i += 1) {
-      const advId = state.squads[sqIdx][i];
-      const adv = advId ? state.adventurers[advId] : null;
-      const def = advId ? ADVENTURER_BY_ID.get(advId) : null;
-      const row = el('div', `list-row${ui.partySlotIdx === i ? ' is-selected' : ''}`);
-      row.addEventListener('click', () => {
-        ui.partySlotIdx = i;
-        store.emit('full');
-      });
-
-      const info = el('div', 'row-info');
-      const rh = el('div', 'row-head');
-      if (adv && def) {
-        rh.append(makeElBadge(def.element), el('span', 'row-title truncate', `${i + 1}. ${def.name} Lv.${adv.level}`));
-        info.append(rh, el('div', 'row-sub truncate', equipLine(adv)));
-      } else {
-        rh.append(el('span', 'row-title', `${i + 1}. 空き枠`));
-        info.append(rh, el('div', 'row-sub', 'メンバーを配置できます'));
-      }
-
+      const adv = state.adventurers[state.squads[sqIdx][i]];
+      const def = adv && ADVENTURER_BY_ID.get(adv.id);
       const acts = el('div', 'row-actions');
-      acts.appendChild(
-        btn('btn btn-compact btn-sub', 'メンバー', () => {
-          ui.partySlotIdx = i;
-          ui.partyActionMode = 'pickMember';
-          store.emit('full');
-        }, { disabled: locked, stopPropagation: true })
-      );
-      if (adv) {
-        acts.appendChild(
-          btn('btn btn-compact btn-blue', '装備', () => {
-            ui.partySlotIdx = i;
-            ui.partyActionMode = 'pickEquip';
-            store.emit('full');
-          }, { disabled: locked, stopPropagation: true })
-        );
-      }
-
-      row.append(info, acts);
-      list.appendChild(row);
+      acts.appendChild(rowBtn('btn-narrow', adv ? '交代' : '配置', () => change({ partySlotIdx: i, partyActionMode: 'pickMember' }), locked));
+      if (adv) acts.appendChild(rowBtn('btn-narrow btn-blue', '装備', () => change({ partySlotIdx: i, partyActionMode: 'pickEquip' }), locked));
+      rows.push(makeRow(
+        { selected: ui.partySlotIdx === i, onTap: () => change({ partySlotIdx: i }) },
+        el('span', 'row-no num', i + 1),
+        adv
+          ? rowInfo([elementMark(def.element), def.name], subFacts(`Lv.${adv.level}`, `戦力 ${computeAdventurerStats(adv, state).power.toLocaleString()}`, gearFacts(adv)))
+          : rowInfo('空き'),
+        acts
+      ));
     }
-
-    bodyEl.appendChild(list);
-    bindScrollMemory(list, 'party_slots');
+    addList(rows, 'party_slots');
   }
 
-  /* ==================== TAB 3: ROSTER (Adventurers, Growth, Books, Skill ON/OFF) ==================== */
+  function renderMemberPicker(state, sqIdx, slotIdx) {
+    addHead(`${slotIdx + 1}番目に置く人`, btn('btn btn-narrow', '戻る', () => change({ partyActionMode: 'slots' })));
+
+    const rows = [];
+    if (state.squads[sqIdx][slotIdx]) {
+      const clear = () => store.assignSquadSlot(sqIdx, slotIdx, null);
+      rows.push(makeRow({ onTap: clear }, rowInfo('空きにする'), rowBtn('', '外す', clear)));
+    }
+
+    // Unassigned adventurers first, otherwise the usual order
+    const inSquad = (d) => Number(store.getSquadIndexOfAdventurer(d.id) >= 0);
+    const candidates = ADVENTURERS.filter((d) => state.adventurers[d.id]).sort((a, b) => inSquad(a) - inSquad(b));
+    for (const def of candidates) {
+      const adv = state.adventurers[def.id];
+      const curSq = store.getSquadIndexOfAdventurer(def.id);
+      const busy = store.isAdventurerDispatched(def.id);
+      const put = () => store.assignSquadSlot(sqIdx, slotIdx, def.id);
+      rows.push(makeRow(
+        { locked: busy, onTap: busy ? null : put },
+        rowInfo([elementMark(def.element), def.name], subFacts(
+          `Lv.${adv.level}`,
+          `戦力 ${computeAdventurerStats(adv, state).power.toLocaleString()}`,
+          curSq >= 0 ? `第${curSq + 1}部隊` : '待機'
+        )),
+        rowBtn('btn-soft', busy ? store.getAdventurerBusyLabel(def.id) : (curSq >= 0 ? '入れ替え' : '配置'), put, busy)
+      ));
+    }
+    addList(rows, 'party_pick_member');
+  }
+
+  /* ==================== TAB 3: ADVENTURERS ==================== */
   function renderRoster() {
     const state = store.getState();
     const ui = store.getUi();
 
-    const seg = el('div', 'seg-bar');
-    const subTabs = [
-      ['list', '一覧'],
-      ['grow', '育成'],
-      ['loadout', '書・技'],
-      ['books', `所持書(${state.books.length})`]
-    ];
-    for (const [k, label] of subTabs) {
-      seg.appendChild(
-        btn(`seg-btn${ui.rosterSub === k ? ' is-active' : ''}`, label, () => {
-          ui.rosterSub = k;
-          ui.rosterDetailMode = 'grow';
-          if (k === 'books') {
-            if (!ui.selectedBookUid && state.books.length > 0) ui.selectedBookUid = state.books[0].uid;
-          } else {
-            ui.selectedBookUid = null;
-          }
-          store.emit('full');
-        })
-      );
+    addTabs([['list', '一覧'], ['grow', '育成'], ['loadout', '書と技'], ['books', `本棚 ${state.books.length}`]], ui.rosterSub, (k) => {
+      let bookUid = null;
+      if (k === 'books') bookUid = ui.selectedBookUid || (state.books[0] ? state.books[0].uid : null);
+      change({ rosterSub: k, rosterDetailMode: 'grow', selectedBookUid: bookUid });
+    });
+
+    if (ui.rosterSub === 'list') renderRosterList(state, ui);
+    else if (ui.rosterSub === 'books') renderBookshelf(state, ui);
+    else {
+      const def = ADVENTURER_BY_ID.get(ui.rosterAdvId) || ADVENTURERS[0];
+      const adv = state.adventurers[def.id];
+      if (!adv) renderNotHired(state, def);
+      else if (ui.rosterSub === 'grow' && ui.rosterDetailMode === 'pickEquip') renderRosterEquip(ui, adv);
+      else if (ui.rosterSub === 'grow') renderGrowth(state, def, adv);
+      else if (ui.rosterDetailMode === 'pickBook') renderBookPicker(state, ui, adv);
+      else renderLoadout(state, ui, def, adv);
     }
-    bodyEl.appendChild(seg);
+  }
 
-    // Sub 1: All adventurers (hired + unlockable + locked)
-    if (ui.rosterSub === 'list') {
-      const head = el('div', 'bar-1row');
-      head.append(
-        el('div', 'bar-1row-title', `雇用済 ${Object.keys(state.adventurers).length} / ${ADVENTURERS.length}名`),
-        el('div', 'bar-1row-meta num', `${state.gold.toLocaleString()} G`)
-      );
-      bodyEl.appendChild(head);
-
-      const list = el('div', 'list-scroll');
-      // Whoever can be hired right now comes first, the ones still locked come last
-      const rank = (d) => (state.adventurers[d.id] ? 1 : (store.isAdventurerUnlocked(d.id) ? 0 : 2));
-      for (const def of ADVENTURERS.slice().sort((a, b) => rank(a) - rank(b))) {
-        const adv = state.adventurers[def.id];
-        const unlocked = store.isAdventurerUnlocked(def.id);
-        const isSel = ui.rosterAdvId === def.id;
-        const row = el('div', `list-row${isSel ? ' is-selected' : ''}${!adv && !unlocked ? ' is-disabled' : ''}`);
-        row.addEventListener('click', () => {
-          ui.rosterAdvId = def.id;
-          ui.selectedBookUid = null;
-          store.emit('full');
-        });
-
-        const info = el('div', 'row-info');
-        const rh = el('div', 'row-head');
-        rh.append(makeElBadge(def.element), el('span', 'row-title truncate', def.name));
-
-        if (adv) {
-          const sq = store.getSquadIndexOfAdventurer(def.id);
-          const sqStr = sq >= 0 ? `第${sq + 1}部隊` : '待機';
-          info.append(rh, el('div', 'row-sub num', `Lv.${adv.level} ・ 覚醒${adv.awaken} ・ 技Lv.${adv.skillLv} ・ ${sqStr}`));
-          row.append(
-            info,
-            btn('btn btn-compact btn-patina', '育成', () => {
-              ui.rosterAdvId = def.id;
-              ui.rosterSub = 'grow';
-              store.emit('full');
-            }, { stopPropagation: true })
-          );
-        } else if (unlocked) {
-          const canPay = state.gold >= def.hireCost;
-          info.append(rh, el('div', 'row-sub truncate', `${def.hireCost.toLocaleString()}G ・ ${def.title}`));
-          row.append(
-            info,
-            btn('btn btn-compact btn-lacquer', '雇用する', () => store.hireAdventurer(def.id), { disabled: !canPay, stopPropagation: true })
-          );
-        } else {
-          const dng = DUNGEON_BY_ID.get(def.unlockDungeon);
-          info.append(rh, el('div', 'row-sub truncate', `解放：${dng ? dungeonLabel(dng) : ''}`));
-          row.append(info, btn('btn btn-compact btn-sub', '未解放', null, { disabled: true }));
-        }
-        list.appendChild(row);
-      }
-      bodyEl.appendChild(list);
-      bindScrollMemory(list, 'roster_list');
-      return;
-    }
-
-    // Sub 4: Owned Skill Books inventory (lock / sell / bulk sell)
-    if (ui.rosterSub === 'books') {
-      const sellableCount = state.books.filter((b) => !b.locked && !store.getBookHolder(b.uid)).length;
-      const head = el('div', 'bar-1row');
-      head.append(
-        btn(`btn btn-compact ${ui.bookFilter === 'free' ? 'btn-on' : 'btn-sub'}`, ui.bookFilter === 'free' ? '空きのみ' : 'すべて', () => {
-          ui.bookFilter = ui.bookFilter === 'free' ? 'all' : 'free';
-          store.emit('full');
-        }),
-        btn('btn btn-compact btn-sub', ui.bookSort === 'new' ? '新しい順' : '種類順', () => {
-          ui.bookSort = ui.bookSort === 'new' ? 'kind' : 'new';
-          store.emit('full');
-        }),
-        btn(
-          'btn btn-compact btn-danger-outline btn-grow',
-          `未保護を一括売却(${sellableCount})`,
-          () => {
-            if (sellableCount === 0) return;
-            showConfirm(
-              '未保護スキル書の一括売却',
-              `未装備かつ保護していないスキル書 ${sellableCount} 冊をすべて売却して資金にします。よろしいですか？`,
-              '売却する',
-              () => store.sellAllUnlockedFreeBooks()
-            );
-          },
-          { disabled: sellableCount === 0 }
-        )
-      );
-      bodyEl.appendChild(head);
-
-      const list = el('div', 'list-scroll');
-      const filtered = state.books.filter((b) => ui.bookFilter === 'all' || !store.getBookHolder(b.uid));
-      if (ui.bookSort === 'kind') {
-        filtered.sort((a, b) => (a.archetypeId < b.archetypeId ? 1 : (a.archetypeId > b.archetypeId ? -1 : 0)));
-      }
-      if (filtered.length === 0) {
-        list.appendChild(el('div', 'empty-state', state.books.length > 0 ? '空いているスキル書はありません。すべて装着中です。' : 'スキル書はまだありません。派遣先で拾えます。'));
-      }
-      for (const b of filtered) {
-        const arch = BOOK_ARCHETYPE_BY_ID.get(b.archetypeId);
-        const holderId = store.getBookHolder(b.uid);
-        const holderName = holderId ? ADVENTURER_BY_ID.get(holderId)?.name : null;
-        const isSel = ui.selectedBookUid === b.uid;
-
-        const row = el('div', `list-row${isSel ? ' is-selected' : ''}`);
-        row.addEventListener('click', () => {
-          ui.selectedBookUid = b.uid;
-          store.emit('full');
-        });
-        const info = el('div', 'row-info');
-        info.append(
-          el('div', 'row-title truncate', `${b.locked ? '【保護】' : ''}${arch ? arch.name : 'スキル書'}`),
-          el('div', 'row-sub truncate', `${holderName ? `${personalName(holderName)}が装着中 ・ ` : ''}${bookPassiveLine(b, PASSIVE_BY_ID)}`)
-        );
-        const acts = el('div', 'row-actions');
-        acts.append(
-          btn(`btn btn-compact ${b.locked ? 'btn-on' : 'btn-sub'}`, b.locked ? '保護中' : '保護', () => store.toggleBookLock(b.uid), { stopPropagation: true }),
-          btn('btn btn-compact btn-sub', '売却', () => store.sellBook(b.uid), { disabled: b.locked || Boolean(holderId), stopPropagation: true })
-        );
-        row.append(info, acts);
-        list.appendChild(row);
-      }
-      bodyEl.appendChild(list);
-      bindScrollMemory(list, 'roster_books');
-      return;
-    }
-
-    // Check if selected adventurer is hired; if not, show clear prompt & hire CTA instead of silently switching
-    const selectedDef = ADVENTURER_BY_ID.get(ui.rosterAdvId) || ADVENTURER_BY_ID.get('berta');
-    const adv = state.adventurers[selectedDef.id];
-    if (!adv) {
-      const unlocked = store.isAdventurerUnlocked(selectedDef.id);
-      const dng = DUNGEON_BY_ID.get(selectedDef.unlockDungeon);
-      const head = el('div', 'bar-1row');
-      head.append(
-        el('div', 'bar-1row-title truncate', `${selectedDef.name}（未雇用）`),
-        btn('btn btn-compact btn-sub', '一覧へ', () => {
-          ui.rosterSub = 'list';
-          store.emit('full');
-        })
-      );
-      bodyEl.appendChild(head);
-
-      const list = el('div', 'list-scroll');
-      const card = el('div', 'list-row');
-      const info = el('div', 'row-info');
-      info.append(
-        el('div', 'row-title', unlocked ? '雇用すると育成・装備・スキル書の装着ができます' : 'この冒険者はまだ解放されていません'),
-        el('div', 'row-sub', unlocked ? `雇用費 ${selectedDef.hireCost.toLocaleString()}G（所持 ${state.gold.toLocaleString()}G）` : `解放条件：${dng ? dng.name : ''}の踏破`)
-      );
-      card.appendChild(info);
-      if (unlocked) {
-        card.appendChild(
-          btn('btn btn-lacquer', '雇用する', () => store.hireAdventurer(selectedDef.id), {
-            disabled: state.gold < selectedDef.hireCost,
-            stopPropagation: true
-          })
-        );
-      }
-      list.appendChild(card);
-      bodyEl.appendChild(list);
-      return;
-    }
-
-    const def = selectedDef;
-    const busy = store.isAdventurerDispatched(adv.id);
-    const busyLabel = store.getAdventurerBusyLabel(adv.id);
-
-    // Direct Equipment Picker right inside Adventurer Tab!
-    if (ui.rosterSub === 'grow' && ui.rosterDetailMode === 'pickEquip') {
-      renderEquipPicker({
-        adv,
-        slot: ui.rosterEquipSlot,
-        busy,
-        onSlot: (s) => {
-          ui.rosterEquipSlot = s;
-          store.emit('full');
-        },
-        onBack: () => {
-          ui.rosterDetailMode = 'grow';
-          store.emit('full');
-        },
-        memoryKey: `roster_equip_${ui.rosterEquipSlot}`
-      });
-      return;
-    }
-
-    // Sub 2: 育成 (Awaken 0-5 & Unique Skill Lv.1-10 + Direct Equip shortcut)
-    if (ui.rosterSub === 'grow') {
-      const head = el('div', 'bar-1row');
-      head.append(
-        el('div', 'bar-1row-title truncate num', `${busyLabel ? `${busyLabel} ・ ` : ''}所持 ${state.gold.toLocaleString()} G`),
-        buildAdventurerSwitch(adv.id)
-      );
-      bodyEl.appendChild(head);
-
-      const list = el('div', 'list-scroll');
-
-      // Direct Equipment Shortcut row
-      const eqRow = el('div', 'list-row');
-      const eqInfo = el('div', 'row-info');
-      eqInfo.append(
-        el('div', 'row-title', '装備変更（武器・防具・装飾）'),
-        el('div', 'row-sub truncate', equipLine(adv))
-      );
-      eqRow.append(
-        eqInfo,
-        btn('btn btn-blue', '装備変更', () => {
-          ui.rosterDetailMode = 'pickEquip';
-          store.emit('full');
-        }, { disabled: busy, stopPropagation: true })
-      );
-      list.appendChild(eqRow);
-
-      // Awaken row
-      const awCost = awakenGoldCost(adv.awaken);
-      const awMax = adv.awaken >= AWAKEN_CAP;
-      const awRow = el('div', 'list-row');
-      const awInfo = el('div', 'row-info');
-      awInfo.append(
-        el('div', 'row-title num', `覚醒段階：${adv.awaken} / ${AWAKEN_CAP}`),
-        el('div', 'row-sub num truncate', awMax ? '最大まで覚醒しています' : `${awCost.toLocaleString()}G ・ 全能力+7%・固有P強化`)
-      );
-      awRow.append(
-        awInfo,
-        btn('btn btn-lacquer', awMax ? 'MAX' : '覚醒する', () => store.awakenAdventurer(adv.id), {
-          disabled: awMax || busy || state.gold < awCost,
-          stopPropagation: true
-        })
-      );
-      list.appendChild(awRow);
-
-      // Unique skill enhance row with concrete before -> after multiplier preview!
-      const skCost = skillEnhanceGoldCost(adv.skillLv);
-      const skMax = adv.skillLv >= SKILL_LV_CAP;
-      const figure = (lv) => {
-        const sk = resolveUniqueSkill(def, lv);
-        if (sk.kind !== 'buff') return `${sk.mult}%`;
-        return [sk.buff, sk.buff2].filter(Boolean).map((b) => `+${b.pct}%`).join('/');
+  function renderRosterList(state, ui) {
+    addHead(`${Object.keys(state.adventurers).length}/${ADVENTURERS.length}名`, goldText());
+    // Whoever can be hired right now comes first, the ones still locked come last
+    const rank = (d) => (state.adventurers[d.id] ? 1 : (store.isAdventurerUnlocked(d.id) ? 0 : 2));
+    const rows = ADVENTURERS.slice().sort((a, b) => rank(a) - rank(b)).map((def) => {
+      const adv = state.adventurers[def.id];
+      const unlocked = store.isAdventurerUnlocked(def.id);
+      const title = [elementMark(def.element), def.name];
+      const opts = {
+        selected: ui.rosterAdvId === def.id,
+        locked: !adv && !unlocked,
+        onTap: () => change({ rosterAdvId: def.id, selectedBookUid: null })
       };
-      const gain = `${figure(adv.skillLv)} → ${figure(Math.min(SKILL_LV_CAP, adv.skillLv + 1))}`;
-      const skRow = el('div', 'list-row');
-      const skInfo = el('div', 'row-info');
-      skInfo.append(
-        el('div', 'row-title num', `固有技強化：Lv.${adv.skillLv} / ${SKILL_LV_CAP}`),
-        el('div', 'row-sub num truncate', skMax ? `${figure(SKILL_LV_CAP)}（最大）` : `${skCost.toLocaleString()}G ・ ${gain}`)
-      );
-      skRow.append(
-        skInfo,
-        btn('btn btn-patina', skMax ? 'MAX' : '強化する', () => store.enhanceUniqueSkill(adv.id), {
-          disabled: skMax || busy || state.gold < skCost,
-          stopPropagation: true
-        })
-      );
-      list.appendChild(skRow);
-
-      bodyEl.appendChild(list);
-      bindScrollMemory(list, 'roster_grow');
-      return;
-    }
-
-    // Sub 3: 書・技 (3 Skill Book Slots + Active Skill ON/OFF)
-    if (ui.rosterDetailMode === 'pickBook') {
-      const head = el('div', 'bar-1row');
-      head.append(
-        el('div', 'bar-1row-title', `${def.name} 書枠${ui.rosterBookSlotIdx + 1}を選択`),
-        btn('btn btn-compact btn-sub', '戻る', () => {
-          ui.rosterDetailMode = 'books';
-          ui.selectedBookUid = null;
-          store.emit('full');
-        })
-      );
-      bodyEl.appendChild(head);
-
-      const list = el('div', 'list-scroll');
-      const curUid = adv.bookUids[ui.rosterBookSlotIdx];
-      if (curUid) {
-        const rmRow = el('div', 'list-row is-selected');
-        const ri = el('div', 'row-info');
-        ri.append(el('div', 'row-title', '現在装着中のスキル書を外す'), el('div', 'row-sub', 'レベル判定のため付け替え自由'));
-        rmRow.append(ri, btn('btn btn-compact btn-sub', '外す', () => {
-          store.assignSkillBook(adv.id, ui.rosterBookSlotIdx, null);
-          ui.rosterDetailMode = 'books';
-          ui.selectedBookUid = null;
-        }, { stopPropagation: true }));
-        list.appendChild(rmRow);
-      }
-
-      const freeBooks = state.books.filter((b) => {
-        const h = store.getBookHolder(b.uid);
-        return !h || h === adv.id;
-      }).map((b) => ({ b, fit: scoreBookForAdv(b, adv, state) })).sort((x, y) => y.fit - x.fit);
-      if (freeBooks.length === 0) {
-        list.appendChild(el('div', 'empty-state', '空いているスキル書がありません。派遣先で拾えます。'));
-      }
-      for (const { b, fit } of freeBooks) {
-        const arch = BOOK_ARCHETYPE_BY_ID.get(b.archetypeId);
-        const isSel = ui.selectedBookUid === b.uid;
-        const alreadyOn = adv.bookUids.includes(b.uid);
-        const row = el('div', `list-row${isSel ? ' is-selected' : ''}`);
-        row.addEventListener('click', () => {
-          ui.selectedBookUid = b.uid;
-          store.emit('full');
-        });
-        const info = el('div', 'row-info');
-        info.append(
-          el('div', 'row-title truncate', arch ? arch.name : 'スキル書'),
-          el('div', 'row-sub truncate', `${alreadyOn ? '装着中 ・ ' : ''}相性${fit.toLocaleString()} ・ ${bookPassiveLine(b, PASSIVE_BY_ID)}`)
+      if (adv) {
+        const sq = store.getSquadIndexOfAdventurer(def.id);
+        return makeRow(
+          opts,
+          rowInfo(title, subFacts(`Lv.${adv.level}`, `覚醒${adv.awaken}`, `技${adv.skillLv}`, sq >= 0 ? `第${sq + 1}部隊` : '待機')),
+          rowBtn('btn-soft', '育成', () => change({ rosterAdvId: def.id, rosterSub: 'grow', rosterDetailMode: 'grow', selectedBookUid: null }))
         );
-        row.append(
-          info,
-          btn('btn btn-compact btn-patina', '装着', () => {
-            ui.selectedBookUid = null;
-            store.assignSkillBook(adv.id, ui.rosterBookSlotIdx, b.uid);
-          }, { disabled: busy, stopPropagation: true })
-        );
-        list.appendChild(row);
       }
-      bodyEl.appendChild(list);
-      bindScrollMemory(list, 'roster_pick_book');
-      return;
-    }
+      if (unlocked) {
+        return makeRow(
+          opts,
+          rowInfo(title, subFacts(`${def.hireCost.toLocaleString()}G`, def.title)),
+          rowBtn('btn-lacquer', '雇用する', () => store.hireAdventurer(def.id), state.gold < def.hireCost)
+        );
+      }
+      return makeRow(opts, rowInfo(title, `${dungeonLabel(DUNGEON_BY_ID.get(def.unlockDungeon))}の踏破で解放`));
+    });
+    addList(rows, 'roster_list');
+  }
 
-    const head = el('div', 'bar-1row');
-    const hasFreeBook = state.books.some((b) => !store.getBookHolder(b.uid));
-    const headActs = buildAdventurerSwitch(adv.id);
-    headActs.prepend(btn('btn btn-compact btn-patina', 'おまかせ書', () => store.autoAssignBooks(adv.id), { disabled: busy || !hasFreeBook }));
-    head.append(el('div', 'bar-1row-title truncate', busyLabel || personalName(def.name)), headActs);
+  function renderBookshelf(state, ui) {
+    const sellable = state.books.filter((b) => !b.locked && !store.getBookHolder(b.uid)).length;
+    const head = el('div', 'list-head');
+    head.append(
+      btn('btn btn-narrow', ui.bookFilter === 'free' ? '空きのみ' : 'すべて', () => change({ bookFilter: ui.bookFilter === 'free' ? 'all' : 'free' })),
+      btn('btn btn-narrow', ui.bookSort === 'new' ? '新しい順' : '種類順', () => change({ bookSort: ui.bookSort === 'new' ? 'kind' : 'new' })),
+      btn('btn btn-danger btn-grow', `未保護を一括売却(${sellable})`, () => {
+        showConfirm(
+          `スキル書${sellable}冊の売却`,
+          '誰も装着しておらず、保護もしていない書をすべて売ります。売った書は戻りません。',
+          '売却する',
+          () => store.sellAllUnlockedFreeBooks()
+        );
+      }, { disabled: sellable === 0 })
+    );
     bodyEl.appendChild(head);
 
-    const list = el('div', 'list-scroll');
-    for (let i = 0; i < SKILL_BOOK_SLOTS; i += 1) {
-      const uid = adv.bookUids[i];
-      const book = uid ? state.books.find((b) => b.uid === uid) : null;
-      const arch = book ? BOOK_ARCHETYPE_BY_ID.get(book.archetypeId) : null;
-      const isInspecting = Boolean(uid && ui.selectedBookUid === uid);
-      const row = el('div', `list-row${isInspecting ? ' is-selected' : ''}`);
-      row.addEventListener('click', () => {
-        if (!uid) {
-          ui.selectedBookUid = null;
-        } else {
-          ui.selectedBookUid = isInspecting ? null : uid;
-        }
-        store.emit('full');
-      });
-      const info = el('div', 'row-info');
-      info.append(
-        el('div', 'row-title truncate', `スキル書${i + 1}：${arch ? arch.name : '未装着'}`),
-        el('div', 'row-sub truncate', book ? (isInspecting ? '中身を表示中（もう一度押すと戻る）' : bookPassiveLine(book, PASSIVE_BY_ID)) : '空き枠')
-      );
-      row.append(
-        info,
-        btn('btn btn-compact btn-blue', book ? '変更' : '装着', () => {
-          ui.rosterBookSlotIdx = i;
-          ui.rosterDetailMode = 'pickBook';
-          ui.selectedBookUid = uid || (state.books[0]?.uid || null);
-          store.emit('full');
-        }, { disabled: busy, stopPropagation: true })
-      );
-      list.appendChild(row);
+    const shown = state.books.filter((b) => ui.bookFilter === 'all' || !store.getBookHolder(b.uid));
+    if (ui.bookSort === 'kind') {
+      shown.sort((a, b) => (a.archetypeId < b.archetypeId ? 1 : (a.archetypeId > b.archetypeId ? -1 : 0)));
     }
-
-    // Active skill ON/OFF toggles (unique + all Lv-unlocked book actives)
-    const calc = computeAdventurerStats(adv, state);
-    const seenToggle = new Set();
-    for (const sk of calc.activeSkills) {
-      const toggleKey = sk.isUnique ? sk.data.id : sk.skillId;
-      if (seenToggle.has(toggleKey)) continue;
-      seenToggle.add(toggleKey);
-
-      const isOn = !adv.disabledSkills[toggleKey];
-      const k = SKILL_KINDS[sk.data.kind] || SKILL_KINDS.phys;
-      const sc = SKILL_SCOPES[sk.data.scope] || SKILL_SCOPES.single;
-      const row = el('div', 'list-row');
-      row.addEventListener('click', () => {
-        if (ui.selectedBookUid) {
-          ui.selectedBookUid = null;
-          store.emit('full');
-        }
-      });
-      const info = el('div', 'row-info');
-      const rh = el('div', 'row-head');
-      rh.append(makeElBadge(sk.data.element || 'none'), el('span', 'row-title truncate', sk.data.name));
-      info.append(
-        rh,
-        el('div', 'row-sub num truncate', `${k.label}・${sc.label}${sk.data.kind === 'buff' ? '' : ` ${sk.data.mult}%`} ・ SP${sk.data.sp} ・ ${sk.sourceName}`)
+    const rows = shown.map((b) => {
+      const holder = ADVENTURER_BY_ID.get(store.getBookHolder(b.uid));
+      const acts = el('div', 'row-actions');
+      acts.append(
+        rowBtn(`btn-narrow${b.locked ? ' btn-soft' : ''}`, b.locked ? '保護中' : '保護', () => store.toggleBookLock(b.uid)),
+        rowBtn('btn-narrow', '売却', () => store.sellBook(b.uid), b.locked || Boolean(holder))
       );
-      row.append(
-        info,
-        btn(`btn btn-compact ${isOn ? 'btn-on' : 'btn-off'}`, isOn ? '使用 ON' : '使用 OFF', () => {
-          store.toggleSkillEnabled(adv.id, toggleKey);
-        }, { disabled: busy, stopPropagation: true })
+      return makeRow(
+        { selected: ui.selectedBookUid === b.uid, onTap: () => change({ selectedBookUid: b.uid }) },
+        rowInfo(BOOK_ARCHETYPE_BY_ID.get(b.archetypeId).name, subWrapped(holder && el('span', 'is-new', personalName(holder.name)), bookPassiveLine(b, PASSIVE_BY_ID))),
+        acts
       );
-      list.appendChild(row);
+    });
+    if (rows.length === 0) {
+      rows.push(state.books.length > 0
+        ? makeRow({}, rowInfo('空いている書はありません', 'すべて誰かが装着しています'))
+        : emptyRow('スキル書がありません', '派遣先で拾えます', '派遣へ', 'dispatch'));
     }
+    addList(rows, 'roster_books');
+  }
 
-    bodyEl.appendChild(list);
-    bindScrollMemory(list, `roster_loadout_${adv.id}`);
+  function renderNotHired(state, def) {
+    const unlocked = store.isAdventurerUnlocked(def.id);
+    addHead(def.name, btn('btn btn-narrow', '一覧へ', () => change({ rosterSub: 'list' })));
+    addList([unlocked
+      ? makeRow({}, rowInfo('まだ雇っていません', `雇用費 ${def.hireCost.toLocaleString()}G（所持 ${state.gold.toLocaleString()}G）`),
+        rowBtn('btn-lacquer', '雇用する', () => store.hireAdventurer(def.id), state.gold < def.hireCost))
+      : makeRow({}, rowInfo('まだ雇えません', `${dungeonLabel(DUNGEON_BY_ID.get(def.unlockDungeon))}の踏破で解放`))
+    ], 'roster_not_hired');
+  }
+
+  function renderRosterEquip(ui, adv) {
+    // The sub-tabs above are replaced by the slot tabs
+    bodyEl.replaceChildren();
+    renderEquipPicker({
+      adv,
+      slot: ui.rosterEquipSlot,
+      busy: store.isAdventurerDispatched(adv.id),
+      onSlot: (s) => change({ rosterEquipSlot: s }),
+      onBack: () => change({ rosterDetailMode: 'grow' }),
+      memoryKey: `roster_equip_${ui.rosterEquipSlot}`
+    });
   }
 
   function buildAdventurerSwitch(advId) {
-    const ui = store.getUi();
     const ids = ADVENTURERS.filter((d) => store.getState().adventurers[d.id]).map((d) => d.id);
     const at = ids.indexOf(advId);
-    const go = (step) => () => {
-      ui.rosterAdvId = ids[(at + step + ids.length) % ids.length];
-      ui.selectedBookUid = null;
-      store.emit('full');
-    };
-    const wrap = el('div', 'row-actions');
-    wrap.append(
-      btn('btn btn-compact btn-sub btn-mini', '前へ', go(-1), { ariaLabel: '前の冒険者' }),
-      btn('btn btn-compact btn-sub btn-mini', '次へ', go(1), { ariaLabel: '次の冒険者' })
-    );
-    return wrap;
+    const go = (step) => () => change({ rosterAdvId: ids[(at + step + ids.length) % ids.length], selectedBookUid: null });
+    return [
+      btn('btn btn-narrow', '前へ', go(-1), { ariaLabel: '前の冒険者' }),
+      btn('btn btn-narrow', '次へ', go(1), { ariaLabel: '次の冒険者' })
+    ];
   }
 
-  /* ==================== TAB 4: EQUIPMENT CRAFTING & MATERIALS ==================== */
+  function renderGrowth(state, def, adv) {
+    const busy = store.isAdventurerDispatched(adv.id);
+    addHead(busy ? `${store.getAdventurerBusyLabel(adv.id)}は育成できません` : `所持 ${state.gold.toLocaleString()}G`, ...buildAdventurerSwitch(adv.id));
+
+    const worn = Object.values(EQUIP_SLOTS).map((s) => EQUIPMENT_BY_ID.get(adv.equip[s.id])).filter(Boolean).map((e) => e.name);
+    const awMax = adv.awaken >= AWAKEN_CAP;
+    const awCost = awakenGoldCost(adv.awaken);
+    const skMax = adv.skillLv >= SKILL_LV_CAP;
+    const skCost = skillEnhanceGoldCost(adv.skillLv);
+    const figure = (lv) => {
+      const sk = resolveUniqueSkill(def, lv);
+      if (sk.kind !== 'buff') return `${sk.mult}%`;
+      return [sk.buff, sk.buff2].filter(Boolean).map((b) => `+${b.pct}%`).join('/');
+    };
+    const price = (cost) => el('span', state.gold < cost ? 'is-short' : '', `${cost.toLocaleString()}G`);
+
+    addList([
+      makeRow({}, rowInfo('装備', subWrapped(gearFacts(adv), ...worn)),
+        rowBtn('btn-blue', '装備変更', () => change({ rosterDetailMode: 'pickEquip' }), busy)),
+      makeRow({}, rowInfo(`覚醒 ${adv.awaken}/${AWAKEN_CAP}`, awMax ? '全能力+35%、固有パッシブ最大' : subFacts(price(awCost), '全能力+7%', '固有パッシブ強化')),
+        rowBtn('btn-lacquer', awMax ? '最大' : '覚醒する', () => store.awakenAdventurer(adv.id), awMax || busy || state.gold < awCost)),
+      makeRow({}, rowInfo(`固有技 Lv.${adv.skillLv}/${SKILL_LV_CAP}`, skMax ? figure(SKILL_LV_CAP) : subFacts(price(skCost), `${figure(adv.skillLv)} → ${figure(adv.skillLv + 1)}`)),
+        rowBtn('btn-patina', skMax ? '最大' : '強化する', () => store.enhanceUniqueSkill(adv.id), skMax || busy || state.gold < skCost))
+    ], 'roster_grow');
+  }
+
+  function renderBookPicker(state, ui, adv) {
+    const busy = store.isAdventurerDispatched(adv.id);
+    const slotIdx = ui.rosterBookSlotIdx;
+    const back = { rosterDetailMode: 'books', selectedBookUid: null };
+    addHead(`${personalName(ADVENTURER_BY_ID.get(adv.id).name)}の${slotIdx + 1}冊目`, btn('btn btn-narrow', '戻る', () => change(back)));
+
+    const rows = [];
+    if (adv.bookUids[slotIdx]) {
+      rows.push(makeRow({}, rowInfo('空きにする'), rowBtn('', '外す', () => {
+        Object.assign(ui, back);
+        store.assignSkillBook(adv.id, slotIdx, null);
+      }, busy)));
+    }
+
+    const choices = state.books
+      .filter((b) => {
+        const h = store.getBookHolder(b.uid);
+        return !h || h === adv.id;
+      })
+      .map((b) => ({ b, fit: scoreBookForAdv(b, adv, state) }))
+      .sort((x, y) => y.fit - x.fit);
+    for (const { b, fit } of choices) {
+      const worn = adv.bookUids.includes(b.uid);
+      rows.push(makeRow(
+        { selected: ui.selectedBookUid === b.uid, onTap: () => change({ selectedBookUid: b.uid }) },
+        rowInfo(BOOK_ARCHETYPE_BY_ID.get(b.archetypeId).name, subWrapped(worn && el('span', 'is-new', '装着中'), `相性${fit.toLocaleString()}`, bookPassiveLine(b, PASSIVE_BY_ID))),
+        rowBtn('btn-soft', '装着', () => {
+          ui.selectedBookUid = null;
+          store.assignSkillBook(adv.id, slotIdx, b.uid);
+        }, busy)
+      ));
+    }
+    if (choices.length === 0) rows.push(emptyRow('空いている書がありません', '派遣先で拾えます', '派遣へ', 'dispatch'));
+    addList(rows, 'roster_pick_book');
+  }
+
+  function renderLoadout(state, ui, def, adv) {
+    const busy = store.isAdventurerDispatched(adv.id);
+    const hasFreeBook = state.books.some((b) => !store.getBookHolder(b.uid));
+    addHead(
+      busy ? store.getAdventurerBusyLabel(adv.id) : personalName(def.name),
+      btn('btn btn-patina', 'おまかせ書', () => store.autoAssignBooks(adv.id), { disabled: busy || !hasFreeBook }),
+      ...buildAdventurerSwitch(adv.id)
+    );
+
+    const rows = [];
+    for (let i = 0; i < SKILL_BOOK_SLOTS; i += 1) {
+      const uid = adv.bookUids[i];
+      const book = uid ? state.books.find((b) => b.uid === uid) : null;
+      const isOpen = Boolean(uid) && ui.selectedBookUid === uid;
+      rows.push(makeRow(
+        { selected: isOpen, onTap: () => change({ selectedBookUid: isOpen ? null : uid }) },
+        el('span', 'row-no num', `書${i + 1}`),
+        rowInfo(book ? BOOK_ARCHETYPE_BY_ID.get(book.archetypeId).name : '空き', book && subWrapped(bookPassiveLine(book, PASSIVE_BY_ID))),
+        rowBtn('btn-blue', book ? '変更' : '装着', () => change({
+          rosterBookSlotIdx: i,
+          rosterDetailMode: 'pickBook',
+          selectedBookUid: uid || (state.books[0] ? state.books[0].uid : null)
+        }), busy)
+      ));
+    }
+
+    // Use or skip: the unique skill and every book skill this level can use
+    const seen = new Set();
+    for (const sk of computeAdventurerStats(adv, state).activeSkills) {
+      const key = sk.isUnique ? sk.data.id : sk.skillId;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const isOn = !adv.disabledSkills[key];
+      const { kind, scope, mult, sp, element, name } = sk.data;
+      rows.push(makeRow(
+        { onTap: () => ui.selectedBookUid && change({ selectedBookUid: null }) },
+        el('span', 'row-no', '技'),
+        rowInfo([elementMark(element || 'none'), name], subFacts(
+          (SKILL_KINDS[kind] || SKILL_KINDS.phys).label,
+          (SKILL_SCOPES[scope] || SKILL_SCOPES.single).label,
+          kind === 'buff' ? null : `${mult}%`,
+          el('span', 'is-sp', `SP${sp}`)
+        )),
+        rowBtn(isOn ? 'btn-soft' : 'btn-off', isOn ? '使用 ON' : '使用 OFF', () => store.toggleSkillEnabled(adv.id, key), busy)
+      ));
+    }
+    addList(rows, `roster_loadout_${adv.id}`);
+  }
+
+  /* ==================== TAB 4: EQUIPMENT ==================== */
+  const recipes = (slot) => EQUIPMENT
+    .filter((e) => e.slot === slot && store.isEquipRecipeUnlocked(e))
+    .sort((a, b) => b.tier - a.tier);
+
   function renderEquip() {
     const state = store.getState();
     const ui = store.getUi();
 
-    const seg = el('div', 'seg-bar');
-    for (const [k, label] of [['weapon', '武器'], ['armor', '防具'], ['accessory', '装飾'], ['mats', '素材']]) {
-      seg.appendChild(
-        btn(`seg-btn${ui.equipSlotFilter === k ? ' is-active' : ''}`, label, () => {
-          ui.equipSlotFilter = k;
-          if (k === 'mats') {
-            ui.selectedEquipId = MATERIALS[0].id;
-          } else {
-            const first = EQUIPMENT.find((e) => e.slot === k);
-            if (first) ui.selectedEquipId = first.id;
-          }
-          store.emit('full');
-        })
-      );
-    }
-    bodyEl.appendChild(seg);
-
+    addTabs([...SLOT_TABS, ['mats', '素材']], ui.equipSlotFilter, (k) => {
+      change({ equipSlotFilter: k, selectedEquipId: k === 'mats' ? MATERIALS[0].id : store.suggestRecipe(k) });
+    });
     if (ui.equipSlotFilter === 'mats') {
-      const head = el('div', 'bar-1row');
-      head.append(
-        el('div', 'bar-1row-title', `所持素材（${MATERIALS.length}種）`),
-        el('div', 'bar-1row-meta num', `${state.gold.toLocaleString()} G`)
-      );
-      bodyEl.appendChild(head);
-
-      const list = el('div', 'list-scroll');
-      for (const m of MATERIALS.slice().sort((a, b) => a.tier - b.tier)) {
-        const qty = state.materials[m.id] || 0;
-        const dng = DUNGEON_BY_ID.get(m.dungeonId);
-        const row = el('div', `list-row${ui.selectedEquipId === m.id ? ' is-selected' : ''}${qty === 0 ? ' is-disabled' : ''}`);
-        row.addEventListener('click', () => {
-          ui.selectedEquipId = m.id;
-          store.emit('full');
-        });
-        const info = el('div', 'row-info');
-        info.append(
-          el('div', 'row-title truncate', m.name),
-          el('div', 'row-sub truncate', `${dng ? dungeonLabel(dng) : ''}`)
-        );
-        const plan = store.getRefinePlan(m.id);
-        row.append(info, el('div', 'bar-1row-meta num', `×${qty}`));
-        if (plan.target) {
-          row.appendChild(btn('btn btn-compact btn-patina', plan.reason || (plan.batches === 10 ? '精錬×10' : '精錬'), () => {
-            ui.selectedEquipId = m.id;
-            store.refineMaterial(m.id);
-          }, { disabled: plan.batches === 0, stopPropagation: true }));
-        } else {
-          row.appendChild(btn('btn btn-compact btn-sub', '最上位', null, { disabled: true }));
-        }
-        list.appendChild(row);
-      }
-      bodyEl.appendChild(list);
-      bindScrollMemory(list, 'equip_mats');
+      renderMaterials(state, ui);
       return;
     }
 
-    const head = el('div', 'bar-1row');
-    head.append(
-      el('div', 'bar-1row-title num', `所持 ${state.gold.toLocaleString()} G`),
-      btn('btn btn-compact btn-sub', ui.equipSort === 'tier' ? '強さ順' : '製造可優先', () => {
-        ui.equipSort = ui.equipSort === 'tier' ? 'craftable' : 'tier';
-        store.emit('full');
-      })
+    addHead(
+      `所持 ${state.gold.toLocaleString()}G`,
+      btn('btn', ui.equipSort === 'tier' ? '強さ順' : '製造可が先', () => change({ equipSort: ui.equipSort === 'tier' ? 'craftable' : 'tier' }))
     );
-    bodyEl.appendChild(head);
 
-    let items = EQUIPMENT.filter((e) => e.slot === ui.equipSlotFilter && store.isEquipRecipeUnlocked(e));
-    if (ui.equipSort === 'craftable') {
-      items = items.slice().sort((a, b) => {
-        const ca = store.canCraftEquip(a.id) ? 1 : 0;
-        const cb = store.canCraftEquip(b.id) ? 1 : 0;
-        return cb !== ca ? cb - ca : b.tier - a.tier;
-      });
-    } else {
-      items = items.slice().sort((a, b) => b.tier - a.tier);
-    }
+    const items = recipes(ui.equipSlotFilter);
+    if (ui.equipSort === 'craftable') items.sort((a, b) => Number(store.canCraftEquip(b.id)) - Number(store.canCraftEquip(a.id)));
 
-    const list = el('div', 'list-scroll');
-    for (const eq of items) {
+    let selectedRow = null;
+    const rows = items.map((eq) => {
       const canCraft = store.canCraftEquip(eq.id);
-      const owned = state.equipmentOwned[eq.id] || 0;
-      const free = store.getEquipFreeCount(eq.id);
       const isSel = ui.selectedEquipId === eq.id;
-
-      const row = el('div', `list-row${isSel ? ' is-selected' : ''}`);
-      row.addEventListener('click', () => {
-        ui.selectedEquipId = eq.id;
-        store.emit('full');
-      });
-
-      const info = el('div', 'row-info');
-      const rh = el('div', 'row-head');
-      rh.append(makeElBadge(eq.element), el('span', 'row-title truncate', eq.name));
-      info.append(
-        rh,
-        el('div', 'row-sub num', `T${eq.tier} ・ ${eq.cost.toLocaleString()}G ・ 所持${owned}(空${free})${eq.passive ? ' ・ 固有P' : ''}`)
+      const lack = store.hasCraftMaterials(eq.id) ? '資金不足' : '素材不足';
+      let end = canCraft ? el('span', 'is-up', '製造可') : lack;
+      if (isSel) end = rowBtn('btn-lacquer', canCraft ? '製造する' : lack, () => store.craftEquipment(eq.id), !canCraft);
+      const row = makeRow(
+        { selected: isSel, onTap: () => change({ selectedEquipId: eq.id }) },
+        el('span', 'row-no num', eq.tier),
+        rowInfo([elementMark(eq.element), eq.name], subFacts(`${eq.cost.toLocaleString()}G`, `所持${state.equipmentOwned[eq.id] || 0}`, `空き${store.getEquipFreeCount(eq.id)}`)),
+        rowEnd(end)
       );
+      if (isSel) selectedRow = row;
+      return row;
+    });
+    addList(rows, `equip_${ui.equipSlotFilter}`, selectedRow);
+  }
 
-      row.append(
-        info,
-        btn(
-          canCraft ? 'btn btn-compact btn-lacquer' : 'btn btn-compact btn-sub',
-          canCraft ? '製造する' : (store.hasCraftMaterials(eq.id) ? '資金不足' : '素材不足'),
-          () => {
-            ui.selectedEquipId = eq.id;
-            store.craftEquipment(eq.id);
-          },
-          { disabled: !canCraft, stopPropagation: true }
-        )
+  function renderMaterials(state, ui) {
+    addHead(`${MATERIALS.length}種`, goldText());
+    const rows = MATERIALS.slice().sort((a, b) => a.tier - b.tier).map((m) => {
+      const qty = state.materials[m.id] || 0;
+      const plan = store.getRefinePlan(m.id);
+      const isSel = ui.selectedEquipId === m.id;
+      let end = plan.target ? (plan.batches > 0 ? el('span', 'is-up', '精錬可') : '') : '最上位';
+      if (isSel && plan.target) {
+        end = rowBtn('btn-patina', plan.reason || (plan.batches === 10 ? '精錬×10' : '精錬する'), () => store.refineMaterial(m.id), plan.batches === 0);
+      }
+      return makeRow(
+        { selected: isSel, locked: qty === 0, onTap: () => change({ selectedEquipId: m.id }) },
+        el('span', 'row-no num', m.tier),
+        rowInfo(m.name, DUNGEON_BY_ID.get(m.dungeonId).name),
+        el('span', `row-qty num${qty === 0 ? ' is-zero' : ''}`, qty.toLocaleString()),
+        rowEnd(end)
       );
-      list.appendChild(row);
-    }
-
-    bodyEl.appendChild(list);
-    bindScrollMemory(list, `equip_${ui.equipSlotFilter}`);
+    });
+    addList(rows, 'equip_mats');
   }
 
   /* ==================== TAB 5: ARCHIVE ==================== */
   function renderArchive() {
     const state = store.getState();
     const ui = store.getUi();
+    const sub = ui.archiveSub;
 
-    const seg = el('div', 'seg-bar');
-    for (const [k, label] of [['enemies', '敵・ボス'], ['equips', '装備'], ['books', '大技'], ['goals', '目標'], ['stats', '戦績']]) {
-      seg.appendChild(
-        btn(`seg-btn${ui.archiveSub === k ? ' is-active' : ''}`, label, () => {
-          ui.archiveSub = k;
-          if (k === 'enemies') ui.selectedArchiveId = DUNGEONS[0].normals[0].id;
-          if (k === 'equips') ui.selectedArchiveId = EQUIPMENT[0].id;
-          if (k === 'books') ui.selectedArchiveId = BOOK_ARCHETYPES[0].id;
-          if (k === 'goals') ui.selectedArchiveId = (GOALS.find((g) => !state.goals[g.id]) || GOALS[0]).id;
-          store.emit('full');
-        })
-      );
-    }
-    bodyEl.appendChild(seg);
+    addTabs([['enemies', '敵'], ['equips', '装備'], ['books', '大技'], ['goals', '目標'], ['stats', '戦績']], sub, (k) => {
+      const first = {
+        enemies: DUNGEONS[0].normals[0],
+        equips: EQUIPMENT[0],
+        books: BOOK_ARCHETYPES[0],
+        goals: GOALS.find((g) => !state.goals[g.id]) || GOALS[0]
+      }[k];
+      change({ archiveSub: k, selectedArchiveId: first ? first.id : ui.selectedArchiveId });
+    });
 
-    const list = el('div', 'list-scroll');
-
-    if (ui.archiveSub === 'stats') {
-      for (const d of DUNGEONS) {
+    const pick = (id) => ({ selected: ui.selectedArchiveId === id, onTap: () => change({ selectedArchiveId: id }) });
+    let rows;
+    if (sub === 'stats') {
+      rows = DUNGEONS.map((d) => {
         const cleared = state.clearedDungeons[d.id] || 0;
         const unlocked = store.isDungeonUnlocked(d.id);
-        const row = el('div', `list-row${!unlocked ? ' is-disabled' : ''}`);
-        const info = el('div', 'row-info');
-        info.append(
-          el('div', 'row-title truncate', dungeonLabel(d)),
-          el('div', 'row-sub num', `推奨Lv.${d.recLv} ・ 弱点:${d.weaknessHint}`)
+        return makeRow(
+          { locked: !unlocked },
+          el('span', 'row-no num', `${d.side ? '寄' : ''}${d.order}`),
+          rowInfo(d.name, subFacts(`Lv.${d.recLv}`, weaknessMarks(d.weaknessHint))),
+          rowEnd(cleared > 0 ? `踏破 ${cleared.toLocaleString()}回` : (unlocked ? '未踏破' : '未解放'))
         );
-        row.append(info, el('span', 'bar-1row-meta num', cleared > 0 ? `踏破 ${cleared}` : (unlocked ? '未踏破' : '未解放')));
-        list.appendChild(row);
-      }
-    } else if (ui.archiveSub === 'goals') {
+      });
+    } else if (sub === 'goals') {
       // Open goals first, closest to done at the top; finished ones sink to the bottom
-      const rows = GOALS.map((g) => ({ g, done: Boolean(state.goals[g.id]), now: goalProgress(g, state) }));
-      rows.sort((a, b) => Number(a.done) - Number(b.done) || (a.done ? 0 : b.now / b.g.need - a.now / a.g.need));
-      for (const { g, done, now } of rows) {
-        const row = el('div', `list-row${ui.selectedArchiveId === g.id ? ' is-selected' : ''}${done ? ' is-disabled' : ''}`);
-        row.addEventListener('click', () => {
-          ui.selectedArchiveId = g.id;
-          store.emit('full');
+      rows = GOALS
+        .map((g) => ({ g, done: Boolean(state.goals[g.id]), now: goalProgress(g, state) }))
+        .sort((a, b) => Number(a.done) - Number(b.done) || (a.done ? 0 : b.now / b.g.need - a.now / a.g.need))
+        .map(({ g, done, now }) => {
+          let status = `${now.toLocaleString()}/${g.need.toLocaleString()}`;
+          if (done) status = '達成済み';
+          else if (now >= g.need) status = el('span', 'is-up', '次の受取で達成');
+          return makeRow({ ...pick(g.id), locked: done }, rowInfo(g.name, g.text), rowEnd(status, 'is-wide'));
         });
-        const info = el('div', 'row-info');
-        info.append(el('div', 'row-title truncate', g.name), el('div', 'row-sub truncate', g.text));
-        const status = done ? '達成済' : (now >= g.need ? '次の受取で達成' : `${now.toLocaleString()}/${g.need.toLocaleString()}`);
-        row.append(info, el('span', 'bar-1row-meta num', status));
-        list.appendChild(row);
-      }
-    } else if (ui.archiveSub === 'equips') {
-      const slotOrder = ['weapon', 'armor', 'accessory'];
-      const sorted = EQUIPMENT.slice().sort((a, b) => slotOrder.indexOf(a.slot) - slotOrder.indexOf(b.slot) || a.tier - b.tier);
-      for (const eq of sorted) {
-        const owned = state.equipmentOwned[eq.id] || 0;
-        const row = el('div', `list-row${ui.selectedArchiveId === eq.id ? ' is-selected' : ''}`);
-        row.addEventListener('click', () => {
-          ui.selectedArchiveId = eq.id;
-          store.emit('full');
-        });
-        const info = el('div', 'row-info');
-        const rh = el('div', 'row-head');
-        rh.append(makeElBadge(eq.element), el('span', 'row-title truncate', eq.name));
-        info.append(rh, el('div', 'row-sub num', `Tier ${eq.tier} ・ 所持 ${owned}`));
-        row.appendChild(info);
-        list.appendChild(row);
-      }
-    } else if (ui.archiveSub === 'books') {
-      for (const arch of BOOK_ARCHETYPES) {
+    } else if (sub === 'equips') {
+      rows = SLOT_TABS.flatMap(([slot]) => EQUIPMENT.filter((e) => e.slot === slot).sort((a, b) => a.tier - b.tier)).map((eq) => makeRow(
+        pick(eq.id),
+        el('span', 'row-no num', eq.tier),
+        rowInfo([elementMark(eq.element), eq.name], subFacts(EQUIP_SLOTS[eq.slot].label, eq.passive && eq.passive.name)),
+        rowEnd(`所持${state.equipmentOwned[eq.id] || 0}`)
+      ));
+    } else if (sub === 'books') {
+      rows = BOOK_ARCHETYPES.map((arch) => {
         const fin = ACTIVE_BY_ID.get(arch.finalSkillId);
-        const row = el('div', `list-row${ui.selectedArchiveId === arch.id ? ' is-selected' : ''}`);
-        row.addEventListener('click', () => {
-          ui.selectedArchiveId = arch.id;
-          store.emit('full');
-        });
-        const info = el('div', 'row-info');
-        info.append(
-          el('div', 'row-title truncate', arch.name),
-          el('div', 'row-sub truncate', `大技：${fin ? fin.name : ''}`)
-        );
-        row.appendChild(info);
-        list.appendChild(row);
-      }
+        return makeRow(pick(arch.id), rowInfo([elementMark(fin.element || 'none'), fin.name], arch.name));
+      });
     } else {
-      for (const d of DUNGEONS) {
-        const entries = [...d.normals.map((n) => ({ ...n, isBoss: false })), { ...d.boss, isBoss: true }];
-        for (const en of entries) {
-          const kills = state.kills[en.id] || 0;
-          const row = el('div', `list-row${ui.selectedArchiveId === en.id ? ' is-selected' : ''}`);
-          row.addEventListener('click', () => {
-            ui.selectedArchiveId = en.id;
-            store.emit('full');
-          });
-          const info = el('div', 'row-info');
-          const rh = el('div', 'row-head');
-          rh.append(makeElBadge(en.element), el('span', 'row-title truncate', `${en.isBoss ? 'BOSS ' : ''}${en.name}`));
-          info.append(rh, el('div', 'row-sub num', `${kills > 0 ? `撃破 ${kills}` : '未撃破'} ・ ${dungeonLabel(d)}`));
-          row.appendChild(info);
-          list.appendChild(row);
-        }
-      }
+      rows = DUNGEONS.flatMap((d) => [...d.normals, d.boss].map((en) => {
+        const kills = state.kills[en.id] || 0;
+        return makeRow(
+          pick(en.id),
+          rowInfo([elementMark(en.element), en.name], subFacts(en === d.boss && el('span', 'is-down', 'ボス'), dungeonLabel(d))),
+          rowEnd(kills > 0 ? `撃破 ${kills.toLocaleString()}` : '未撃破')
+        );
+      }));
     }
-
-    bodyEl.appendChild(list);
-    bindScrollMemory(list, `archive_${ui.archiveSub}`);
+    addList(rows, `archive_${sub}`);
   }
 
   /* ==================== TAB 6: SETTINGS ==================== */
   function renderSettings() {
-    const state = store.getState();
-
-    const head = el('div', 'bar-1row');
-    head.appendChild(el('div', 'bar-1row-title', '表示とデータの設定'));
-    bodyEl.appendChild(head);
-
-    const list = el('div', 'list-scroll');
-
-    const fontRow = el('div', 'list-row');
-    const fi = el('div', 'row-info');
-    fi.append(
-      el('div', 'row-title', '文字サイズ'),
-      el('div', 'row-sub', state.settings.fontLarge ? '現在：大きめ表示' : '現在：標準表示')
-    );
-    fontRow.append(fi, btn('btn btn-patina', state.settings.fontLarge ? '標準に戻す' : '大きくする', () => store.toggleSetting('fontLarge')));
-    list.appendChild(fontRow);
-
-    const motRow = el('div', 'list-row');
-    const mi = el('div', 'row-info');
-    mi.append(
-      el('div', 'row-title', '画面の動き'),
-      el('div', 'row-sub', state.settings.reduceMotion ? '現在：控えめ' : '現在：標準')
-    );
-    motRow.append(mi, btn('btn btn-sub', state.settings.reduceMotion ? '標準にする' : '控えめにする', () => store.toggleSetting('reduceMotion')));
-    list.appendChild(motRow);
-
-    const resetRow = el('div', 'list-row');
-    const ri = el('div', 'row-info');
-    ri.append(
-      el('div', 'row-title', 'セーブデータの初期化'),
-      el('div', 'row-sub', 'すべての進行状況・装備・スキル書を最初に戻します')
-    );
-    resetRow.append(
-      ri,
-      btn('btn btn-danger-outline', '初期化する', () => {
-        showConfirm(
-          'セーブデータの初期化',
-          '現在の冒険者・装備・スキル書・進行状況をすべて消去し、最初からやり直します。この操作は取り消せません。',
-          '初期化する',
-          () => store.resetAllData()
-        );
-      })
-    );
-    list.appendChild(resetRow);
-
-    bodyEl.appendChild(list);
-    bindScrollMemory(list, 'settings_list');
+    const { fontLarge, reduceMotion } = store.getState().settings;
+    addHead('表示と記録');
+    addList([
+      makeRow({}, rowInfo('文字サイズ', fontLarge ? '大' : '標準'),
+        rowBtn('', fontLarge ? '標準にする' : '大きくする', () => store.toggleSetting('fontLarge'))),
+      makeRow({}, rowInfo('画面の動き', reduceMotion ? '控えめ' : '標準'),
+        rowBtn('', reduceMotion ? '標準にする' : '控えめにする', () => store.toggleSetting('reduceMotion'))),
+      makeRow({}, rowInfo('最初からやり直す', 'これまでの記録をすべて消します'),
+        rowBtn('btn-danger', '初期化する', () => {
+          showConfirm(
+            '記録の初期化',
+            '冒険者・装備・スキル書・踏破の記録をすべて消し、最初からやり直します。元には戻せません。',
+            '初期化する',
+            () => store.resetAllData()
+          );
+        }))
+    ], 'settings_list');
   }
 
   function render(kind = 'full') {
@@ -1310,14 +868,15 @@ export function createLowerView(bodyEl, navEl, store) {
     bodyEl.replaceChildren();
     renderNav();
 
-    const tab = store.getUi().tab;
-    if (tab === 'dispatch') renderDispatch();
-    else if (tab === 'party') renderParty();
-    else if (tab === 'roster') renderRoster();
-    else if (tab === 'equip') renderEquip();
-    else if (tab === 'archive') renderArchive();
-    else renderSettings();
+    const draw = {
+      dispatch: renderDispatch,
+      party: renderParty,
+      roster: renderRoster,
+      equip: renderEquip,
+      archive: renderArchive
+    }[store.getUi().tab] || renderSettings;
+    draw();
   }
 
-  return { render, tickClock };
+  return { render };
 }

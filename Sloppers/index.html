@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Sloppers">
+  <meta name="theme-color" content="#121314">
+  <meta name="format-detection" content="telephone=no, email=no, address=no">
+  <meta name="referrer" content="no-referrer">
+  <title>Sloppers</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <div class="safe-top-shield" aria-hidden="true"></div>
+
+  <div id="frameLock" class="frame-lock" hidden>
+    <div class="frame-lock-card">
+      <div class="frame-lock-title">表示が制限されました</div>
+      <p class="frame-lock-desc">別のページ内への埋め込み表示は許可されていません。直接ページを開いてください。</p>
+    </div>
+  </div>
+
+  <main id="appShell" class="app-shell" aria-label="Sloppers">
+    <section id="upperHalf" class="half-upper" aria-label="情報表示エリア"></section>
+    <div class="split-divider" aria-hidden="true"></div>
+    <section id="lowerHalf" class="half-lower" aria-label="操作エリア">
+      <div id="lowerBody" class="lower-body"></div>
+      <nav id="navShell" class="nav-shell" aria-label="メインメニュー">
+        <div id="navGrid" class="nav-6"></div>
+      </nav>
+    </section>
+  </main>
+
+  <div id="confirmOverlay" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div id="confirmTitle" class="modal-title"></div>
+      <p id="confirmBody" class="modal-body"></p>
+      <div class="modal-actions">
+        <button id="confirmCancel" type="button" class="btn btn-sub">やめる</button>
+        <button id="confirmOk" type="button" class="btn btn-lacquer">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

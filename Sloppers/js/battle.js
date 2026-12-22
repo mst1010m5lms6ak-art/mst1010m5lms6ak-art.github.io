@@ -1,0 +1,158 @@
+// 戦闘。始まる前に最後まで計算し、出来事の列として返す（表示側は順に再生するだけ）。
+// 出来事: { t:文, k:種類, a:動いた者, d:[[番号,HP,SP,障壁,印]], s:効果音, n:[[番号,数字,種類]], p:[前に添える行], x:[後に添える行] }
+import { rng, skill, isAil, stats, usable, S, refLv, zr, JOBS, CRT_CAP } from './rules.js';
+import { WVERB } from './data-jobs.js';
+
+const STRONG = { 炎: '風', 風: '水', 水: '炎', 光: '闇', 闇: '光' };
+export const affinity = (a, d) => STRONG[a] === d ? 1.5 : STRONG[d] === a && a !== '光' && a !== '闇' ? .75 : 1;
+const ROLE = { 打: [1, 1.12, .95, .8, .9, 1], 硬: [1.35, .85, 1.45, .75, 1.2, .8], 術: [.85, .6, .8, 1.2, 1.15, 1], 速: [.78, 1, .75, .8, .8, 1.4], 癒: [.95, .75, .9, .95, 1.15, 1.05], 厄: [.95, .85, .9, 1, 1.05, 1.1] };
+
+// 敵の強さ。CURVE は自動プレイで決めた地域ごとの補正
+export const CURVE = {
+  atk: [.95, .93, .9, .94, .98, .87, .92, .92, 1.02, 1.18, 1.01, .9, .95, 1.02, 1.05, 1.03, 1.07, 1.03, 1.05, 1.09, 1.04, 1, .97, 1],
+  hp: [1, 1.05, 1.05, 1.15, 1.8, 1.7, 1.75, 1.85, 2.6, 3.5, 3.9, 4.6, 5.5, 5.4, 5.6, 5.6, 5.7, 5.8, 5.8, 5.8, 5.8, 5.8, 5.5, 5.8],
+};
+export function enemyBase(z) { const L = refLv(z), t = Math.min(1, z / 59) + Math.max(0, z - 59) / 200; return S(L) * 1.3 * (1.32 + .75 * t); }
+export function enemyUnit(e, z, i) {
+  const B = enemyBase(z), r = ROLE[e.role], c = zr(z), big = e.boss ? (e.i === 14 ? 7.4 : 5.9) : 1;
+  const hp = Math.round(B * 2.4 * r[0] * big * CURVE.hp[c]), a = B * (e.boss ? 1.7 : 1.45) * CURVE.atk[c];
+  return unit({ side: 1, i, name: e.name, el: e.el, st: [hp, 0, a * r[1], B * .72 * r[2] * (e.boss ? 1.1 : 1), a * r[3], B * .72 * r[4] * (e.boss ? 1.1 : 1), B * .8 * r[5] * (e.boss ? 1.12 : 1)], crt: 5, crd: 150, bag: e.boss ? { 祓: 45 } : {}, wel: e.el, skills: e.skills, verb: e.verb, boss: e.boss, role: e.role, mag: r[3] > r[1] });
+}
+export function advUnit(a, i, hpR = 1, spR = 1) {
+  const s = stats(a); const u = unit({ side: 0, i, name: a.name, el: a.el, st: s.st, crt: s.crt, crd: s.crd, bag: s.bag, wel: s.wel, skills: usable(a), verb: WVERB[JOBS[a.job].weapon], mag: s.st[4] > s.st[2] });
+  u.hp = Math.max(0, Math.round(u.st[0] * hpR)); u.sp = Math.round(u.st[1] * spR); return u;
+}
+function unit(o) { return Object.assign({ hp: o.st[0], sp: o.st[1], up: {}, dn: {}, ail: {}, shield: 0, regen: 0, regenV: 0, taunt: 0, counter: 0, ward: 0, saved: false, next: 0, cd: {} }, o); }
+const NM = { atk: 'ATK', def: 'DEF', int: 'INT', res: 'RES', spd: 'SPD' };
+const IDX = { atk: 2, def: 3, int: 4, res: 5, spd: 6 };
+const val = (u, k) => u.st[IDX[k]] * (u.up[k] ? 1.35 : 1) * (u.dn[k] ? .7 : 1);
+const alive = us => us.filter(u => u.hp > 0);
+const B = (u, k) => u.bag[k] || 0;
+export function marks(u) {
+  const o = []; for (const k in u.ail) if (u.ail[k]) o.push(k); for (const k in u.up) if (u.up[k]) o.push(k + '+'); for (const k in u.dn) if (u.dn[k]) o.push(k + '-');
+  if (u.regen) o.push('再'); if (u.taunt) o.push('挑'); if (u.counter) o.push('反'); if (u.ward) o.push('祓'); return o.join(',');
+}
+
+export function fight(party, foes, seed, opt = {}) {
+  const R = rng(seed), ev = [], all = [...party, ...foes], dirty = new Set();
+  const snap = u => [u.i, u.hp, u.sp, u.shield, marks(u)];
+  let nums = [], pre = [], sub = [], grp = new Map();
+  const say = (t, k = 'sub') => sub.push([t, k]), gather = (u, t) => { const k = u.side + t; grp.has(k) ? grp.get(k).add(u) : grp.set(k, new Set([u])); }; // 同じ変化が何人にも起きた時は1行にまとめる
+  const flush = () => { for (const [k, us] of grp) { const t = k.slice(1), l = [...us]; say((l.length > 1 ? l.length + (l[0].side ? '体' : '人') : l[0].name) + t); } grp.clear(); };
+  const push = (t, k, a, s) => { flush(); const e = { t, k, a: a ? a.i : -1, d: [...dirty].map(snap), s, n: nums }; if (pre.length) e.p = pre; if (sub.length) e.x = sub; ev.push(e); dirty.clear(); nums = []; pre = []; sub = []; };
+  const foesOf = u => alive(u.side ? party : foes), palsOf = u => alive(u.side ? foes : party);
+  const avg = all.reduce((s, u) => s + u.st[6], 0) / all.length;
+  for (const u of all) {
+    for (const k in IDX) if (B(u, '初' + k)) u.up[k] = B(u, '初' + k);
+    if (B(u, '盾初') && u.hp > 0) u.shield = Math.round(u.st[0] * B(u, '盾初') / 100);
+    u.next = 80 + R() * 40 - (u.up.spd ? 25 : 0); dirty.add(u);
+  }
+  push(opt.intro || `${foes[0].name.replace(/[ＡＢＣＤ]$/u, '')}${foes.length > 1 ? 'たち' : ''}が立ちふさがる`, opt.boss ? 'boss' : 'start', null, opt.boss ? 'boss' : 'meet');
+  ev[0].x = foes.map(f => [`${f.name}${f.el === '無' ? '' : `（${f.el}）`}`, 'sub']);
+  let turn = 0;
+  const wait = u => 100 / Math.sqrt(Math.max(.25, Math.min(6, val(u, 'spd') / avg)));
+
+  function hurt(t, dmg) { let d = dmg; if (t.shield > 0) { const a = Math.min(t.shield, d); t.shield -= a; d -= a; gather(t, t.shield ? 'の障壁が受け止めた' : 'の障壁が割れた'); } if (d >= t.hp && B(t, '堪') && !t.saved && t.hp > 0) { t.saved = true; d = t.hp - 1; t.just = true; } t.hp = Math.max(0, t.hp - d); if (t.ail.眠り && dmg > 0) delete t.ail.眠り; dirty.add(t); nums.push([t.i, dmg, 'd']); }
+  function mend(t, v) { v = Math.round(v * (1 + B(t, '受癒') / 100) * (t.ail.呪い ? .4 : 1)); const b = t.hp; t.hp = Math.min(t.st[0], t.hp + v); dirty.add(t); nums.push([t.i, t.hp - b, 'h']); return t.hp - b; }
+  function clear(t) { t.ail = {}; t.dn = {}; dirty.add(t); }
+  let sucked = 0;
+  function strike(u, t, s, o) {
+    const phys = s.kind === 'P', el = s.el === '武' ? u.wel : s.el, f = {}; for (const x of s.fx) f[x.k] = x.n;
+    let miss = B(t, '避'); if (u.ail.暗闇) miss += 45; if (t.ail.凍結 || t.ail.眠り || t.ail.麻痺) miss = u.ail.暗闇 ? 45 : 0;
+    if (R.chance(Math.min(75, miss))) return { miss: true };
+    const A = val(u, phys ? 'atk' : 'int'), D = val(t, phys ? 'def' : 'res') * (1 - Math.min(80, (f.貫 || 0) + B(u, '貫')) / 100), aff = affinity(el, t.el);
+    let d = s.pow * A * A / (A + D * 1.05 + 4) * 1.15 * (.93 + R() * .14) * aff * (1 + B(u, el) / 100) * (1 - Math.min(75, B(t, '耐' + el)) / 100);
+    if (aff > 1) d *= 1 + B(u, '弱点') / 100;
+    d *= 1 + (s.cost || u.side && !o.normal ? B(u, '技') : B(u, '通')) / 100; if (s.tgt === '全') d *= 1 + B(u, '全体') / 100;
+    if (u.hp < u.st[0] / 2) d *= 1 + (B(u, '底') + (f.背 || 0)) / 100; if (t.hp < t.st[0] * .35) d *= 1 + (f.瀕 || 0) / 100; if (f.弱 && Object.keys(t.ail).length) d *= 1 + f.弱 / 100;
+    const crit = R.chance(Math.min(CRT_CAP, u.crt + (f.会 || 0))); if (crit) d *= u.crd / 100;
+    d *= (1 - Math.min(80, B(t, '全軽') + B(t, phys ? '物軽' : '魔軽')) / 100); if (turn > 70) d *= 1 + (turn - 70) * .05;
+    d = Math.max(1, Math.round(d)); hurt(t, d);
+    const suck = (f.吸 || 0) + B(u, '吸'); if (suck && u.hp > 0) { const h0 = u.hp; u.hp = Math.min(u.st[0], u.hp + Math.round(Math.min(d, t.st[0]) * suck / 100 * (u.ail.呪い ? .4 : 1))); dirty.add(u); sucked += u.hp - h0; }
+    return { d, crit, aff };
+  }
+  function side(u, t, s, notes) { // 当たった後の追加効果
+    for (const f of s.fx) {
+      if (f.self || t.hp <= 0) continue;
+      if (f.k === 'dn') { if (R.chance(t.boss ? 65 : 88)) { t.dn[f.st] = Math.max(t.dn[f.st] || 0, f.n); delete t.up[f.st]; dirty.add(t); gather(t, `の${NM[f.st]}が下がった`); } }
+      else if (f.k === '破') { if (Object.keys(t.up).length || t.shield) gather(t, 'の守りがはがれた'); t.up = {}; t.shield = 0; t.regen = t.counter = 0; dirty.add(t); }
+      else if (isAil(f.k)) { if (t.ward || t.ail[f.k]) continue; const hard = f.k === '麻痺' || f.k === '凍結' || f.k === '眠り'; let p = f.n * (1 + B(u, '付') / 100) * (1 - Math.min(90, B(t, '祓')) / 100); if (hard && t.numb) p *= .4; if (R.chance(p)) { t.ail[f.k] = { 毒: 4, 炎上: 3, 麻痺: 2, 凍結: 1, 眠り: 2, 沈黙: 3, 暗闇: 3, 呪い: 4 }[f.k]; if (hard) t.numb = 4; if (f.k === '炎上') t.burn = Math.round(Math.max(u.st[2], u.st[4]) * .28); dirty.add(t); notes.push([t, f.k]); } }
+    }
+  }
+  function boon(u, t, s) { for (const f of s.fx) { const x = f.self ? u : t; if (f.k === 'up') { x.up[f.st] = Math.max(x.up[f.st] || 0, f.n + (x === u ? 1 : 0)); delete x.dn[f.st]; gather(x, `の${NM[f.st]}が上がった`); } else if (f.k === '清') { if (Object.keys(x.ail).length || Object.keys(x.dn).length) gather(x, 'の異常が消えた'); clear(x); } else if (f.k === '盾') { x.shield = Math.max(x.shield, Math.round((u.st[3] + Math.max(u.st[4], u.st[5])) * f.n / 100 * (u.side ? 1.6 : 1))); gather(x, `に障壁${x.shield}`); } else if (f.k === '再') { x.regen = f.n; x.regenV = Math.round(Math.max(x.st[0] * .045, Math.min(u.st[4] * .5, x.st[0] * .1))); if (u.side && u.boss) x.regenV = Math.round(x.st[0] * .015); gather(x, 'の傷がふさがり始める'); } else if (f.k === '挑') { x.taunt = f.n + 1; gather(x, 'が狙いを引き受ける'); } else if (f.k === '反') { x.counter = f.n + 1; gather(x, 'が反撃に備える'); } else if (f.k === '祓') { x.ward = f.n; gather(x, 'は状態異常を寄せつけない'); } else if (f.k === '気' && !(u === t && s.done)) { x.sp = Math.min(x.st[1], x.sp + Math.round(x.st[1] * f.n / 100)); gather(x, 'のSPが戻った'); } else continue; dirty.add(x); } }
+  function fallen(us) { for (const t of us) if (t.hp <= 0 && !t.gone) { t.gone = true; t.ail = {}; t.up = {}; t.dn = {}; t.shield = t.regen = t.taunt = t.counter = 0; dirty.add(t); push(t.side ? `${t.name}を倒した` : `${t.name}が倒れた`, t.side ? 'kill' : 'down', t, t.side ? 'kill' : 'down'); } else if (t.just) { t.just = false; dirty.add(t); push(`${t.name}は歯を食いしばって耐えた`, 'note', t); } }
+  function aim(u, list) {
+    const ta = list.filter(t => t.taunt); if (ta.length && R.chance(85)) return R.pick(ta);
+    if (u.side) { const w = list.map(t => Math.max(.15, 1 + (B(t, '目立') - B(t, '忍')) / 100)); let x = R() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < list.length; i++) if ((x -= w[i]) <= 0) return list[i]; return list[0]; }
+    return R.chance(60) ? list.reduce((a, b) => b.hp / b.st[0] < a.hp / a.st[0] || b.hp < a.hp * .5 ? b : a) : R.pick(list);
+  }
+  const cost = (u, s) => Math.max(1, Math.round(s.cost * (1 - Math.min(60, B(u, '節')) / 100)));
+  function choose(u) {
+    const es = foesOf(u), ps = palsOf(u), c = [];
+    if (u.ail.沈黙) return null;
+    if (u.side && !R.chance(u.boss ? 62 : 42)) return null;
+    for (const s of u.skills) {
+      if (!u.side && u.sp < cost(u, s)) continue; let v = 0;
+      if (s.kind === 'P' || s.kind === 'M') {
+        const el = s.el === '武' ? u.wel : s.el, n = s.tgt === '全' ? es.length : s.hits, A = s.kind === 'P' ? u.st[2] : u.st[4], af = es.reduce((a, t) => a + affinity(el, t.el), 0) / es.length;
+        v = s.pow * n * af * A / Math.max(u.st[2], u.st[4]); for (const f of s.fx) { if (isAil(f.k)) v += f.n / 100 * .9; if (f.k === 'dn') v += .25; if (f.k === '弱' && es.some(t => Object.keys(t.ail).length)) v *= 1 + f.n / 130; if (f.k === '瀕' && es.some(t => t.hp < t.st[0] * .35)) v *= 1 + f.n / 130; }
+        if (!u.side) v *= .8 + .4 * Math.min(1, u.sp / u.st[1] + .2);
+      } else if (s.kind === 'H') {
+        const dead = (u.side ? foes : party).some(t => t.hp <= 0), low = Math.min(...ps.map(t => t.hp / t.st[0])), mid = ps.reduce((a, t) => a + t.hp / t.st[0], 0) / ps.length, rev = s.fx.some(f => f.k === '蘇'), cl = s.fx.some(f => f.k === '清') && ps.some(t => Object.keys(t.ail).length);
+        if (rev && dead) v = 12; else if (rev) v = low < .4 ? s.pow : 0; else if (s.tgt === '皆') v = mid < .72 ? 3 + s.pow * (1 - mid) * 6 : 0; else if (s.tgt === '自') v = u.hp < u.st[0] * .5 ? 4 : 0; else v = low < .62 ? 3 + s.pow * (1 - low) * 2.4 : 0;
+        if (cl && v < 2.4) v = 2.4;
+      } else {
+        if ((u.cd[s.name] || 0) > 0) continue; const tg = s.tgt === '自' ? [u] : ps; v = 0;
+        for (const f of s.fx) { const x = f.self ? [u] : tg; if (f.k === 'up') v += x.filter(t => !t.up[f.st]).length * .85; else if (f.k === '盾') v += x.filter(t => t.shield < t.st[0] * .05).length * 1.1; else if (f.k === '挑') v += u.taunt || ps.length < 2 ? 0 : 2.2; else if (f.k === '反') v += u.counter ? 0 : 1; else if (f.k === '再') v += x.filter(t => !t.regen && t.hp < t.st[0] * .85).length * .8; else if (f.k === '気') v += x.filter(t => t.sp < t.st[1] * .5).length * .9; else if (f.k === '清') v += x.filter(t => Object.keys(t.ail).length).length; }
+        if (es.length === 1 && es[0].hp < es[0].st[0] * .15) v = 0;
+      }
+      if (v > 1.12 || u.side && v > 0) c.push([s, v]);
+    }
+    if (!c.length) return null;
+    const top = Math.max(...c.map(x => x[1])), pool = c.filter(x => x[1] >= top * .62); let x = R() * pool.reduce((a, p) => a + p[1], 0); for (const p of pool) if ((x -= p[1]) <= 0) return p[0]; return pool[0][0];
+  }
+  const ATK = {}; const normal = u => ATK[u.i] || (ATK[u.i] = { name: '', cost: 0, tgt: '1', hits: 1, kind: u.mag ? 'M' : 'P', pow: 1, el: '武', fx: [] });
+  function basic(u, t, lead) {
+    const r = strike(u, t, normal(u), { normal: true }); if (r.aff > 1) say(`${t.name}の弱点を突いた`); else if (r.aff < 1) say('属性が合わず、効きが悪い'); if (r.miss) push(`${lead || u.name}の攻撃を${t.name}がかわした`, 'miss', u, 'miss');
+    else push(lead ? `${lead}、${t.name}に${r.d}` : `${u.name}が${u.verb}、${r.crit ? '会心で' : ''}${t.name}に${r.d}`, r.crit ? 'crit' : 'hit', u, r.crit ? 'crit' : u.mag ? 'zap' : 'hit');
+    return r;
+  }
+  function act(u) {
+    const s = choose(u); let hitUs = [];
+    if (!s) { const t = aim(u, foesOf(u)); basic(u, t); if (!u.side) u.sp = Math.min(u.st[1], u.sp + Math.round(u.st[1] * .05)), dirty.add(u); hitUs = [t]; }
+    else {
+      if (!u.side) u.sp -= cost(u, s); dirty.add(u); if (s.kind === 'B' || s.kind === 'H') u.cd[s.name] = 4; for (const f of s.fx) if (f.k === '代') u.hp = Math.max(1, u.hp - Math.round(u.st[0] * f.n / 100));
+      if (s.kind === 'P' || s.kind === 'M') {
+        const notes = []; let sum = 0, crit = false, hit = 0, last = null;
+        const ts = s.tgt === '全' ? foesOf(u) : s.tgt === '乱' ? null : [aim(u, foesOf(u))];
+        const go = t => { const r = strike(u, t, s, {}); last = t; if (!hitUs.includes(t)) hitUs.push(t); if (s.tgt !== '1' && !r.miss) say(`${r.crit ? '会心、' : ''}${t.name}に${r.d}${r.aff > 1 ? '、弱点' : ''}`); else if (r.miss && s.tgt !== '1') say(`${t.name}はかわした`); else if (r.aff > 1) say(`${t.name}の弱点を突いた`); else if (r.aff < 1) say('属性が合わず、効きが悪い'); if (r.miss) return; hit++; sum += r.d; crit = crit || r.crit; side(u, t, s, notes); };
+        if (ts) ts.forEach(go); else for (let i = 0; i < s.hits; i++) { const l = foesOf(u); if (!l.length) break; go(R.pick(l)); }
+        boon(u, u, { fx: s.fx.filter(f => f.self) }); if (sucked) { say(`${u.name}が${sucked}吸い取った`); sucked = 0; }
+        const many = hitUs.length > 1; push(!hit ? `${u.name}の${s.name}、かわされた` : `${u.name}の${s.name}、${crit ? '会心で' : ''}${many ? '合わせて' : last.name + 'に'}${sum}`, !hit ? 'miss' : crit ? 'crit' : 'skill', u, !hit ? 'miss' : s.kind === 'P' ? (crit ? 'crit' : 'slash') : { 炎: 'fire', 水: 'water', 風: 'wind', 光: 'light', 闇: 'dark' }[s.el === '武' ? u.wel : s.el] || 'zap');
+        if (notes.length) { const by = {}; for (const [t, k] of notes) if (t.hp > 0) (by[k] = by[k] || []).push(t.name); for (const k in by) push(`${by[k].length > 1 ? by[k].length + (u.side ? '人' : '体') : by[k][0]}が${{ 毒: '毒を受けた', 炎上: '燃えている', 麻痺: 'しびれた', 凍結: '凍りついた', 眠り: '眠りこんだ', 沈黙: '声を失った', 暗闇: '目がくらんだ', 呪い: '呪われた' }[k]}`, 'ail', null, 'ail'); }
+      } else if (s.kind === 'H') {
+        const rev = s.fx.find(f => f.k === '蘇'), dead = (u.side ? foes : party).filter(t => t.hp <= 0); let tot = 0, who = null;
+        if (rev && dead.length) { who = R.pick(dead); who.hp = Math.round(who.st[0] * rev.n / 100); who.gone = false; who.next = u.next + 40; dirty.add(who); nums.push([who.i, who.hp, 'h']); push(`${u.name}の${s.name}、${who.name}が起き上がる`, 'heal', u, 'revive'); }
+        else { const pa = palsOf(u), ts = s.tgt === '皆' ? pa : s.tgt === '自' ? [u] : [pa.reduce((a, b) => { const q = t => t.hp / t.st[0] - (s.fx.some(f => f.k === '清') && Object.keys(t.ail).length ? .25 : 0); return q(b) < q(a) ? b : a; })]; for (const t of ts) { const h1 = mend(t, u.st[4] * s.pow * (u.side ? 1.1 : 1.15) * (1 + B(u, '癒') / 100) * (.95 + R() * .1)); tot += h1; if (ts.length > 1) say(`${t.name}が${h1}回復`); boon(u, t, s); } push(ts.length > 1 ? `${u.name}の${s.name}、全員あわせて${tot}回復` : `${u.name}の${s.name}、${ts[0] === u ? '自分' : ts[0].name}が${tot}回復`, 'heal', u, 'heal'); }
+      } else { const ts = s.tgt === '自' ? [u] : palsOf(u); ts.forEach(t => boon(u, t, { fx: s.fx.filter(f => !f.self) })); boon(u, u, { fx: s.fx.filter(f => f.self) }); push(`${u.name}の${s.name}${s.tgt === '自' ? '、構えをとる' : u.side ? '、敵が勢いづく' : '、全員が勢いづく'}`, 'buff', u, 'buff'); }
+    }
+    const down = hitUs.filter(t => t.hp <= 0); fallen(hitUs);
+    if (down.length && B(u, '討気')) { u.sp = Math.min(u.st[1], u.sp + Math.round(u.st[1] * B(u, '討気') / 100)); dirty.add(u); }
+    for (const t of hitUs) if (t.hp > 0 && u.hp > 0 && !t.ail.凍結 && !t.ail.眠り && t.side !== u.side && R.chance(Math.min(80, B(t, '反') + (t.counter ? 45 : 0)))) { basic(t, u, `${t.name}の反撃`); fallen([u]); break; }
+    if (u.hp > 0 && hitUs.length && R.chance(Math.min(70, B(u, '追')))) { const l = foesOf(u); if (l.length) { const t = aim(u, l); basic(u, t, `${u.name}の追い打ち`); fallen([t]); } }
+  }
+  function upkeep(u) { // 行動前。動けるなら true
+    const a = u.ail; let ok = true;
+    if (a.毒 || a.炎上) { let d = 0; if (a.毒) d += Math.round(u.st[0] * (u.boss ? .012 : u.side ? .07 : .05)); if (a.炎上) d += Math.min(u.burn || 1, Math.round(u.st[0] * .12)); const w = a.毒 && a.炎上 ? '毒と火' : a.毒 ? '毒' : '火'; u.hp = Math.max(u.side ? 0 : 1, u.hp - d); dirty.add(u); nums.push([u.i, d, 'd']); push(`${w}がまわる、${u.name}に${d}`, 'dot', u, 'dot'); if (u.hp <= 0) { fallen([u]); return false; } }
+    if (a.凍結) { push(`${u.name}は凍って動けない`, 'note', u); ok = false; } else if (a.眠り) { push(`${u.name}は眠っている`, 'note', u); ok = false; } else if (a.麻痺 && R.chance(50)) { push(`${u.name}はしびれて動けない`, 'note', u); ok = false; }
+    if (u.regen) { mend(u, u.regenV); } if (B(u, '体回')) mend(u, u.st[0] * B(u, '体回') / 100);
+    if (!u.side && !a.呪い) { u.sp = Math.min(u.st[1], u.sp + Math.round(u.st[1] * (3 + B(u, '気回')) / 100)); dirty.add(u); }
+    nums = nums.filter(x => x[2] !== 'h'); return ok;
+  }
+  function decay(u) { for (const [o, w] of [[u.up, '上昇が切れた'], [u.dn, '低下が戻った'], [u.ail, 'が抜けた']]) for (const k in o) if (--o[k] <= 0) { delete o[k]; pre.push([`${u.name}の${NM[k] || k}${w}`, 'sub']); } for (const k in u.cd) u.cd[k]--; for (const k of ['regen', 'taunt', 'counter', 'ward', 'numb']) if (u[k]) u[k]--; dirty.add(u); }
+  while (alive(party).length && alive(foes).length && turn < 160) { const u = alive(all).reduce((a, b) => b.next < a.next ? b : a); turn++; if (upkeep(u)) act(u); if (u.hp > 0) { decay(u); u.next += wait(u); } }
+  const win = alive(party).length > 0 && !alive(foes).length;
+  if (win) for (const u of alive(party)) { u.hp = Math.min(u.st[0], u.hp + Math.round(u.st[0] * (10 + B(u, '戦後')) / 100)); u.sp = Math.min(u.st[1], u.sp + Math.round(u.st[1] * .15)); u.ail = {}; u.up = {}; u.dn = {}; u.shield = u.regen = u.taunt = u.counter = 0; dirty.add(u); }
+  push(win ? '片付いた' : alive(party).length ? '決着がつかず、引き上げる' : '全員が倒れた', win ? 'win' : 'lose', null, win ? 'win' : 'lose');
+  return { ev, win, turn, party };
+}

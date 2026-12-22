@@ -1,119 +1,153 @@
-// 音はすべてその場で合成する。曲は地域ごとに1本、先に計算して波形にしてから流すので再生中の負担は小さい。
-let ctx = null, out = null, seG = null, bgG = null, tone = null, cur = null, want = -1, set = { bgm: true, se: true, vb: 6, vs: 7 }, last = 0, lastN = '';
-const SR = 32000, songs = new Map(), fx = {};
-const F = m => 440 * Math.pow(2, (m - 69) / 12);
+// 音はすべてその場で計算する。曲も効果音も、端末が鳴らす周波数（ctx.sampleRate）ちょうどで波形を作る。
+// 再生中に周波数の変換・フィルタ・圧縮を通さない。Safariで曲が雑音になるのを避けるため、この形を崩さないこと。
+SL('audio', [], () => {
+let ctx = null, sr = 48000, bgG = null, duck = null, seG = null, cur = null, want = -1, making = 0, set = { bgm: true, se: true, vb: 5, vs: 7 };
+const songs = new Map(), fx = new Map(), voices = [];
+const TAU = Math.PI * 2, F = m => 440 * Math.pow(2, (m - 69) / 12), rest = () => new Promise(r => setTimeout(r, 3));
 
-// ---- 音色 ----
-let nb = null, nbR = 0; function noise(c) { if (nb && nbR === c.sampleRate) return nb; const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); let s = 12345; for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = s / 0x3fffffff - 1; } nbR = c.sampleRate; return nb = b; }
-const curves = {}; const shape = k => curves[k] || (curves[k] = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * k) / Math.tanh(k)));
-function kit(c, dst) {
-  const env = (t, a, peak, d, to = dst) => { const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); g.connect(to); return g; };
-  const osc = (type, f, t, len, to, det = 0) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(Math.min(f, 15800), t); o.detune.value = det; o.connect(to); o.start(t); o.stop(t + len); return o; };
-  const filt = (type, f, q, to) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
-  const dist = (k, to) => { const w = c.createWaveShaper(); w.curve = shape(k); w.connect(to); return w; };
-  const nz = (t, len, to, rate = 1) => { const s = c.createBufferSource(); s.buffer = noise(c); s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(t, (t * 7.3) % .9); s.stop(t + len); return s; };
-  return {
-    env, osc, filt, dist, nz,
-    // 太鼓。胴の沈みこみと皮の打音
-    drum(t, f, v, d = .42, snap = .5) { const e = env(t, .002, v, d, dist(2.2, dst)), o = osc('sine', f * 2.7, t, d + .05, e); o.frequency.exponentialRampToValueAtTime(f, t + .055); o.frequency.exponentialRampToValueAtTime(f * .86, t + d); if (snap) nz(t, .05, filt('bandpass', f * 14, .8, env(t, .001, v * snap, .035))); },
-    // 金属。倍音がそろわない鳴り
-    metal(t, f, v, d = .16, hp = 1800) { const e = env(t, .001, v, d, filt('highpass', hp, .6, dst)); for (const r of [1, 1.483, 1.932, 2.546, 2.89, 3.77]) osc('square', f * r, t, d + .05, e); },
-    clank(t, f, v, d = .5) { for (const [r, g, k] of [[1, 1, 1], [2.756, .6, .6], [5.404, .4, .35], [8.93, .22, .2]]) osc('sine', f * r, t, d * k + .05, env(t, .001, v * g, d * k)); nz(t, .02, filt('highpass', 4000, .5, env(t, .001, v * .5, .015))); },
-    hat(t, v, d = .04) { nz(t, d + .02, filt('highpass', 7000, .7, env(t, .001, v, d)), 1.7); },
-    snare(t, v, d = .17) { nz(t, d + .05, filt('bandpass', 1900, .55, env(t, .001, v, d))); osc('triangle', 185, t, .12, env(t, .001, v * .7, .08)).frequency.exponentialRampToValueAtTime(120, t + .08); },
-    // 歪んだ低音
-    bass(t, m, len, v, cut = 700, k = 5) { const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.setValueAtTime(v * .85, t + len * .65); g.gain.linearRampToValueAtTime(.0001, t + len); g.connect(dst); const lp = filt('lowpass', cut, 3.5, g); lp.frequency.setValueAtTime(cut * 2.4, t); lp.frequency.exponentialRampToValueAtTime(cut * .55, t + len); const w = dist(k, lp), mx = c.createGain(); mx.gain.value = .5; mx.connect(w); osc('sawtooth', F(m), t, len, mx, -6); osc('square', F(m), t, len, mx, 7); osc('sine', F(m - 12 < 24 ? m : m - 12), t, len, g).detune.value = 0; },
-    drone(t, m, len, v, cut = 340) { const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + len * .3); g.gain.linearRampToValueAtTime(v * .8, t + len * .75); g.gain.linearRampToValueAtTime(.0001, t + len); g.connect(dst); const lp = filt('lowpass', cut, 1.2, g); for (const d of [-9, 0, 8]) osc('sawtooth', F(m), t, len, lp, d); osc('sawtooth', F(m + 7), t, len, lp, 4); },
-    pluck(t, m, v, d = .9, bright = 2600) { const lp = filt('lowpass', bright, .8, env(t, .002, v, d)); lp.frequency.setValueAtTime(bright, t); lp.frequency.exponentialRampToValueAtTime(260, t + d * .7); osc('sawtooth', F(m), t, d + .05, lp); osc('triangle', F(m) * 2.003, t, d + .05, lp); },
-    bell(t, m, v, d = 1.8) { for (const [r, g, k] of [[1, 1, 1], [2.01, .5, .7], [2.74, .45, .5], [5.2, .2, .22]]) osc('sine', F(m) * r, t, d * k + .05, env(t, .002, v * g, d * k)); },
-    horn(t, m, len, v, cut = 900) { const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .07); g.gain.setValueAtTime(v * .8, t + len * .7); g.gain.linearRampToValueAtTime(.0001, t + len); g.connect(dst); const lp = filt('lowpass', cut, 1.6, g); lp.frequency.setValueAtTime(cut * .4, t); lp.frequency.linearRampToValueAtTime(cut, t + .12); for (const d of [-7, 6]) osc('sawtooth', F(m), t, len, lp, d); },
-    chip(t, m, len, v) { osc('square', F(m), t, len, env(t, .002, v, len * .9)); },
-    air(t, len, f, v, q = 3) { const b = filt('bandpass', f, q, env(t, len * .45, v, len * .5)); b.frequency.setValueAtTime(f * .7, t); b.frequency.linearRampToValueAtTime(f * 1.4, t + len * .5); b.frequency.linearRampToValueAtTime(f * .8, t + len); nz(t, len, b); },
+// ---- 楽器。L と R の波形へ足しこむ。曲の終わりを越えた響きは頭へ回す ----
+// 作る音の列 q を渡すと、その場では書かずに列へ積む。pour が少しずつ書くので画面が止まらない
+function put1(L, R, o, to) { const { N, n, l, r, out, f } = o; let j = o.j; for (let i = o.i; i < to; i++) { let x = f(i); if (i > n - out) x *= (n - i) / out; L[j] += x * l; if (R) R[j] += x * r; if (++j === N) j = 0; } o.j = j; o.i = to; }
+const clock = { t: 0 }, pause = async live => { if (performance.now() - clock.t > 4) { await rest(); clock.t = performance.now(); } return live(); };
+async function pour(L, R, q, live) { for (const o of q) while (o.i < o.n) { put1(L, R, o, Math.min(o.n, o.i + 2000)); if (!await pause(live)) return false; } q.length = 0; return true; }
+function band(L, R, seed = 7, q = null) {
+  const N = L.length; let s = seed; const rnd = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x3fffffff - 1; };
+  // 1音ぶんを書く。f(i) が波形
+  const put = (t, len, v, pan, f) => { const a = Math.round(t * sr), n = Math.round(len * sr), l = v * Math.min(1, 1 - pan), r = v * Math.min(1, 1 + pan), out = Math.min(n, Math.round(.012 * sr)); o = { N, n, l, r, out, f, i: 0, j: ((a % N) + N) % N }; if (q) q.push(o); else put1(L, R, o, n); };
+  // 減っていく正弦波を重ねる。parts = [倍率, 強さ, 減りの速さ(秒)]
+  const ring = (t, f, v, pan, parts, atk = .002) => { let len = 0; const p = parts.filter(q => f * q[0] < sr * .42).map(([m, g, d]) => { len = Math.max(len, d * 5); const w = TAU * f * m / sr; return { c: 2 * Math.cos(w), a: -Math.sin(w), b: 0, g, k: Math.exp(-1 / (d * sr)) }; }); const at = Math.max(1, atk * sr); put(t, len, v, pan, i => { let x = 0; for (const o of p) { const y = o.c * o.b - o.a; o.a = o.b; o.b = y; o.g *= o.k; x += y * o.g; } return i < at ? x * i / at : x; }); };
+  // のばす音。倍音 hs、揺れ vib、息 air
+  const hold = (t, f, len, v, pan, hs, atk = .05, vib = 0, air = 0) => { let ph = 0, lp = 0; const n = len * sr, a = atk * sr, rel = Math.min(n * .4, .12 * sr), w = TAU * f / sr; put(t, len, v, pan, i => { ph += w * (vib ? 1 + vib * Math.min(1, i / (sr * .3)) * Math.sin(TAU * 5.2 * i / sr) : 1); let x = 0; for (let h = 0; h < hs.length; h++) if (hs[h] && f * (h + 1) < sr * .42) x += hs[h] * Math.sin(ph * (h + 1)); if (air) { lp += (rnd() - lp) * .25; x += lp * air; } return x * Math.min(1, i / a) * Math.min(1, (n - i) / rel) * (1 - .25 * i / n); }); };
+  const I = {
+    // 弦をはじく音（遅延線を平均して減らす）
+    pluck(t, m, len, v, pan, bright = .6, damp = .996) { const D = sr / F(m) - .5, M = Math.ceil(D), fr = M - D, b = new Float32Array(M); let q = 0; for (let i = 0; i < b.length; i++) { q += (rnd() - q) * bright; b[i] = q; } let mean = 0; for (const x of b) mean += x / b.length; for (let i = 0; i < b.length; i++) b[i] -= mean; let k = 0, last = 0; put(t, Math.min(2.2, len + .7), v * 1.5, pan, () => { const y0 = b[k], y1 = b[(k + 1) % M], x = y0 * (1 - fr) + y1 * fr, y = (x + last) * .5 * damp; last = x; b[k] = y; if (++k === M) k = 0; return x; }); },
+    harp(t, m, len, v, pan) { I.pluck(t, m, len + .5, v, pan, .35, .9975); }, koto(t, m, len, v, pan) { I.pluck(t, m, len + .3, v, pan, .85, .9955); ring(t, F(m) * 2, v * .12, pan, [[1, 1, .05]]); },
+    guitar(t, m, len, v, pan) { I.pluck(t, m, len + .4, v, pan, .5, .9965); }, cembalo(t, m, len, v, pan) { I.pluck(t, m, len, v * .8, pan, .95, .997); I.pluck(t + .003, m + 12, len, v * .35, pan, .95, .996); },
+    mallet(t, m, len, v, pan) { ring(t, F(m), v, pan, [[1, 1, .16], [3.93, .32, .045], [9.2, .1, .018]]); }, bell(t, m, len, v, pan) { ring(t, F(m), v * .8, pan, [[1, 1, .42], [2, .3, .3], [3.01, .22, .16], [5.4, .1, .07]]); },
+    glass(t, m, len, v, pan) { ring(t, F(m), v * .8, pan, [[1, 1, .5], [2.76, .24, .2], [4.1, .12, .1]], .01); },
+    ep(t, m, len, v, pan) { const w = TAU * F(m) / sr, k = Math.exp(-1 / (.45 * sr)), k2 = Math.exp(-1 / (.12 * sr)); let g = 1, d = 1.5; put(t, Math.max(.5, len + .3), v * .85, pan, i => { g *= k; d *= k2; return Math.sin(w * i + (.35 + d * .6) * Math.sin(w * i)) * g * Math.min(1, i / 60); }); },
+    flute(t, m, len, v, pan) { hold(t, F(m), len * .96 + .05, v * .75, pan, [1, .22, .08], .045, .004, .22); }, reed(t, m, len, v, pan) { hold(t, F(m), len * .94 + .04, v * .5, pan, [.7, .6, .45, .3, .2, .12], .035, .003); },
+    horn(t, m, len, v, pan) { hold(t, F(m), len * .95 + .05, v * .7, pan, [1, .55, .28, .14, .06], .06, .002); }, chip(t, m, len, v, pan) { hold(t, F(m), len * .8, v * .5, pan, [1, 0, .33, 0, .2, 0, .14], .004); },
+    pad(t, m, len, v, pan) { const f = F(m); hold(t, f * .9985, len, v * .5, pan - .3, [1, .35, .12], .35); hold(t, f * 1.0015, len, v * .5, pan + .3, [1, .3, .1], .35); },
+    bass(t, m, len, v) { ring(t, F(m), v, 0, [[1, 1, Math.min(.5, len * .55)], [2, .45, .2], [3, .22, .1]], .006); },
+    // 打楽器
+    kick(t, v) { let ph = 0; put(t, .2, v, 0, i => { const e = i / sr; ph += TAU * (52 + 95 * Math.exp(-e * 38)) / sr; return Math.sin(ph) * Math.exp(-e * 19); }); }, taiko(t, v, f = 84) { let ph = 0; put(t, .45, v, 0, i => { const e = i / sr; ph += TAU * f * (1 + .7 * Math.exp(-e * 30)) / sr; return (Math.sin(ph) + .3 * Math.sin(ph * 1.6)) * Math.exp(-e * 9); }); I.puff(t, .03, 900, 700, v * .5, 1.2); },
+    // 帯域をしぼった雑音。f0 から f1 へ動く
+    puff(t, len, f0, f1, v, q = 1, pan = 0, atk = .002) { let lo = 0, bd = 0; const n = len * sr, d = 1 / q; put(t, len, v, pan, i => { const u = i / n, f = Math.min(1.2, 2 * Math.sin(Math.PI * Math.min(sr * .16, f0 * Math.pow(f1 / f0, u)) / sr)); lo += f * bd; const hi = rnd() - lo - d * bd; bd += f * hi; return bd * Math.min(1, i / (atk * sr)) * (1 - u) * (1 - u); }); },
+    hat(t, v, pan) { I.puff(t, .035, 7600, 7000, v * .8, .8, pan); }, shaker(t, v, pan) { I.puff(t, .07, 5200, 6000, v * .6, .9, pan, .02); }, snare(t, v) { I.puff(t, .12, 1900, 1500, v, .7); ring(t, 190, v * .35, 0, [[1, 1, .03]]); }, clap(t, v) { for (const d of [0, .011, .022]) I.puff(t + d, .06, 1500, 1200, v * .7, 1.2); },
+    wood(t, v, pan, f = 820) { ring(t, f, v, pan, [[1, 1, .022], [2.4, .4, .01]]); }, anvil(t, v, pan) { ring(t, 1180, v * .6, pan, [[1, 1, .13], [2.32, .6, .08], [4.1, .35, .04]]); }, tri(t, v, pan) { ring(t, 3400, v * .35, pan, [[1, 1, .3], [1.62, .5, .2]]); },
+    // 高さが動く音
+    slide(t, len, f0, f1, v, hs = [1], pan = 0) { let ph = 0; const n = len * sr; put(t, len, v, pan, i => { const u = i / n; ph += TAU * f0 * Math.pow(f1 / f0, u) / sr; let x = 0; for (let h = 0; h < hs.length; h++) if (hs[h]) x += hs[h] * Math.sin(ph * (h + 1)); return x * Math.min(1, i / 90) * (1 - u); }); },
+    ring,
   };
+  return I;
 }
 
-// ---- 曲。譜は1文字=1拍を割った1つぶん。k太鼓 s小太鼓 m金属 b低音(数字と文字=音階の段) l旋律 ----
-const SC = { 短: [0, 2, 3, 5, 7, 8, 10], 都: [0, 1, 5, 7, 8], 陰: [0, 2, 3, 7, 8], 中東: [0, 1, 4, 5, 7, 8, 10], 全: [0, 2, 4, 6, 8, 10], 長: [0, 2, 4, 5, 7, 9, 11], 半: [0, 1, 3, 6, 7, 9, 10], 民: [0, 2, 3, 6, 7, 8, 11] };
+// ---- 曲。土地ごとに1本。旋律は1文字が8分音符1つ（0〜9とa,bは音階の段、z y xは主音より下、-は伸ばす、.は休み） ----
+const SC = { 長: [0, 2, 4, 5, 7, 9, 11], 短: [0, 2, 3, 5, 7, 8, 10], ド: [0, 2, 3, 5, 7, 9, 10], ミ: [0, 2, 4, 5, 7, 9, 10], リ: [0, 2, 4, 6, 7, 9, 11], フ: [0, 1, 3, 5, 7, 8, 10], 砂: [0, 1, 4, 5, 7, 8, 10], 和短: [0, 2, 3, 5, 7, 8, 11], 陽: [0, 2, 5, 7, 9], 陰: [0, 1, 5, 7, 8], 中: [0, 2, 4, 7, 9], 森: [0, 3, 5, 7, 10] };
+// [拍の速さ, 主音, 音階, 和音の並び, 旋律の楽器, 2回目の楽器, 伴奏の楽器, 伴奏の形, 低音の形, 打楽器, 旋律]
 const SONG = [
-  { bpm: 92, root: 33, sc: '短', st: 16, k: ['x.....x.x.......', 'x.....x.x..x....'], s: ['....x.......x..g', '....x.......x.gg'], m: ['..h...h...h...h.', '..h...h...h.h.h.'], b: ['0..0....3..2....', '0..0....5..4.3..'], l: ['7......4........', '........5..3....', '................', '6...5...4.......'], v: 'pluck', o: 24, dr: 1 },
-  { bpm: 108, root: 28, sc: '半', st: 16, k: ['x..x..x.x..x..x.', 'x..x..x.x.x.x.x.'], s: ['....x.......x...', '....x.......x.xx'], m: ['c...h.c...h.c.h.', 'c.h.h.c.c.h.c.hh'], b: ['0.00.0.10.00.3.1', '0.00.0.10.30.4.3'], l: ['................', '7...............', '................', '........6.......'], v: 'horn', o: 24, dr: .6 },
-  { bpm: 76, root: 31, sc: '陰', st: 16, k: ['X.......x..x....', 'X...x...x..x.xxx'], s: ['......t.......t.', '......t...t.t.tt'], m: ['................', '............c...'], b: ['0.......0...1...', '0.......3...2...'], l: ['5.....6.7.......', '8..7..6.5.......', '....3.4.5.......', '6.5.3...........'], v: 'pluck', o: 36, dr: 1 },
-  { bpm: 88, root: 35, sc: '短', st: 12, k: ['x.....x..x..', 'x.....x..x.x'], s: ['...x.....x..', '...x.....x.x'], m: ['h.hh.hh.hh.h', 'h.hh.hh.hhch'], b: ['0..0.02..4..', '0..0.05..3..'], l: ['7...4.......', '......8..7..', '............', '9..8..6.....'], v: 'bell', o: 36, dr: .8 },
-  { bpm: 116, root: 29, sc: '短', st: 16, k: ['x...x...x...x...', 'x...x...x...x.x.'], s: ['....x.......x...', '....x..g....x..g'], m: ['..h...h...h...h.', '..h...h...h..hh.'], b: ['0.0.0.00.0.0.3.2', '0.0.0.00.0.5.4.3'], l: ['4.....3.........', '................', '7.....6...4.....', '................'], v: 'chip', o: 36, dr: .7 },
-  { bpm: 70, root: 30, sc: '都', st: 16, k: ['X.........x.....', 'X.....x...x..x..'], s: ['........t.......', '........t...t...'], m: ['....h.......h...', 'c...h.......h...'], b: ['0.......0..1....', '0.......3...2...'], l: ['7...8.......6...', '........5.......', '9...8...7.......', '................'], v: 'bell', o: 36, dr: 1.2, air: 1 },
-  { bpm: 100, root: 32, sc: '中東', st: 16, k: ['x..x....x..x..x.', 'x..x..x.x..x..xx'], s: ['..t..tt...t..t..', '..t..tt...t..ttt'], m: ['c...............', '........c.......'], b: ['0..0..1.0..0..2.', '0..0..1.3..2..1.'], l: ['7.8.7.6.5.......', '........9..8.7..', '5.6.5.4.........', '................'], v: 'horn', o: 36, dr: .9 },
-  { bpm: 124, root: 34, sc: '長', st: 12, k: ['x..x..x..x..', 'x..x..x..xxx'], s: ['...g.g...g.g', 'ggggggg.gggg'], m: ['............', 'c...........'], b: ['0..0..5..5..', '3..3..4..4..'], l: ['7..9..8.....', '............', '9..8..7..4..', '............'], v: 'chip', o: 36, dr: .5 },
-  { bpm: 104, root: 28, sc: '短', st: 16, k: ['x.x.x.x.x.x.x.x.', 'x.x.x.x.x.x.xxx.'], s: ['.g.g.g.g.g.g.g.g', '.g.g.g.g.g.gxg.x'], m: ['c...h...c...h...', 'c...h...c.h.c.h.'], b: ['0.......0...2...', '0.......5...4...'], l: ['................', '4...............', '................', '7.....6.........'], v: 'horn', o: 24, dr: 1, air: 1 },
-  { bpm: 84, root: 26, sc: '全', st: 14, k: ['x...x...x..x..', 'x...x...x..x.x'], s: ['......x.......', '......x....x..'], m: ['c..c..c.c..c..', 'c..c..c.c..c.c'], b: ['0...0...1..0..', '0...0...2..3..'], l: ['5.............', '........6.....', '..............', '7......5......'], v: 'bell', o: 24, dr: 1 },
-  { bpm: 80, root: 27, sc: '半', st: 16, k: ['x.........x.....', 'x.....x...x.....'], s: ['........s.......', '........s.....g.'], m: ['..h..h..h..h..h.', '..h..h..h..h.hhh'], b: ['0.....0.......1.', '0.....0...3.....'], l: ['8...............', '....7...........', '................', '..........6.....'], v: 'bell', o: 36, dr: 1.3, air: 1 },
-  { bpm: 96, root: 25, sc: '民', st: 16, k: ['X..x..X.x..x.xx.', 'X..x..X.x.xxxxxx'], s: ['....x.......x...', '....x..x....x.xx'], m: ['c.......c.......', 'c...c...c...c.c.'], b: ['0..0..1.0..0..3.', '0..0..1.4..3..1.'], l: ['4.......3.......', '................', '6.......4...3...', '................'], v: 'horn', o: 24, dr: 1.2 },
+  [112, 62, '長', '04530340', 'flute', 'guitar', 'guitar', '02120212', 'x...x...', { kick: 'x...x...', shaker: '..x...xx' }, '4-2-4-5- 4---1-2- 2-0-2-4- 3-----.. 4-2-4-7- 5-4-3-5- 4-3-2-1- 0-----..'],
+  [104, 57, 'ド', '00663340', 'mallet', 'horn', 'guitar', '0.2.0.12', 'x..xx...', { taiko: 'x..x..x.', anvil: '....x..x' }, '0-0-2-34 4-4-2-0- 3-1-3-4- 3-1-z--- 5-5-3-5- 7-5-3--- 4-3-2-1- 0-----..'],
+  [84, 60, '陽', '03420320', 'koto', 'flute', 'koto', '0.1.2.1.', 'x.......', { wood: '......x.', shaker: 'x...x...' }, '5-7-8--- 7-5-4--- 5-4-2-4- 3-----.. 5-7-8-9- a-8-7--- 5-4-3-2- 5-----..'],
+  [138, 64, 'リ', '01015310', 'flute', 'harp', 'harp', '012321', 'x..x..', { shaker: 'x.xx.x' }, '4--5-6 7--6-4 4--2-4 5----- 7--8-7 6--4-2 3--2-1 0-----'],
+  [96, 57, '短', '05640534', 'ep', 'chip', 'ep', '0..2..1.', 'x..x..x.', { kick: 'x.....x.', snare: '....x...', hat: 'x.xxx.xx' }, '7-..4-5- 7---..7- 8-7-6-4- 4-----.. 7-..4-5- 9---7-5- 7-5-3-5- 4-----..'],
+  [150, 62, 'ミ', '06300640', 'reed', 'guitar', 'guitar', '0.22.2', 'x..x..', { kick: 'x.....', wood: '...x..', shaker: '..x..x' }, '0-24-4 3-13-- 3-54-3 2-0--- 4-24-7 6-53-- 4-32-1 0-----'],
+  [100, 57, '砂', '01013010', 'reed', 'koto', 'koto', '0.12.021', 'x..x..x.', { taiko: 'x.......', wood: '..xx.x.x' }, '0-12-1-0 1---3-2- 4-5-4-2- 1-----.. 7-6-5-4- 4-2-1-2- 3-2-1-1- 0-----..'],
+  [146, 65, '長', '04403040', 'bell', 'reed', 'mallet', '0.2.2.', 'x.....', { kick: 'x.....', clap: '..x.x.', tri: 'x.....' }, '2-4-7- 6-4--- 1-4-6- 7-4--- 5-7-9- 7-4-2- 4-3-1- 0-----'],
+  [92, 59, '短', '02653040', 'bell', 'flute', 'harp', '01210121', 'x...x...', { shaker: 'x.x.x.x.', tri: '....x...' }, '4-7-6-4- 2---4--- 6-4-3-1- 0-----.. 3-5-7-5- 4-2-0-2- 4-6-4-1- 0-----..'],
+  [108, 60, 'リ', '00115514', 'glass', 'chip', 'ep', '02310231', 'x..x....', { kick: 'x...x...', hat: '..x...x.' }, '4---6-7- 9-7-4--- 8---6-5- 3-----.. 7---9-b- 9-7-5--- 8-6-5-3- 4-----..'],
+  [88, 58, 'ド', '03035230', 'glass', 'mallet', 'mallet', '0...2.1.', 'x.......', { wood: '...x....', hat: 'x.....x.' }, '0-..4-.. 3-5-.... 4-..7-.. 5-3-.... 9-..7-.. 4-6-.... 5-3-1-3- 0-----..'],
+  [120, 57, '和短', '03405340', 'cembalo', 'flute', 'cembalo', '0.2.1.', 'x.....', { tri: 'x.....', shaker: '..x.x.' }, '4-2-0- 3-5-7- 6-4-1- 2----- 7-5-3- 5-3-1- 4-3-z- 0-----'],
+  [108, 60, '陰', '00223310', 'flute', 'koto', 'koto', '0..1..2.', 'x...x...', { taiko: 'x..x..x.', wood: '.x..x..x', tri: 'x.......' }, '5-5-6-8- 7-6-5--- 4-5-7-5- 4-----.. 8-8-9-a- 8-7-5--- 6-5-4-3- 5-----..'],
+  [76, 57, 'リ', '05140534', 'ep', 'glass', 'harp', '0.2.3.2.', 'x.......', { tri: '......x.' }, '2---4-6- 7-----4- 5---3-1- 4-----.. 9---7-6- 7-4-2--- 3-5-7-5- 4-----..'],
+  [118, 57, '森', '00442230', 'mallet', 'flute', 'mallet', '0.1.02.1', 'x..x..x.', { taiko: 'x..x....', wood: '..x..xx.', shaker: 'xxxxxxxx' }, '5-3-2-35 5-3----- 4-6-4-2- 4------- 2-4-5-7- 5-4-2--- 3-5-3-1- 0-----..'],
+  [104, 57, 'ド', '06540640', 'reed', 'guitar', 'guitar', '0.2.0.2.', 'x...x...', { kick: 'x...x...', shaker: '..xx..xx' }, '4---7-6- 4-3-1--- 2---0-2- 1-----.. 4---7-8- 9-8-6--- 4-6-4-1- 0-----..'],
+  [124, 58, 'ド', '03035140', 'reed', 'ep', 'ep', '..1..2..', 'x.x.x.x.', { kick: 'x.......', snare: '....x...', hat: 'x.xxx.xx' }, '7-.65-4- 3-5-7--- 9-.76-4- 5-----.. 7-.9-b-- 8-6-5-3- 4-6-8-6- 7-----..'],
+  [80, 62, '中', '04034030', 'flute', 'koto', 'harp', '01232123', 'x.......', { tri: 'x.......', wood: '....x...' }, '5---7-8- 9-7-5--- 7-5-4-2- 3-----.. 9---a-8- 7-5-7--- 4-3-2-3- 5-----..'],
+  [132, 60, '長', '03405140', 'reed', 'bell', 'guitar', '0.2.12', 'x..x..', { wood: 'x..x..', tri: '...x..' }, '4--2-4 5--3-- 6--5-4 4----- 7--6-5 3--5-- 4--3-1 0-----'],
+  [116, 57, '和短', '00443040', 'mallet', 'cembalo', 'koto', '0.2.0.2.', 'x...x...', { kick: 'x...x...', wood: '..x...xx' }, '0-2-4-2- 0-4-7-4- 6-4-3-1- z-1-4--- 3-5-7-5- 4-2-0-2- 1-z-1-3- 0-----..'],
+  [112, 57, '短', '05603640', 'horn', 'flute', 'guitar', '0.200.20', 'x..xx...', { taiko: 'x..x..xx', snare: '....x...' }, '0-0-4--- 5-4-2--- 3-3-6-5- 4-----.. 7-7-5-3- 6-5-3-1- 4-4-6-4- 7-----..'],
+  [128, 57, 'フ', '00110061', 'chip', 'glass', 'ep', '02.1.2.1', 'x.x..x..', { kick: 'x..x..x.', hat: 'x.x.x.xx' }, '7.7.4... 0.3.4... 8.8.5... 3.1..... 7.9.b.9. 7.4.2... 6.4.3.1. 0.......'],
+  [72, 62, 'リ', '01405140', 'bell', 'koto', 'harp', '0.1.2.3.', 'x.......', { tri: 'x...x...' }, '9-7-4--- 8-5-3--- 6-4-1--- 2-----.. 9-b-9-7- 8-7-5--- 6-5-3-1- 0-----..'],
+  [84, 62, '長', '04530340', 'bell', 'horn', 'harp', '02120212', 'x...x...', { tri: 'x.......', shaker: '..x...x.' }, '4-2-4-5- 4---1-2- 2-0-2-4- 3-----.. 4-2-4-7- 5-4-3-5- 4-3-2-1- 0-----..'],
 ];
-// 裏の曲。表の譜を逆から読み、低く、遅く、音階を暗いほうへずらす
-const DARK = { 短: '半', 都: '陰', 陰: '都', 中東: '民', 全: '半', 長: '短', 半: '全', 民: '中東' }, turn = l => l.map(s => [...s].reverse().join('')).reverse();
-const song = r => { if (r < 12) return SONG[r]; const q = SONG[r - 12]; return { ...q, bpm: q.bpm - 8, root: q.root - 2, sc: DARK[q.sc], k: q.k.slice().reverse(), s: turn(q.s), m: turn(q.m), b: q.b.slice().reverse(), l: turn(q.l), v: { pluck: 'bell', bell: 'horn', horn: 'pluck', chip: 'horn' }[q.v], dr: q.dr * 1.3 }; };
-// 2小節ずつ計算して重ねる。1度に全部並べると計算が長さの2乗で増えるため
-async function compose(r) {
-  const bar = 60 / song(r).bpm / 4 * song(r).st, N = Math.round(bar * 16 * SR), o = ctx.createBuffer(2, N, SR), Y = [o.getChannelData(0), o.getChannelData(1)];
-  for (let g = 0; g < 8; g++) { const a = await part(r, g), at = Math.round(bar * 2 * g * SR); for (let h = 0; h < 2; h++) { const x = a.getChannelData(h), y = Y[h]; for (let i = 0, j = at; i < x.length; i++, j++) { if (j >= N) j -= N; y[j] += x[i]; } } }
-  let pk = 0; const rest = () => new Promise(r => setTimeout(r, 4)), B = 60000; // 画面を止めないように刻んで処理する
-  for (const y of Y) for (let k = 0; k < N; k += B) { for (let i = k, e = Math.min(N, k + B); i < e; i++) { const x = y[i] * 1.5, x2 = x * x, z = y[i] = x > 3 ? 1 : x < -3 ? -1 : x * (27 + x2) / (27 + 9 * x2); if (z > pk) pk = z; else if (-z > pk) pk = -z; } await rest(); }
-  const v = .8 / Math.max(.05, pk); for (const y of Y) for (let k = 0; k < N; k += B * 4) { for (let i = k, e = Math.min(N, k + B * 4); i < e; i++) y[i] *= v; await rest(); } return o;
-}
-let room = null;
-async function part(r, g) {
-  const q = song(r), st = 60 / q.bpm / 4, bar = st * q.st, c = new OfflineAudioContext(2, Math.round((bar * 2 + 2.5) * SR), SR);
-  const mix = c.createGain(); mix.gain.value = .5; const eq = (t, f, g) => { const b = c.createBiquadFilter(); b.type = t; b.frequency.value = f; b.gain.value = g; b.Q.value = .7; return b; }, e1 = eq('highpass', 40, 0), e2 = eq('lowshelf', 130, -9), e3 = eq('peaking', 850, 6), e4 = eq('highshelf', 4500, 3); mix.connect(e1); e1.connect(e2); e2.connect(e3); e3.connect(e4); e4.connect(c.destination); // 小さなスピーカーでも低音の輪郭が聞こえるように中域を持ち上げる
-  const ir = room || (room = c.createBuffer(2, SR * 1.8, SR)); if (!room.ok) for (let h = 0; h < 2; h++) { const d = ir.getChannelData(h); let s = 77 + h * 991, p = 0; for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; const w = s / 0x3fffffff - 1; p += (w - p) * .35; d[i] = p * Math.pow(1 - i / d.length, 3.2); } }
-  room.ok = true; const rev = c.createConvolver(); rev.buffer = ir; const rg = c.createGain(); rg.gain.value = .55; rev.connect(rg); rg.connect(mix); const wet = c.createGain(); wet.gain.value = 1; wet.connect(mix); const send = c.createGain(); send.gain.value = .8; wet.connect(send); send.connect(rev); const pan = p => { const n = c.createStereoPanner(); n.pan.value = p; n.connect(wet); return n; };
-  const D = kit(c, mix), W = kit(c, wet), L = kit(c, pan(-.45)), Rr = kit(c, pan(.45)), sc = SC[q.sc], deg = n => sc[n % sc.length] + 12 * Math.floor(n / sc.length);
-  for (let b = g * 2; b < g * 2 + 2; b++) {
-    const v = b % 4 === 3 ? 1 : 0, half = b >= 4, thin = b >= 8 && b < 11, top = b >= 12, T = (b - g * 2) * bar; if (b % 2 === 0) W.drone(T, q.root + 12, bar * 2.05, .085 * q.dr, half ? 420 : 300);
-    if (q.air && b % 4 === 1) W.air(T, bar * 2, 620, .12);
-    for (let i = 0; i < q.st; i++) {
-      const t = T + i * st + (i % 2 ? st * .06 : 0), k = q.k[v][i], s = q.s[v][i], m = q.m[v][i], bs = q.b[v][i], l = q.l[(b + (half ? 2 : 0)) % 4][i];
-      if (k === 'x') D.drum(t, 52, .95); else if (k === 'X') { D.drum(t, 41, 1.1, .8, .7); W.drum(t, 60, .3, .5, .4); }
-      if (thin && s !== 't') { /* 間引く所 */ } else if (s === 'x') { D.snare(t, .5); W.snare(t, .16); } else if (s === 'g') D.snare(t, .14, .07); else if (s === 't') W.drum(t, 118 + i % 5 * 9, .42, .22, .8); else if (s === 's') W.metal(t, 310, .06, .9, 500);
-      if (m === 'h' && thin && i % 4) { /* 間引く所 */ } else if (m === 'h') (i % 4 ? Rr : L).hat(t, .11 + (i % 3) * .02); else if (m === 'c') (b % 2 ? L : Rr).clank(t, 296 + r * 23, .13, .55);
-      if (bs !== '.' && !(thin && i > 0)) { let e = 1; while (i + e < q.st && q.b[v][i + e] === '.' && e < 6) e++; D.bass(t, q.root + deg(+bs), st * e * .92, .42, r % 12 === 5 || r % 12 === 10 ? 420 : 640, r % 12 === 1 || r % 12 === 11 ? 9 : 5); }
-      if (l !== '.' && (half || b % 4 > 1) && !thin) { const n = q.root + q.o + deg(+l) + (top && q.v !== 'horn' && b % 2 ? 12 : 0); if (q.v === 'pluck') Rr.pluck(t, n, .2, 1.1); else if (q.v === 'bell') Rr.bell(t, n, .085, 2.2); else if (q.v === 'horn') { L.horn(t, n, st * 5, .1); Rr.horn(t + .012, n - 12, st * 5, .1, 600); } else W.chip(t, n, st * 1.6, .06); }
+// 1本ぶんの波形を作る。画面を止めないよう、少し計算しては譲る
+async function compose(r, live = () => true) {
+  const [bpm, key, sn, prog, v1, v2, av, arp, bs, drums, mel] = SONG[r], sc = SC[sn], S = arp.length, st = 30 / bpm, bar = st * S, N = Math.round(bar * 16 * sr), L = new Float32Array(N), R = new Float32Array(N), q = [], K = band(L, R, 11 + r, q);
+  const deg = n => sc[((n % sc.length) + sc.length) % sc.length] + 12 * Math.floor(n / sc.length), num = c => 'zyx'.includes(c) ? -1 - 'zyx'.indexOf(c) : parseInt(c, 36), bars = mel.split(' '), tri = sc.length === 7 ? [0, 2, 4, 7] : [0, 2, 3, 5]; const breathe = () => pour(L, R, q, live);
+  for (let b = 0; b < 16; b++) {
+    const T = b * bar, m = bars[b % 8], c = +prog[b % 8], soft = b >= 8 && b < 12, full = b >= 12, lead = soft ? v2 : v1, low = deg(c) > 6 ? -24 : -12;
+    K.pad(T, key + deg(c) + low + 12, bar * 1.02, .05, 0); K.pad(T, key + deg(c + tri[2]) - 12, bar * 1.02, .035, 0); if (!await breathe()) return null;
+    for (let i = 0; i < S; i++) {
+      const t = T + i * st;
+      if (arp[i] !== '.') K[av](t, key + deg(c + tri[+arp[i]]) - (deg(c) > 6 ? 12 : 0), st * 1.6, (soft ? .15 : .12) * (i ? .85 : 1.1), i % 2 ? .35 : -.35);
+      if (bs[i] === 'x') { let e = 1; while (i + e < S && bs[i + e] !== 'x') e++; K.bass(t, key + deg(c) + low - (key > 60 ? 0 : 0), st * e, .3); }
+      for (const d in drums) if (drums[d][i] === 'x' && !(soft && (d === 'kick' || d === 'taiko' || d === 'snare' || d === 'clap'))) K[d](t, { kick: .38, taiko: .3, snare: .16, clap: .14, hat: .06, shaker: .06, wood: .09, anvil: .07, tri: .06 }[d] * (i ? .85 : 1), i % 2 ? .4 : -.4);
+      if (!'-.'.includes(m[i])) { let e = 1; while (i + e < S && m[i + e] === '-') e++; const n = key + 12 + deg(num(m[i])); K[lead](t, n, st * e, .3, soft ? -.12 : .1); if (full && e > 1) K[v2](t, key + deg(num(m[i]) - (sc.length === 7 ? 2 : 1)) + 12, st * e, .12, -.3); }
+      if (!await breathe()) return null;
     }
   }
-  if (g === 0) W.metal(0, 420, .035, 1.6, 2600); if (g === 2) W.metal(0, 380, .03, 1.4, 2600); if (g === 6) W.metal(0, 420, .04, 1.8, 2200); if (g === 5) { D.drum(bar * 1.5, 62, .8, .3, .6); D.drum(bar * 1.75, 74, .9, .3, .6); }
-  return c.startRendering();
+  // 部屋の響き。頭から2周ぶん流し、つなぎ目でも途切れないようにする
+  for (const [Y, ds] of [[L, [.0297, .0371, .0431]], [R, [.0313, .0353, .0457]]]) { const cs = ds.map(d => ({ b: new Float32Array(Math.round(d * sr)), k: 0, l: 0 })), pre = Math.min(N, Math.round(1.2 * sr)); for (let i = -pre; i < N; i += 6000) { for (let q = i, e = Math.min(i < 0 ? 0 : N, i + 6000); q < e; q++) { const x = Y[q < 0 ? q + N : q]; let o = 0; for (const c of cs) { const y = c.b[c.k]; c.l += (y - c.l) * .42; c.b[c.k] = x + c.l * .74; if (++c.k === c.b.length) c.k = 0; o += y; } if (q >= 0) Y[q] = x + o * .1; } if (i < 0 && i + 6000 > 0) i = -6000; if (!await pause(live)) return null; } }
+  let e = 0, pk = 0; for (let i = 0; i < N; i++) { if (!Number.isFinite(L[i])) L[i] = 0; if (!Number.isFinite(R[i])) R[i] = 0; e += L[i] * L[i] + R[i] * R[i]; pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i])); if (!(i % 48000) && !await pause(live)) return null; }
+  const g = Math.min(.09 / Math.sqrt(e / N / 2 + 1e-9), .55 / Math.max(.01, pk)); for (let i = 0; i < N; i++) { L[i] *= g; R[i] *= g; if (!(i % 48000) && !await pause(live)) return null; } return [L, R];
 }
 
 // ---- 効果音。[長さ, 大きさ, 作り方] ----
 const SE = {
-  tap: [.09, .28, k => { k.clank(0, 820, .5, .05); k.drum(0, 190, .5, .05, .3); }], back: [.12, .28, k => { k.clank(0, 520, .5, .07); k.drum(0, 130, .5, .07, .3); }], no: [.2, .3, k => { k.bass(0, 38, .08, .5, 500); k.bass(.09, 37, .09, .5, 500); }],
-  depart: [1.1, .8, k => { k.drum(0, 48, 1, .5); k.drum(.16, 48, .8, .4); k.drum(.32, 40, 1.1, .7, .8); k.metal(.32, 300, .1, .7); k.horn(.32, 45, .6, .2, 900); k.horn(.32, 52, .6, .16, 900); }], meet: [.4, .45, k => { k.drum(0, 62, .9, .26); k.metal(.02, 260, .06, .2); }], boss: [1.4, .85, k => { k.drum(0, 38, 1.2, 1, .9); k.horn(.05, 34, 1.1, .3, 700); k.horn(.05, 40, 1.1, .2, 700); k.metal(0, 190, .08, 1.1, 700); }],
-  hit: [.16, .5, k => { k.drum(0, 105, .9, .11, 1); k.nz(0, .06, k.filt('bandpass', 1300, .9, k.env(0, .001, .6, .05))); }], crit: [.42, .8, k => { k.drum(0, 62, 1.1, .3, 1); k.metal(0, 410, .16, .26, 1500); k.nz(0, .12, k.filt('bandpass', 2300, .6, k.env(0, .001, .8, .1))); }], slash: [.24, .52, k => { const b = k.filt('bandpass', 3600, 1.4, k.env(0, .012, 1, .16)); b.frequency.setValueAtTime(5200, 0); b.frequency.exponentialRampToValueAtTime(900, .18); k.nz(0, .22, b); k.drum(.05, 120, .6, .1, .6); }],
-  zap: [.24, .4, k => { const o = k.osc('sawtooth', 640, 0, .2, k.filt('bandpass', 1400, 2, k.env(0, .002, .7, .17))); o.frequency.exponentialRampToValueAtTime(110, .17); k.drum(.02, 90, .6, .12, .5); }], fire: [.5, .55, k => { const b = k.filt('lowpass', 900, 1, k.env(0, .05, 1.1, .4)); b.frequency.setValueAtTime(400, 0); b.frequency.linearRampToValueAtTime(2200, .12); b.frequency.exponentialRampToValueAtTime(240, .45); k.nz(0, .48, b, .7); k.drum(.03, 58, .8, .3, .4); }], water: [.45, .5, k => { for (let i = 0; i < 6; i++) { const o = k.osc('sine', 340 + i * 90, i * .035, .12, k.env(i * .035, .004, .4, .09)); o.frequency.exponentialRampToValueAtTime(760 + i * 130, i * .035 + .09); } k.nz(0, .4, k.filt('bandpass', 760, .8, k.env(0, .03, .6, .32))); }], wind: [.5, .5, k => { k.air(0, .48, 1500, 1.3, 2.2); k.air(.05, .4, 2900, .6, 4); }], light: [.6, .42, k => { k.bell(0, 81, .5, .5); k.bell(.05, 88, .4, .5); k.nz(0, .1, k.filt('highpass', 6000, .7, k.env(0, .001, .2, .08))); }], dark: [.6, .6, k => { k.bass(0, 31, .5, .6, 420, 9); const o = k.osc('sawtooth', 210, 0, .5, k.filt('lowpass', 800, 5, k.env(0, .03, .4, .42))); o.frequency.exponentialRampToValueAtTime(62, .45); }],
-  miss: [.2, .28, k => k.air(0, .18, 2400, 1, 1.6)], ail: [.3, .36, k => { k.chip(0, 58, .08, .3); k.chip(.08, 57, .08, .3); k.chip(.16, 52, .1, .3); }], heal: [.5, .34, k => { k.bell(0, 72, .4, .4); k.bell(.08, 76, .4, .4); k.bell(.16, 79, .4, .3); }], revive: [.8, .5, k => { [60, 67, 72, 76].forEach((m, i) => k.bell(i * .09, m, .45, .45)); k.drum(.3, 55, .6, .4, .2); }], buff: [.35, .36, k => { k.horn(0, 55, .16, .4, 1300); k.horn(.12, 62, .2, .4, 1500); }], dot: [.2, .32, k => { k.drum(0, 80, .7, .12, .2); k.nz(0, .15, k.filt('bandpass', 500, 3, k.env(0, .01, .7, .12))); }],
-  kill: [.5, .7, k => { k.drum(0, 50, 1.1, .4, 1); k.clank(.02, 230, .4, .4); k.nz(0, .2, k.filt('lowpass', 1500, .7, k.env(0, .002, .7, .18))); }], down: [.8, .75, k => { k.drum(0, 44, 1.1, .6, .5); k.horn(.02, 41, .3, .3, 700); k.horn(.26, 38, .45, .3, 550); }], win: [.9, .55, k => { k.drum(0, 56, .9, .3); k.horn(0, 57, .2, .3, 1300); k.horn(.16, 60, .2, .3, 1300); k.horn(.32, 64, .5, .3, 1500); k.drum(.32, 50, 1, .4); }], lose: [1.4, .7, k => { k.horn(0, 50, .4, .3, 800); k.horn(.34, 46, .4, .3, 700); k.horn(.7, 41, .65, .35, 500); k.drum(.7, 36, 1.1, .7, .3); }],
-  gather: [.3, .4, k => { k.drum(0, 150, .5, .07, 1); k.drum(.12, 170, .5, .07, 1); k.clank(.12, 640, .3, .12); }], chest: [.6, .5, k => { k.nz(0, .3, k.filt('bandpass', 420, 6, k.env(0, .12, .9, .16)), .6); k.clank(.28, 480, .5, .28); k.drum(.28, 100, .7, .14, .6); }], rare: [1.1, .55, k => { [69, 74, 78, 81].forEach((m, i) => k.pluck(i * .08, m, .5, .6, 4200)); k.bell(.34, 86, .4, .7); }], level: [.7, .45, k => { [64, 69, 73].forEach((m, i) => k.horn(i * .1, m, i === 2 ? .4 : .13, .3, 1900)); k.drum(.2, 70, .7, .24); }], fanfare: [1.6, .75, k => { [[57, 0, .16], [57, .18, .1], [57, .3, .1], [64, .42, .3], [62, .74, .14], [69, .9, .6]].forEach(([m, t, l]) => { k.horn(t, m, l + .06, .3, 1700); k.horn(t, m - 12, l + .06, .25, 900); }); k.drum(0, 52, 1, .3); k.drum(.42, 52, 1, .3); k.drum(.9, 42, 1.2, .6, .8); k.metal(.9, 330, .09, .6); }],
-  equip: [.25, .4, k => { k.clank(0, 700, .5, .12); k.clank(.07, 940, .4, .14); k.drum(0, 140, .5, .07, .8); }], open: [.6, .5, k => { k.drum(0, 76, .8, .2, .6); k.bell(.04, 69, .5, .5); k.bell(.1, 76, .35, .4); }], hire: [.7, .6, k => { k.drum(0, 88, 1, .16, 1); k.nz(0, .05, k.filt('lowpass', 2600, .7, k.env(0, .001, .8, .04))); k.horn(.16, 52, .16, .28, 1200); k.horn(.3, 59, .3, .28, 1400); }], craft: [.9, .6, k => { for (const t of [0, .2, .4]) { k.clank(t, t === .4 ? 610 : 520, .6, t === .4 ? .42 : .14); k.drum(t, 92, .7, .1, .8); } }], coin: [.35, .4, k => { k.clank(0, 1500, .4, .16); k.clank(.06, 1900, .4, .2); }], paper: [.3, .4, k => { k.nz(0, .24, k.filt('bandpass', 3100, .8, k.env(0, .05, 1, .16)), 1.4); k.drum(.16, 130, .5, .07, .8); }], back2: [.8, .5, k => { k.drum(0, 60, .9, .3); k.horn(0, 55, .16, .3, 1300); k.horn(.14, 62, .4, .3, 1500); }],
+  tap: [.07, .3, k => { k.wood(0, 1, 0, 980); k.wood(.012, .5, 0, 620); }], back: [.1, .3, k => { k.wood(0, 1, 0, 620); k.wood(.03, .7, 0, 460); }], no: [.2, .34, k => { k.slide(0, .08, 210, 170, 1, [1, .5, .3]); k.slide(.09, .1, 180, 140, 1, [1, .5, .3]); }],
+  depart: [1.1, .62, k => { k.taiko(0, .8, 110); k.taiko(.17, .7, 110); k.taiko(.34, 1, 78); [[62, .34], [69, .34], [74, .5], [78, .66]].forEach(([m, t]) => k.horn(t, m, .4, .35, 0)); }],
+  meet: [.32, .42, k => { k.taiko(0, .9, 120); k.puff(0, .2, 700, 2600, .5, 1.5, 0, .05); }], boss: [1.3, .7, k => { k.taiko(0, 1, 62); k.taiko(.22, .8, 62); k.taiko(.44, 1, 52); k.horn(.02, 45, .9, .5, 0); k.horn(.02, 51, .9, .35, 0); }],
+  hit: [.14, .52, k => { k.slide(0, .1, 260, 90, 1, [1, .4]); k.puff(0, .06, 1700, 900, .9, 1); }], crit: [.36, .72, k => { k.slide(0, .2, 320, 60, 1, [1, .5, .2]); k.puff(0, .14, 3000, 900, 1, .8); k.anvil(.01, .6, 0); }], slash: [.22, .5, k => { k.puff(0, .17, 6200, 1300, 1, 1.6, 0, .01); k.slide(.05, .09, 240, 100, .7); }],
+  zap: [.24, .44, k => { k.slide(0, .18, 1500, 240, .7, [1, 0, .4, 0, .25]); k.puff(0, .1, 4200, 2000, .5, 1); }], fire: [.46, .52, k => { k.puff(0, .42, 420, 1900, 1, .7, 0, .06); k.slide(.02, .22, 130, 60, .7); }], water: [.42, .48, k => { for (let i = 0; i < 6; i++) k.slide(i * .04, .09, 420 + i * 90, 900 + i * 140, .5); k.puff(0, .32, 900, 1600, .4, .9, 0, .05); }],
+  wind: [.42, .46, k => { k.puff(0, .38, 900, 3600, 1, 2.6, 0, .08); }], light: [.6, .42, k => { k.bell(0, 84, 0, .7, 0); k.bell(.06, 91, 0, .6, 0); }], dark: [.5, .56, k => { k.slide(0, .42, 190, 58, 1, [1, .6, .35, .2]); k.puff(0, .3, 500, 200, .5, 1); }],
+  miss: [.18, .3, k => k.puff(0, .15, 2200, 4200, 1, 1.4, 0, .04)], ail: [.28, .36, k => { k.slide(0, .1, 420, 330, 1, [1, 0, .3]); k.slide(.1, .14, 330, 220, 1, [1, 0, .3]); }], heal: [.6, .4, k => { [76, 79, 83].forEach((m, i) => k.glass(i * .07, m, 0, .6, 0)); }], revive: [.9, .5, k => { [67, 72, 76, 79, 84].forEach((m, i) => k.bell(i * .08, m, 0, .6, 0)); }],
+  buff: [.34, .38, k => { k.flute(0, 72, .1, .8, 0); k.flute(.11, 79, .18, .8, 0); }], dot: [.16, .32, k => { k.slide(0, .12, 170, 110, 1, [1, .3]); k.puff(0, .1, 600, 400, .4, 2); }], kill: [.36, .62, k => { k.slide(0, .26, 230, 46, 1, [1, .4]); k.puff(.02, .22, 1500, 400, .8, .8); k.wood(.05, .5, 0, 520); }], down: [.7, .64, k => { k.horn(0, 57, .2, .6, 0); k.horn(.2, 52, .4, .6, 0); k.taiko(0, .8, 66); }],
+  win: [.7, .48, k => { [69, 74, 78].forEach((m, i) => k.horn(i * .11, m, i === 2 ? .36 : .12, .6, 0)); }], lose: [1.2, .56, k => { [62, 58, 53].forEach((m, i) => k.horn(i * .28, m, i === 2 ? .55 : .26, .6, 0)); k.taiko(.56, .8, 58); }], gather: [.24, .42, k => { k.puff(0, .08, 2400, 1700, .7, 1); k.wood(.09, .8, 0, 740); k.wood(.15, .6, 0, 880); }],
+  chest: [.5, .5, k => { k.puff(0, .18, 380, 620, .8, 5, 0, .06); k.wood(.19, 1, 0, 420); k.anvil(.21, .5, 0); }], rare: [1.2, .56, k => { [74, 78, 81, 86, 90].forEach((m, i) => k.bell(i * .075, m, 0, .6, 0)); k.harp(0, 62, .8, .5, 0); }], level: [.6, .46, k => { [72, 76, 79, 84].forEach((m, i) => k.mallet(i * .075, m, 0, .8, 0)); }],
+  fanfare: [1.5, .62, k => { [[62, 0, .14], [62, .16, .08], [62, .26, .08], [69, .36, .24], [66, .62, .12], [74, .76, .6]].forEach(([m, t, l]) => { k.horn(t, m, l, .5, 0); k.horn(t, m - 5, l, .3, 0); }); k.taiko(0, .6, 96); k.taiko(.36, .6, 96); k.taiko(.76, .9, 74); }], equip: [.2, .42, k => { k.anvil(0, .7, 0); k.wood(.05, .7, 0, 560); }], open: [.5, .46, k => { k.mallet(0, 76, 0, .8, 0); k.glass(.06, 83, 0, .6, 0); }],
+  hire: [.6, .52, k => { k.wood(0, 1, 0, 380); k.wood(.09, .8, 0, 520); k.mallet(.16, 72, 0, .7, 0); k.mallet(.25, 79, 0, .7, 0); }], craft: [.8, .56, k => { k.anvil(0, .8, 0); k.anvil(.19, .8, 0); k.anvil(.38, 1, 0); k.wood(0, .6, 0, 300); k.wood(.19, .6, 0, 300); k.wood(.38, .8, 0, 260); }], coin: [.3, .4, k => { k.tri(0, 1, 0); k.tri(.06, 1, 0); k.wood(0, .3, 0, 1600); }],
+  paper: [.26, .38, k => { k.puff(0, .2, 2600, 4200, 1, .9, 0, .04); k.wood(.17, .6, 0, 480); }], back2: [.7, .5, k => { k.taiko(0, .6, 100); k.horn(0, 62, .14, .5, 0); k.horn(.14, 69, .4, .5, 0); }],
 };
-async function render(n) { const [len, vol, f] = SE[n], c = new OfflineAudioContext(1, Math.ceil(len * SR), SR); f(kit(c, c.destination)); const b = await c.startRendering(), d = b.getChannelData(0); let p = 0; for (const v of d) p = Math.max(p, Math.abs(v)); const g = vol / Math.max(.02, p), e = Math.min(d.length, 400); for (let i = 0; i < d.length; i++) d[i] *= g * (i > d.length - e ? (d.length - i) / e : 1); return b; }
+const blank = n => new Float32Array(Math.ceil((SE[n][0] + .15) * sr));
+function effect(n) { if (fx.has(n)) return fx.get(n); const d = blank(n); SE[n][2](band(d, null, 5)); return finish(n, d); }
+function finish(n, d) { const vol = SE[n][1]; let p = .02; for (let i = 0; i < d.length; i++) { if (!Number.isFinite(d[i])) d[i] = 0; p = Math.max(p, Math.abs(d[i])); } const e = Math.min(d.length, Math.round(.02 * sr)); for (let i = 0; i < d.length; i++) d[i] *= vol / p * (i > d.length - e ? (d.length - i) / e : 1); const b = buffer([d]); fx.set(n, b); return b; }
+const buffer = ch => { const b = ctx.createBuffer(ch.length, ch[0].length, sr); ch.forEach((d, i) => b.getChannelData(i).set(d)); return b; };
 
 // ---- 再生 ----
-export async function boot(s) {
-  set = s; if (ctx) return; try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* 対応していない端末 */ }
-  if (!wire()) return;
-  document.addEventListener('touchend', revive, { passive: true }); for (const n of Object.keys(SE)) { fx[n] = await render(n); if (n === 'depart') se('depart'); } if (want >= 0) swap();
-}
+const apple = /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && !/Chrome|Firefox/.test(navigator.userAgent);
+const make = () => { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; try { return new AC({ latencyHint: apple ? 'playback' : 'interactive' }); } catch { return new AC(); } };
 function wire() {
-  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; ctx = new AC({ latencyHint: 'balanced' }); out = ctx.createDynamicsCompressor(); out.threshold.value = -8; out.ratio.value = 6; out.connect(ctx.destination); seG = ctx.createGain(); bgG = ctx.createGain(); tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 5200; tone.Q.value = .5; bgG.connect(tone); tone.connect(out); seG.connect(out); level(); ctx.resume?.(); return true;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* 対応していない端末 */ }
+  // Apple系は最初に作った出口の周波数がずれていることがある。空の音を1つ鳴らして閉じ、作り直す
+  if (apple) { const c = make(); if (c) { try { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, c.sampleRate); s.connect(c.destination); s.start(); c.close(); } catch { /* 閉じられなくても続ける */ } } }
+  ctx = make(); if (!ctx) return false; if (sr !== ctx.sampleRate) { fx.clear(); songs.clear(); } sr = ctx.sampleRate; fx.clear();
+  bgG = ctx.createGain(); duck = ctx.createGain(); seG = ctx.createGain(); bgG.connect(duck); duck.connect(ctx.destination); seG.connect(ctx.destination); level(); return true;
 }
-// 裏から戻った後に音が止まったままになる端末がある。触れた時に再開し、だめなら作り直す
-let tried = 0;
-function revive() { if (document.hidden || (!set.bgm && !set.se)) return; if (ctx.state === 'running') { tried = 0; return; } if (tried++ < 2) { level(); return; } tried = 0; try { ctx.close(); } catch { /* すでに閉じている */ } cur = null; if (wire() && want >= 0) swap(); }
-function level() { if (!ctx) return; seG.gain.value = set.se ? Math.pow(set.vs / 10, 1.4) * .95 : 0; bgG.gain.value = set.bgm ? Math.pow(set.vb / 10, 1.4) * .75 : 0; if (set.bgm || set.se) ctx.resume?.(); else ctx.suspend?.(); }
-export function volume(s) { const b = set.bgm; set = s; level(); if (s.bgm && !cur && want >= 0) swap(); if (!s.bgm && cur) { cur.s.stop(); cur = null; } }
-export function hush(on) { if (!ctx) return; if (on) ctx.suspend?.(); else level(); }
-export function se(n, soft) { if (!ctx || !set.se || !fx[n] || ctx.state !== 'running') return; const t = ctx.currentTime; if (soft && t - last < .06 && n === lastN) return; last = t; lastN = n; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = fx[n]; g.gain.value = soft ? .7 : 1; if (soft) s.playbackRate.value = .96 + Math.random() * .08; s.connect(g); g.connect(seG); s.start(); }
-export function bgm(r) { if (r === want) return; want = r; if (ctx && fx.back2) swap(); }
-export function heat(on) { if (tone) tone.frequency.setTargetAtTime(on ? 14000 : 5200, ctx.currentTime, .3); }
-let making = false; async function swap() {
-  if (making || !set.bgm) return; making = true; try { while (!cur || cur.r !== want) { const r = want; let b = songs.get(r); if (!b) { b = await compose(r); songs.set(r, b); if (songs.size > 2) for (const k of songs.keys()) if (k !== r && k !== cur?.r) { songs.delete(k); break; } } if (r !== want) continue; if (!set.bgm) break; const t = ctx.currentTime; if (cur) { cur.g.gain.setTargetAtTime(0, t, .25); cur.s.stop(t + 1.2); } const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .8); s.connect(g); g.connect(bgG); s.start(); cur = { r, s, g }; } } finally { making = false; }
+function boot(s) { set = s; if (ctx) { touch(); return; } if (!wire()) return; warm(); swap(); }
+async function warm() { const c = ctx; for (const n of Object.keys(SE)) { await rest(); if (ctx !== c) return; if (fx.has(n)) continue; const d = blank(n), q = []; SE[n][2](band(d, null, 5, q)); if (!await pour(d, null, q, () => ctx === c)) return; if (!fx.has(n)) finish(n, d); } }
+// 接続先が変わった時や、裏から戻って鳴らなくなった時は出口ごと作り直す
+function remake() { if (!ctx) return; try { ctx.close(); } catch { /* すでに閉じている */ } ctx = null; cur = null; making++; voices.length = 0; if (wire()) { warm(); swap(); } }
+let tried = 0; function touch() { if (!ctx || document.hidden || (!set.bgm && !set.se)) return; if (ctx.state === 'running') { tried = 0; return; } if (tried++ < 2) level(); else { tried = 0; remake(); } }
+navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (apple && ctx) setTimeout(() => !document.hidden && remake(), 400); });
+const curve = v => Math.pow(v / 10, 1.5);
+function level() { if (!ctx) return; seG.gain.value = set.se ? curve(set.vs) * 1.35 : 0; bgG.gain.value = set.bgm ? curve(set.vb) * 1.5 : 0; if (set.bgm || set.se) ctx.resume?.()?.catch?.(() => {}); else ctx.suspend?.()?.catch?.(() => {}); }
+function volume(s) { set = s; level(); if (s.bgm && !cur) swap(); if (!s.bgm && cur) { try { cur.s.stop(); } catch { /* 止まっている */ } cur = null; } }
+function hush(on) { if (!ctx) return; if (on) ctx.suspend?.()?.catch?.(() => {}); else level(); }
+const QUIET = new Set(['tap', 'back', 'no']); let last = 0, lastN = '';
+function se(n, soft) {
+  if (!ctx || !set.se || !SE[n] || ctx.state !== 'running') return; const t = ctx.currentTime; if (soft && t - last < .05 && n === lastN) return; last = t; lastN = n;
+  while (voices.length > 5) { try { voices.shift().stop(); } catch { /* 鳴り終わっている */ } }
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = effect(n); g.gain.value = soft ? .8 : 1; s.connect(g); g.connect(seG); s.start(); voices.push(s); s.onended = () => { const i = voices.indexOf(s); if (i >= 0) voices.splice(i, 1); g.disconnect(); };
+  if (!QUIET.has(n)) { const d = duck.gain; d.cancelScheduledValues(t); d.setTargetAtTime(.5, t, .015); d.setTargetAtTime(1, t + Math.min(.5, s.buffer.duration * .6), .3); } // 効果音の間だけ曲を下げる
 }
-export const _test = { compose, render, SE, SONG, use: c => { ctx = c; } };
+function bgm(r) { if (r === want) return; want = r; swap(); }
+async function swap() {
+  if (!ctx || !set.bgm || want < 0 || cur?.r === want) return; const r = want, id = ++making, c = ctx, ok = () => id === making && ctx === c && set.bgm; let w = songs.get(r);
+  if (!w) { const x = await compose(r, ok); if (!x || !ok()) return; w = buffer(x); songs.set(r, w); for (const k of songs.keys()) if (songs.size > 2 && k !== r) songs.delete(k); }
+  const t = c.currentTime; if (cur) { cur.g.gain.cancelScheduledValues(t); cur.g.gain.setTargetAtTime(0, t, .3); const o = cur; o.s.stop(t + 1.6); o.s.onended = () => o.g.disconnect(); }
+  const s = c.createBufferSource(), g = c.createGain(); s.buffer = w; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1); s.connect(g); g.connect(bgG); s.start(); cur = { r, s, g };
+}
+return { boot, touch, remake, volume, hush, se, bgm, _test: { compose, SE, SONG, band, rate: v => { sr = v; } } };
+});

@@ -13,6 +13,9 @@
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return null; const d = G.fresh(), r = raw;
     d.coin = int(r.coin, 0, BIG); d.stone = int(r.stone, 0, 1e9); d.steel = int(r.steel, 0, 1e12); d.core = int(r.core, 0, 1e9); d.pulls = int(r.pulls, 0, 1e9); d.hint = int(r.hint, 0, 999);
     for (const k in d.tk) d.tk[k] = int(own(obj(r.tk), k), 0, 1e9);
+    for (const e of S.EVENTS) { const x = obj(own(obj(r.ev), e.id)), o = d.ev[e.id]; o.c = int(x.c, 0, 1e9); o.t = Math.max(o.c, int(x.t, 0, 1e12)); o.k = int(x.k, 0, 1e6); }
+    /* 以前の祭り札は、大鍋祭りの通貨として引き継ぐ */
+    if (!r.ev) d.ev.feast.c = d.ev.feast.t = int(own(obj(r.tk), 'feast'), 0, 1e9);
     d.tips = [...new Set(arr(r.tips).filter(t => Number.isInteger(t) && S.TIPS[t]))]; d.foes = [...new Set(arr(r.foes).filter(f => typeof f === 'string' && own(S.FOES, f)))]; d.sets = [...new Set(arr(r.sets).filter(f => typeof f === 'string' && own(S.SMAP, f)))];
     const gs = obj(r.gear); let top = 0, cnt = 0;
     for (const k of Object.keys(gs)) {
@@ -26,10 +29,10 @@
       o.eq = [0, 1, 2].map(i => { const g = int(arr(x.eq)[i], 0, 1e12); if (!g || !d.gear[g] || d.gear[g].s !== i || used.has(g)) return 0; used.add(g); return g; });
       const ts = new Set(); o.tips = [0, 1, 2, 3].map(i => { const t = arr(x.tips)[i]; if (!Number.isInteger(t) || !d.tips.includes(t) || ts.has(t) || o.reb < S.TIP_SLOT[i]) return null; ts.add(t); return t; });
     }
-    const p = obj(r.prog); d.prog.main = int(p.main, 0, 480); d.prog.arena = int(p.arena, 0, 100, 100); for (const [k, L, m] of [['ev', S.EVENTS, 10], ['dr', S.DRILLS, 10], ['rd', S.RAIDS, 10], ['wb', S.WBS, 99]]) for (const e of L) { const v = int(own(obj(p[k]), e.id), 0, m); if (v) d.prog[k][e.id] = v; }
+    const p = obj(r.prog); d.prog.main = int(p.main, 0, 480); for (const [k, L, m] of [['ev', S.EVENTS, 10], ['dr', S.DRILLS, 10], ['rd', S.RAIDS, 10], ['wb', S.WBS, 99]]) for (const e of L) { const v = int(own(obj(p[k]), e.id), 0, m); if (v) d.prog[k][e.id] = v; }
     d.party = [0, 1, 2, 3].map(i => { const u = new Set(); return [0, 1, 2, 3].map(j => { const id = arr(arr(r.party)[i])[j]; if (typeof id !== 'string' || !own(S.CMAP, id) || !d.ch[id].got || u.has(id)) return null; u.add(id); return id; }); }); d.pi = int(r.pi, 0, 3); if (!d.party[d.pi].some(Boolean)) d.party[d.pi] = S.STARTERS.slice();
     const o = obj(r.opt); d.opt = { loop: int(o.loop, 0, 2, 1), bgm: int(o.bgm, 0, 10, 6), se: int(o.se, 0, 10, 7), ad: int(o.ad, -1, 5, -1), wk: int(o.wk, 0, 1) };
-    const q = obj(r.last), n = int; if (q.m === 'main') d.last = { m: 'main', t: n(q.t, 0, 3), l: n(q.l, 0, 11), z: n(q.z, 0, 9) }; else if (q.m === 'ar') d.last = { m: 'ar', n: n(q.n, 1, 100, 100) }; else for (const [k, L] of [['ev', S.EVENTS], ['dr', S.DRILLS], ['rd', S.RAIDS], ['wb', S.WBS]]) if (q.m === k && L.some(e => e.id === q.id)) d.last = { m: k, id: q.id, i: n(q.i, 0, 9) };
+    const q = obj(r.last), n = int; if (q.m === 'main') d.last = { m: 'main', t: n(q.t, 0, 3), l: n(q.l, 0, 11), z: n(q.z, 0, 9) }; else if (q.m === 'ar') d.last = { m: 'ar', g: n(q.g, 0, 2), s: n(q.s, 1, 2e9), k: n(q.k, 120, BIG, 400) }; else for (const [k, L] of [['ev', S.EVENTS], ['dr', S.DRILLS], ['rd', S.RAIDS], ['wb', S.WBS]]) if (q.m === k && L.some(e => e.id === q.id)) d.last = { m: k, id: q.id, i: n(q.i, 0, 9) };
     return d;
   };
 
@@ -77,10 +80,10 @@
   };
   /* 戻り値は検査済みのデータ。だめなら理由を投げる */
   const importCode = async (text, pin) => {
-    text = String(text).replace(/\s+/g, ''); if (text.length > 1e6 || !text.startsWith(HEAD) || !/^[\w-]+$/.test(text.slice(5))) throw new Error('引き継ぎ用のデータではない'); let o; try { o = un64(text.slice(5)); } catch (e) { throw new Error('コードが途中で切れている'); }
-    if (o.length < 60 || o[0] !== 1) throw new Error('コードが途中で切れている'); let b; try { b = new Uint8Array(await C.decrypt({ name: 'AES-GCM', iv: o.subarray(18, 30), additionalData: o.subarray(0, 2) }, await pinKey(pin, o.subarray(2, 18), 'decrypt'), o.subarray(30))); } catch (e) { throw new Error('番号が違うか、データが壊れている'); }
-    try { if (o[1]) { if (typeof DecompressionStream === 'undefined') throw 0; b = await pipe(b, new DecompressionStream('deflate-raw')); } } catch (e) { throw new Error('この端末では開けない。OSの更新が必要'); }
-    let d = null; try { d = check(JSON.parse(dec.decode(b))); } catch (e) { } if (!d) throw new Error('データの中身を読めない'); return d;
+    text = String(text).replace(/\s+/g, ''); if (text.length > 1e6 || !text.startsWith(HEAD) || !/^[\w-]+$/.test(text.slice(5))) throw new Error('引き継ぎ用のデータではありません'); let o; try { o = un64(text.slice(5)); } catch (e) { throw new Error('コードが途中で切れています'); }
+    if (o.length < 60 || o[0] !== 1) throw new Error('コードが途中で切れています'); let b; try { b = new Uint8Array(await C.decrypt({ name: 'AES-GCM', iv: o.subarray(18, 30), additionalData: o.subarray(0, 2) }, await pinKey(pin, o.subarray(2, 18), 'decrypt'), o.subarray(30))); } catch (e) { throw new Error('番号が違うか、データが壊れています'); }
+    try { if (o[1]) { if (typeof DecompressionStream === 'undefined') throw 0; b = await pipe(b, new DecompressionStream('deflate-raw')); } } catch (e) { throw new Error('この端末では開けません。OSの更新が必要です'); }
+    let d = null; try { d = check(JSON.parse(dec.decode(b))); } catch (e) { } if (!d) throw new Error('データを読み込めません'); return d;
   };
   S.save = { load, flush, check, wipe, exportCode, importCode, mark: text => text.startsWith(HEAD), get mode() { return mode; }, get lost() { return lost; }, canMove: !!C };
 })();

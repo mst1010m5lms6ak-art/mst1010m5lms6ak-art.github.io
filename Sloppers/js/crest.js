@@ -1,115 +1,104 @@
 'use strict';
-/* ===== 紋章とアイコン。同じ図形データをSVGと描画面の両方に使う ===== */
+/* ===== 紋章・アイコン・装備の絵を作り置きして配る。描き方は pix.js、紋章の中身は art-*.js ===== */
 (() => {
-  const S = SLP, { s } = S;
-  const INK = '#15232A', PALE = '#F3F6F3';
-  /* 種族ごとの外形（100×100） */
-  const SHAPE = {
-    hu: 'M13 11H87V48C87 71 69 86 50 95C31 86 13 71 13 48Z',
-    dr: 'M50 19L64 5L70 18L93 11L85 56C81 76 65 88 50 96C35 88 19 76 15 56L7 11L30 18L36 5Z',
-    mo: 'M19 12L35 20L50 8L65 20L81 12L92 37L85 52L92 68L74 86L61 82L50 96L39 82L26 86L8 68L15 52L8 37Z',
-    fa: 'M50 4C60 18 94 18 90 50C87 74 66 84 50 97C34 84 13 74 10 50C6 18 40 18 50 4Z',
-    be: 'M14 5L37 19H63L86 5L92 44C92 74 71 94 50 94C29 94 8 74 8 44Z',
-    mc: 'M31 7H69V14H80L93 28V72L80 86H69V93H31V86H20L7 72V28L20 14H31Z'
+  const S = SLP, { h, s } = S, { Spr, R, EC, RIM, FR, FR2, ramp, star, cog, petal, drop, PI, TAU } = S.PX;
+  const mk = (w, H) => { const c = document.createElement('canvas'); c.width = w; c.height = H; return c; };
+
+  /* ---------- 作り置き。古い物から捨てる ---------- */
+  const pool = new Map(); let area = 0; const AMAX = 5.2e6;
+  const put = (k, c) => { pool.set(k, c); area += c.width * c.height; if (area > AMAX) for (const [q, v] of pool) { pool.delete(q); area -= v.width * v.height; if (area < AMAX * .8) break; } return c; };
+
+  /* ---------- 紋章 ---------- */
+  const FN = n => n >= 64 ? 10 : 8, PER = {}; /* コマ数、1周の秒数 */
+  const isHero = o => !!S.CMAP[o.id];
+  const rimOf = o => isHero(o) ? RIM[S.CMAP[o.id].rar] : (S.FOES[o.id] || {}).rank >= 2 ? FR2 : FR;
+  const key = (id, n, f) => id + '@' + n + ':' + f;
+  const art = (o, n, f = 0) => { const k = key(o.id, n, f); let c = pool.get(k); if (c) return c; const q = new Spr(n); S.ART[o.id](q, rimOf(o), f / FN(n)); return put(k, q.done()); };
+  /* 動く紋章。足りないコマは1回の描画で1枚だけ作り、それまでは近いコマを使う */
+  let budget = 1; const tick = () => { budget = 1; };
+  const still = {};
+  const live = (o, n, t) => { const F = FN(n), T = PER[o.id] || (PER[o.id] = 1.7 + S.seeded(o.id.charCodeAt(0) * 97 + (parseInt(o.id.slice(1), 10) || 0))() * .9), i = Math.floor((t / T % 1) * F), k = key(o.id, n, i); let c = pool.get(k); if (c) return c; if (S.ART[o.id].length < 3) return art(o, n, 0); if (budget > 0) { budget--; return art(o, n, i); } for (let q = 1; q < F; q++) if ((c = pool.get(key(o.id, n, (i + F - q) % F)))) return c; return art(o, n, i); };
+
+  /* 属性の宝石。全員が同じ形で、色と中の印で見分ける */
+  const GEM = ['..#####..', '.#ooooo#.', '#ooooooo#', '#ooooooo#', '#ooooooo#', '.#ooooo#.', '..#ooo#..', '...###...'];
+  const GM = { fire: ['..#..', '.##..', '.###.', '#.##.', '.##..'], water: ['..#..', '..#..', '.###.', '.###.', '..#..'], wind: ['.##..', '...#.', '####.', '.....', '.###.'], light: ['..#..', '#.#.#', '.###.', '#.#.#', '..#..'], dark: ['.##..', '##...', '##...', '##..#', '.###.'], none: ['.....', '.###.', '.###.', '.###.', '.....'] };
+  const gem = el => { const k = 'gem' + el; let c = pool.get(k); if (c) return c; c = mk(9, 8); const x = c.getContext('2d'), E = EC[el], rgb = v => `rgb(${v})`; GEM.forEach((r, y) => [...r].forEach((v, i) => { if (v === '.') return; x.fillStyle = v === '#' ? '#1b1a26' : rgb(E[i < 4 && y < 3 ? 4 : i + y > 9 ? 1 : 2]); x.fillRect(i, y, 1, 1); })); x.fillStyle = '#fffbe8'; GM[el].forEach((r, y) => [...r].forEach((v, i) => { if (v === '#') x.fillRect(i + 2, y + 1, 1, 1); })); return put(k, c); };
+  /* 宝石付きの静止画。dimは仲間になっていない時の影絵 */
+  const card = (o, n, dim) => {
+    const k = 'cd' + o.id + n + (dim ? 'd' : ''); let c = pool.get(k); if (c) return c; const a = art(o, n), el = o.el || (S.CMAP[o.id] || S.FOES[o.id]).el; c = mk(n, n + 3); const x = c.getContext('2d'); x.drawImage(a, 0, 0);
+    if (dim) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(150,157,146,.78)'; x.fillRect(0, 0, n, n); x.globalCompositeOperation = 'source-over'; } else x.drawImage(gem(el), (n >> 1) - 4, n - 5); return put(k, c);
   };
-  /* 地の割り方 */
-  const DIV = ['M50 0H100V100H50Z', 'M0 0H100V46H0Z', 'M0 0L100 100H60L0 40Z', 'M0 72L50 30L100 72V100H0Z', 'M50 0H100V50H0V100H50Z', 'M0 0H26L50 24L74 0H100V26L76 50L100 74V100H74L50 76L26 100H0V74L24 50L0 26Z', 'M18 0H82L50 84Z', 'M0 20H100V36H0ZM0 54H100V70H0Z', 'M0 0H30V100H0ZM70 0H100V100H70Z', 'M50 16A34 34 0 1 1 49.9 16Z', 'M0 60L25 44L50 60L75 44L100 60V100H0Z', 'M100 0L0 100H40L100 40Z'];
-  /* クラスの印 */
-  const CLSG = {
-    kn: 'M30 30H40V37H46V30H54V37H60V30H70V52C70 63 60 69 50 74C40 69 30 63 30 52Z',
-    wa: 'M46 26H54V34C64 28 73 32 76 44C68 41 60 43 54 49V76H46V49C40 43 32 41 24 44C27 32 36 28 46 34Z',
-    as: 'M50 22L58 34V54H67V61H54V77H46V61H33V54H42V34Z',
-    ar: 'M36 24C58 30 70 42 76 64L69 66C67 57 63 50 58 45L40 63V72L31 78L32 68L22 69L28 60H37L55 42C50 37 43 33 34 31Z',
-    me: 'M45 24H55L57 32L63 35L71 31L76 40L70 46V54L76 60L71 69L63 65L57 68L55 76H45L43 68L37 65L29 69L24 60L30 54V46L24 40L29 31L37 35L43 32ZM50 41A9 9 0 1 0 50.1 41Z',
-    wi: 'M50 22L56 40L74 36L62 50L74 64L56 60L50 78L44 60L26 64L38 50L26 36L44 40Z',
-    pr: 'M46 24H54V32C65 34 69 43 69 53V62L74 68H26L31 62V53C31 43 35 34 46 32ZM43 71H57C56 76 54 78 50 78C46 78 44 76 43 71Z'
+  /* 画面の部品として使う描画面。元の絵を写すだけ */
+  const dom = (im, cls, lb) => { const c = mk(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); c.className = cls; if (lb) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', lb); } else c.setAttribute('aria-hidden', 'true'); return c; };
+  const crest = (o, cls = '', n = 32) => dom(card(o, n, /\boff\b/.test(cls)), 'cr c' + n + ' ' + cls);
+
+  /* ---------- 絵のアイコン（24ドット） ---------- */
+  const coinA = (s, r, f) => { s.ell(12, 12.6, 9.4, 9.4, r).ell(12, 12.2, 7, 7, r, { i: 3 }); f && f(s); };
+  const tk = (s, r, f) => { s.poly([3, 6, 21, 6, 21, 10, 19.6, 12, 21, 14, 21, 18, 3, 18, 3, 14, 4.4, 12, 3, 10], 1.3, r).cap(7.4, 7.6, 7.4, 16.6, .5, R.milk, { i: 5, flat: 1 }); f && f(s); };
+  const ICO = {
+    go: s => s.cap(6, 22, 6, 3, 1.1, R.wood).poly([7, 3, 20, 6, 15, 9.5, 20, 13, 7, 13], 1.2, R.red).dot(6, 2.6, 1.6, R.gold),
+    form: s => { for (const [x, y, r] of [[7, 7, R.red], [17, 7, R.sea], [7, 17, R.honey], [17, 17, R.grass]]) s.poly([x - 4, y - 4, x + 4, y - 4, x + 4, y + 1, x, y + 5, x - 4, y + 1], 1.3, r); },
+    hero: s => s.poly([4, 3, 12, 1.4, 20, 3, 20, 12, 17, 18, 12, 22.6, 7, 18, 4, 12], 2, R.gold).poly([8, 7, 12, 6, 16, 7, 16, 12, 12, 18, 8, 12], 1, R.teal),
+    gear: s => s.poly([3, 5, 9, 2, 12, 5, 15, 2, 21, 5, 20, 11, 17.4, 11, 17.4, 21, 6.6, 21, 6.6, 11, 4, 11], 1.8, R.steel).cap(12, 7, 12, 19, .6, R.gold),
+    call: s => s.ring(12, 12, 9.4, 1.5, -4, 4, R.gold).poly([12, 4.6, 17, 12, 12, 19.4, 7, 12], 2, R.sea, { e: 1 }),
+    book: s => s.poly([2, 5, 11, 7, 11, 21, 2, 19], 1.2, R.milk).poly([22, 5, 13, 7, 13, 21, 22, 19], 1.2, R.milk).cap(12, 6, 12, 21, 1.1, R.red),
+    set: s => { for (let i = 0; i < 8; i++) { const a = i * PI / 4; s.cap(12 + Math.cos(a) * 6, 12 + Math.sin(a) * 6, 12 + Math.cos(a) * 9, 12 + Math.sin(a) * 9, 1.8, R.steel); } s.ring(12, 12, 5.6, 2, -4, 4, R.steel); },
+    coin: s => coinA(s, R.gold, q => q.poly([9.4, 9, 14.6, 9, 14.6, 15.4, 9.4, 15.4], .1, R.brown, { i: 3, flat: 1 })),
+    stone: s => s.poly([12, 1.6, 19, 7, 18, 17, 11, 22.6, 5, 17, 5.6, 7.4], 2.4, R.sky, { e: 1 }).poly([12, 6, 15.4, 9, 12, 17, 8.6, 10], .1, R.ice, { i: 5, e: 1, flat: 1 }),
+    steel: s => s.poly([3, 15, 6, 7, 19, 5, 21, 12, 17, 18, 6, 19.4], 1.8, R.steel).cap(8, 14.6, 16, 9, .6, R.plate, { i: 5, flat: 1 }),
+    core: s => s.poly([7, 2.6, 17, 2.6, 22, 12, 17, 21.4, 7, 21.4, 2, 12], 2.4, R.iron).poly([12, 6, 16, 10, 14, 17, 10, 17, 8, 10], .6, R.hot, { e: 1 }),
+    shard: s => s.poly([10, 1.6, 18.6, 8, 14.6, 13, 19, 18.6, 9.4, 22.4, 4.6, 12.6], 1.8, R.violet, { e: 1 }).cap(9, 7, 8, 13, .6, R.white, { i: 5, flat: 1 }),
+    tix: s => tk(s, R.rose, q => q.poly(star(5, 4.4, 2, 0, 14, 12), .3, R.volt, { e: 1 })), tip: s => s.poly([4, 4, 17, 4, 20, 7, 20, 21, 4, 21], 1.4, R.pale).cap(7.4, 10, 16, 10, .6, R.brown, { i: 1 }).cap(7.4, 13.4, 16, 13.4, .6, R.brown, { i: 1 }).cap(7.4, 16.8, 13, 16.8, .6, R.red, { i: 3 }),
+    arena: s => tk(s, R.red, q => q.poly([11, 8.6, 17, 8.6, 17, 12, 14, 15.8, 11, 12], .6, R.gold)), drill: s => tk(s, R.teal, q => q.cap(11, 15, 17, 9, .9, R.wood).cap(11, 9, 17, 15, .9, R.wood)), wb: s => tk(s, R.night, q => q.poly(star(4, 4.8, 1.7, 0, 14, 12), .3, R.volt, { e: 1 })),
+    'ev:coin': s => { for (const [x, y, r] of [[7, 17, 3.4], [15, 18, 3.8], [11, 12, 3.4], [18, 12, 2.4], [6, 9, 2], [14, 6, 2.6]]) s.poly([x - r, y, x - r * .4, y - r, x + r, y - r * .5, x + r * .7, y + r, x - r * .6, y + r], .9, R.gold); }, 'ev:steel': s => s.poly([7, 3, 17, 3, 22, 12, 17, 21, 7, 21, 2, 12], 2, R.steel).dot(12, 12, 4.4, R.coal, { i: 1 }), 'ev:exp': s => s.poly([7, 2, 17, 2, 17, 20, 12, 17, 7, 20], 1.4, R.wood).cap(12, 5, 12, 13, .8, R.sea, { i: 4 }).cap(9.4, 8, 14.6, 8, .7, R.sea, { i: 4 }), 'ev:stone': s => s.poly([3, 9, 12, 4, 21, 9, 21, 17, 12, 22, 3, 17], 1, R.brick).poly([3, 9, 12, 4, 21, 9, 12, 14], .6, R.brick, { i: 5 }), 'ev:book': s => s.poly([5, 2.6, 19, 2.6, 19, 21.4, 5, 21.4], 1, R.milk).box(12, 6.6, 9, 3, 0, .4, R.grass).cap(8, 12, 16, 12, .5, R.brown).cap(8, 15.4, 16, 15.4, .5, R.brown).cap(8, 18.4, 13, 18.4, .5, R.brown), 'ev:feast': s => s.poly([8, 2, 16, 2, 18, 5, 18, 22, 6, 22, 6, 5], 1.3, R.red).box(12, 13, 5, 12, 0, .6, R.milk).dot(12, 4.6, 1.1, R.coal, { i: 0 }).dot(12, 13, 1.9, R.red),
+    up: s => s.poly([12, 2, 21, 12, 16, 12, 16, 21.4, 8, 21.4, 8, 12, 3, 12], 1.6, R.grass), arr: s => s.poly([12, 2, 21, 12, 16, 12, 16, 21.4, 8, 21.4, 8, 12, 3, 12], 1.6, R.honey),
+    ev: s => s.cap(5, 23, 5, 3, 1, R.wood).poly([6, 3, 20, 5, 18, 9, 20, 13, 6, 14], 1, R.candy).poly(petal(5, 3.4, .4, 0, 12, 8.6), .2, R.milk), ar: s => s.poly([4, 3, 7, 2, 19, 17, 16, 20], 1, R.steel).poly([20, 3, 17, 2, 5, 17, 8, 20], 1, R.steel).cap(3.6, 16, 9.6, 21, 1.2, R.gold).cap(20.4, 16, 14.4, 21, 1.2, R.gold), dr: s => s.cap(12, 23, 12, 8, 1.6, R.wood).cap(4, 12, 20, 12, 1.4, R.wood).dot(12, 6, 4.6, R.pale).ring(12, 6, 2.2, .7, -4, 4, R.red), rd: s => s.poly([3, 8, 7, 9, 8, 4, 12, 7.4, 16, 4, 17, 9, 21, 8, 20, 17, 15, 22, 9, 22, 4, 17], 1.6, R.dusk).dot(8.6, 13.4, 1.8, R.hot, { e: 1 }).dot(15.4, 13.4, 1.8, R.hot, { e: 1 }), wbi: s => s.dot(12, 12, 10, R.night).poly(star(4, 7.6, 2.6, .3, 12, 12), .6, R.volt, { e: 1 }).ring(12, 12, 9.6, .9, -4, 4, R.brass)
   };
-  /* 個人の印。上の左右や下に置く小片 */
-  const MARK = ['M0-6L6 0L0 6L-6 0Z', 'M0-6A6 6 0 1 1-.1-6Z', 'M-6-6H6V6H-6Z', 'M0-7L6 5H-6Z', 'M3-6A6.5 6.5 0 1 0 3 6A5 5 0 0 1 3-6Z', 'M-2-7H2V-2H7V2H2V7H-2V2H-7V-2H-2Z', 'M0-8C5-1 6 1 6 3A6 5 0 0 1-6 3C-6 1-5-1 0-8Z', 'M-7-3H7V0H-7ZM-7 3H7V6H-7Z'];
-  const SPOT = [[[27, 27], [73, 27]], [[50, 86]], [[27, 27], [73, 27], [50, 86]], [[24, 66], [76, 66]], [[27, 27]], [[73, 27]]];
-  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k); return '#' + [n >> 16, n >> 8 & 255, n & 255].map(v => f(v).toString(16).padStart(2, '0')).join(''); };
-  const hash = id => { let x = 7; for (const c of id) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
-  /* 図形の一覧を返す。[path, 塗り, 線, 太さ, 移動, 切り抜く] */
-  const memo = new Map();
-  const spec = o => {
-    const foe = o.foe && !o.char, key = o.id + (foe ? 'f' : ''); if (memo.has(key)) return memo.get(key);
-    const c = S.ELEM[o.el][1], h = hash(o.id), num = parseInt(o.id.slice(1), 10) || 0, shape = SHAPE[o.race], L = [];
-    if (foe) {
-      const R = o.rank || 0;
-      if (R >= 2) L.push(['M50-6L58 8L72-2L74 14L92 10L88 30H12L8 10L26 14L28-2L42 8Z', '#C9A227', INK, 4]);
-      L.push([shape, '#26343B', INK, 7]); L.push([DIV[h % DIV.length], shade(c, -0.25), null, 0, null, 1]);
-      L.push([CLSG[o.cls], shade(c, 0.55), null, 0]);
-      if (R) L.push([MARK[h % 8], '#E9C95A', null, 0, [50, 87]]);
-      L.push([shape, null, R >= 2 ? '#C9A227' : R ? '#AEB9BD' : '#55666E', 3.5]);
-    } else {
-      const seq = { h: 0, d: 5, m: 3, f: 7, b: 9, k: 2 }[o.id[0]] || 0, light = o.el === 'light';
-      L.push([shape, c, INK, 8]); L.push([DIV[(num * 5 + seq) % 12], shade(c, light ? 0.45 : -0.32), null, 0, null, 1]);
-      const m = MARK[(num + seq) % 8]; for (const p of SPOT[(num * 3 + seq) % 6]) L.push([m, light ? '#6B4A00' : shade(c, 0.6), null, 0, p]);
-      L.push([CLSG[o.cls], light ? INK : PALE, light ? null : INK, light ? 0 : 1.6]);
-      L.push([shape, null, o.rar >= 6 ? '#E3BE4B' : S.RCOL[o.rar], o.rar >= 4 ? 5 : 3.5]);
-      if (o.rar >= 5) L.push([shape, null, PALE, 1.2]);
-    }
-    memo.set(key, L); return L;
+  const ico = k => { const q = 'ic' + k; let c = pool.get(q); if (c) return c; const s = new Spr(24, 24); (ICO[k] || ICO.coin)(s); return put(q, s.done()); };
+  const icon = (k, cls = '') => dom(ico(k), 'ic ' + cls);
+
+  /* ---------- 印（1色。まわりの文字と同じ色になる） ---------- */
+  const GL = {
+    lock: '...####...|..##..##..|..#....#..|..#....#..|.########.|.########.|.###..###.|.###..###.|.########.|.########.', left: '......##|.....###|....###.|...###..|..###...|..###...|...###..|....###.|.....###|......##', right: '##......|###.....|.###....|..###...|...###..|...###..|..###...|.###....|###.....|##......', check: '.........#|........##|.......##.|#.....##..|##...##...|.##.##....|..###.....|...#......', x: '##....##|###..###|.######.|..####..|..####..|.######.|###..###|##....##', up: '....##....|...####...|..##..##..|.##....##.|##......##', down: '##......##|.##....##.|..##..##..|...####...|....##....', plus: '...##...|...##...|...##...|########|########|...##...|...##...|...##...', sort: '.##.......|####..####|.##.......|.##...###.|.##.......|.##...##..|.##.......|.##...#...', star: '....#....|....#....|...###...|#########|.#######.|..#####..|.##...##.|.#.....#.', skull: '..######..|.########.|##..##..##|##..##..##|##########|.###..###.|..######..|..#.##.#..', play: '##......|####....|######..|########|########|######..|####....|##......', swap: '..#.......|.##.......|########..|.##.......|..#....#..|.......##.|..########|.......##.|.......#..'
   };
-  let uid = 0;
-  const crest = (o, cls = '') => {
-    const L = spec(o), id = 'c' + (++uid), g = [];
-    for (const [d, fill, st, w, mv, clip] of L) g.push(s('path', { d, fill: fill || 'none', stroke: st, 'stroke-width': w || null, 'stroke-linejoin': 'round', transform: mv ? `translate(${mv})` : null, 'clip-path': clip ? `url(#${id})` : null, 'fill-rule': 'evenodd' }));
-    return s('svg', { viewBox: '-2 -8 104 110', class: 'crest ' + cls, 'aria-hidden': 'true' }, s('clipPath', { id }, s('path', { d: SHAPE[o.race] })), g);
+  const pathOf = b => { let d = ''; b.split('|').forEach((r, y) => { let i = 0; while (i < r.length) { if (r[i] !== '#') { i++; continue; } let j = i; while (r[j] === '#') j++; d += `M${i} ${y}H${j}V${y + 1}H${i}Z`; i = j; } }); return d; };
+  const gl = (k, cls = '') => { const r = GL[k].split('|'), w = r[0].length; return s('svg', { viewBox: `0 0 ${w} ${r.length}`, class: 'gl ' + cls, 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' }, s('path', { d: pathOf(GL[k]), fill: 'currentColor' })); };
+
+  /* ---------- 状態アイコン（16ドット）。強化は青緑で上が山形、弱体は赤茶で下が山形、異常は紫の角欠け ---------- */
+  const SG = {
+    atk: '.......##|......##.|.....##..|#...##...|##.##....|.###.....|.###.....|#..##....|#........', def: '#########|#..#....#|#..#....#|#..#....#|#..#....#|.#.#...#.|.#.#...#.|..##..#..|....#....', spd: '#...#....|##..##...|.##..##..|..##..##.|...##..##|..##..##.|.##..##..|##..##...|#...#....', crt: '...###...|..#...#..|.#..#..#.|#...#...#|#.#####.#|#...#...#|.#..#..#.|..#...#..|...###...', crd: '#...#...#|.#..#..#.|..#.#.#..|....#....|####.####|....#....|..#.#.#..|.#..#..#.|#...#...#', avd: '......##.|....####.|..####.##|.###.###.|##.####..|#.###....|.##......|.#.......|#........', dmg: '....#....|...##....|...###...|.#.###...|.######.#|##.######|##..#####|.##..###.|..#####..',
+    guard: '.#######.|.#.....#.|.#..#..#.|.#.###.#.|.#..#..#.|.#..#..#.|..#...#..|...#.#...|....#....', regen: '....#....|....#....|..#####..|....#....|....#....|.#.....#.|###...###|.#.....#.|.........', shield: '..#####..|.#.....#.|#..##...#|#.#.....#|#.#.....#|#.......#|#.......#|.#.....#.|..#####..', taunt: '..##.....|.###.....|.###...#.|.###..#..|.###.....|.###.....|.......##|.###.....|.###..#..', immune: '....#....|...#.#...|..#...#..|.#..#..#.|#..###..#|.#..#..#.|..#...#..|...#.#...|....#....', reflect: '#.......#|.#......#|..#.....#|...#....#|....#...#|...#....#|####....#|###.....#|##......#', endure: '.##...##.|####.####|#########|####.####|.###.###.|..##.##..|...#.#...|....#....|.........',
+    vuln: '#..###..#|.#.....#.|...###...|#.#.#.#.#|#.##.##.#|#.#.#.#.#|...###...|.#.....#.|#..###..#', heal: '...###...|...###...|...###...|####.####|###...###|####.####|...###...|...###...|...###...',
+    poison: '....#....|...###...|..#####..|..#####..|.##.#.##.|.##.#.##.|.#######.|.###.###.|..#####..', burn: '....#....|....##...|...###...|.#.####..|.##.####.|###..###.|##....##.|.##...##.|..#####..', bleed: '#...#...#|##..##..#|.##..##..|..##..##.|...##..##|#...##..#|##..##...|.#...#.#.|....#...#', para: '.....###.|....###..|...###...|..######.|....###..|...###...|..###....|.##......|.#.......', sleep: '#####....|...#.....|..#......|.#...####|#####..#.|......#..|.....####|.........|.........', freeze: '....#....|.#..#..#.|..#.#.#..|...###...|#########|...###...|..#.#.#..|.#..#..#.|....#....', silence: '.######..|#......#.|#.#..#.#.|#..##..#.|#..##..#.|#.#..#.#.|#......#.|.######..|.#.......', blind: '#........|.#.####..|..#....#.|.#.#.##.#|#..##.#.#|#..#.#..#|.#..###..|..####.#.|........#'
   };
-  /* 描画面用の絵を作り置きする */
-  const sprites = new Map();
-  const sprite = (o, px) => {
-    const key = o.id + (o.foe && !o.char ? 'f' : '') + '@' + px; let c = sprites.get(key); if (c) return c;
-    if (sprites.size > 80) sprites.clear();
-    c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'), k = px / 112; x.scale(k, k); x.translate(6, 10); x.lineJoin = 'round';
-    for (const [d, fill, st, w, mv, clip] of spec(o)) { x.save(); if (clip) x.clip(new Path2D(SHAPE[o.race])); if (mv) x.translate(mv[0], mv[1]); const p = new Path2D(d); if (fill) { x.fillStyle = fill; x.fill(p, 'evenodd'); } if (st) { x.strokeStyle = st; x.lineWidth = w; x.stroke(p); } x.restore(); }
-    sprites.set(key, c); return c;
+  const SK = { atkUp: 'atk', defUp: 'def', spdUp: 'spd', crtUp: 'crt', crdUp: 'crd', avdUp: 'avd', dmgUp: 'dmg', atkDn: 'atk', defDn: 'def', spdDn: 'spd', healDn: 'heal' };
+  const stIcon = k => {
+    const q = 'st' + k; let c = pool.get(q); if (c) return c; const kind = S.ST[k][1], b = SG[SK[k] || k].split('|'), C = kind > 0 ? ['#0F3B3E', '#2F8F86', '#7FD6C2'] : kind < -1 ? ['#2C1440', '#7C479E', '#C79AE0'] : ['#45140F', '#B5452F', '#F0A07C']; c = mk(16, 16); const x = c.getContext('2d');
+    x.fillStyle = C[0]; for (let y = 0; y < 16; y++) { let m = 0; if (kind > 0) m = y < 3 ? 3 - y + (y === 0 ? 2 : 0) : y === 15 ? 1 : 0; else if (kind < -1) m = y === 0 || y === 15 ? 2 : y === 1 || y === 14 ? 1 : 0; else m = y > 12 ? y - 12 + (y === 15 ? 2 : 0) : y === 0 ? 1 : 0; x.fillStyle = C[0]; x.fillRect(m, y, 16 - m * 2, 1); if (y && y < 15) { x.fillStyle = C[1]; x.fillRect(m + 1, y, 14 - m * 2, 1); } }
+    x.fillStyle = C[2]; if (kind > 0) x.fillRect(5, 1, 6, 1); else x.fillRect(2, 1, 12, 1);
+    const oy = kind > 0 ? 4 : kind < -1 ? 3 : 3; for (const [d, col] of [[1, C[0]], [0, '#FFFBEA']]) { x.fillStyle = col; b.forEach((r, y) => [...r].forEach((v, i) => { if (v === '#') x.fillRect(i + 3 + (d ? 1 : 0), y + oy + (d ? 1 : 0), 1, 1); })); }
+    return put(q, c);
   };
 
-  /* ---------- アイコン（24×24、塗り） ---------- */
-  const I = {
-    go: 'M5 3H7V21H5ZM8 4H20L16.5 8.5L20 13H8Z',
-    form: 'M3 3H11V11H3ZM13 3H21V11H13ZM3 13H11V21H3ZM13 13H21V21H13Z',
-    hero: 'M4 3H20V12C20 17 16 20 12 22C8 20 4 17 4 12ZM11 6V11H7V13H11V18H13V13H17V11H13V6Z',
-    gear: 'M20 2L21 3L20.5 8L11.5 16L14 18.5L12.5 20L9.5 17.5L5.5 21.5L2.5 18.5L6.5 14.5L4 11.5L5.5 10L8 12.5L16 3.5Z',
-    call: 'M12 2C17 2 20 6 20 11V22H15V11C15 9 14 7.5 12 7.5C10 7.5 9 9 9 11V22H4V11C4 6 7 2 12 2ZM12 10L13.5 14L12 18L10.5 14Z',
-    book: 'M3 4C6 3 9 3.5 11 5V20C9 18.5 6 18 3 19ZM21 4C18 3 15 3.5 13 5V20C15 18.5 18 18 21 19Z',
-    set: 'M3 5H13V3H16V9H13V7H3ZM18 5H21V7H18ZM3 11H6V9H9V15H6V13H3ZM11 11H21V13H11ZM3 17H11V15H14V21H11V19H3ZM16 17H21V19H16Z',
-    coin: 'M12 2A10 10 0 1 1 11.9 2ZM8.5 8.5V15.5H15.5V8.5Z',
-    stone: 'M12 1L20 8L17 21L8 23L3 11ZM12 5L8 11L10 19L15 17.5L16.5 9Z',
-    steel: 'M6 6H18L22 18H2ZM8.5 9L7 15H11V9Z',
-    core: 'M7 3H17L22 12L17 21H7L2 12ZM11 7V10L8 12L11 14V17H13V14L16 12L13 10V7Z',
-    shard: 'M9 2L18 7L15 13L20 18L11 22L4 14Z',
-    tk: 'M2 6H22V10C20.5 10.3 20.5 13.7 22 14V18H2V14C3.5 13.7 3.5 10.3 2 10ZM8 8V16H9.6V8Z',
-    tip: 'M4 3H17L20 6V21H4ZM7 8V9.6H16V8ZM7 12V13.6H16V12ZM7 16V17.6H12V16Z',
-    lock: 'M7 10V7A5 5 0 0 1 17 7V10H19V21H5V10ZM9.5 10H14.5V7A2.5 2.5 0 0 0 9.5 7Z',
-    up: 'M12 3L21 13H15.5V21H8.5V13H3Z', left: 'M16 3V21L5 12Z', right: 'M8 3V21L19 12Z', check: 'M3 12L6 9L10 13L18 4L21 7L10 19Z', x: 'M5 3L12 10L19 3L21 5L14 12L21 19L19 21L12 14L5 21L3 19L10 12L3 5Z',
-    snd: 'M3 9H7L13 4V20L7 15H3ZM16 8C18 10 18 14 16 16L17.5 17.5C20.5 14.5 20.5 9.5 17.5 6.5Z', skull: 'M12 2C17.5 2 21 6 21 11C21 14 19.5 16 18 17V21H6V17C4.5 16 3 14 3 11C3 6 6.5 2 12 2ZM8.5 9A2.3 2.3 0 1 0 8.6 9ZM15.5 9A2.3 2.3 0 1 0 15.6 9Z'
+  /* ---------- 装備（32ドット）。土地ごとの色と形 ---------- */
+  const A = R, BL = (s, m, g, k = 1) => s.poly([13, 17.6, 26, 3, 29.6, 2.4, 29, 6, 16.6, 20.6], 1.6, m).cap(9.6, 16.6, 17.4, 23.4, 1.5, g).cap(12, 21, 5, 28, 1.6, A.wood).dot(4.6, 28.4, 2, g);
+  const WPN = {
+    sword: BL, hook: (s, m, g) => s.cap(5, 28, 21, 9, 1.4, A.wood).ring(23, 8, 5, 1.6, -2.4, 1.9, m).poly([20, 12, 22, 17, 25, 12], .6, m).dot(12, 20, 1.8, g), katana: (s, m, g) => s.poly([11, 18, 20, 8, 28.6, 2, 26, 8, 15, 21], 1.2, m).cap(9, 17, 16, 23, 1.2, g).cap(11.4, 21, 4.6, 28.4, 1.5, A.red), dagger: (s, m, g) => s.poly([15, 15, 25, 4, 28, 3.6, 27.6, 7, 18, 17], 1.3, m).cap(12, 13.6, 20, 20.4, 1.3, g).cap(14.6, 18, 8, 25, 1.5, A.wood).poly([4, 10, 9, 4, 11, 6, 7, 12], .8, m).cap(6, 11, 3, 14, .9, g),
+    staff: (s, m, g) => s.cap(5, 29, 19, 13, 1.4, m).dot(22.6, 9, 6, g, { e: 1 }).ring(22.6, 9, 6.6, 1, 0, 4, m), spade: (s, m, g) => s.cap(6, 28, 20, 12, 1.4, A.wood).poly([18, 8, 25, 3, 29, 7, 24, 15, 19, 14], 1.4, m).cap(4, 25.6, 9, 30, 1.2, g), club: (s, m, g) => { s.cap(5, 28, 25, 7, 2.8, m); for (const [x, y] of [[14, 19], [18, 14.6], [22, 10.4], [26, 6]]) s.dot(x, y, 1.6, g, { e: 1 }); s.cap(4, 29, 9, 24, 1.5, A.coal); }, spear: (s, m, g) => s.cap(4, 29, 21, 11, 1.2, A.wood).poly([18, 11, 29.6, 2, 22, 14.6], 1, m).cap(16, 11, 21, 17, 1.1, g), gun: (s, m, g) => s.poly([3, 11, 24, 8, 25, 14, 14, 16.4, 12, 25, 6, 25, 7.6, 17, 3, 17], 1.4, m).cap(25, 10.6, 29.6, 10, 1.3, g, { e: 1 }).box(13, 9.4, 6, 3, 0, .5, g),
+    rod: (s, m, g) => { s.cap(6, 29, 18, 13, 1.3, m).ring(21.6, 9, 6, 1.2, -4, 4, m); for (const [x, y] of [[16, 9], [27, 9], [21.6, 14.6]]) s.dot(x, y, 1.8, g, { e: 1 }); }, axe: (s, m, g) => s.cap(6, 29, 22, 7, 1.5, A.wood).poly([16, 6, 23, 2, 30, 7, 29, 15, 22, 16, 21, 10], 1.6, m).dot(20.6, 9, 1.8, g), trident: (s, m, g) => { s.cap(5, 29, 21, 11, 1.3, m); s.ln([15, 9, 18, 13, 23, 14], 1.2, g).ln([15, 9, 21, 3], 1.1, m).ln([19, 11, 28, 3], 1.1, m).ln([23, 14, 29.6, 10], 1.1, m); }, bow: (s, m, g) => s.ring(10, 22, 17, 1.6, -1.5, 0, m).cap(10, 5, 27, 22, .6, A.white).cap(8, 26, 24, 9, .9, A.wood).poly([22, 7, 28, 4, 25.6, 11], .6, g), claw: (s, m, g) => { for (let i = 0; i < 3; i++) s.poly([8 + i * 5, 20 - i * 2, 14 + i * 5, 5 - i, 17 + i * 5.4, 4, 13 + i * 5, 20 - i], .9, m); s.poly([4, 21, 23, 15, 25, 22, 9, 28], 1.4, g); }, needle: (s, m, g) => s.poly([14, 16, 27, 2, 30, 2, 30, 5, 17, 19], 1, m).dot(13, 19, 4.6, g).dot(13, 19, 1.8, A.ink, { i: 0 }).cap(10, 22, 5, 28, 1.3, m), lamp: (s, m, g) => s.cap(7, 29, 14, 20, 1.4, A.wood).box(19, 13, 11, 13, .6, 1.4, m).dot(19, 13, 4, g, { e: 1 }).cap(23, 6, 27, 2, 1.1, m), ladle: (s, m, g) => s.cap(5, 28, 17, 14, 1.6, m).ell(22, 9.4, 6.4, 6, m).ell(21.4, 9, 3.6, 3.2, g, { i: 4 }), pile: (s, m, g) => s.poly([13, 3, 21, 3, 21, 20, 17, 30, 13, 20], 1.6, m).box(17, 6, 13, 4, 0, .9, g).cap(17, 11, 17, 24, .7, g, { e: 1 })
   };
-  const icon = (k, cls = '') => s('svg', { viewBox: '0 0 24 24', class: 'ic ' + cls, 'aria-hidden': 'true' }, s('path', { d: I[k], 'fill-rule': 'evenodd', fill: 'currentColor' }));
-  const EGL = { fire: 'M13 1C14 7 20 9 20 15.500A8 7.5 0 0 1 4 15.500C4 12 6 10 7 7C9 8 9.5 10 9.5 11.500C12 9 13 5 13 1Z', water: 'M12 1C17 8 20 11.5 20 15.500A8 7.5 0 0 1 4 15.500C4 11.5 7 8 12 1Z', wind: 'M2 7H14C17 7 17 3 14 3V1C20 1 20 10 14 10H2ZM2 12H18C24 12 23 21 17 20V18C20 18 20 15 18 15H2ZM2 17H10C14 17 14 23 9 23V21C11 21 11 19.5 10 19.500H2Z', light: 'M12 1L14.5 8L21 4.500L17 11L23 12L17 13.500L21 20L14.5 16.500L12 23L9.5 16.500L3 20L7 13.500L1 12L7 11L3 4.500L9.5 8Z', dark: 'M15 2A10.5 10.5 0 1 0 22 16A8.5 8.5 0 0 1 15 2Z', none: 'M12 2A10 10 0 1 1 11.9 2ZM12 6.500A5.5 5.5 0 1 0 12.1 6.500Z' };
-  const elIcon = (e, cls = '') => s('svg', { viewBox: '-2 -2 28 28', class: 'el ' + cls, role: 'img', 'aria-label': S.ELEM[e][0] }, s('path', { d: 'M3-2H21L26 3V21L21 26H3L-2 21V3Z', fill: S.ELEM[e][1] }), s('path', { d: EGL[e], fill: '#fff', 'fill-rule': 'evenodd', transform: 'translate(2.6 2.6) scale(.78)' }));
-
-  /* ---------- 装備の絵（48×48）。[塗り1, 塗り2] ---------- */
-  const WP = [
-    ['M38 4L43 9L20 33L15 28Z', 'M12 25L23 36L20 39L16 35L8 43L4 39L12 31L9 28Z'],
-    ['M30 4C44 6 46 20 36 26C40 18 36 11 28 12Z', 'M27 9L32 14L10 42L5 38Z'],
-    ['M42 4C40 18 30 28 17 35L13 31C24 24 34 16 42 4Z', 'M9 28L20 39L17 42L13 38L8 44L4 40L10 35L6 31Z'],
-    ['M41 3C39 12 33 20 24 25L22 22C28 16 34 9 41 3Z', 'M18 21L27 29L24 32L20 29L11 41L6 37L17 26L15 24Z'],
-    ['M34 3L40 9L34 15L44 14V21L33 22L26 14L27 3H34Z', 'M27 18L31 22L9 45L4 40Z'],
-    ['M24 3L36 9V24L24 30L12 24V9Z', 'M21 28H27V45H21Z'],
-    ['M8 6H16L13 12L40 34L42 44L31 41L10 15L5 17Z', 'M20 15L25 19L15 30L10 26Z'],
-    ['M24 2L30 12L27 30H21L18 12Z', 'M12 28H36V33H27V46H21V33H12Z'],
-    ['M4 14H34L44 18V24H28L24 32H16L18 24H4Z', 'M8 24H16L13 42H6Z'],
-    ['M10 5C32 7 42 18 44 39L39 40C36 25 27 15 9 11Z', 'M9 11L39 40L36 42L7 14ZM20 22L6 41L10 44L24 27Z']
-  ];
-  const AR = [['M12 6L20 10H28L36 6L44 14L38 21V43H10V21L4 14Z', 'M22 14H26V43H22ZM10 30H38V34H10Z'], ['M14 5H34L38 24L33 44H15L10 24Z', 'M18 11H30V20H18ZM14 27H34V31H14Z'], ['M16 4H32L42 16L36 20V44H12V20L6 16Z', 'M24 10L30 20L24 40L18 20Z'], ['M8 8L18 5L24 11L30 5L40 8L43 26L36 28L38 44H10L12 28L5 26Z', 'M24 16L28 24V44H20V24Z']];
-  const AC = [['M24 14A15 15 0 1 1 23.9 14ZM24 20A9 9 0 1 0 24.1 20Z', 'M17 5H31L28 14H20Z'], ['M24 4L40 18L24 44L8 18Z', 'M24 10L33 19L24 34L15 19Z'], ['M12 8H36V13H30V20A13 13 0 1 1 18 20V13H12Z', 'M24 24A7 7 0 1 1 23.9 24Z'], ['M24 4C36 4 42 14 40 24L34 22C35 15 31 10 24 10C17 10 13 15 14 22L8 24C6 14 12 4 24 4Z', 'M8 25L15 23L17 38L11 42ZM40 25L33 23L31 38L37 42Z'], ['M20 4H28V16L44 20V28L28 30L31 44H17L20 30L4 28V20L20 16Z', 'M24 18A5 5 0 1 1 23.9 18Z']];
-  const gearIcon = (set, slot, r, cls = '') => {
-    const i = S.SETS.findIndex(x => x.id === set), a = slot === 0 ? WP[[0, 1, 2, 3, 5, 6, 4, 3, 7, 8, 5, 2, 4, 7, 9, 5, 1, 7, 0, 5, 6, 7][i] || 0] : slot === 1 ? AR[i % 4] : AC[i % 5];
-    const el = i >= 0 && i < 12 ? S.ELEM[S.LANDS[i].el][1] : '#8A6D1F';
-    return s('svg', { viewBox: '0 0 48 48', class: 'gi ' + cls, 'aria-hidden': 'true' }, s('path', { d: a[0], fill: '#EDF1F0', stroke: INK, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'fill-rule': 'evenodd' }), s('path', { d: a[1], fill: el, stroke: INK, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  const ARM = {
+    cloak: (s, m, g) => s.poly([11, 4, 21, 4, 25, 12, 29, 28, 22, 26, 16, 29, 10, 26, 3, 28, 7, 12], 1.6, m).poly([10, 4, 22, 4, 20, 10, 16, 12, 12, 10], 1, g).dot(16, 11, 1.7, A.gold), vest: (s, m, g) => s.poly([6, 5, 12, 3, 16, 8, 20, 3, 26, 5, 27, 13, 24, 15, 25, 28, 7, 28, 8, 15, 5, 13], 1.6, m).cap(16, 9, 16, 27, .8, g).cap(8, 19, 24, 19, 1.2, g), apron: (s, m, g) => s.ring(16, 7, 5, 1, PI, TAU, g).poly([10, 7, 22, 7, 22, 14, 27, 16, 26, 29, 6, 29, 5, 16, 10, 14], 1.4, m).box(16, 22, 9, 6, 0, .8, g), robe: (s, m, g) => s.poly([10, 4, 22, 4, 30, 14, 28, 20, 23, 17, 24, 29, 8, 29, 9, 17, 4, 20, 2, 14], 1.4, m).ln([12, 4, 17, 14, 14, 29], 1, g).ln([20, 4, 16, 13], 1, g).cap(9, 19, 23, 19, 1.4, g), plate: (s, m, g) => s.poly([4, 6, 11, 3, 16, 6, 21, 3, 28, 6, 28, 14, 24, 15, 23, 26, 16, 29, 9, 26, 8, 15, 4, 14], 2, m).poly([16, 10, 21, 13, 19, 21, 16, 23, 13, 21, 11, 13], 1, g), suit: (s, m, g) => s.poly([5, 14, 9, 10, 23, 10, 27, 14, 28, 26, 23, 29, 9, 29, 4, 26], 1.8, m).ring(16, 10, 6.4, 2, -4, 4, g).dot(16, 9.6, 4.8, A.sea, { i: 1 }).cap(11, 21, 21, 21, 1.2, g), belt: (s, m, g) => s.poly([2, 12, 30, 12, 29, 21, 3, 21], 1.6, m).dot(16, 16.4, 6.4, g).poly(star(5, 4, 1.7, 0, 16, 16.4), .4, A.red), shell: (s, m, g) => s.poly([16, 3, 26, 7, 30, 17, 26, 27, 16, 30, 6, 27, 2, 17, 6, 7], 2, m).ln([16, 4, 16, 29], .8, g).ln([5, 12, 27, 12], .8, g).ln([4, 21, 28, 21], .8, g), clock: (s, m, g) => s.poly([5, 6, 12, 3, 20, 3, 27, 6, 26, 26, 16, 30, 6, 26], 1.8, m).dot(16, 15, 7, A.milk).ring(16, 15, 7, 1, -4, 4, g).cap(16, 15, 16, 10.4, .7, A.ink, { i: 0 }).cap(16, 15, 19, 17, .7, A.ink, { i: 0 })
   };
-  Object.assign(S, { crest, sprite, icon, elIcon, gearIcon, shade, INK, PALE, ICONS: I, hash });
+  const ACC = {
+    fan: (s, m, g) => { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; s.poly(petal(1, 0, 0), 0, m); s.ell(16 + Math.cos(a) * 7.6, 14 + Math.sin(a) * 7.6, 4.2, 4.2, i % 2 ? m : g); } s.dot(16, 14, 2.6, A.gold).cap(16, 17, 16, 30, 1, A.wood); }, tool: (s, m, g) => s.ln([16, 13, 12, 16, 20, 19, 12, 22, 20, 25, 16, 29], 1.2, m).cap(8, 8, 24, 8, 2.6, g).cap(16, 8, 16, 13, 1.2, m), tongs: (s, m, g) => s.ln([9, 2, 15, 14, 10, 29], 1.4, m).ln([23, 2, 17, 14, 22, 29], 1.4, m).dot(16, 14, 2.4, g).dot(16, 4, 3, A.hot, { e: 1 }), charm: (s, m, g) => s.ring(16, 5, 3, .8, -4, 4, A.red).cap(16, 8, 16, 12, .8, A.red).poly(petal(5, 9.6, .34, 0, 16, 20), 1, m).dot(16, 20, 2.4, g), candy: (s, m, g) => { for (const [x, y, r, c] of [[10, 12, 6, m], [22, 11, 5, g], [16, 22, 6.4, A.lime]]) s.poly(star(8, r, r * .68, 0, x, y), 1, c); }, key: (s, m, g) => s.ring(10, 10, 5.6, 2, -4, 4, m).cap(14, 14, 27, 27, 1.7, m).cap(22, 22, 26, 18, 1.4, m).cap(26, 26, 29, 22.6, 1.4, m).dot(10, 10, 1.8, g, { e: 1 }), bulb: (s, m, g) => s.dot(16, 12, 9, g, { e: 1 }).box(16, 24, 8, 7, 0, 1, m).cap(12, 23, 20, 23, .6, A.coal, { i: 1 }).ln([13, 14, 15, 9, 17, 14, 19, 9], .6, A.white, { i: 5, flat: 1 }), nose: (s, m, g) => s.dot(16, 17, 10.4, m).shine(12, 12, 2.4, 1.6).ln([5, 15, 1, 11], .7, g).ln([27, 15, 31, 11], .7, g), gauge: (s, m, g) => s.dot(16, 15, 11.6, m).dot(16, 15, 8.4, A.milk).cap(16, 15, 21, 10, .9, A.red, { i: 3 }).dot(16, 15, 1.6, A.ink, { i: 0 }).box(16, 28, 7, 5, 0, 1, g), tag: (s, m, g) => s.ln([8, 3, 14, 12], .7, A.iron).ln([24, 3, 18, 12], .7, A.iron).poly([9, 12, 19, 10, 22, 26, 12, 28], 1.4, m).cap(13, 17, 18, 16, .6, g, { i: 1 }).cap(14, 21, 19, 20, .6, g, { i: 1 }), paper: (s, m, g) => s.cap(5, 5, 27, 5, 1.4, g).ln([12, 6, 8, 12, 14, 15, 8, 21, 14, 26], 2.2, m).ln([22, 6, 18, 12, 24, 15, 18, 21, 24, 26], 2.2, m), crown: (s, m, g) => s.poly([4, 10, 10, 16, 14, 5, 17, 15, 22, 4, 23, 16, 28, 9, 26, 26, 6, 26], 1.5, m).ln([15, 17, 18, 21, 15, 26], .6, A.ink, { i: 0 }).dot(9, 22, 1.7, g, { e: 1 }).dot(22, 22, 1.7, g, { e: 1 }), rock: (s, m, g) => s.poly([4, 20, 9, 8, 20, 5, 28, 14, 26, 25, 14, 28], 2, m).ln([10, 12, 15, 17, 13, 24], 1, g, { e: 1 }).ln([15, 17, 22, 19], 1, g, { e: 1 }), shell: (s, m, g) => s.emb ? s.poly([16, 3, 25, 9, 28, 19, 20, 29, 10, 28, 4, 19, 8, 9], 1.6, m).ring(15, 18, 7, 1.1, -2, 3, g).ring(15, 18, 3.6, 1.1, 0, 5, g) : s, ring: (s, m, g) => s.ring(16, 19, 9, 2, -4, 4, m).poly([16, 2, 22, 7.6, 16, 14, 10, 7.6], 1.5, g, { e: 1 }), eye: (s, m, g) => s.poly([1.6, 16, 9, 8, 16, 6, 23, 8, 30.4, 16, 23, 24, 16, 26, 9, 24], 1.6, m).dot(16, 16, 6, g, { e: 1 }).dot(16, 16, 2.4, A.ink, { i: 0 }), pend: (s, m, g) => s.cap(16, 2, 22, 20, .8, m).dot(23, 23, 6, g).cap(9, 3, 23, 3, 1.4, m), ear: (s, m, g) => s.ring(16, 7, 4, 1.1, -4, 4, m).poly([16, 11, 22, 20, 16, 30, 10, 20], 1.8, g, { e: 1 }), band: (s, m, g) => s.ring(16, 13, 10, 2.4, -4, 4, m).poly([24, 18, 31, 24, 27, 25, 28, 30, 21, 22], .7, m).dot(16, 4, 3, g), conf: (s, m, g) => { for (const [x, y, a, c] of [[7, 7, .3, m], [19, 5, .9, g], [26, 13, .2, A.volt], [12, 16, 1.2, A.volt], [22, 23, .5, m], [6, 25, .8, g], [15, 28, .1, A.teal]]) s.box(x, y, 6, 4.4, a, .6, c); }
+  };
+  /* セットごとの [武器, 防具, 装飾, 主な色, 差し色] */
+  const GS = { s0: ['sword', 'cloak', 'fan', 'wind2', 'milk'], s1: ['hook', 'vest', 'tool', 'bronze', 'rain'], s2: ['katana', 'apron', 'tongs', 'rust', 'hot'], s3: ['katana', 'robe', 'charm', 'candy', 'milk'], s4: ['staff', 'plate', 'candy', 'pale', 'candy'], s5: ['spade', 'robe', 'key', 'dusk', 'violet'], s6: ['club', 'suit', 'bulb', 'dusk', 'volt'], s7: ['dagger', 'vest', 'nose', 'red', 'honey'], s8: ['spear', 'suit', 'gauge', 'brass', 'sea'], s9: ['gun', 'suit', 'tag', 'plate', 'hot'], s10: ['rod', 'robe', 'paper', 'white', 'gold'], s11: ['sword', 'cloak', 'crown', 'plum', 'gold'], r1: ['axe', 'shell', 'rock', 'rust', 'hot'], r2: ['trident', 'robe', 'shell', 'sea', 'ice'], r3: ['bow', 'cloak', 'ring', 'teal', 'red'], r4: ['lamp', 'cloak', 'eye', 'red', 'volt'], r5: ['claw', 'cloak', 'ear', 'ink', 'rose'], r6: ['needle', 'clock', 'pend', 'bronze', 'brass'], x1: ['sword', 'belt', 'ear', 'gold', 'red'], x2: ['staff', 'vest', 'band', 'wood', 'teal'], x3: ['ladle', 'robe', 'conf', 'red', 'milk'], x4: ['pile', 'plate', 'ear', 'navy', 'sky'] };
+  const gearArt = (set, slot) => { const k = 'gr' + set + slot; let c = pool.get(k); if (c) return c; const g = GS[set] || GS.s0, q = new Spr(32, 32), m = R[g[3]], a = R[g[4]], T = [WPN, ARM, ACC][slot][g[slot]]; T(q, slot === 0 && !['staff', 'club', 'axe', 'claw', 'rod', 'ladle', 'pile', 'lamp', 'gun', 'needle', 'trident', 'bow'].includes(g[0]) ? R.steel : m, slot === 0 && ['sword', 'katana', 'dagger', 'spear', 'hook', 'spade'].includes(g[0]) ? m : a); return put(k, q.done()); };
+  const gearIcon = (set, slot, r, cls = '') => { const c = dom(gearArt(set, slot), 'gi ' + cls); if (r != null) c.style.setProperty('--c', S.RCOL[r]); return c; };
+  const elIcon = (e, cls = '') => dom(gem(e), 'el ' + cls, S.ELEM[e][0]);
+  /* レア度の色。縁の素材に合わせる */
+  S.RCOL.splice(0, 7, '#66727A', '#A65A2A', '#6F8598', '#B87A0C', '#B52B3E', '#7A3C98', '#23727E');
+  Object.assign(S, { art, live, tickArt: tick, card, crest, gem, ico, icon, gl, stIcon, gearArt, gearIcon, elIcon, dom, mkc: mk, isHero, ICONS: ICO, GLYPH: GL });
 })();

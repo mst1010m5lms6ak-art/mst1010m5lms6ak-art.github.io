@@ -1,56 +1,61 @@
 'use strict';
-/* ===== 音の再生。波形は別スレッドで作り、ここでは鳴らすだけ ===== */
+/* ===== 音の再生。波形は別スレッドで作り、ここでは鳴らすだけ。曲と効果音のデータは data-sound.js ===== */
 (() => {
-  const S = SLP;
-  const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10], DOR = [0, 2, 3, 5, 7, 9, 10], IN = [0, 1, 5, 7, 8], YO = [0, 2, 5, 7, 9], MIX = [0, 2, 4, 5, 7, 9, 10], HAR = [0, 2, 3, 5, 7, 8, 11];
-  const T = {
-    menu: { bpm: 92, root: 55, scale: MAJ, ch: [0, 5, 3, 4, 0, 2, 3, 4], lead: 'tri', pad: 'org', bass: '1.....1.5.......', arp: '0.1.2.1.0.1.2.3.', drum: 'k...h...s...h...', mel: ['4 . 2 . 4 5 - .', '4 - 2 - 0 - . .', '3 . 5 . 7 5 - .', '4 - - - 1 - . .', '4 . 2 . 4 7 - .', '6 - 4 - 2 - . .', '3 . 5 4 3 2 - .', '1 - - - . . 4 -'] },
-    mill: { bpm: 116, root: 55, scale: MIX, ch: [0, 0, 6, 3, 0, 4, 6, 0], lead: 'org', pad: 'tri', bass: '1..1..5.1..1.5..', arp: '0.2.1.2.0.2.1.3.', drum: 'k..hs.h.k.khs.h.', mel: ['0 2 4 - 5 4 2 -', '4 - 2 1 0 - . .', '1 3 6 - 5 3 1 -', '3 - 5 - 4 - . .', '7 6 4 - 5 4 2 -', '4 - 1 2 4 - . .', '6 5 3 1 3 - 1 -', '0 - - - . . 0 1'] },
-    canal: { bpm: 96, root: 50, scale: DOR, ch: [0, 3, 0, 6, 5, 3, 6, 0], lead: 'bell', pad: 'sin', bass: '1.......5...1...', arp: '0..1..2..1..3..1', drum: 'k.....h.s.....h.', mel: ['4 - . 2 - . 3 -', '5 - . 3 - . . .', '4 - . 6 - . 4 -', '3 - . 1 - . . .', '7 - . 5 - . 6 -', '5 - . 3 - 2 - .', '1 - 3 - 6 - . .', '4 - - - . . . .'] },
-    forge: { bpm: 126, root: 48, scale: MIN, ch: [0, 0, 5, 6, 0, 3, 5, 4], lead: 'saw', pad: 'org', bass: '1.11..1.1.11.5.1', arp: '', drum: 'k.hhs.hkk.khs.hh', mel: ['0 . 0 2 - 4 . 3', '2 - 0 - . . 4 5', '7 . 5 4 - 2 . 4', '6 - 4 - . . 1 -', '0 . 0 2 - 4 . 6', '7 - 5 - . 3 5 -', '4 5 7 - 9 - 7 -', '8 - 6 - 4 - . .'] },
-    sakura: { bpm: 104, root: 57, scale: IN, ch: [0, 3, 1, 0, 2, 3, 1, 0], lead: 'tri', pad: 'sin', bass: '1.......3...5...'.replace('3', '5'), arp: '0...2...3...1...', drum: 'k.......s..h..h.', mel: ['5 - 4 3 - 2 3 -', '2 - - - . . 0 2', '3 - 4 5 - 7 5 -', '4 - 3 - . . . .', '7 - 6 5 - 4 5 -', '3 - 2 - . . 0 2', '3 4 3 2 1 - 2 -', '0 - - - . . . .'] },
-    candy: { bpm: 132, root: 60, scale: MAJ, ch: [0, 3, 4, 0, 5, 1, 4, 0], lead: 'sq', pad: 'tri', bass: '1..5..1.5..1..5.', arp: '3.2.1.2.3.2.1.2.', drum: 'k.h.s.h.k.hks.h.', mel: ['4 . 4 5 . 4 2 .', '3 . 5 . 7 - . .', '6 . 6 7 . 6 4 .', '4 - 2 - 0 - . .', '7 . 7 9 . 7 5 .', '5 . 3 . 1 - . .', '4 5 6 7 8 . 6 .', '7 - . 4 7 - . .'] },
-    manor: { bpm: 88, root: 50, scale: HAR, ch: [0, 5, 3, 4, 0, 1, 4, 0], lead: 'org', pad: 'org', bass: '1...5...1...5...', arp: '0.2.3.2.0.2.3.2.', drum: 'h...h...h...s...', mel: ['4 - 3 4 - 2 - .', '5 - 4 2 - 0 - .', '3 - 2 3 - 5 - .', '6 - 4 - . . 4 6', '7 - 6 7 - 4 - .', '5 - 3 - 1 - . .', '6 - 5 4 3 - 1 -', '0 - - - . . . .'] },
-    denshoku: { bpm: 122, root: 52, scale: MIN, ch: [0, 5, 2, 6, 0, 5, 3, 4], lead: 'sq', pad: 'saw', bass: '1.1.8.1.1.1.8.5.', arp: '0123210301232103', drum: 'b.h.s.h.b.h.s.hh', mel: ['4 - . 4 3 2 - .', '0 - . 2 - . . .', '4 - . 6 4 2 - .', '3 - 1 - . . . .', '7 - . 7 6 4 - .', '5 - . 4 - 2 - .', '3 - 5 - 7 - 5 -', '6 - 4 - . . . .'] },
-    park: { bpm: 138, root: 53, scale: MAJ, ch: [0, 4, 4, 0, 0, 3, 4, 0], lead: 'org', pad: 'org', bass: '1...5...1...5...', arp: '..2...2...2...2.', drum: 'k...s...k...s...', mel: ['4 3 4 5 4 - 2 -', '1 0 1 2 1 - . .', '3 2 3 4 3 - 1 -', '2 1 2 4 0 - . .', '7 6 7 9 7 - 4 -', '5 4 5 7 5 - 3 -', '4 5 6 4 8 - 6 -', '7 - . 7 7 - . .'] },
-    undersea: { bpm: 100, root: 45, scale: DOR, ch: [0, 0, 3, 0, 5, 3, 6, 0], lead: 'tri', pad: 'saw', bass: '1..1....1..1..5.', arp: '0...3...1...2...', drum: 'k..k..s.k..k..s.', mel: ['0 - 2 - 4 - 3 -', '. . 2 - 0 - . .', '3 - 5 - 7 - 5 -', '. . 4 - 2 - . .', '5 - 7 - 9 - 8 -', '7 - 5 - 3 - . .', '6 - 4 - 1 - 3 -', '0 - - - . . . .'] },
-    orbit: { bpm: 108, root: 52, scale: MAJ, ch: [0, 2, 3, 3, 5, 4, 3, 4], lead: 'bell', pad: 'sin', bass: '1.....1.....5...', arp: '0.1.2.3.2.1.2.1.', drum: 'k.h.h.h.s.h.h.h.', mel: ['7 - - 6 - 4 - .', '6 - - 4 - 2 - .', '5 - - 4 - 3 - .', '3 4 5 - 7 - . .', '9 - - 7 - 5 - .', '8 - - 6 - 4 - .', '5 - 7 - 9 - 7 -', '8 - - - . . . .'] },
-    shrine: { bpm: 98, root: 57, scale: YO, ch: [0, 2, 3, 0, 1, 3, 2, 0], lead: 'bell', pad: 'org', bass: '1.......5.......', arp: '0.1.2.3.2.1.0.1.', drum: 'k.....h...h.s...', mel: ['5 - 7 - 6 - 5 -', '4 - 5 - . . . .', '3 - 5 - 7 - 8 -', '7 - 5 - . . . .', '6 - 8 - 7 - 6 -', '5 - 3 - . . 3 4', '5 4 3 2 3 - 1 -', '0 - - - . . . .'] },
-    inverted: { bpm: 118, root: 47, scale: HAR, ch: [0, 5, 6, 0, 3, 0, 4, 4], lead: 'saw', pad: 'org', bass: '1.1.5.1.8.1.5.1.', arp: '3.2.1.0.3.2.1.0.', drum: 'k.h.s.hkk.h.s.h.', mel: ['7 6 4 - 2 - 4 -', '5 4 2 - 0 - . .', '6 - 8 - 6 4 3 -', '4 - 2 - 0 - . .', '3 5 7 - 9 - 7 -', '7 6 4 - 2 - . .', '4 6 8 - 10 - 8 -', '6 - 4 - . . 4 6'] },
-    boss: { bpm: 148, root: 45, scale: HAR, ch: [0, 0, 5, 5, 3, 3, 4, 4], lead: 'saw', pad: 'saw', bass: '1.1.1.1.1.1.5.8.', arp: '0.2.3.2.0.2.3.2.', drum: 'k.hks.h.k.hks.hs', mel: ['7 - 4 7 - 8 9 -', '8 7 6 - 4 - . .', '7 - 5 7 - 9 11 -', '9 - 7 - 5 - . .', '10 - 7 10 - 9 8 -', '7 5 3 - 5 - 7 -', '8 - 6 8 - 10 11 -', '10 8 6 - 4 - . .'] }
+  const S = SLP, SONG = S.SONGS, SE = S.SES, BR = 32000, vol = () => S.G.d.opt;
+  let ctx = null, gB, gD, gS, worker = null, rate = 0, idn = 0, need = false;
+  const bufs = {}, wait = {}, jobs = {}, pos = {};
+
+  /* ---------- 波形を作る。別スレッドが使えない開き方では、画面を止めないように少しずつ作る ---------- */
+  let line = Promise.resolve(), syn = null;
+  const local = (kind, r, cfg) => line = line.then(async () => { syn = syn || new Promise(res => { const e = document.createElement('script'); e.onload = () => res(S.syn); e.onerror = () => res(null); e.src = S.url('syn'); document.head.append(e); }); const m = await syn; if (!m) return null; const g = m.job(kind, r, cfg); let s; do { const t = performance.now(); do s = g.next(); while (!s.done && performance.now() - t < 5); if (!s.done) await new Promise(z => setTimeout(z, 12)); } while (!s.done); return s.value; }).catch(() => null);
+  const compute = (kind, r, cfg) => { if (!worker) return local(kind, r, cfg); const id = ++idn; return new Promise(res => { jobs[id] = { res, kind, r, cfg }; worker.postMessage({ id, kind, rate: r, cfg }); }); };
+  const boot = () => { if (worker || syn) return; try { worker = new Worker(S.url('syn')); worker.onmessage = e => { const j = jobs[e.data.id]; delete jobs[e.data.id]; if (j) j.res(e.data.A); }; worker.onerror = () => { worker = null; for (const k in jobs) { const j = jobs[k]; delete jobs[k]; local(j.kind, j.r, j.cfg).then(j.res); } }; } catch (e) { worker = null; } };
+  const make = (key, kind, cfg) => {
+    if (bufs[key]) return Promise.resolve(bufs[key]); if (wait[key]) return wait[key]; const c = ctx, r = kind === 'bgm' ? BR : rate;
+    return wait[key] = compute(kind, r, cfg).then(A => { if (c !== ctx) return null; delete wait[key]; if (!A) return null; const b = ctx.createBuffer(A.length, A[0].length, r); A.forEach((a, i) => b.copyToChannel(a, i)); bufs[key] = b; if (kind === 'bgm') trim(key); return b; });
   };
-  T.arena = { ...T.boss, bpm: 136, root: 50, scale: MIN, lead: 'sq' };
-  const F = {
-    tap: { len: 0.07, peak: 0.3, p: [{ f: [620, 420], d: 0.06, v: 1, w: 'tri' }] }, ok: { len: 0.24, peak: 0.36, p: [{ n: 72, d: 0.05, v: 0.7 }, { n: 79, d: 0.1, t: 0.07, v: 0.8 }] }, no: { len: 0.17, peak: 0.3, p: [{ f: [210, 150], d: 0.15, v: 1, w: 'sq' }] }, go: { len: 0.5, peak: 0.45, p: [{ n: 60, d: 0.09, v: 0.7, w: 'org' }, { n: 67, d: 0.09, t: 0.09, v: 0.8, w: 'org' }, { n: 72, d: 0.2, t: 0.18, v: 0.9, w: 'org' }] },
-    hit: { len: 0.13, peak: 0.42, p: [{ noise: [0.5, 0.08], d: 0.1, v: 1 }, { f: [190, 70], d: 0.11, v: 0.9 }] }, crit: { len: 0.22, peak: 0.55, p: [{ noise: [0.8, 0.12], d: 0.16, v: 1 }, { f: [260, 60], d: 0.19, v: 1 }, { f: [1500, 900], d: 0.08, v: 0.35, w: 'tri' }] },
-    skill: { len: 0.24, peak: 0.34, p: [{ noise: [0.05, 0.5], d: 0.2, v: 0.7, c: 1 }, { f: [330, 720], d: 0.18, v: 0.5, w: 'tri' }] }, ult: { len: 0.62, peak: 0.5, p: [{ noise: [0.03, 0.6], d: 0.4, v: 0.6, c: 0.8 }, { n: 52, d: 0.36, v: 0.6, w: 'saw' }, { n: 59, d: 0.36, t: 0.05, v: 0.5, w: 'saw' }, { n: 64, d: 0.34, t: 0.1, v: 0.5, w: 'saw' }] },
-    heal: { len: 0.32, peak: 0.28, p: [{ n: 76, d: 0.08, v: 0.6, w: 'sin' }, { n: 81, d: 0.14, t: 0.07, v: 0.7, w: 'sin' }] }, break: { len: 0.5, peak: 0.58, p: [{ noise: [0.95, 0.05], d: 0.42, v: 1 }, { f: [420, 48], d: 0.36, v: 1, w: 'tri' }] }, down: { len: 0.34, peak: 0.38, p: [{ f: [300, 55], d: 0.3, v: 1, w: 'tri' }, { noise: [0.3, 0.03], d: 0.28, v: 0.5 }] },
-    win: { len: 0.8, peak: 0.42, p: [{ n: 67, d: 0.09, v: 0.6, w: 'org' }, { n: 72, d: 0.09, t: 0.11, v: 0.6, w: 'org' }, { n: 76, d: 0.09, t: 0.22, v: 0.7, w: 'org' }, { n: 79, d: 0.32, t: 0.33, v: 0.8, w: 'org' }] }, lose: { len: 0.8, peak: 0.36, p: [{ n: 60, d: 0.14, v: 0.7 }, { n: 56, d: 0.14, t: 0.18, v: 0.7 }, { n: 53, d: 0.34, t: 0.36, v: 0.7 }] },
-    drop: { len: 0.3, peak: 0.34, p: [{ n: 84, d: 0.05, v: 0.6, w: 'bell' }, { n: 88, d: 0.12, t: 0.06, v: 0.7, w: 'bell' }] }, up: { len: 0.46, peak: 0.4, p: [{ n: 64, d: 0.06, v: 0.6 }, { n: 69, d: 0.06, t: 0.07, v: 0.6 }, { n: 76, d: 0.2, t: 0.14, v: 0.8 }] }, gate: { len: 1.2, peak: 0.45, p: [{ f: [58, 120], d: 1.1, v: 1, w: 'tri', c: 0.7 }, { noise: [0.02, 0.2], d: 1.1, v: 0.7, c: 0.6 }] }, rare: { len: 1.1, peak: 0.46, p: [{ n: 72, d: 0.1, v: 0.5, w: 'bell' }, { n: 76, d: 0.1, t: 0.1, v: 0.5, w: 'bell' }, { n: 79, d: 0.1, t: 0.2, v: 0.6, w: 'bell' }, { n: 84, d: 0.5, t: 0.3, v: 0.8, w: 'bell', r: 0.25 }] }
-  };
-  let ctx = null, gB, gS, worker = null, bufs = {}, wait = {}, cur = null, want = null, voices = 0, rate = 0, idn = 0; const lastAt = {}, vol = () => S.G.d.opt;
-  const make = (key, kind, cfg) => { if (bufs[key]) return Promise.resolve(bufs[key]); if (wait[key]) return wait[key]; const r = rate; return wait[key] = new Promise(res => { const done = f32 => { delete wait[key]; if (!ctx || r !== rate) return res(null); const b = ctx.createBuffer(1, f32.length, rate); b.copyToChannel(f32, 0); bufs[key] = b; if (kind === 'bgm') trim(key); res(b); }; if (worker) { const id = ++idn; jobs[id] = done; worker.postMessage({ id, kind, rate, cfg }); } else res(null); }); };
-  const jobs = {}; const trim = keep => { const k = Object.keys(bufs).filter(n => n.startsWith('b:')); while (k.length > 3) { const n = k.shift(); if (n !== keep && !(cur && cur.key === n)) delete bufs[n]; } };
-  /* 最初に触れた時に呼ぶ */
+  /* 曲は大きいので、鳴っている曲を含めて3つまで残す */
+  const trim = key => { const k = Object.keys(bufs).filter(n => n.startsWith('b:') && n !== key && !(cur && cur.key === n)); while (k.length > 1) delete bufs[k.shift()]; };
+
+  /* ---------- 開始と音量。最初に触れた時に呼ぶ ---------- */
+  const HITS = 'kn wa as ar me wi pr foe'.split(' ');
   const unlock = () => {
     if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => { }); return; }
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    try { ctx = new AC({ latencyHint: 'balanced' }); } catch (e) { ctx = new AC(); } rate = ctx.sampleRate;
-    if (!worker) try { worker = new Worker(S.url('syn')); worker.onmessage = e => { const f = jobs[e.data.id]; delete jobs[e.data.id]; f && f(new Float32Array(e.data.buf)); }; worker.onerror = () => { worker = null; }; } catch (e) { worker = null; }
-    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.16; lim.connect(ctx.destination); gB = ctx.createGain(); gS = ctx.createGain(); gB.connect(lim); gS.connect(lim); level(1);
-    ctx.onstatechange = () => { if (ctx && ctx.state === 'interrupted') need = true; }; ctx.resume().catch(() => { }); for (const k in F) make('s:' + k, 'sfx', F[k]); if (want) bgm(want, true);
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); } rate = ctx.sampleRate; boot();
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .12; lim.connect(ctx.destination);
+    gB = ctx.createGain(); gD = ctx.createGain(); gS = ctx.createGain(); gB.connect(gD); gD.connect(lim); gS.connect(lim); for (const k of ['tap', 'ok', 'no', 'go']) make('s:' + k, 'se', SE[k]); level(1); ctx.onstatechange = () => { if (ctx && ctx.state === 'interrupted') need = true; }; ctx.resume().catch(() => { });
+    for (const k in SE) { if (k.startsWith('h.')) for (let i = 0; i < 3; i++) make(`s:${k}${i}`, 'se', { ...SE[k], seed: 9 + i * 41, k: [1, 1.07, .94][i] }); else make('s:' + k, 'se', SE[k]); }
+    if (want) bgm(want, true);
   };
-  let need = false;
   const curve = v => v <= 0 ? 0 : Math.pow(v / 10, 1.6);
-  const level = now => { if (!ctx) return; const t = ctx.currentTime; for (const [g, v] of [[gB, curve(vol().bgm) * 0.55], [gS, curve(vol().se) * 0.8]]) { g.gain.cancelScheduledValues(t); if (now) g.gain.setValueAtTime(v, t); else g.gain.setTargetAtTime(v, t, 0.04); } if (want && vol().bgm > 0) bgm(want, true); else if (cur && vol().bgm <= 0) halt(); };
-  const halt = () => { if (!cur) return; const { src, g } = cur, t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.12); src.stop(t + 0.7); cur = null; };
-  const bgm = (name, force) => { if (!T[name]) name = 'menu'; if (want === name && !force) return; want = name; if (!ctx || vol().bgm <= 0) return; const key = 'b:' + name; if (cur && cur.key === key) return; make(key, 'bgm', T[name]).then(b => { if (!b || want !== name || (cur && cur.key === key) || vol().bgm <= 0) return; halt(); const src = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; src.buffer = b; src.loop = true; g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(1, t + 0.05, 0.25); src.connect(g); g.connect(gB); src.start(t + 0.02); cur = { key, src, g }; }); };
-  const EP = { fire: 0.92, water: 1.05, wind: 1.18, light: 1.26, dark: 0.82, none: 1 };
-  /* 同じ音の重なりと総数を抑える */
-  const sfx = (k, el) => { if (!ctx || ctx.state !== 'running' || vol().se <= 0) return; const b = bufs['s:' + k], t = ctx.currentTime; if (!b || voices >= 7 || t - (lastAt[k] || -1) < 0.045) return; lastAt[k] = t; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = (el ? EP[el] : 1) * (k === 'hit' ? 0.95 + Math.random() * 0.1 : 1); g.gain.value = k === 'hit' ? 0.75 : 1; s.connect(g); g.connect(gS); voices++; s.onended = () => { voices--; s.disconnect(); g.disconnect(); }; s.start(); };
+  const level = now => { if (!ctx) return; const t = ctx.currentTime; for (const [g, v] of [[gB, curve(vol().bgm) * 1.1], [gS, curve(vol().se) * .95]]) { g.gain.cancelScheduledValues(t); if (now) g.gain.setValueAtTime(v, t); else g.gain.setTargetAtTime(v, t, .04); } if (want && vol().bgm > 0) bgm(want, true); else if (cur && vol().bgm <= 0) halt(); };
+
+  /* ---------- 曲。同じ曲なら周回しても流し続け、戻ってきた曲は前の続きから ---------- */
+  let cur = null, want = null;
+  const halt = () => { if (!cur) return; const { src, g, key, t0, at, len } = cur, t = ctx.currentTime; pos[key] = (at + t - t0) % len; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .16); src.stop(t + .9); src.onended = () => { src.disconnect(); g.disconnect(); }; cur = null; };
+  const bgm = (name, force) => {
+    if (!SONG[name]) name = 'menu'; if (want === name && !force) return; want = name; if (!ctx || vol().bgm <= 0) return; const key = 'b:' + name; if (cur && cur.key === key) return;
+    make(key, 'bgm', SONG[name]).then(b => { if (!b || want !== name || (cur && cur.key === key) || vol().bgm <= 0) return; halt(); const src = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + .03, at = name === 'menu' && pos[key] || 0; src.buffer = b; src.loop = true; g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(1, t, at ? .3 : .05); src.connect(g); g.connect(gB); src.start(t, at); cur = { key, src, g, t0: t, at, len: b.duration }; });
+  };
+  /* 大事な効果音の間だけ曲を下げる */
+  const duck = (to, sec) => { const t = ctx.currentTime, p = gD.gain; p.cancelScheduledValues(t); p.setTargetAtTime(to, t, .03); p.setTargetAtTime(1, t + sec, .28); };
+  const DUCK = { ult: [.5, .9], break: [.45, .6], boss: [.4, 1.3], rare: [.4, 1.2], win: [.25, 1.5], lose: [.3, 1.4], down2: [.4, .9], go: [.6, .4] };
+
+  /* ---------- 効果音。同時に鳴る数と、同じ音の間隔を抑える ---------- */
+  const live = [], last = {}, GAP = { hit: .05, tick: .07, heal: .08, buff: .09, debuff: .09, tap: .03, miss: .06, drop: .04 }; let turn = 0;
+  const shot = (key, v, pr, rt, pan) => { const b = bufs['s:' + key]; if (!b) return; if (live.length >= 12) { const i = live.findIndex(x => x.pr <= pr); if (i < 0) return; const x = live.splice(i, 1)[0], t = ctx.currentTime; x.g.gain.setTargetAtTime(0, t, .012); x.s.stop(t + .08); } const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rt; g.gain.value = v; s.connect(g); let o = g; if (pan && ctx.createStereoPanner) { o = ctx.createStereoPanner(); o.pan.value = pan; g.connect(o); } o.connect(gS); const me = { s, g, pr }; live.push(me); s.onended = () => { const i = live.indexOf(me); if (i >= 0) live.splice(i, 1); s.disconnect(); g.disconnect(); if (o !== g) o.disconnect(); }; s.start(); };
+  const sfx = (k, o = {}) => {
+    if (!ctx || ctx.state !== 'running' || vol().se <= 0) return; const t = ctx.currentTime; if (t - (last[k] ?? -1) < (GAP[k] || .04)) return; last[k] = t; const w = 1 + (Math.random() - .5) * .06, el = o.el || (o.u && o.u.el) || 'none';
+    if (k === 'hit') { /* 多段は1発ごとに少し高くする。左の敵に当たる音は左から */
+      const c = o.u && HITS.includes(o.u.cls) && (o.u.char || !o.u.side) ? o.u.cls : 'foe', up = 1 + Math.min(o.x || 0, 7) * .045, p = o.side ? -.3 : .3; shot(`h.${c}${turn++ % 3}`, o.side ? .78 : .62, 1, w * up, p); if (el !== 'none' && !(o.x % 2)) shot('e.' + el, .5, 0, w * up, p); if (o.crit) shot('crit', .8, 2, w, p * .5); return;
+    }
+    if (k === 'ult' || k === 'cast') shot((k === 'ult' ? 'u.' : 'c.') + el, k === 'ult' ? .95 : .7, k === 'ult' ? 4 : 1, 1, 0); else { if (k === 'down' && o.big) k = 'down2'; const n = o.n || 0; shot(k, { tap: .6, tick: .5, buff: .6, debuff: .6, miss: .6, heal: .75 }[k] || .9, { tick: 0, buff: 0, debuff: 0, miss: 0, heal: 1, down: 2, tap: 2, drop: 2 }[k] ?? 4, 'tap ok no win lose go boss'.includes(k) ? 1 : k === 'drop' ? 1 + n * .06 : w, 0); }
+    if (DUCK[k]) duck(...DUCK[k]);
+  };
+
+  /* ---------- 休止と復帰。出力先が変わって周波数がずれた時や、復帰できない時は作り直す ---------- */
+  const reset = () => { const c = ctx; ctx = null; cur = null; live.length = 0; for (const o of [wait, last, ...(c && c.sampleRate !== rate ? [bufs] : [])]) for (const k in o) delete o[k]; need = false; c && c.close().catch(() => { }); for (const k in bufs) if (k.startsWith('s:')) delete bufs[k]; unlock(); };
   const suspend = v => { if (!ctx) return; if (v) ctx.suspend().catch(() => { }); else if (ctx.sampleRate !== rate) reset(); else ctx.resume().catch(() => { need = true; }); };
-  /* 出力先が変わって周波数がずれた時や復帰できない時は作り直す */
-  const reset = () => { const c = ctx; ctx = null; cur = null; bufs = {}; wait = {}; voices = 0; need = false; c && c.close().catch(() => { }); unlock(); };
   const poke = () => { if (!ctx) return unlock(); if (need || ctx.state === 'interrupted') { ctx.resume().then(() => { need = false; }, reset); setTimeout(() => { if (ctx && ctx.state !== 'running' && !document.hidden) reset(); }, 400); } else if (ctx.state === 'suspended') ctx.resume().catch(() => { }); };
-  Object.assign(S, { sfx, bgm, audio: { unlock, poke, level, suspend, T, F } });
+  Object.assign(S, { sfx, bgm, audio: { unlock, poke, level, suspend, get now() { return { bgm: cur && cur.key, live: live.length, state: ctx && ctx.state, bufs: Object.keys(bufs).length }; } } });
 })();

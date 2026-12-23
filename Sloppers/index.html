@@ -9,9 +9,9 @@
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Sloppers">
-<meta name="theme-color" content="#1B2A30">
+<meta name="theme-color" content="#20262A">
 <title>Sloppers</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -19,8 +19,9 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div id="sat"></div>
 <div id="app">
-  <div id="top"><canvas id="bg"></canvas><canvas id="fg"></canvas><div id="view"></div><div id="hud"></div><div id="toast" role="status"></div></div>
+  <div id="top"><canvas id="cv"></canvas><div id="hud"></div><div id="view"></div><div id="toast" role="status"></div></div>
   <div id="bot"><div id="panel"></div><nav id="nav"></nav><div id="sheet"></div></div>
 </div>
 <div id="probe"></div>
@@ -28,12 +29,19 @@
 <div id="boot"><div class="load"><i></i></div></div>
 <script src="js/core.js"></script>
 <script src="js/data-chars.js"></script>
+<script src="js/data-kits.js"></script>
 <script src="js/data-world.js"></script>
 <script src="js/battle.js"></script>
 <script src="js/calc.js"></script>
 <script src="js/state.js"></script>
+<script src="js/pix.js"></script>
+<script src="js/art-hero.js"></script>
+<script src="js/art-foe.js"></script>
 <script src="js/crest.js"></script>
+<script src="js/map.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/data-sound.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/save.js"></script>

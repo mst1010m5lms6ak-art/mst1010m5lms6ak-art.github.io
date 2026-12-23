@@ -2,15 +2,17 @@
 /* ===== 技の書式の解釈、説明文の生成、戦闘の進行、行動判断 ===== */
 (() => {
   const S = SLP, { clamp, rnd } = S;
-  /* 状態一覧 [短い表記, 種別 1強化 -1弱体 -2異常, 説明] */
+  /* 状態一覧 [名前, 種別 1強化 -1弱体 -2異常, 説明での呼び名] */
   const ST = {
-    atkUp: ['攻↑', 1, '攻撃'], defUp: ['守↑', 1, '守り'], spdUp: ['速↑', 1, 'SPD'], crtUp: ['会↑', 1, 'CRT'], crdUp: ['傷↑', 1, 'CRT.D'], avdUp: ['避↑', 1, 'AVD'], dmgUp: ['与↑', 1, '与ダメージ'],
-    guard: ['軽減', 1, '被ダメージ減'], regen: ['再生', 1, '再生'], shield: ['盾', 1, '盾'], taunt: ['挑発', 1, '挑発'], immune: ['無効', 1, '弱体と異常を無効'], reflect: ['反射', 1, '反射'], endure: ['根性', 1, '根性'],
-    atkDn: ['攻↓', -1, '攻撃'], defDn: ['守↓', -1, '守り'], spdDn: ['速↓', -1, 'SPD'], vuln: ['脆い', -1, '被ダメージ増'], healDn: ['癒↓', -1, '回復量'],
+    atkUp: ['攻撃力アップ', 1, '攻撃力'], defUp: ['防御力アップ', 1, '防御力'], spdUp: ['SPDアップ', 1, 'SPD'], crtUp: ['CRTアップ', 1, 'CRT'], crdUp: ['CRT.Dアップ', 1, 'CRT.D'], avdUp: ['AVDアップ', 1, 'AVD'], dmgUp: ['与ダメージアップ', 1, '与ダメージ'],
+    guard: ['被ダメージ軽減', 1, '被ダメージ'], regen: ['再生', 1, '再生'], shield: ['シールド', 1, 'シールド'], taunt: ['挑発', 1, '挑発'], immune: ['弱体・異常無効', 1, '弱体・異常無効'], reflect: ['反射', 1, '反射'], endure: ['根性', 1, '根性'],
+    atkDn: ['攻撃力ダウン', -1, '攻撃力'], defDn: ['防御力ダウン', -1, '防御力'], spdDn: ['SPDダウン', -1, 'SPD'], vuln: ['被ダメージアップ', -1, '被ダメージ'], healDn: ['回復量ダウン', -1, '回復量'],
     poison: ['毒', -2, '毒'], burn: ['炎上', -2, '炎上'], bleed: ['出血', -2, '出血'], para: ['麻痺', -2, '麻痺'], sleep: ['眠り', -2, '眠り'], freeze: ['凍結', -2, '凍結'], silence: ['沈黙', -2, '沈黙'], blind: ['暗闇', -2, '暗闇']
   };
   const DOT = { poison: 1, burn: 1, bleed: 1 }, HARD = { para: 1, sleep: 1, freeze: 1 };
-  const TGT = { e1: '敵1体', el: '最も弱った敵', ea: '敵全体', er: '敵ランダム', self: '自分', a1: '味方1人', al: '最も傷ついた味方', aa: '味方全体', dead: '倒れた味方' };
+  const TGT = { e1: '敵単体', el: 'HPが最も低い敵', ea: '敵全体', er: 'ランダムな敵', self: '自身', a1: '味方単体', al: 'HPが最も低い味方', aa: '味方全体', dead: '倒れた味方' };
+  /* vs: と cnt: で使える条件 */
+  const VS = { brk: 'BREAK中', ail: '異常中', dn: '弱体中', up: '強化中' };
 
   /* ---------- 書式の解釈。k=効果量の倍率（専用武器の段階で使う） ---------- */
   const cache = new Map();
@@ -27,6 +29,11 @@
         else if ((m = /^b(\d+)$/.exec(w))) o.b = q(+m[1]);
         else if ((m = /^(pen|crt|ls|ex|rage)(\d+)$/.exec(w))) o[m[1]] = +m[2];
         else if ((m = /^vs:(\w+)\+(\d+)$/.exec(w))) { o.vs = m[1]; o.vsv = +m[2]; }
+        else if ((m = /^(full|gr|lt)(\d+)$/.exec(w))) o[m[1]] = +m[2];
+        else if ((m = /^cnt:(ail|buf)\+(\d+)$/.exec(w))) { o.cnt = m[1]; o.cntv = +m[2]; }
+        else if (w === 'sure') o.sure = 1;
+        else if ((m = /^up:(\w+)\+(\d+)x(\d+)$/.exec(w))) { o.k = 'up'; o.key = m[1]; if (!MODN[o.key]) throw new Error('能力: ' + cl); o.v = q(+m[2]); o.m = +m[3]; }
+        else if ((m = /^(stl|ext|spr|det|sac)(\d+)$/.exec(w))) { o.k = m[1]; o.v = +m[2]; }
         else if ((m = /^by(DEF|RES|HP)$/.exec(w))) o.by = m[1].toLowerCase();
         else if ((m = /^(hp|h|sh|g|cl|dp|cd|rv)(-?\d+)$/.exec(w))) { o.k = m[1]; o.v = 'cl dp cd'.includes(m[1]) ? +m[2] : q(+m[2]); }
         else throw new Error('書式: ' + cl + ' / ' + w);
@@ -42,51 +49,56 @@
     if (!str) return out;
     for (const seg of str.split('|')) {
       const i = seg.indexOf(': '), head = seg.slice(0, i).trim(), body = seg.slice(i + 2).trim(); let m;
-      if ((m = /^(self|team)(?:\[(\w+)\])?$/.exec(head))) {
+      if ((m = /^(self|team|per)(?:\[(\w+)\])?$/.exec(head))) {
         const v = {}; for (const w of body.split(/\s+/)) { const a = /^(\w+)\+(\d+)$/.exec(w); if (!a || !MODN[a[1]]) throw new Error('能力: ' + seg); v[a[1]] = Math.round(+a[2] * k); }
         out.mods.push({ who: m[1], only: m[2], v });
-      } else if ((m = /^(start|turn|hit|crit|kill|hurt|brk|down|hp(\d+)|every(\d+))(?: (\d+)%)?$/.exec(head))) {
+      } else if ((m = /^(start|wave|turn|hit|crit|kill|hurt|brk|down|ult|heal|ail|avo|hp(\d+)|every(\d+))(?:\?(\w+))?(?: (\d+)%)?$/.exec(head))) {
         const on = m[2] ? 'low' : m[3] ? 'every' : m[1];
-        out.trig.push({ on, n: +(m[2] || m[3] || 0), c: +(m[4] || 100), cl: parse(body, k) });
+        out.trig.push({ on, n: +(m[2] || m[3] || 0), q: m[4] || '', c: +(m[5] || 100), cl: parse(body, k) });
       } else throw new Error('契機: ' + seg);
     }
     return out;
   };
 
-  /* ---------- 説明文 ---------- */
-  const say = (o, type) => {
-    const T = TGT[o.t], c = o.c < 100 ? `（${o.c}%）` : '';
-    if (o.k === 'dmg') {
-      let s = `${T}に${o.by ? { def: 'DEF基準', res: 'RES基準', hp: 'HP基準' }[o.by] + 'の' : ''}${type === 'm' ? '魔法' : '物理'}${o.v}%${o.x > 1 ? '×' + o.x : ''}`; const e = [];
-      if (o.b) e.push('BREAK' + o.b * o.x); if (o.pen) e.push(`防御${o.pen}%無視`); if (o.crt) e.push(`CRT+${o.crt}%`); if (o.ls) e.push(`${o.ls}%吸収`); if (o.ex) e.push(`HP半分以下の敵に+${o.ex}%`);
-      if (o.rage) e.push(`自分のHPが減るほど最大+${o.rage}%`); if (o.vs) e.push(`${ST[o.vs][1] < -1 ? ST[o.vs][0] : ST[o.vs][2] + '低下'}の敵に+${o.vsv}%`);
-      return s + (e.length ? `（${e.join('、')}）` : '');
+  /* ---------- 説明文。続けて同じ相手に掛ける物は相手の名を省く ---------- */
+  const BY = { def: 'DEF', res: 'RES', hp: 'HP' };
+  const body = (o, type) => {
+    const c = o.c < 100 ? o.c + '%で' : '', n = o.n + '行動、';
+    switch (o.k) {
+      case 'dmg': {
+        const e = []; if (o.b) e.push('BREAK' + o.b * o.x); if (o.pen) e.push(`防御${o.pen}%無視`); if (o.sure) e.push('必中'); if (o.crt) e.push(`CRT+${o.crt}%`); if (o.ls) e.push(`与ダメージの${o.ls}%を吸収`); if (o.lt) e.push(`与ダメージの${o.lt}%で味方全体を回復`);
+        if (o.ex) e.push(`HP半分以下の敵に+${o.ex}%`); if (o.rage) e.push(`自身のHPが低いほど最大+${o.rage}%`); if (o.full) e.push(`自身のHPが高いほど最大+${o.full}%`); if (o.vs) e.push(`${VS[o.vs] || (ST[o.vs][1] === -2 ? ST[o.vs][0] : ST[o.vs][0].replace('アップ', '上昇').replace('ダウン', '低下')) + '中'}の敵に+${o.vsv}%`);
+        if (o.cnt) e.push(`${o.cnt === 'ail' ? '敵の弱体・異常' : '自身の強化'}1つごとに+${o.cntv}%`); if (o.gr) e.push(`使うたび+${o.gr}%、最大5回`);
+        return `${o.by ? BY[o.by] + '依存の' : ''}${type === 'm' ? '魔法' : '物理'}${o.v}%${o.x > 1 ? '×' + o.x : ''}` + (e.length ? `（${e.join('、')}）` : '');
+      }
+      case 'st': {
+        const [nm, kind, full] = ST[o.key];
+        const t = { taunt: '挑発', endure: 'HP1で1度耐える', immune: '弱体・異常無効', sleep: '眠り', freeze: '凍結', silence: '沈黙', para: `麻痺（${o.v}%で行動不能）`, blind: `暗闇（命中-${o.v}%）`, regen: `行動ごとにHP${o.v}%回復`, reflect: `反射${o.v}%`, guard: `被ダメージ-${o.v}%`, vuln: `被ダメージ+${o.v}%` }[o.key];
+        return c + n + (t || (DOT[o.key] ? nm + o.v + '%' : `${full}${kind > 0 ? '+' : '-'}${o.v}%`));
+      }
+      case 'up': return `戦闘中${MODN[o.key]}+${o.v}%（最大${o.m}回）`;
+      case 'h': return `回復${o.v}%`; case 'hp': return `HP${o.v}%回復`; case 'sh': return `最大HP${o.v}%のシールド`; case 'g': return `行動ゲージ${o.v > 0 ? '+' : ''}${o.v}%`;
+      case 'cl': return `弱体・異常を${o.v}個解除`; case 'dp': return `強化を${o.v}個解除`; case 'cd': return `CT-${o.v}`; case 'rv': return `HP${o.v}%で復活`; case 'stl': return `強化を${o.v}個奪う`; case 'ext': return `強化を${o.v}行動延長`;
+      case 'spr': return '弱体・異常をほかの敵にも付ける'; case 'det': return `継続ダメージの残り${o.v}%を一度に与える`; case 'sac': return `HP${o.v}%消費`;
     }
-    if (o.k === 'st') {
-      const [nm, kind, full] = ST[o.key], n = `${o.n}行動`;
-      if (o.key === 'taunt') return `${T}に敵の狙いを集める ${n}`;
-      if (DOT[o.key]) return `${T}に${nm}${o.v}% ${n}${c}`;
-      if (o.key === 'para') return `${T}に麻痺（${o.v}%で動けない） ${n}${c}`;
-      if (o.key === 'blind') return `${T}に暗闇（命中-${o.v}%） ${n}${c}`;
-      if (kind === -2) return `${T}に${nm} ${n}${c}`;
-      if (o.key === 'endure') return `${T}が一度だけHP1で耐える ${n}`;
-      if (o.key === 'immune') return `${T}は弱体と異常を受けない ${n}`;
-      if (o.key === 'regen') return `${T}が行動ごとにHP${o.v}%再生 ${n}`;
-      if (o.key === 'reflect') return `${T}が受けたダメージの${o.v}%を反射 ${n}`;
-      if (o.key === 'guard') return `${T}の被ダメージ-${o.v}% ${n}`;
-      if (o.key === 'vuln') return `${T}の被ダメージ+${o.v}% ${n}${c}`;
-      return `${T}の${full}${kind > 0 ? '+' : '-'}${o.v}% ${n}${c}`;
-    }
-    return { h: `${T}を${o.v}%で回復`, hp: `${T}のHPを${o.v}%回復`, sh: `${T}に最大HP${o.v}%の盾`, g: o.v > 0 ? `${T}の行動を${o.v}%早める` : `${T}の行動を${-o.v}%遅らせる`, cl: `${T}の弱体と異常を${o.v}個消す`, dp: `${T}の強化を${o.v}個消す`, cd: `${T}の技の待ちを${o.v}短縮`, rv: `${T}1人をHP${o.v}%で起こす` }[o.k];
   };
-  const TRG = { start: '戦闘開始時', turn: '行動のたび', hit: '攻撃を当てると', crit: '会心が出ると', kill: '敵を倒すと', hurt: '攻撃を受けると', brk: '敵がBREAKすると', down: '味方が倒れると' };
+  /* 対象と効果をつなぐ言葉 */
+  const JT = { stl: 'の', dp: 'の', cl: 'の', ext: 'の', spr: 'の', det: 'に', hp: 'の', sac: 'の', cd: 'の', g: 'の', rv: 'を' };
+  const lines = (cl, type, foe) => { let last = ''; return cl.map(o => { const T = o.t === 'e1' && foe ? foe : TGT[o.t], same = o.t === last && o.k !== 'dmg'; last = o.t; return (same ? '' : T + (JT[o.k] || 'に')) + body(o, type); }); };
+  const say = (o, type) => lines([o], type)[0];
+  const TRG = { start: '戦闘開始時', wave: 'WAVE開始時', turn: '行動開始時', hit: '攻撃命中時', crit: 'CRT発生時', kill: '敵を倒した時', hurt: '被弾時', brk: '敵のBREAK時', down: '味方が倒れた時', ult: '必殺の使用時', heal: '味方の回復時', ail: '異常の付与時', avo: '回避時' };
+  const CND = { brk: '相手がBREAK中なら', ail: '相手が異常中なら', dn: '相手が弱体中なら' };
+  const team = k => S.ELEM[k] ? S.ELEM[k][0] + '属性の味方' : S.RACE[k] ? S.RACE[k] + 'の味方' : S.CLS[k][0] + 'の味方';
   const sayPas = (str, type, k = 1) => {
     const p = parsePas(str, k), out = [];
-    for (const m of p.mods) out.push(`${m.who === 'self' ? '自分' : m.only ? '味方の' + (S.ELEM[m.only] ? S.ELEM[m.only][0] + '属性' : S.RACE[m.only]) : '味方全体'}の${Object.entries(m.v).map(([a, v]) => `${MODN[a]}+${v}%`).join('、')}`);
-    for (const t of p.trig) out.push(`${t.on === 'low' ? `HP${t.n}%以下になると一度だけ` : t.on === 'every' ? `${t.n}行動ごとに` : TRG[t.on]}${t.c < 100 ? t.c + '%で' : ''} ${t.cl.map(o => say(o, type)).join('、')}`);
+    for (const m of p.mods) out.push((m.who === 'self' ? '自身の' : m.who === 'per' ? `${team(m.only)}1人ごとに` : m.only ? team(m.only) + 'の' : '味方全体の') + Object.entries(m.v).map(([a, v]) => a === 'cut' ? `被ダメージ-${v}%` : `${MODN[a]}+${v}%`).join('、'));
+    for (const t of p.trig) {
+      const cd = !t.q ? '' : t.q.startsWith('hi') ? `自身のHP${t.q.slice(2)}%以上なら` : t.q.startsWith('lo') ? `自身のHP${t.q.slice(2)}%以下なら` : CND[t.q];
+      out.push(`${t.on === 'low' ? `HP${t.n}%以下で1度だけ` : t.on === 'every' ? `${t.n}行動ごと` : TRG[t.on]}、${cd}${t.c < 100 ? t.c + '%で' : ''}${lines(t.cl, type, ['hit', 'crit', 'hurt', 'ail'].includes(t.on) ? '相手' : '').join('。')}`);
+    }
     return out;
   };
-  const saySkill = (str, type) => parse(str).map(o => say(o, type));
+  const saySkill = (str, type) => lines(parse(str), type);
 
   /* ---------- 戦闘 ---------- */
   const GAUGE = 1000;
@@ -102,10 +114,11 @@
     }
     unit(s, side, i) {
       const pas = [].concat(s.pas || []);
-      return { ...s, side, i, key: side * 10 + i, st: {}, cds: s.sk.map((k, j) => j === 0 ? 0 : Math.min(2, k.cd - 1)), g: rnd() * 220, cnt: 0, low: {}, mods: { hp: 0, atk: 0, def: 0, int: 0, res: 0, spd: 0, avd: 0, crt: 0, crd: 0, brk: 0, heal: 0, el: 0, dot: 0, ail: 0, cut: 0 }, passive: pas, hardN: 0, broken: false, dead: false };
+      return { ...s, side, i, key: side * 10 + i, st: {}, cds: s.sk.map((k, j) => j === 0 ? 0 : Math.min(j + (side ? 1 : 0), k.cd - 1)), use: {}, ups: {}, log: { sk: {}, heal: 0, sh: 0, taken: 0, brk: 0, brkN: 0, dmg: 0 }, g: rnd() * 220, cnt: 0, low: {}, mods: { hp: 0, atk: 0, def: 0, int: 0, res: 0, spd: 0, avd: 0, crt: 0, crd: 0, brk: 0, heal: 0, el: 0, dot: 0, ail: 0, cut: 0 }, passive: pas, hardN: 0, broken: false, dead: false };
     }
     mods(team) {
       for (const u of team) for (const p of u.passive) for (const m of p.mods) {
+        if (m.who === 'per') { const n = team.filter(t => t.el === m.only || t.race === m.only || t.cls === m.only).length; for (const k in m.v) u.mods[k] += m.v[k] * n; continue; }
         for (const t of m.who === 'self' ? [u] : team) { if (m.only && t.el !== m.only && t.race !== m.only && t.cls !== m.only) continue; for (const k in m.v) t.mods[k] += m.v[k]; }
       }
       for (const u of team) {
@@ -130,14 +143,18 @@
       let m = o.v / 100 * A * A / (A + D) * er * (er > 1 ? 1 + a.mods.el / 100 : 1);
       m *= (1 + this.v(a, 'dmgUp') / 100) * (1 + this.v(t, 'vuln') / 100) * (1 - clamp(t.mods.cut, 0, 60) / 100) * (1 - this.v(t, 'guard') / 100);
       if (t.broken) m *= 1.6;
-      if (o.vs && t.st[o.vs]) m *= 1 + o.vsv / 100;
+      if (o.vs && this.isIn(t, o.vs)) m *= 1 + o.vsv / 100;
+      if (o.cnt) m *= 1 + o.cntv / 100 * Math.min(6, Object.keys(o.cnt === 'ail' ? t.st : a.st).filter(k => o.cnt === 'ail' ? ST[k][1] < 0 : ST[k][1] > 0).length);
+      if (o.gr) m *= 1 + o.gr / 100 * Math.min(5, a.use[a.now] || 0);
+      if (o.full) m *= 1 + o.full / 100 * a.hp / a.mhp;
       if (o.ex && t.hp < t.mhp / 2) m *= 1 + o.ex / 100;
       if (o.rage) m *= 1 + o.rage / 100 * (1 - a.hp / a.mhp);
       if (a.side) m *= 1 + this.fury();
       return m;
     }
+    isIn(t, k) { return k === 'brk' ? t.broken : k === 'ail' ? Object.keys(t.st).some(x => ST[x][1] === -2) : k === 'dn' ? Object.keys(t.st).some(x => ST[x][1] === -1) : k === 'up' ? Object.keys(t.st).some(x => ST[x][1] === 1) : !!t.st[k]; }
     fury() { const lim = this.o.endless ? 60 : (this.big ? 130 : 55); return this.waveActs > lim ? (this.waveActs - lim) * (this.o.endless ? 0.05 : 0.03) : 0; }
-    est(a, t, o) { const c = this.crtOf(a, o) / 100; return this.raw(a, t, o) * (1 + c * ((a.b.crd + this.v(a, 'crdUp')) / 100 - 1)) * o.x * (1 - this.evadeOf(a, t)); }
+    est(a, t, o) { const c = this.crtOf(a, o) / 100; return this.raw(a, t, o) * (1 + c * ((a.b.crd + this.v(a, 'crdUp')) / 100 - 1)) * o.x * (o.sure ? 1 : 1 - this.evadeOf(a, t)); }
 
     nextWave() {
       this.wave++; this.waveActs = 0;
@@ -146,6 +163,7 @@
       for (const f of this.foes) f.g = rnd() * 300;
       this.emit('wave', { n: this.wave, of: this.o.waves.length, foes: this.foes });
       for (const u of this.wave ? this.foes : [...this.allies, ...this.foes]) this.fire(u, 'start', null, 0);
+      for (const u of [...this.allies, ...this.foes]) this.fire(u, 'wave', null, 0);
       return true;
     }
     /* 1行動ぶん進めて出来事の一覧を返す */
@@ -180,8 +198,10 @@
       else {
         const c = this.choose(u), sk = c.i < 0 ? u.basic : u.sk[c.i];
         if (c.i >= 0) u.cds[c.i] = sk.cd;
-        this.emit('act', { u, name: sk.name, ult: c.i === 1 && sk.cd >= 6, t: c.t, basic: c.i < 0 });
-        this.run(u, sk.cl, c.t, 0, c.a);
+        const ult = c.i === u.sk.length - 1 && sk.cd >= 6; u.now = sk.name;
+        this.emit('act', { u, name: sk.name, ult, i: c.i, t: c.t, basic: c.i < 0 });
+        this.src = sk.name; this.run(u, sk.cl, c.t, 0, c.a); u.use[sk.name] = (u.use[sk.name] || 0) + 1; this.src = '';
+        if (ult) this.fire(u, 'ult', null, 0);
       }
       if (u.dead) return;
       for (const k in u.st) { const s = u.st[k]; if (s.n < 90 && --s.n <= 0) { delete u.st[k]; this.emit('off', { u, key: k }); } }
@@ -189,10 +209,15 @@
     }
     /* 契機つき効果 */
     fire(u, on, other, depth) {
-      const L = u.trig && u.trig[on]; if (!L || u.dead || depth > 1) return;
-      for (const t of L) if (rnd() * 100 < t.c) this.run(u, t.cl, other, depth + 1);
+      const L = u.trig && u.trig[on]; if (!L || u.dead || depth > 1) return; const src = this.src;
+      for (const t of L) if (rnd() * 100 < t.c && this.cond(u, other, t.q)) { this.src = '追撃'; this.run(u, t.cl, other, depth + 1); }
+      this.src = src;
     }
-    checkLow(u) { const L = u.trig.low; if (!L || u.dead) return; const p = u.hp / u.mhp * 100; for (const t of L) if (p <= t.n && !u.low[t.n]) { u.low[t.n] = 1; this.emit('note', { u, key: 'low' }); this.run(u, t.cl, null, 1); } }
+    cond(u, o, q) {
+      if (!q) return true; const p = u.hp / u.mhp * 100; if (q.startsWith('hi')) return p >= +q.slice(2); if (q.startsWith('lo')) return p <= +q.slice(2);
+      return !!o && !o.dead && this.isIn(o, q);
+    }
+    checkLow(u) { const L = u.trig.low; if (!L || u.dead) return; const p = u.hp / u.mhp * 100; for (const t of L) if (p <= t.n && !u.low[t.n]) { u.low[t.n] = 1; this.emit('note', { u, key: 'low' }); const s = this.src; this.src = '追撃'; this.run(u, t.cl, null, 1); this.src = s; } }
     targets(u, code, foe, ally) {
       const E = this.live(1 - u.side), A = this.live(u.side);
       switch (code) {
@@ -209,7 +234,7 @@
     aim(u, E) { E = this.taunted(u, E); return E.reduce((a, b) => this.threat(a) * (1.6 - a.hp / a.mhp) >= this.threat(b) * (1.6 - b.hp / b.mhp) ? a : b); }
     /* 効果の列を実行。foe=主な対象 */
     run(u, cls, foe, depth, ally) {
-      let hitT = null, crit = false; const hurt = new Set();
+      let hitT = null, crit = false; const hurt = new Set(), did = this.did, now = this.did = {};
       for (const o of cls) {
         if (u.dead && o.t === 'self') continue;
         if (o.k === 'dmg') {
@@ -223,25 +248,27 @@
         }
         for (const t of this.targets(u, o.t, foe, ally)) this.apply(u, t, o);
       }
+      if (now.heal) this.fire(u, 'heal', null, depth); if (now.ail && !now.ail.dead) this.fire(u, 'ail', now.ail, depth); this.did = did;
       if (hitT) { this.fire(u, 'hit', hitT, depth); if (crit) this.fire(u, 'crit', hitT, depth); }
       for (const t of hurt) if (!t.dead) { this.fire(t, 'hurt', u, depth); this.checkLow(t); }
     }
     strike(u, t, o, x) {
-      if (rnd() < this.evadeOf(u, t)) { this.emit('miss', { u, t, x }); return null; }
+      if (!o.sure && rnd() < this.evadeOf(u, t)) { this.emit('miss', { u, t, x }); this.fire(t, 'avo', u, 1); return null; }
       const crit = rnd() * 100 < this.crtOf(u, o); let d = this.raw(u, t, o) * (0.94 + rnd() * 0.12); if (crit) d *= (u.b.crd + this.v(u, 'crdUp')) / 100;
       const er = elemRate(u.el, t.el); let brk = 0;
-      if (t.bmax && !t.broken && o.b) { brk = o.b * (1 + u.mods.brk / 100) * (er > 1 ? 1.4 : 1) * (t.st.freeze ? 1.5 : 1); t.brk = Math.max(0, t.brk - brk); }
+      if (t.bmax && !t.broken && o.b) { brk = o.b * (1 + u.mods.brk / 100) * (er > 1 ? 1.4 : 1) * (t.st.freeze ? 1.5 : 1); brk = Math.min(t.brk, brk); t.brk -= brk; u.log.brk += brk; }
       this.damage(t, d, { u, crit, er, x });
+      if (o.lt && !u.dead) for (const a of this.live(u.side)) this.heal(u, a, Math.min(d * o.lt / 100, a.mhp * 0.08), '吸収');
       if (o.ls && !u.dead) this.heal(u, u, Math.min(d * o.ls / 100, u.mhp * 0.25), '吸収');
       if (t.st.reflect && !u.dead) this.hurtRaw(u, Math.min(d * t.st.reflect.v / 100, u.mhp * 0.06), 'reflect', t);
       if (t.st.sleep) { delete t.st.sleep; this.emit('off', { u: t, key: 'sleep' }); }
       if (!t.dead && t.bmax && !t.broken && t.brk <= 0) {
-        t.broken = true; t.g = -550; this.brks++; this.emit('break', { t, u }); for (const a of this.live(u.side)) this.fire(a, 'brk', t, 0);
+        t.broken = true; t.g = -550; this.brks++; u.log.brkN++; this.emit('break', { t, u }); for (const a of this.live(u.side)) this.fire(a, 'brk', t, 0);
       }
       return { crit };
     }
     damage(t, d, i) {
-      d = Math.max(1, Math.round(d)); let left = d, sh = t.st.shield;
+      d = Math.max(1, Math.round(d)); if (i.u && i.u !== t) { const L = i.u.log, k = i.dot === 'reflect' ? '反射' : i.dot ? '継続ダメージ' : this.src || '追撃', q = L.sk[k] = L.sk[k] || { v: 0, n: 0, m: 0 }; q.v += d; q.n++; q.m = Math.max(q.m, d); L.dmg += d; } t.log.taken += d; let left = d, sh = t.st.shield;
       if (sh) { const a = Math.min(sh.hp, left); sh.hp -= a; left -= a; if (sh.hp <= 0) { delete t.st.shield; this.emit('off', { u: t, key: 'shield' }); } }
       t.hp -= left; if (t.side) this.dealt += d; else { this.taken += d; this.lastHitBy = i.u || null; }
       if (t.hp <= 0 && t.st.endure) { t.hp = 1; delete t.st.endure; this.emit('note', { u: t, key: 'endure' }); }
@@ -258,15 +285,23 @@
     }
     heal(u, t, v, why) {
       if (t.dead) return; v *= 1 - this.v(t, 'healDn') / 100; const r = Math.min(Math.round(v), t.mhp - t.hp); if (r <= 0) return;
-      t.hp += r; if (!t.side) this.healed += r; this.emit('heal', { u, t, v: r, hp: t.hp, why });
+      t.hp += r; if (!t.side) this.healed += r; u.log.heal += r; if (this.did && t !== u) this.did.heal = 1; this.emit('heal', { u, t, v: r, hp: t.hp, why });
     }
     apply(u, t, o) {
       switch (o.k) {
         case 'h': return this.heal(u, t, this.atkOf(u) * o.v / 100 * 0.54 * (1 + u.mods.heal / 100));
         case 'hp': return this.heal(u, t, t.mhp * o.v / 100 * (1 + u.mods.heal / 200));
-        case 'sh': { const v = Math.round(t.mhp * o.v / 100 * (1 + u.mods.heal / 200)), c = t.st.shield; t.st.shield = { v: 1, n: 4, hp: Math.min(t.mhp * 0.6, Math.max(c ? c.hp : 0, v) + (c ? Math.min(c.hp, v) * 0.35 : 0)) }; return this.emit('st', { u, t, key: 'shield', v: o.v }); }
+        case 'sh': { const v = Math.round(t.mhp * o.v / 100 * (1 + u.mods.heal / 200)), c = t.st.shield; t.st.shield = { v: 1, n: 4, hp: Math.min(t.mhp * 0.6, Math.max(c ? c.hp : 0, v) + (c ? Math.min(c.hp, v) * 0.35 : 0)) }; u.log.sh += v; return this.emit('st', { u, t, key: 'shield', v: o.v }); }
         case 'g': { let g = o.v * 10; if (g < 0) { if (t.st.immune || t.broken) return; if (t.rank >= 2) g *= 0.5; } t.g = clamp(t.g + g, t.broken ? -600 : 0, GAUGE); if (g < -99 || g > 249) this.emit('push', { u, t, v: g / 10 }); return; }
         case 'cd': for (let i = 0; i < t.cds.length; i++) t.cds[i] = Math.max(0, t.cds[i] - o.v); return;
+        case 'up': { const n = u.ups[o.key] = u.ups[o.key] || {}, id = t.key + o.key + o.v; if ((n[id] || 0) >= o.m) return; n[id] = (n[id] || 0) + 1; const v = o.v / 100, b = t.base;
+          if (o.key === 'hp') { const p = t.mhp; t.mhp = Math.round(t.mhp + b.hp * v); t.hp += t.mhp - p; } else if (o.key === 'crt' || o.key === 'crd' || o.key === 'avd') t.b[o.key] += o.v; else if (t.b[o.key] != null) t.b[o.key] += b[o.key] * v; else t.mods[o.key] += o.v;
+          t.stk = t.stk || {}; t.stk[o.key] = (t.stk[o.key] || 0) + o.v; return this.emit('up', { u: t, key: o.key, v: o.v, n: n[id] }); }
+        case 'sac': { const v = Math.min(t.hp - 1, Math.round(t.mhp * o.v / 100)); if (v > 0) { t.hp -= v; this.emit('sac', { u: t, v, hp: t.hp }); } return; }
+        case 'ext': for (const k in t.st) if (ST[k][1] > 0 && t.st[k].n < 6) t.st[k].n += o.v; return this.emit('ext', { u: t });
+        case 'stl': { const L = Object.keys(t.st).filter(k => ST[k][1] > 0 && k !== 'taunt').slice(0, o.v); for (const k of L) { const s = t.st[k]; delete t.st[k]; if (!u.st[k] || u.st[k].v < s.v) u.st[k] = { ...s, n: Math.max(2, s.n) }; this.emit('st', { u, t: u, key: k, v: s.v }); } if (L.length) this.emit('strip', { u, t, keys: L }); return; }
+        case 'spr': { for (const k in t.st) if (ST[k][1] < 0 && !HARD[k]) for (const e of this.live(t.side)) if (e !== t && !e.st.immune && (!e.st[k] || e.st[k].v < t.st[k].v)) { e.st[k] = { ...t.st[k] }; this.emit('st', { u, t: e, key: k, v: t.st[k].v }); } return; }
+        case 'det': { if (t.dead) return; let d = 0; for (const k in DOT) if (t.st[k]) { d += t.st[k].d * t.st[k].n; } if (d) this.damage(t, d * o.v / 100, { u, dot: 'burst' }); return; }
         case 'cl': case 'dp': { let n = o.v; const bad = o.k === 'cl', L = Object.keys(t.st).filter(k => bad ? ST[k][1] < 0 : ST[k][1] > 0 && k !== 'taunt').sort((a, b) => ST[a][1] - ST[b][1]); const gone = []; while (n-- > 0 && L.length) { const k = L.shift(); delete t.st[k]; gone.push(k); } if (gone.length) this.emit('strip', { u, t, keys: gone, good: bad }); return; }
         case 'rv': if (!t.dead) return; t.dead = false; t.hp = Math.round(t.mhp * o.v / 100); t.g = 0; t.st = {}; return this.emit('revive', { u, t, hp: t.hp });
         case 'st': {
@@ -275,7 +310,7 @@
             if (t.st.immune) return this.emit('resist', { u, t, key: o.key });
             if (kind < -1) { c *= 1 - clamp(t.mods.ail, 0, 85) / 100; if (S.RRES[t.race] === o.key) c *= 0.4; if (HARD[o.key]) { if (t.broken) return; if (t.rank >= 2) c *= 0.55; c *= Math.pow(0.6, t.hardN); } }
             if (rnd() * 100 >= c) { if (kind < -1) this.emit('resist', { u, t, key: o.key }); return; }
-            if (HARD[o.key]) t.hardN++;
+            if (HARD[o.key]) t.hardN++; if (kind < -1 && this.did) this.did.ail = t;
           }
           const s = t.st[o.key], n = o.n + (t === u ? 1 : 0), d = DOT[o.key] ? this.atkOf(u) * o.v / 100 * 0.6 * (1 + u.mods.dot / 100) : 0;
           if (s) { s.v = Math.max(s.v, o.v); s.n = Math.max(s.n, n); if (d > (s.d || 0)) { s.d = d; s.by = u; } } else t.st[o.key] = { v: o.v, n, d, by: u };
@@ -291,12 +326,13 @@
     choose(u) {
       const E = this.live(1 - u.side), A = this.live(u.side); let best = { i: -1, t: null, s: -1 };
       const noise = u.side ? (u.rank >= 2 ? 0.05 : 0.22) : 0.03;
-      const cand = [[-1, u.basic]]; if (!u.st.silence) u.sk.forEach((k, i) => { if (!u.cds[i]) cand.push([i, k]); });
+      /* 主はHPが半分を切ると、大技を早めに使う */
+      const mad = u.side && u.rank >= 2 && u.hp < u.mhp / 2, cand = [[-1, u.basic]]; if (!u.st.silence) u.sk.forEach((k, i) => { if (!u.cds[i]) cand.push([i, k]); });
       for (const [i, sk] of cand) {
         const need = sk.cl.some(o => o.t === 'e1'); const T = need ? this.taunted(u, E) : [null];
         for (const t of T) {
           let s = 0; for (const o of sk.cl) s += this.value(u, o, t, E, A, sk);
-          if (i >= 0) s = s * 1.06 + 0.02;
+          if (i >= 0) s = s * 1.06 + 0.02; if (mad && i === u.sk.length - 1) s *= 1.5;
           s *= 1 + (rnd() - 0.5) * noise * 2;
           if (s > best.s) best = { i, t, s };
         }
@@ -327,6 +363,11 @@
           case 'cl': { const b = Object.keys(t.st).filter(k => ST[k][1] < 0); s += Math.min(o.v, b.length) * 0.16 + (b.some(k => HARD[k] || k === 'silence') ? 0.3 : 0); break; }
           case 'dp': { const b = Object.keys(t.st).filter(k => ST[k][1] > 0 && k !== 'taunt'); s += Math.min(o.v, b.length) * 0.18; break; }
           case 'rv': s += 1.6; break;
+          case 'up': s += o.v / 100 * 1.2; break; case 'sac': s -= o.v / 100 * (p < 0.4 ? 2 : 0.4); break;
+          case 'ext': s += 0.07 * Object.keys(t.st).filter(k => ST[k][1] > 0).length; break;
+          case 'stl': s += 0.25 * Math.min(o.v, Object.keys(t.st).filter(k => ST[k][1] > 0 && k !== 'taunt').length); break;
+          case 'spr': s += 0.13 * Object.keys(t.st).filter(k => ST[k][1] < 0).length * (E.length - 1); break;
+          case 'det': { let d = 0; for (const k in DOT) if (t.st[k]) d += t.st[k].d * t.st[k].n; s += Math.min(d * o.v / 100, t.hp) / t.mhp * this.threat(t) * (t.rank >= 2 ? 4 : 1); break; }
           case 'st': {
             const cur = t.st[o.key]; if (cur && cur.n > 1 && cur.v >= o.v * 0.9) break; const c = o.c / 100, v = o.v / 100;
             if (ST[o.key][1] > 0) {
@@ -354,5 +395,5 @@
       return left > 0.5 ? ['dps', '火力が足りない', 'gear'] : ['close', `あと${Math.max(1, Math.round(left * 100))}%だった`, 'gear'];
     }
   }
-  Object.assign(S, { ST, TGT, MODN, parse, parsePas, say, saySkill, sayPas, elemRate, Battle, DOTS: DOT });
+  Object.assign(S, { ST, TGT, lines, MODN, parse, parsePas, say, saySkill, sayPas, elemRate, Battle, DOTS: DOT });
 })();

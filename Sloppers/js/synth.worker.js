@@ -1,52 +1,115 @@
 'use strict';
-/* ===== 音の合成。端末の周波数に合わせて波形を先に作り、再生側は流すだけにする =====
-   {id, kind:'bgm'|'sfx', rate, cfg} を受け取り {id, buf} を返す */
-const TAU = Math.PI * 2;
-const hz = n => 440 * Math.pow(2, (n - 69) / 12);
-/* 倍音を絞った波形。高い音ほど倍音を減らし、折り返し雑音を出さない */
-const wave = (kind, ph, f, rate) => {
-  const lim = rate * 0.4; let v = 0;
-  if (kind === 'sin') return Math.sin(ph);
-  if (kind === 'tri') { for (let k = 1, s = 1; k < 8 && f * k < lim; k += 2, s = -s) v += s * Math.sin(ph * k) / (k * k); return v * 0.8; }
-  if (kind === 'sq') { for (let k = 1; k < 10 && f * k < lim; k += 2) v += Math.sin(ph * k) / k; return v * 0.62; }
-  if (kind === 'org') return (Math.sin(ph) + Math.sin(ph * 2) * 0.5 + (f * 4 < lim ? Math.sin(ph * 4) * 0.22 : 0)) * 0.55;
-  if (kind === 'bell') return Math.sin(ph + Math.sin(ph * 3.01) * 0.9) * 0.8;
-  for (let k = 1; k < 9 && f * k < lim; k++) v += Math.sin(ph * k) / k; return v * 0.5; /* saw */
-};
-/* 1音。wrapなら末尾を先頭に折り返し、繰り返しの継ぎ目を消す */
-const note = (out, rate, t0, dur, n, kind, vol, att, rel, wrap, vib = 0) => {
-  const f = hz(n), a = Math.floor(t0 * rate), L = Math.floor((dur + rel) * rate), A = Math.max(0.004, att) * rate, D = dur * rate, N = out.length; let ph = 0;
-  for (let i = 0; i < L; i++) { let j = a + i; if (j >= N) { if (!wrap) break; j %= N; } const env = Math.min(1, i / A) * (i > D ? Math.pow(1 - (i - D) / (L - D), 2) : 1 - 0.45 * i / D); ph += TAU * f * (1 + (vib ? Math.sin(i / rate * 33) * vib : 0)) / rate; out[j] += wave(kind, ph, f, rate) * env * vol; }
-};
-const rng = s => () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-const drum = (out, rate, t0, type, vol, wrap, r) => {
-  const a = Math.floor(t0 * rate), d = type === 'k' ? 0.17 : type === 's' ? 0.13 : 0.045, L = Math.floor(d * rate), N = out.length; let ph = 0, lp = 0, hp = 0;
-  for (let i = 0; i < L; i++) { let j = a + i; if (j >= N) { if (!wrap) break; j %= N; } const p = i / L, at = Math.min(1, i / (0.003 * rate)), fo = Math.pow(1 - p, type === 'k' ? 2 : 3); let v; if (type === 'k') { ph += TAU * (46 + 105 * Math.pow(1 - p, 5)) / rate; v = Math.sin(ph); } else { const w = r() * 2 - 1; lp += (w - lp) * (type === 's' ? 0.42 : 0.75); hp += (lp - hp) * 0.2; v = (lp - hp) * (type === 's' ? 1.1 : 0.7); if (type === 's') { ph += TAU * 185 / rate; v += Math.sin(ph) * 0.35; } } out[j] += v * at * fo * vol; }
-};
-/* 曲。cfg: {bpm, root, scale, ch:[和音の度数…], mel:[1小節16分の度数列…], lead, pad, bass, drum} '.'は休み '-'は伸ばす */
-const bgm = (rate, c) => {
-  const st = 60 / c.bpm / 4, bars = c.ch.length, N = Math.floor(st * 16 * bars * rate), out = new Float32Array(N), r = rng(c.root * 77 + c.bpm), S = c.scale, deg = d => { const o = Math.floor(d / S.length); return c.root + o * 12 + S[d - o * S.length]; };
-  for (let b = 0; b < bars; b++) {
-    const t = b * 16 * st, d = c.ch[b];
-    for (const q of [0, 2, 4]) note(out, rate, t, st * 14, deg(d + q) + (c.padUp || 0), c.pad, 0.055, 0.09, 0.35, 1);
-    [...c.bass].forEach((s, i) => { if (s !== '.') note(out, rate, t + i * st, st * 1.7, deg(d + (s === '5' ? 4 : s === '8' ? 7 : 0)) - 24, 'tri', 0.25, 0.006, 0.07, 1); });
-    const m = c.mel[b % c.mel.length].split(' '); for (let i = 0; i < m.length; i++) if (m[i] !== '.' && m[i] !== '-') { let n = 1; while (m[i + n] === '-') n++; note(out, rate, t + i * st * (16 / m.length), st * (16 / m.length) * n * 0.92, deg(parseInt(m[i], 10)) + 12, c.lead, 0.13, 0.008, 0.14, 1, n > 2 ? 0.004 : 0); }
-    if (c.arp) [...c.arp].forEach((s, i) => { if (s !== '.') note(out, rate, t + i * st, st * 0.8, deg(d + [0, 2, 4, 7][+s]) + 12, 'tri', 0.05, 0.004, 0.09, 1); });
-    [...c.drum].forEach((s, i) => { if (s === 'k' || s === 'b') drum(out, rate, t + i * st, 'k', 0.42, 1, r); if (s === 's') drum(out, rate, t + i * st, 's', 0.2, 1, r); if (s === 'h' || s === 'b') drum(out, rate, t + i * st, 'h', 0.1, 1, r); });
+/* ===== 音の合成。曲も効果音もここで波形にしてから渡し、再生側は流すだけにする =====
+   {id, kind:'bgm'|'se', rate, cfg} を受け取り {id, L, R} を返す。別スレッドが使えない環境では audio.js が同じ関数を少しずつ動かす */
+(() => {
+  const TS = 4096, SIN = new Float32Array(TS + 1); for (let i = 0; i <= TS; i++) SIN[i] = Math.sin(i / TS * Math.PI * 2);
+  const sn = p => SIN[((p - Math.floor(p)) * TS) | 0], hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  const rng = s => () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+
+  /* ---------- 楽器 ----------
+     伸びる音: 倍音の強さから1周期の波を作り、明るい波と暗い波を混ぜて動かす */
+  const cyc = new Map();
+  const cycle = (id, fn, f, rate) => { const K = Math.max(1, Math.min(40, Math.floor(rate * .42 / f))), key = id + K; let t = cyc.get(key); if (t) return t; t = new Float32Array(1025); let m = 0; for (let k = 1; k <= K; k++) { const a = fn(k, f); if (a) for (let i = 0; i < 1024; i++) t[i] += a * SIN[(i * k * 4) & 4095]; } for (const v of t) m = Math.max(m, Math.abs(v)); for (let i = 0; i < 1024; i++) t[i] /= m || 1; t[1024] = t[0]; cyc.set(key, t); return t; };
+  const fm = (f, c, w) => 1 / (1 + Math.pow((f - c) / w, 2));
+  const TAB = {
+    str: { a: k => 1 / k, b: k => 1 / (k * k), at: .09, br: .55, rel: .28, det: [-.0035, .0002, .0038], vib: .0035, vr: 5.4, v: .5 }, strs: { a: k => 1 / k, b: k => 1 / Math.pow(k, 1.5), at: .012, br: .8, rel: .09, det: [-.0028, .003], vib: 0, vr: 5, dec: 2.2, v: .5 },
+    br: { a: k => k < 16 ? 1 / Math.pow(k, .55) : 0, b: k => 1 / Math.pow(k, 1.9), at: .028, br: .8, bd: 3, rel: .11, det: [0, .0025], vib: .003, vr: 5.2, v: .5 }, tuba: { a: k => 1 / Math.pow(k, .8), b: k => 1 / Math.pow(k, 1.6), at: .02, br: .5, rel: .07, det: [0], vib: 0, vr: 5, dec: 2, v: .85 },
+    sax: { a: k => (k % 2 ? 1 : .75) / Math.pow(k, .85), b: k => 1 / Math.pow(k, 1.7), at: .02, br: .55, rel: .09, det: [0], vib: .006, vr: 5.3, ns: .035, v: .55 }, clar: { a: k => (k % 2 ? 1 : .12) / Math.pow(k, 1.1), b: k => (k % 2 ? 1 : .05) / Math.pow(k, 1.8), at: .025, br: .5, rel: .08, det: [0], vib: .003, vr: 5, ns: .015, v: .62 },
+    flute: { a: k => [0, 1, .42, .16, .07, .03][k] || 0, b: k => [0, 1, .2, .05][k] || 0, at: .045, br: .6, rel: .11, det: [0], vib: .006, vr: 5.1, ns: .07, v: .72 }, shaku: { a: k => [0, 1, .5, .3, .1, .08][k] || 0, b: k => [0, 1, .24, .1][k] || 0, at: .035, br: .7, rel: .14, det: [0], vib: .011, vr: 4.8, ns: .13, sc: -.05, v: .72 },
+    acc: { a: k => 1 / Math.pow(k, .95), b: k => 1 / Math.pow(k, 1.6), at: .022, br: .5, rel: .07, det: [-.0045, .0045], vib: 0, vr: 5, v: .46 }, org: { a: k => [0, 1, .7, .3, .5, 0, .2, 0, .3][k] || 0, b: k => [0, 1, .5, .1, .2][k] || 0, at: .03, br: .6, rel: .16, det: [-.001, .0014], vib: 0, vr: 5, v: .5 }, pipe: { a: k => [0, 1, .8, .3, .45, .1, .1, 0, .2][k] || 0, b: k => [0, 1, .5, .2, .2][k] || 0, at: .012, br: .7, rel: .05, det: [0, .003], vib: 0, vr: 6, ns: .03, v: .55 },
+    cho: { a: (k, f) => (fm(k * f, 700, 160) + .7 * fm(k * f, 1150, 180) + .25 * fm(k * f, 2700, 300) + .16) / Math.sqrt(k), b: (k, f) => (fm(k * f, 500, 180) + .1) / k, at: .14, br: .7, rel: .36, det: [-.005, 0, .0055], vib: .004, vr: 4.9, v: .5 },
+    sq: { a: k => Math.sin(k * Math.PI * .25) / k * 1.4, b: k => Math.sin(k * Math.PI * .25) / (k * k), at: .003, br: .9, rel: .04, det: [0], vib: 0, vr: 5, dec: 3, v: .34 }, eb: { a: k => 1 / Math.pow(k, .7), b: k => 1 / Math.pow(k, 1.7), at: .004, br: .9, bd: 6, rel: .05, det: [0], vib: 0, vr: 5, dec: 1.6, v: .95 }
+  };
+  const held = (d, f, dur, rate) => {
+    const L = Math.floor((dur + d.rel) * rate), o = new Float32Array(L), A = cycle(d.a, d.a, f, rate), B = cycle(d.b, d.b, f, rate), D = dur * rate, R = d.rel * rate, at = Math.min(d.at, dur * .5) * rate, nd = d.det.length, ph = d.det.map((_, i) => i * .37), r = rng(77 + f | 0); let lp = 0, bp = 0;
+    for (let i = 0; i < L; i++) {
+      const s = i / rate; let e = i < at ? i / at : 1; if (d.dec) e *= Math.exp(-s * d.dec); if (i > D) { const q = 1 - (i - D) / R; e *= q * q; }
+      const br = d.br * (d.bd ? .45 + .55 * Math.exp(-s * d.bd) : 1) * Math.min(1, i / (at * 1.6 + 1)), v = d.vib && s > .18 ? d.vib * Math.min(1, (s - .18) * 3) * sn(s * d.vr) : 0, bend = d.sc && s < .09 ? d.sc * (1 - s / .09) : 0; let w = 0;
+      for (let j = 0; j < nd; j++) { let p = ph[j] + f * (1 + d.det[j] + v + bend) / rate; if (p >= 1) p -= 1; ph[j] = p; const x = p * 1024, n = x | 0, u = x - n; w += (B[n] + (B[n + 1] - B[n]) * u) * (1 - br) + (A[n] + (A[n + 1] - A[n]) * u) * br; }
+      if (d.ns) { const z = r() * 2 - 1; lp += (z - lp) * .35; bp += (lp - bp) * .12; w += (lp - bp) * d.ns * 3 * (1 + 3 * Math.exp(-s * 24)); }
+      o[i] = w / Math.sqrt(nd) * e * d.v;
+    }
+    return o;
+  };
+  /* 弾く弦: 短い雑音を弦の長さだけ回して減らす */
+  const PLK = { gt: { b: .42, dec: .9962, s: .5, v: .8, ds: 1.6 }, harp: { b: .5, dec: .998, s: .35, v: .75, ds: 2.4 }, koto: { b: .85, dec: .9968, s: .5, v: .72, ds: 1.8, bend: .012 }, hpc: { b: 1, dec: .9965, s: .2, v: .5, ds: 1.3 }, ub: { b: .22, dec: .995, s: .5, v: 1.2, ds: 1.1 } };
+  const pluck = (d, f, dur, rate) => {
+    const T = Math.min(d.ds, dur + .5), L = Math.floor(T * rate), o = new Float32Array(L), P = rate / f - .5 * (d.s * 2), n = Math.max(2, Math.floor(P)), fr = P - n, B = new Float32Array(n + 2), r = rng(131 + f | 0); let lp = 0, mean = 0;
+    for (let i = 0; i < n; i++) { lp += ((r() * 2 - 1) - lp) * d.b; B[i] = lp; mean += lp; } mean /= n; let mx = 0; for (let i = 0; i < n; i++) { B[i] -= mean; mx = Math.max(mx, Math.abs(B[i])); }
+    let a = 0, y1 = 0, x1 = 0; const c = (1 - fr) / (1 + fr), dc = Math.pow(d.dec, Math.sqrt(220 / f)), D = (dur + .06) * rate, rl = .22 * rate;
+    for (let i = 0; i < L; i++) { const x = B[a], q = (x * (1 - d.s) + x1 * d.s) * dc; x1 = x; const y = c * q + (B._x || 0) - c * y1; B._x = q; y1 = y; B[a] = y; if (++a >= n) a = 0; let e = 1; if (i > D) e = Math.max(0, 1 - (i - D) / rl); if (!e) break; o[i] = x / (mx || 1) * e * d.v * Math.min(1, i / 24); }
+    for (let i = 0, k = Math.floor(.02 * rate); i < k; i++) o[L - 1 - i] *= i / k; return o;
+  };
+  /* 叩く物: 高さの違う響きを重ねる。[倍率, 強さ, 消える速さ] */
+  const HIT = { mba: { p: [[1, 1, 5], [3.93, .28, 14], [9.2, .08, 30]], v: .9, ds: .9 }, xyl: { p: [[1, 1, 8], [3, .4, 16], [6.2, .14, 34]], v: .8, ds: .6 }, mbx: { p: [[1, 1, 2.6], [2.01, .22, 4], [5.4, .22, 9], [9.1, .06, 18]], v: .7, ds: 1.8 }, cel: { p: [[1, 1, 3], [2, .3, 5], [4.02, .24, 8], [7.1, .08, 16]], v: .7, ds: 1.6 }, ep: { p: [[1, 1, 2], [2, .3, 3], [3, .12, 5], [14, .1, 26]], v: .7, ds: 1.8 } };
+  const MAT = { wood: [[1, 1, 26], [2.57, .5, 40], [4.9, .24, 60]], metal: [[1, 1, 6], [1.51, .7, 8], [2.24, .6, 10], [2.98, .45, 12], [4.13, .4, 16], [5.4, .3, 22], [6.8, .2, 28]], blade: [[1, .8, 8], [1.72, .8, 10], [2.61, .7, 11], [3.83, .55, 15], [5.12, .4, 20]], glass: [[1, 1, 7], [2.32, .5, 10], [4.25, .34, 16], [6.63, .16, 24]], skin: [[1, 1, 8], [1.59, .5, 14], [2.14, .34, 18], [2.65, .2, 24]] };
+  const modal = (P, f, v, T, rate, soft, drop) => { const L = Math.floor(T * rate), o = new Float32Array(L); for (const [m, a, dc] of P) { const g = f * m; if (g > rate * .45) continue; let ph = 0, e = a * v; const k = Math.exp(-dc / rate); for (let i = 0; i < L; i++) { ph += g * (drop ? 1 + .5 * Math.exp(-i / rate * 38) : 1) / rate; o[i] += sn(ph) * e; e *= k; if (e < 1e-4) break; } } const A = soft * rate, F = Math.min(L, .03 * rate); for (let i = 0; i < A && i < L; i++) o[i] *= i / A; for (let i = 0; i < F; i++) o[L - 1 - i] *= i / F; return o; };
+  const inst = (k, n, dur, rate) => { const f = hz(n); if (TAB[k]) return held(TAB[k], f, dur, rate); if (PLK[k]) return pluck(PLK[k], f, dur, rate); const d = HIT[k]; return modal(d.p, f, d.v, Math.min(d.ds, Math.max(.35, dur + .6)), rate, .0015); };
+
+  /* ---------- 打楽器 ---------- */
+  const svf = (o, r, T0, d, v, type, f0, f1, Q, cv, rate) => { const a = Math.floor(T0 * rate), L = Math.min(o.length - a, Math.floor(d * rate)); let lo = 0, ba = 0; const q = 1 / Math.max(.5, Q), lr = Math.log(f1 / f0), fm = Math.sqrt(f0 * f1), G = Math.min(3.2, Math.sqrt(rate * .4 / (type === 'lp' ? fm : type === 'hp' ? rate * .4 : fm / Q))); v *= G; for (let i = 0; i < L; i++) { const p = i / L, f = 2 * Math.sin(Math.PI * Math.min(rate * .3, f0 * Math.exp(lr * p)) / rate / 2), x = r() * 2 - 1; let hi = 0; for (let z = 0; z < 2; z++) { lo += f * ba; hi = x - lo - q * ba; ba += f * hi; } const w = type === 'lp' ? lo : type === 'hp' ? hi : ba * q; o[a + i] += w * v * Math.min(1, i / (.0015 * rate)) * Math.pow(1 - p, cv); } };
+  const slide = (o, T0, d, v, f0, f1, w, cv, rate) => { const a = Math.floor(T0 * rate), L = Math.min(o.length - a, Math.floor(d * rate)), lr = Math.log(f1 / f0); let ph = 0; for (let i = 0; i < L; i++) { const p = i / L; ph += f0 * Math.exp(lr * p) / rate; let x = sn(ph); if (w === 'tri') x = (x - sn(ph * 3) / 9 + sn(ph * 5) / 25) * .9; else if (w === 'saw') x = (x + sn(ph * 2) / 2 + sn(ph * 3) / 3 + sn(ph * 4) / 4 + sn(ph * 5) / 5) * .6; o[a + i] += x * v * Math.min(1, i / (.002 * rate)) * Math.pow(1 - p, cv); } };
+  const mix = (o, s, T0, v, rate) => { const a = Math.floor(T0 * rate), L = Math.min(o.length - a, s.length); for (let i = 0; i < L; i++) o[a + i] += s[i] * v; };
+  const DRUM = { k: [.24, (o, r, R) => { slide(o, 0, .22, 1, 128, 44, 'sin', 1.7, R); svf(o, r, 0, .012, .3, 'lp', 3000, 1500, .7, 2, R); }], s: [.2, (o, r, R) => { svf(o, r, 0, .17, .75, 'bp', 2600, 1900, .7, 2.2, R); slide(o, 0, .1, .5, 235, 170, 'sin', 2, R); }], h: [.06, (o, r, R) => svf(o, r, 0, .05, .5, 'hp', 7000, 7000, .8, 3, R)], o: [.28, (o, r, R) => svf(o, r, 0, .26, .45, 'hp', 6500, 6000, .8, 2, R)], t: [.6, (o, r, R) => { mix(o, modal(MAT.skin, 88, 1, .58, R, .001, 1), 0, .7, R); mix(o, modal(MAT.wood, 410, 1, .1, R, .0005), 0, .28, R); svf(o, r, 0, .05, .4, 'bp', 900, 600, .7, 2, R); }], w: [.12, (o, r, R) => mix(o, modal(MAT.wood, 820, 1, .11, R, .0005), 0, .6, R)], c: [.18, (o, r, R) => { for (const t of [0, .011, .021]) svf(o, r, t, t > .02 ? .14 : .012, .7, 'bp', 1500, 1300, 1.2, 2, R); }], r: [.07, (o, r, R) => { mix(o, modal(MAT.wood, 1650, 1, .06, R, .0005), 0, .4, R); svf(o, r, 0, .03, .3, 'bp', 3500, 3000, 1, 2, R); }], b: [.09, (o, r, R) => svf(o, r, 0, .08, .4, 'bp', 6200, 5400, 1, 1.4, R)], j: [.16, (o, r, R) => { for (let i = 0; i < 4; i++) svf(o, r, i * .017, .06, .3, 'hp', 8000, 7600, 1, 2, R); mix(o, modal([[1, 1, 26], [1.37, .8, 30]], 5400, .16, .14, R, .001), 0, 1, R); }], a: [.7, (o, r, R) => { mix(o, modal(MAT.metal, 1060, .34, .68, R, .0005), 0, .8, R); svf(o, r, 0, .02, .4, 'bp', 4200, 3200, 1, 2, R); }], g: [1.2, (o, r, R) => mix(o, modal([[1, 1, 3], [2.7, .5, 4], [4.6, .3, 6]], 3100, .24, 1.15, R, .0005), 0, 1, R)], y: [1.6, (o, r, R) => { svf(o, r, 0, 1.5, .5, 'hp', 5200, 4200, .7, 2.6, R); mix(o, modal(MAT.metal, 420, .12, 1.4, R, .002), 0, 1, R); }] };
+  const DV = { k: .4, s: .3, h: .2, o: .16, t: .5, w: .22, c: .3, r: .24, b: .13, j: .2, a: .3, g: .16, y: .22 }, DP = { k: 0, s: .05, h: .28, o: .28, t: -.12, w: -.36, c: .16, r: .2, b: .4, j: -.4, a: .3, g: -.45, y: .2 };
+
+  /* ---------- 残響。4本のこだまを左右別に回す ---------- */
+  function* reverb(send, L, R, rate, fb, wrap) {
+    const N = send.length;
+    for (const [out, off] of [[L, 0], [R, 23]]) {
+      const C = [1557, 1617, 1491, 1422, 1277, 1356].map(n => ({ b: new Float32Array(Math.floor((n + off) * rate / 44100 * 1.35)), i: 0, l: 0 })), P = [225, 556, 441].map(n => ({ b: new Float32Array(Math.floor((n + off) * rate / 44100)), i: 0 })), pre = Math.floor(.018 * rate), st = wrap ? -Math.min(N, Math.floor(rate * 2.2)) : 0;
+      for (let i = st; i < N; i++) { if (!(i & 32767)) yield; let j = i - pre; if (j < 0) j = wrap ? (j % N + N) % N : -1; const x = j < 0 ? 0 : send[j] * .18; let y = 0; for (let c = 0; c < 6; c++) { const K = C[c], v = K.b[K.i]; y += v; K.l = v * .68 + K.l * .32; K.b[K.i] = x + K.l * fb; if (++K.i >= K.b.length) K.i = 0; } for (let c = 0; c < 3; c++) { const K = P[c], v = K.b[K.i], z = v - y; K.b[K.i] = y + v * .5; y = z; if (++K.i >= K.b.length) K.i = 0; } if (i >= 0) out[i] += y; }
+    }
   }
-  return finish(out, 0.62);
-};
-const finish = (o, peak) => { let dc = 0; for (const v of o) dc += v; dc /= o.length; let m = 0; for (let i = 0; i < o.length; i++) { o[i] -= dc; const a = Math.abs(o[i]); if (a > m) m = a; } const g = m > 0 ? peak / m : 1; for (let i = 0; i < o.length; i++) o[i] *= g; return o; };
-/* 効果音 */
-const sfx = (rate, c) => {
-  const N = Math.floor(c.len * rate), o = new Float32Array(N), r = rng(c.seed || 9);
-  for (const p of c.p) {
-    if (p.n != null) { note(o, rate, p.t || 0, p.d, p.n, p.w || 'tri', p.v, p.a || 0.004, p.r || 0.06, 0); continue; }
-    const a = Math.floor((p.t || 0) * rate), L = Math.min(N - a, Math.floor(p.d * rate)); let ph = 0, lp = 0, hp = 0;
-    for (let i = 0; i < L; i++) { const q = i / L, e = Math.min(1, i / (0.003 * rate)) * Math.pow(1 - q, p.c || 2) * Math.min(1, (L - i) / (0.004 * rate)); let v; if (p.noise) { const k = p.noise[0] + (p.noise[1] - p.noise[0]) * q; lp += ((r() * 2 - 1) - lp) * k; hp += (lp - hp) * 0.06; v = lp - hp; } else { const f = p.f[0] * Math.pow(p.f[1] / p.f[0], q); ph += TAU * f / rate; v = wave(p.w || 'sin', ph, f, rate); } o[a + i] += v * e * p.v; }
+  /* 大きさをそろえ、はみ出す山だけ丸める */
+  const finish = (A, peak, loud) => { let e = 0, m = 0, n = 0; for (const o of A) { let d = 0; for (let i = 0; i < o.length; i += 4) d += o[i]; d /= o.length / 4; for (let i = 0; i < o.length; i++) { o[i] -= d; const v = Math.abs(o[i]); if (v > m) m = v; e += v * v; } n += o.length; } const g = loud ? Math.min(loud / Math.sqrt(e / n || 1), 1.7 * peak / (m || 1)) : peak / (m || 1), kn = peak * .7; for (const o of A) for (let i = 0; i < o.length; i++) { let v = o[i] * g; const a = Math.abs(v); if (a > kn) v = Math.sign(v) * (kn + (peak - kn) * Math.tanh((a - kn) / (peak - kn))); o[i] = v; } };
+
+  /* 小さいスピーカーでも細く聞こえないように、重すぎる低音を削って高い音を少し足す */
+  const polish = (o, rate) => { const a = 1 - Math.exp(-2 * Math.PI * 62 / rate), b = 1 - Math.exp(-2 * Math.PI * 2300 / rate), c = 1 - Math.exp(-2 * Math.PI * 190 / rate); let l = 0, m = 0, h = 0, n = 0; for (let k = 0; k < 2; k++) for (let i = k ? 0 : o.length - 4000; i < o.length; i++) { const x = o[i]; l += (x - l) * a; m += (l - m) * a; h += (x - h) * b; n += (x - n) * c; if (k) o[i] = x - m * .9 - n * .28 + (x - h) * .7; } };
+
+  /* ---------- 曲 ---------- */
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, QT = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], M7: [0, 4, 7, 11], sus4: [0, 5, 7], dim: [0, 3, 6] };
+  const chord = s => { const m = /^([A-G])([#b]?)(m7|M7|sus4|dim|m|7|)(?:\/([A-G])([#b]?))?$/.exec(s); if (!m) throw new Error('chord ' + s); const p = (a, b) => (PC[a] + (b === '#' ? 1 : b === 'b' ? 11 : 0)) % 12, r = p(m[1], m[2]); return { r, q: QT[m[3]], b: m[4] ? p(m[4], m[5]) : r }; };
+  const melody = s => s.split('|').map(b => { let t = 0; return b.trim().split(/\s+/).map(w => { const m = /^([_^]?)([A-Ga-gz])([',]*)(\d*)(\/?)$/.exec(w); if (!m) throw new Error('note ' + w); const l = (m[4] ? +m[4] : 1) / (m[5] ? 2 : 1), at = t; t += l; if (m[2] === 'z') return { t: at, l, n: null }; let n = 60 + PC[m[2].toUpperCase()] + (m[2] > 'Z' ? 12 : 0) + (m[1] === '^' ? 1 : m[1] === '_' ? -1 : 0); for (const c of m[3]) n += c === "'" ? 12 : -12; return { t: at, l, n }; }); });
+  const plan = c => c.form.split(' ').map(x => { const [p, y] = x.split(':'); return { p: p[0].toLowerCase(), n: +p.slice(1) || 8, y }; });
+  function* bgm(rate, c) {
+    const bt = (c.m || 4) * 2, st = 60 / c.bpm / 4, secs = plan(c), bars = secs.reduce((a, s) => a + s.n, 0), BL = bt * 2 * st, N = Math.floor(BL * bars * rate), L = new Float32Array(N), R = new Float32Array(N), Z = new Float32Array(N), rn = rng(c.bpm * 97 + bars), P = { a: [c.ac.split(' ').map(chord), melody(c.a)], b: [c.bc.split(' ').map(chord), melody(c.b)] }, tr = c.tr || 0, mem = new Map();
+    const put = (s, t, v, pan, rv) => { const a = Math.max(0, Math.floor((t + (rn() - .5) * .008) * rate)), l = v * Math.cos((pan + 1) * Math.PI / 4) * 1.3, r = v * Math.sin((pan + 1) * Math.PI / 4) * 1.3, z = v * rv; let j = a % N; for (let i = 0; i < s.length; i++) { const x = s[i]; L[j] += x * l; R[j] += x * r; Z[j] += x * z; if (++j >= N) j = 0; } };
+    const play = (k, n, t, d, v, pan, rv) => { const q = Math.max(.08, Math.round(d * 12) / 12), key = k + n + '_' + q; let s = mem.get(key); if (!s) mem.set(key, s = inst(k, n, q, rate)); put(s, t, v, pan, rv); };
+    const hit = (k, t, v) => { let s = mem.get('d' + k); if (!s) { s = new Float32Array(Math.floor(DRUM[k][0] * rate)); DRUM[k][1](s, rng(k.charCodeAt(0) * 31), rate); mem.set('d' + k, s); } put(s, t, v * DV[k], DP[k], k === 'k' ? .05 : k === 't' ? .35 : .2); };
+    const I = c.ins, LV = {}, lead = k => { if (LV[k]) return LV[k]; const s = inst(k, 72, .4, rate), m = Math.floor(.3 * rate); let e = 0; for (let i = 0; i < m; i++) e += s[i] * s[i]; return LV[k] = (TAB[k] ? .15 : .125) / Math.sqrt(e / m); }; let bar = 0, last = 60;
+    for (const [si, s] of secs.entries()) {
+      const [CH, ML] = P[s.p], has = k => s.y.includes(k), prev = si ? secs[si - 1].y : '';
+      for (let b = 0; b < s.n; b++, bar++) {
+        const T = bar * BL, h = CH[b % CH.length], rt = (h.b + tr + 120) % 12, bn = rt + (rt < 4 ? 36 : 24);
+        const tones = []; for (let n = 48; n < 96; n++) if (h.q.includes(((n - h.r - tr) % 12 + 120) % 12)) tones.push(n);
+        if (has('p')) { const v = tones.filter(n => n >= 53 + (I.p === 'gt' ? 2 : 0)).slice(0, h.q.length > 3 ? 4 : 3), soft = 'gt ep'.includes(I.p); if (soft) { const pt = bt === 6 ? [0, 4, 8] : I.p === 'ep' ? [0, 6, 10] : [0, 4, 6, 8, 12, 14]; for (const [i, q] of pt.entries()) v.forEach((n, j) => play(I.p, n, T + q * st + j * .011, st * (I.p === 'ep' ? 4 : 3), (i % 2 ? .1 : .14), -.3 + j * .16, .25)); } else if (I.p === 'pipe' || I.p === 'acc') { for (const q of [4, 12]) v.forEach((n, j) => play(I.p, n, T + q * st, st * 1.6, .085, -.3 + j * .2, .2)); } else v.forEach((n, j) => play(I.p, n, T, BL * .97, I.p === 'org' ? .07 : I.p === 'cho' ? .12 : .1, -.45 + j * .42, .5)); }
+        if (has('b')) { const B = c.bass; for (let i = 0; i < bt * 2; i++) { const k = B[i]; if (k === '.' || k === '-') continue; let l = 1; while (i + l < bt * 2 && B[i + l] === '-') l++; if (l === 1 && B[i + 1] === '.') l = 1.8; const n = bn + (k === '5' ? (h.q[2] === 6 ? 6 : 7) : k === '8' ? 12 : k === '3' ? h.q[1] : 0); play(I.b, n + (n < 28 ? 12 : 0), T + i * st, st * l * .96, (i % 4 ? .3 : .36) * (I.b === 'ub' ? .8 : .42), 0, .06); } }
+        if (has('a') && c.arp) { const ar = tones.filter(n => n >= ('mbx harp cel xyl'.includes(I.a) ? 60 : 53)); for (let i = 0; i < bt * 2; i++) { const k = c.arp[i]; if (k !== '.') play(I.a, ar[Math.min(+k, ar.length - 1)], T + i * st, st * 1.9, (i % 4 ? .12 : .155) * (I.a === 'sq' ? .8 : I.a === 'strs' ? .8 : 1.05), i % 8 < 4 ? .42 : -.42, .32); } }
+        const notes = ML[b % ML.length], ld = has('L') ? I.L : has('l') ? I.l : null;
+        if (ld) { const ov = c.oct && ld === I.L ? c.oct : 0; for (const x of notes) { if (x.n == null) continue; const n = x.n + tr + ov, t = T + x.t * 2 * st, d = x.l * 2 * st, ac = x.t % 4 ? .88 : 1; play(ld, n, t, d * .94, lead(ld) * ac, .06, .34); if (has('s')) play('sq', n, t, d * .7, .1 * ac, -.16, .12); if (has('h')) { const g = tones.filter(y => y <= n - 3).pop(); if (g != null) play(ld, g, t, d * .94, lead(ld) * .5 * ac, -.24, .34); } } }
+        if (has('c')) { const w = tones.filter(n => n >= 60 && n <= 79); let g = w[0]; for (const n of w) if (Math.abs(n - last) < Math.abs(g - last) || (n === last && b % 2)) g = n; const up = w.filter(n => n > g)[0] || g; last = b % 4 === 3 ? w[0] : up; play(I.c, g + (I.c === 'flute' ? 12 : 0), T, BL * .5, .15, -.5, .5); play(I.c, up + (I.c === 'flute' ? 12 : 0), T + BL * .5, BL * .47, .14, -.5, .5); }
+        const dr = has('D') ? c.D : has('d') ? c.d : null, end = b === s.n - 1; if (dr) for (let i = 0; i < bt * 2; i++) { if (end && has('D') && i >= bt * 2 - 4) { hit(i % 2 ? 's' : 't', T + i * st, .5 + (i - bt * 2 + 4) * .14); continue; } const k = dr[i]; if (k !== '.') hit(k, T + i * st, (i % 4 ? .78 : 1) * (.92 + rn() * .12)); }
+        if (!b && has('D') && si) hit('y', T, 1); else if (!b && !prev.includes('d') && has('d')) hit('g', T, 1);
+        yield;
+      }
+    }
+    mem.clear(); yield* reverb(Z, L, R, rate, .82, true); yield; if (!c.raw) { polish(L, rate); polish(R, rate); yield; finish([L, R], .82, .115); } return [L, R];
   }
-  const f = Math.floor(0.004 * rate); for (let i = 0; i < f && i < N; i++) o[N - 1 - i] *= i / f;
-  return finish(o, c.peak || 0.5);
-};
-const make = (kind, rate, cfg) => kind === 'bgm' ? bgm(rate, cfg) : sfx(rate, cfg);
-if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = e => { const { id, kind, rate, cfg } = e.data; const b = make(kind, rate, cfg); self.postMessage({ id, buf: b.buffer }, [b.buffer]); };
+
+  /* ---------- 効果音 ---------- */
+  function* se(rate, c) {
+    const N = Math.floor((c.len + (c.rv ? .35 : 0)) * rate), o = new Float32Array(N), r = rng(c.seed || 9), f = c.k || 1;
+    for (const l of c.L) {
+      const [k, t] = l; if (k === 'n') svf(o, r, t, l[2], l[3], l[4], l[5] * f, l[6] * f, l[7], l[8], rate); else if (k === 's') slide(o, t, l[2], l[3], l[4] * f, l[5] * f, l[6], l[7], rate); else if (k === 'm') { const M = MAT[l[4]].map(([a, b, d]) => [a * (1 + (r() - .5) * .02), b, d / l[5]]); mix(o, modal(M, l[3] * f, 1 / M.reduce((a, m) => a + m[1], 0) * 1.6, Math.min(c.len - t, .5 * l[5] * (l[4] === 'skin' ? 1.4 : l[4] === 'wood' ? .5 : 1.2)), rate, .0006, l[4] === 'skin'), t, l[2], rate); }
+      else if (k === 'c') { const n = Math.floor(l[2] * l[4]); for (let i = 0; i < n; i++) { const p = i / n, u = t + (p + r() / n) * l[2]; svf(o, r, u, .006 + r() * .012, l[3] * (.4 + r() * .8) * (1 - p * .8), 'bp', l[5] + (l[6] - l[5]) * p, l[5] * .8, 1.6, 2, rate); } } else mix(o, inst(l[3], l[4], l[5], rate), t, l[2], rate);
+      yield;
+    }
+    const F = Math.floor(.012 * rate); for (let i = 0; i < F && i < N; i++) o[N - 1 - i] *= i / F;
+    if (!c.rv) { finish([o], c.peak); return [o]; }
+    const L = o.slice(), R = o.slice(), Z = o.map(v => v * c.rv * 2.4); yield* reverb(Z, L, R, rate, .72, false); for (let i = 0, k = Math.floor(.12 * rate); i < k; i++) { L[N - 1 - i] *= i / k; R[N - 1 - i] *= i / k; } finish([L, R], c.peak); return [L, R];
+  }
+  const job = (kind, rate, cfg) => kind === 'bgm' ? bgm(rate, cfg) : se(rate, cfg);
+  if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = e => { const { id, kind, rate, cfg } = e.data; let A = null; try { const g = job(kind, rate, cfg); let s; do s = g.next(); while (!s.done); A = s.value; } catch (x) { } self.postMessage({ id, A }, A ? A.map(a => a.buffer) : []); };
+  else (typeof SLP !== 'undefined' ? SLP : globalThis).syn = { job, chord, melody, plan, inst };
+})();

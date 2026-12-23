@@ -64,7 +64,7 @@
 
   /* ---------- 出撃先 ---------- */
   /* 階級ごとの推奨Lv。12土地×10区画を等比で並べる */
-  const TIER_L = [[1, 200], [215, 900], [940, 3000], [3080, 9999]], TIERS = ['並', '険', '凶', '極'];
+  const TIER_L = [[1, 200], [215, 900], [940, 3000], [3080, 9999]], TIERS = ['NORMAL', 'HARD', 'EXPERT', 'MASTER'];
   const stageLv = (t, land, z) => { const i = (land * 10 + z) / 119, [a, b] = TIER_L[t]; return t === 0 ? Math.round(1 + 13 * (Math.pow(16.31, i) - 1)) : Math.round(a * Math.pow(b / a, i)); };
   const mainWaves = (t, land, z) => {
     const L = stageLv(t, land, z), F = S.LANDS[land].foes, r = S.seeded(1000 * t + land * 37 + z * 7 + 5), early = land === 0 && t === 0;

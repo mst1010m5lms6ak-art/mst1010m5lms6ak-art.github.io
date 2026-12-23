@@ -8,25 +8,27 @@
 
   /* ---------- 4人の行 ---------- */
   const mkRow = u => {
-    const r = { u, v: u.hp, nm: fit(u.name, '.grow'), hn: h('span.n'), hp: h('i'), sd: h('i.sd'), bf: h('div.bf'), dp: h('b.n', null, '0'), sh: h('span.sub.n'), db: h('i') };
+    const r = { u, v: u.hp, nm: fit(u.name, '.grow'), hn: h('span.n'), hp: h('i'), sd: h('i.sd'), bf: h('div.bf'), ga: h('i'), dp: h('b.n', null, '0') }; r.gg = h('div.gg', null, r.ga);
     r.ct = u.sk.map((s, j) => { const e = { i: h('i'), b: h('b') }; e.e = h('div.ct' + (j === 2 ? '.z' : ''), { 'aria-label': `${KF[j]} ${s.name}` }, e.i, e.b); return e; });
-    r.e = h('button.u', { tap: () => { open = open === u ? null : u; build(); } }, crest(u), h('div.grow', null, h('div.nm', null, r.nm, r.hn), h('div.hp', null, r.hp, r.sd), r.bf), h('div.rt', null, r.ct.map(c => c.e), h('div.dp', null, r.dp, r.sh)), h('div.db', null, r.db)); return r;
+    r.e = h('button.u', { tap: () => { open = open === u ? null : u; build(); } }, crest(u), h('div.grow', null, h('div.nm', null, r.nm, r.hn), h('div.hp', null, r.hp, r.sd), r.gg, r.bf), h('div.rt', null, r.ct.map(c => c.e), h('div.dp', null, r.dp))); return r;
   };
   const kind = k => S.ST[k][1] > 0 ? 'up' : S.ST[k][1] < -1 ? 'ab2' : 'dn';
   const paintHp = r => { const k = clamp(r.v / r.u.mhp, 0, 1); r.hp.style.transform = `scaleX(${k.toFixed(4)})`; setText(r.hn, num(r.v)); const c = 'u' + (r.v <= 0 ? ' dead' : k < .3 ? ' lo' : '') + (r.go ? ' go' : ''); if (r.e.className !== c) r.e.className = c; };
+  /* 行動ゲージ。毎コマ来るので、変わった時だけ書く */
+  const paintGa = (r, k, f) => { const v = `scaleX(${clamp(k, 0, 1).toFixed(3)})`; if (r.gv !== v) r.ga.style.transform = r.gv = v; if (r.gf !== f) { r.gf = f; r.gg.classList.toggle('f', !!f); } };
   /* 状態は残りの短い順。入らない分は数だけ出す */
   const paintSt = r => {
     const u = r.u; r.sd.style.transform = `scaleX(${u.st.shield ? clamp(u.st.shield.hp / u.mhp, 0, 1).toFixed(3) : 0})`; const L = Object.keys(u.st).filter(k => S.ST[k]).sort((a, b) => (S.ST[a][1] > 0) - (S.ST[b][1] > 0) || u.st[a].n - u.st[b].n), sig = L.map(k => k + u.st[k].n).join(); if (sig === r.sig) return; r.sig = sig; clear(r.bf);
     const w = r.bf.clientWidth || 130, m = Math.max(2, Math.floor((w + 5 * UI.geo.u) / (29 * UI.geo.u))), n = L.length > m ? m - 1 : m; for (const k of L.slice(0, n)) { const c = u.st[k].n; put(r.bf, h('span.' + kind(k), { 'aria-label': S.ST[k][0] }, S.dom(S.stIcon(k), 'sti'), c < 90 ? c : '')); } if (L.length > n) put(r.bf, h('span.mo', null, '+' + (L.length - n)));
   };
   const paintCt = r => r.u.cds.forEach((c, j) => { const e = r.ct[j]; if (!e) return; const cd = r.u.sk[j].cd, on = c <= 0; setText(e.b, on ? KN[j] : c); e.i.style.transform = `scaleY(${clamp(1 - c / cd, 0, 1).toFixed(2)})`; e.e.classList.toggle('r', on); });
-  const paintDps = () => { const T = B.allies.map(u => u.log.dmg), A = sum(T) || 1, mx = Math.max(...T, 1); setText(hd.d, num(dps(sum(T)))); for (const r of rows) { const t = r.u.log.dmg; setText(r.dp, num(dps(t))); setText(r.sh, Math.round(t / A * 100) + '%'); r.db.style.transform = `scaleX(${(t / mx).toFixed(3)})`; } };
+  const paintDps = () => { setText(hd.d, num(dps(sum(B.allies.map(u => u.log.dmg))))); for (const r of rows) setText(r.dp, num(dps(r.u.log.dmg))); };
   const tickAll = () => { for (const r of rows) { paintSt(r); paintCt(r); } const n = performance.now(); if (n - acc > 240) { acc = n; paintDps(); if (det) detail(det, open); } };
 
   /* ---------- 内訳。技ごとの与ダメージと、回復・BREAK・今の能力 ---------- */
   const detail = (box, u, still) => {
     const key = [u.log.dmg, u.log.heal, u.log.taken, u.log.sh, Object.keys(u.st).map(k => k + u.st[k].n)].join(); if (box._s === key && !still) return; box._s = key; const y = box.scrollTop; clear(box); const l = u.log, L = Object.entries(l.sk).sort((a, b) => b[1].v - a[1].v), t = l.dmg || 1, tr = (g, a) => h('tr', null, a.map(x => h(g, null, x))), kv = (a, b) => h('div', null, h('span', null, a), h('b.n', null, b)), names = u.sk.map(s => s.name);
-    put(box, h('table', null, tr('th', ['技', '合計', '割合', '回数', '最大']), L.map(([n, s]) => tr('td', [n, num(s.v), Math.round(s.v / t * 100) + '%', s.n, num(s.m)])), names.filter(n => !l.sk[n]).map(n => tr('td', [n, '', '', u.use[n] || 0, '']))), h('div.k4', null, kv('回復', num(l.heal)), kv('シールド', num(l.sh)), kv('被ダメージ', num(l.taken)), kv('BREAK', `${num(l.brk)}　${l.brkN}回`)));
+    put(box, h('div.k4', { css: { border: '0' } }, kv('与ダメージ', num(l.dmg)), kv('全体での割合', Math.round(l.dmg / (sum(B.allies.map(x => x.log.dmg)) || 1) * 100) + '%'), kv('DPS', num(dps(l.dmg))), kv('行動', u.cnt + '回')), h('table', null, tr('th', ['技', '合計', '割合', '回数', '最大']), L.map(([n, s]) => tr('td', [n, num(s.v), Math.round(s.v / t * 100) + '%', s.n, num(s.m)])), names.filter(n => !l.sk[n]).map(n => tr('td', [n, '', '', u.use[n] || 0, '']))), h('div.k4', null, kv('回復', num(l.heal)), kv('シールド', num(l.sh)), kv('被ダメージ', num(l.taken)), kv('BREAK', `${num(l.brk)}　${l.brkN}回`)));
     const pc = (a, b) => 1 + (B.v(u, a) - B.v(u, b)) / 100; put(box, h('div.k4', null, kv(u.type === 'm' ? 'INT' : 'ATK', num(B.atkOf(u))), kv('DEF', num(u.b.def * Math.max(.15, pc('defUp', 'defDn')))), kv('SPD', num(B.spdOf(u))), kv('CRT', Math.round(B.crtOf(u)) + '%')));
     const K = Object.keys(u.st).filter(k => S.ST[k]); if (K.length) put(box, h('div.sts', null, K.map(k => h('div', null, S.dom(S.stIcon(k), 'sti'), fit(S.ST[k][0] + (k === 'shield' ? ' ' + num(u.st[k].hp) : u.st[k].v > 1 ? ` ${u.st[k].v}%` : ''), '.grow'), u.st[k].n < 90 && h('span.sub.n', null, `あと${u.st[k].n}`))))); if (u.stk) put(box, h('p.sub', null, Object.entries(u.stk).map(([k, v]) => `${{ hp: 'HP', atk: 'ATK', def: 'DEF', int: 'INT', res: 'RES', spd: 'SPD', avd: 'AVD', crt: 'CRT', crd: 'CRT.D' }[k] || k}+${v}%`).join('　'))); S.fitAll(box); box.scrollTop = y;
   };
@@ -56,7 +58,7 @@
   const fight = (dest, keep) => {
     const why = S.canGo(dest); if (why) { UI.toast(why, 'no'); return; } q = dest; if (!keep) { run = { n: 0, coin: 0, stone: 0, steel: 0, core: 0, tk: {}, ev: {}, tix: {}, gear: [], sh: {}, lv: {}, tips: [], opened: [], mile: [] }; lost = 0; back = null; open = null; }
     clearTimeout(wait); const on = open && B ? B.allies.indexOf(open) : -1; UI.hide(); UI.fighting = true; UI.el.app.classList.add('fight'); const d = S.dest(q); B = S.startBattle(q); if (on >= 0) open = B.allies[on] || null; logs = []; clear(UI.el.view); if (!keep) S.sfx('go'); S.bgm(songOf(d)); awake();
-    S.stage.start(B, { scene: d.scene, call: d.name, log, act: u => { for (const r of rows) { r.go = r.u === u; paintHp(r); paintCt(r); } }, hp: (u, v) => { const r = rows.find(x => x.u === u); if (r) { r.v = v; paintHp(r); } }, st: u => { const r = rows.find(x => x.u === u); if (r) paintSt(r); }, tick: tickAll, wave: e => { logs.push([`WAVE ${e.n + 1}`, 'w']); head(); }, end: done }); build(); if (q.m === 'wb') hd.wb = 1;
+    S.stage.start(B, { scene: d.scene, call: d.name, log, act: u => { for (const r of rows) { r.go = r.u === u; paintHp(r); paintCt(r); } }, hp: (u, v) => { const r = rows.find(x => x.u === u); if (r) { r.v = v; paintHp(r); } }, ga: (u, k, f) => { const r = rows.find(x => x.u === u); if (r) paintGa(r, k, f); }, st: u => { const r = rows.find(x => x.u === u); if (r) paintSt(r); }, tick: tickAll, wave: e => { logs.push([`WAVE ${e.n + 1}`, 'w']); head(); }, end: done }); build(); if (q.m === 'wb') hd.wb = 1;
   };
   UI.fight = fight;
 

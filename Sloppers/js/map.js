@@ -2,8 +2,9 @@
 /* ===== 地続きのワールドマップ。地形・小物・目印を起動時に1枚描き、見える所だけ写す ===== */
 (() => {
   const S = SLP, { Spr, ramp, PI, TAU, B4 } = S.PX, mk = () => document.createElement('canvas');
-  const MW = 620, MH = 610, HI = [9, 4, 15, 10, 8, 12, 7, 5, 0, 15, 22, 17];
-  const LN = S.LANDS.map((l, i) => ({ i, x: Math.round(56 + l.x * 5.3), y: Math.round(84 + l.y * 5.1), e: HI[i] }));
+  const MW = 510, MH = 612, HI = [9, 4, 15, 10, 8, 12, 7, 9, 0, 15, 22, 17];
+  /* 左下から右、1段上がって左、また上がって右と折り返す。m 進む向き(1 右、-1 左)、below 下の土地から入る、up 上へ抜ける、x,y 目印の足もと */
+  const LN = S.LANDS.map((l, i) => { const m = (i / 3 | 0) % 2 ? -1 : 1, below = i > 2 && i % 3 === 0, up = i < 11 && i % 3 === 2; return { i, cx: l.x, cy: l.y, m, below, up, x: l.x + 18 * m, y: l.y, e: HI[i] }; });
 const h2 = (x, y, s = 0) => { let n = (x * 374761393 + y * 668265263 + s * 982451653) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const vn = (x, y, s) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v); return (h2(a, b, s) * (1 - p) + h2(a + 1, b, s) * p) * (1 - q) + (h2(a, b + 1, s) * (1 - p) + h2(a + 1, b + 1, s) * p) * q; };
 const fb = (x, y, s) => vn(x, y, s) * .6 + vn(x * 2.1, y * 2.1, s + 1) * .28 + vn(x * 4.3, y * 4.3, s + 2) * .12;
@@ -26,14 +27,21 @@ const GRD = [
   (x, y, n) => { const q = fb(x / 12, y / 8, 60); return [M.cloud, q > .6 ? 4 : q > .42 ? 3 + (di(x, y) > .1 ? 1 : 0) : 2 + (di(x, y) > 0 ? 1 : 0)]; },
   (x, y, n) => { const u = (x + y * 2) % 22, v = (x - y * 2 + 2000) % 22; return u === 0 || v === 0 ? [M.vio, 1] : [((Math.floor((x + y * 2) / 22) + Math.floor((x - y * 2 + 2200) / 22)) & 1) ? M.vio : M.dusk, lv(x, y, n)]; }
 ];
-const FACE = [M.soil, M.mstone, M.basalt, M.soil, M.choco, M.tomb, M.road, M.sand, M.deep, M.moon, M.cloud, M.vio], ROADC = [M.soil, M.stone, M.ash, M.sand, M.milk, M.stone, M.metal, M.stone, M.metal, M.metal, M.gold, M.vio2];
-/* 10ステージ分の道 */
-const TPL = [[-60, -16], [-54, 1], [-44, 16], [-29, 27], [-11, 33], [8, 34], [26, 29], [39, 17], [27, 7], [6, 10]];
-for (const L of LN) { const p = LN[L.i - 1], m = p && p.x > L.x ? -1 : 1; L.nd = TPL.map(([a, b], k) => [Math.round(L.x + a * m + (h2(L.i, k, 40) - .5) * 7), Math.round(L.y + b + (h2(L.i, k, 41) - .5) * 5)]); L.nd[9] = [L.x + 3 * m, L.y + 11]; }
-const near = (x, y) => { const a = x + (fb(x / 26, y / 26, 12) - .5) * 44, b = y + (fb(x / 26, y / 26, 17) - .5) * 44; let d = 1e9, l = 0; for (const L of LN) { const q = Math.hypot(a - L.x, (b - L.y - 4) * 1.12); if (q < d) { d = q; l = L.i; } } return d < 80 ? l : -1; };
-const OWN = new Int8Array(MW * MH), PATH = new Uint8Array(MW * MH), EL_ = i => i < 0 ? 0 : LN[i].e;
-const seg2 = (a, b, f) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let i = 0; i <= n; i++) f(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); };
-const stamp = (a, b) => { for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const d = Math.hypot(i, j * 1.25), k = (Math.round(b) + j) * MW + Math.round(a) + i; if (d < 2.3) PATH[k] = 2; else if (d < 3.4 && !PATH[k]) PATH[k] = 1; } };
+const FACE = [M.soil, M.mstone, M.basalt, M.soil, M.choco, M.tomb, M.road, M.sand, M.deep, M.moon, M.cloud, M.vio], ROADC = [M.soil, M.stone, M.stone, M.sand, M.milk, M.stone, M.metal, M.stone, M.metal, M.metal, M.gold, M.vio2];
+/* 10ステージ分の道。横から入る土地と下から入る土地。右へ進む時の形で書き、左へ進む時は裏返す。最後は目印の門の前 */
+const TPL = [[-66, -12], [-54, -24], [-38, -22], [-29, -8], [-39, 6], [-53, 17], [-47, 33], [-29, 39], [-8, 33], [16, 13]], TPB = [[-58, 50], [-66, 35], [-60, 19], [-64, 2], [-54, -12], [-38, -9], [-37, 9], [-28, 25], [-8, 30], [16, 13]];
+for (const L of LN) L.nd = (L.below ? TPB : TPL).map(([a, b], k) => [Math.round(L.cx + a * L.m + (k % 9 ? (h2(L.i, k, 40) - .5) * 5 : 0)), Math.round(L.cy + b + (k % 9 ? (h2(L.i, k, 41) - .5) * 4 : 0)), L.e]);
+/* 点を滑らかに結ぶ。[x, y, 通しの長さ] を約0.7ドットおきに返す */
+const curve = P => { const out = []; let s = 0; for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)], n = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / .7); for (let j = 0; j < n; j++) { const t = j / n, f = q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t), x = f(0), y = f(1), p = out[out.length - 1]; if (p) s += Math.hypot(x - p[0], y - p[1]); out.push([x, y, s]); } } return out; };
+/* 土地から次の土地への道。10番の門の前から次の1番まで。gap は間に水や空を挟む所 */
+const WAY = [{ k: 'road' }, { k: 'stair', r: 'stone' }, { k: 'stair', r: 'stone', prop: 'torii' }, { k: 'arch', gap: 1, up: 7 }, { k: 'cobble' }, { k: 'asph', prop: 'neon' }, { k: 'plank' }, { k: 'stair', r: 'sand', wet: 1 }, { k: 'gantry', gap: 1 }, { k: 'slab', gap: 1 }, { k: 'crystal', gap: 1, up: 4 }].map((w, i) => { const A = LN[i], B = LN[i + 1], p = A.nd[9], q = B.nd[0], x = v => A.cx + v * A.m, P = A.up ? [p, [x(42), p[1] + 2], [x(61), A.cy + 2], [x(65), A.cy - 24], [x(62), A.cy - 56], q] : [p, [x(42), p[1] + 3], [x(64), A.cy + 5], q]; return { ...w, i, pts: curve(P) }; });
+const joined = (a, b) => Math.abs(a - b) === 1, gapOf = (a, b) => WAY[Math.min(a, b)].gap;
+/* 一番近い土地と2番目、その差 */
+const NR = [0, 0, 0]; const near = (x, y) => { const a = x + (fb(x / 26, y / 26, 12) - .5) * 34, b = y + (fb(x / 26, y / 26, 17) - .5) * 34; let d = 1e9, l = -1, d2 = 1e9, l2 = -1; for (const L of LN) { const q = Math.hypot(a - L.cx, (b - L.cy - 4) * 1.12); if (q < d) { d2 = d; l2 = l; d = q; l = L.i; } else if (q < d2) { d2 = q; l2 = L.i; } } NR[0] = d < 83 ? l : -1; NR[1] = l2; NR[2] = d2 - d; };
+/* OWN 土地、SEC 隣の土地、DIF 境目からの遠さ、HGT 高さ、PATH 道、WAYM 土地どうしをつなぐ道の下 */
+const NN = MW * MH, OWN = new Int8Array(NN), SEC = new Int8Array(NN), DIF = new Uint8Array(NN), HGT = new Uint8Array(NN), PATH = new Uint8Array(NN), WAYM = new Uint8Array(NN);
+const disc = (a, b, r, f) => { for (let j = -Math.ceil(r); j <= r; j++) for (let i = -Math.ceil(r); i <= r; i++) { const x = Math.round(a) + i, y = Math.round(b) + j; if (x < 0 || y < 0 || x >= MW || y >= MH) continue; const d = Math.hypot(i, j * 1.25); if (d < r) f(y * MW + x, d, x, y); } };
+const stamp = (a, b) => disc(a, b, 3.4, (k, d) => { if (d < 2.3) PATH[k] = 2; else if (!PATH[k]) PATH[k] = 1; });
 const mapC = mk(); mapC.width = MW; mapC.height = MH; const mg = mapC.getContext('2d');
 /* ---------- 小物と目印の形。使う時に描く ---------- */
 const sp = (n, f) => ({ n, f }), shot = o => { const s = new Spr(o.n, o.n); o.f(s); return s.done(); };
@@ -51,6 +59,7 @@ const PF = {
   pillar: [sp(20, s => s.cap(10, 5, 10, 17, 2.2, M.marble).cap(6.4, 3.6, 13.6, 3.6, 1.4, M.gold).cap(6, 18, 14, 18, 1.2, M.marble)), sp(16, s => s.cap(8, 8, 8, 14, 2, M.marble).cap(5, 14.6, 11, 14.6, 1, M.marble))], puff: [sp(20, s => s.ell(6, 13, 5, 4, M.cloud).ell(14, 13, 5, 4, M.cloud).ell(10, 9, 6, 5.4, M.cloud))],
   cryst: [sp(18, s => s.poly([4, 16, 3, 8, 6, 4, 8, 9, 8, 16], 1, M.vio2).poly([8, 17, 8, 6, 11, 1, 14, 7, 13, 17], 1.2, M.plum))], chunk: [sp(20, s => s.poly([3, 4, 17, 4, 14, 11, 10, 17, 6, 10], 1.6, M.vio).poly([3, 4, 17, 4, 15.6, 6.6, 4.6, 6.6], .8, M.dusk))]
 };
+Object.assign(PF, { torii: [sp(30, s => s.cap(7, 29, 7.6, 7, 1.5, M.red).cap(23, 29, 22.4, 7, 1.5, M.red).cap(5, 12, 25, 12, 1, M.red).cap(2, 5.4, 28, 5.4, 1.7, M.red).cap(2, 3.6, 28, 3.6, .8, M.roof).box(15, 9, 3, 4, 0, .2, M.gold))], neon: [sp(32, s => { s.cap(5, 31, 5, 9, 1.3, M.metal).cap(27, 31, 27, 9, 1.3, M.metal).box(16, 7.5, 26, 7, 0, 1, M.road); for (let x = 5; x < 28; x += 2) s.dots([[x, 5], [x, 10]], x % 4 === 1 ? M.candy : M.lamp, 5); s.dots([[9, 7], [10, 8], [9, 9], [13, 7], [14, 8], [13, 9], [17, 7], [18, 8], [17, 9], [21, 7], [22, 8], [21, 9]], M.glass, 5); })] });
 const PSET = [['tree', 'tree', 'house', 'hay', 'tree', 'hay'], ['ruin', 'reed', 'reed', 'ruin', 'tree'], ['rock', 'vent', 'rock', 'forge'], ['saku', 'saku', 'saku', 'machi'], ['lolli', 'lolli', 'cane', 'cake'], ['grave', 'dead', 'grave', 'fence', 'dead'], ['tower', 'tower'], ['palm', 'tent', 'horse', 'palm'], ['coral', 'pipe', 'tank', 'coral'], ['dish', 'pod', 'cont'], ['pillar', 'puff', 'puff'], ['cryst', 'chunk', 'cryst']];
 const gable = (s, x, y, w, h, wall, rf) => s.poly([x - w / 2, y - h, x + w / 2, y - h, x + w / 2, y, x - w / 2, y], .8, wall).poly([x - w / 2 - 3, y - h + 1.4, x - w * .28, y - h - 8, x + w * .28, y - h - 8, x + w / 2 + 3, y - h + 1.4], 1.4, rf);
 const LF = [
@@ -68,40 +77,79 @@ const LF = [
   s => { s.poly([6, 4, 60, 4, 56, 14, 48, 20, 18, 20, 10, 14], 3, M.vio).poly([14, 19, 52, 19, 50, 36, 16, 36], 1.4, M.dusk).poly([25, 34, 41, 34, 39, 48, 27, 48], 1.2, M.dusk).poly([24, 47, 42, 47, 33, 64], 2, M.plum).poly([13, 35, 23, 35, 18, 50], 1.6, M.plum).poly([43, 35, 53, 35, 48, 50], 1.6, M.plum); for (const x of [20, 28, 38, 46]) s.box(x, 27, 3, 5, 0, .1, M.lamp, { i: 4, e: 1 }); s.box(33, 41, 3, 5, 0, .1, M.lamp, { i: 4, e: 1 }); }
 ].map(f => sp(70, f));
 const FF = [sp(44, s => s.ell(12, 26, 11, 9, M.cloud).ell(31, 27, 12, 9, M.cloud).ell(21, 20, 13, 11, M.cloud)), sp(32, s => s.ell(9, 19, 8, 6, M.cloud).ell(21, 19, 9, 7, M.cloud).ell(15, 14, 9, 8, M.cloud))];
+/* 土地どうしをつなぐ道。幅のある帯を手前の順に描き、高さは両端の土地に合わせる。gap の所は脚と水面の影を足す */
+const lay = (w, set, D) => {
+  const A = LN[w.i].nd[9][2], B = LN[w.i + 1].nd[0][2], P = w.pts, T = P[P.length - 1][2], W = w.k === 'asph' || w.k === 'arch' || w.k === 'gantry' ? 4.6 : 4, m = new Map(), S5 = k => Math.max(0, Math.min(5, k));
+  P.forEach(([x, y, s], j) => { const q = P[Math.min(P.length - 1, j + 2)], p = P[Math.max(0, j - 2)], dx = q[0] - p[0], dy = q[1] - p[1], n = Math.hypot(dx, dy) || 1; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const X = Math.round(x) + a, Y = Math.round(y) + b, d = Math.hypot(X - x, Y - y); if (d > W) continue; const k = Y * MW + X, o = m.get(k); if (!o || d < o.d) m.set(k, { X, Y, s, d, off: ((X - x) * dy - (Y - y) * dx) / n }); } });
+  const L = [...m.values()].sort((a, b) => a.Y - b.Y), hOf = s => { let t = Math.max(0, Math.min(1, (s / T - .12) / .76)); t = t * t * (3 - 2 * t); return Math.round(A + (B - A) * t + (w.up || 0) * Math.sin(Math.max(0, Math.min(1, s / T)) * PI)); }, over = p => OWN[p.Y * MW + p.X] < 0;
+  if (w.gap) for (const p of L) if (over(p) && (w.k !== 'slab' || p.s % 11 < 8)) { const k = (p.Y * MW + p.X) * 4; for (let q = 0; q < 3; q++) D[k + q] *= .62; }
+  for (const p of L) {
+    const h = hOf(p.s), s = p.s | 0, e = p.d > W - 1.2, n = h2(p.X, p.Y, 2), top = p.Y - h, st = w.r && M[w.r]; let r, i, th = 2, fr = 1;
+    switch (w.k) {
+      case 'road': r = M.soil; i = e ? 1 : n > .86 ? 3 : 4; if (e && s % 9 < 2) { r = M.stone; i = 4; } break;
+      case 'cobble': r = M.tomb; i = e ? 1 : (p.X + (p.Y >> 1 & 1) * 2) % 4 === 0 || p.Y % 2 === 0 && n > .6 ? 2 : 4; break;
+      case 'stair': r = st; i = e ? 2 : s % 4 === 0 ? 1 : s % 4 === 1 ? 5 : 4; if (w.wet && h < 4) { r = M.w2; i = S5(i); } break;
+      case 'plank': r = M.wood; i = e ? 1 : s % 4 === 0 ? 1 : 3 + (n > .7 ? 1 : 0); break;
+      case 'asph': r = M.road; i = 2; if (e) { r = M.metal; i = 4; } else if (Math.abs(p.off) < .8 && s % 7 < 4) { r = M.lamp; i = 4; } break;
+      case 'arch': r = M.wood; i = s % 3 === 0 ? 2 : 4; if (e) { r = M.red; i = 3; } th = 3; fr = 0; break;
+      case 'gantry': r = M.metal; i = (p.X + p.Y) % 3 === 0 ? 1 : 3; if (e) { r = s % 6 < 3 ? M.lamp : M.iron; i = s % 6 < 3 ? 3 : 1; } th = 3; break;
+      case 'slab': if (p.s % 11 >= 8) continue; r = M.marble; i = e || p.s % 11 < 1 || p.s % 11 >= 7 ? 2 : p.s % 11 < 2 ? 5 : 4; th = 3; break;
+      default: r = M.vio2; i = e ? 5 : ((s + (p.off | 0)) % 8 + 8) % 8 < 2 ? 5 : 3; if (e && s % 10 < 3) { r = M.glass; i = 5; } th = 3;
+    }
+    set(p.X, top, r[i]); const q = m.get((p.Y + 1) * MW + p.X);
+    if (!q || q.Y - hOf(q.s) > top + 1) { const g = q ? q.Y - hOf(q.s) - top : 99, f = fr ? r : M.red; for (let z = 1; z <= Math.min(th, g - 1); z++) set(p.X, top + z, f[z === 1 ? 1 : 0]); if (!q && w.gap && over(p) && h > 4 && (w.k === 'arch' || w.k === 'gantry') && s % 16 < 2) for (let z = top + th + 1; z <= p.Y + 1; z++) set(p.X, z, (w.k === 'arch' ? M.red : M.metal)[s % 16 ? 1 : 2]); }
+    /* 欄干。橋の両側に柱と横木 */
+    if ((w.k === 'arch' || w.k === 'gantry') && e) { const c = w.k === 'arch' ? M.red : M.metal; set(p.X, top - 4, c[4]); if (s % 7 < 1.5) for (let z = 1; z < 6; z++) set(p.X, top - z, c[z === 5 ? 5 : 2]); }
+  }
+  if (w.prop) { const p = P[Math.round(P.length * .62)]; w.at = [Math.round(p[0]), Math.round(p[1]), hOf(p[2])]; }
+};
 const PR = {}, LM = [], FOG = [];
 /* 起動時に1度だけ作る。画面を止めないよう細かく区切る */
 let t0 = 0, onStep = null; const breath = async k => { if (performance.now() - t0 < 14) return; if (onStep) onStep(k); await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); };
 const build = async f => {
   onStep = f; t0 = performance.now();
   for (const k in PF) { PR[k] = PF[k].map(shot); await breath(.02); } for (const o of LF) { LM.push(shot(o)); await breath(.06); } for (const o of FF) FOG.push(shot(o));
-  for (let y = 0; y < MH; y++) { if (y % 8 === 0) await breath(.08 + y / MH * .2); for (let x = 0; x < MW; x++) OWN[y * MW + x] = near(x, y); }
-  for (const L of LN) { for (let k = 0; k < 9; k++) seg2(L.nd[k], L.nd[k + 1], stamp); if (L.i) seg2([LN[L.i - 1].nd[7][0], LN[L.i - 1].nd[7][1]], L.nd[0], stamp); }
+  for (let y = 0; y < MH; y++) { if (y % 8 === 0) await breath(.08 + y / MH * .2); for (let x = 0; x < MW; x++) { near(x, y); const k = y * MW + x, [l, l2, q] = NR; SEC[k] = l2; DIF[k] = Math.min(250, q * 2);
+    /* 続いていない土地どうしと、橋で渡る所の間は水にする */
+    OWN[k] = l >= 0 && l2 >= 0 && q < (joined(l, l2) ? gapOf(l, l2) ? 15 : 0 : 12) ? -1 : l; } }
+  /* 小さな飛び地は海に戻す。高い土地だと柱のように見える */
+  { const seen = new Uint8Array(NN), Q = new Int32Array(NN); for (let k = 0; k < NN; k++) { if (seen[k] || OWN[k] < 0) continue; let a = 0, b = 0; Q[b++] = k; seen[k] = 1; while (a < b) { const c = Q[a++], x = c % MW; for (const d of [x ? c - 1 : -1, x < MW - 1 ? c + 1 : -1, c - MW, c + MW]) if (d >= 0 && d < NN && !seen[d] && OWN[d] === OWN[k]) { seen[d] = 1; Q[b++] = d; } } if (b < 500) for (let i = 0; i < b; i++) OWN[Q[i]] = -1; } }
+  /* 道の周りは必ずその土地の地面にする */
+  for (const L of LN) { for (const [x, y] of curve(L.nd)) { disc(x, y, 9 + vn(x / 6, y / 6, 33) * 5, k => { if (OWN[k] !== L.i) { OWN[k] = L.i; DIF[k] = 250; } }); stamp(x, y); } }
+  for (const w of WAY) { const n = w.pts.length; w.pts.forEach(([x, y], j) => { disc(x, y, 4.6, k => { WAYM[k] = 1; }); if (!w.gap) disc(x, y, 11, k => { if (OWN[k] < 0) { OWN[k] = j < n / 2 ? w.i : w.i + 1; SEC[k] = j < n / 2 ? w.i + 1 : w.i; DIF[k] = Math.min(250, Math.abs(j - n / 2) * 1.4); } }); }); }
+  /* 続いている土地の境目は、3ドットずつの段でなだらかにつなぐ */
+  for (let k = 0; k < NN; k++) { const o = OWN[k]; if (o < 0) continue; const e = LN[o].e, u = SEC[k], q = DIF[k] / 2; HGT[k] = u >= 0 && u !== o && joined(o, u) && !gapOf(o, u) && q < 18 ? e + Math.round((LN[u].e - e) * .5 * (1 - q / 18) / 3) * 3 : e; }
+  for (const L of LN) for (const n of L.nd) n[2] = HGT[n[1] * MW + n[0]];
   const im = mg.createImageData(MW, MH), D = im.data, set = (x, y, c) => { if (x < 0 || y < 0 || x >= MW || y >= MH) return; const k = (y * MW + x) * 4; D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = 255; };
-  const own = (x, y) => y >= MH || x < 0 || x >= MW ? -1 : OWN[y * MW + x];
-  for (let y = 0; y < MH; y++) { if (y % 8 === 0) await breath(.3 + y / MH * .4); for (let x = 0; x < MW; x++) { const o = own(x, y), n = fb(x / 30, y / 30, 50), e = EL_(o), P = PATH[y * MW + x]; let c;
-    if (o < 0) { let nr = 9; for (let r = 1; r < 9; r++) if (own(x, y - r) >= 0 || own(x - r, y) >= 0 || own(x + r, y) >= 0 || own(x, y + r) >= 0) { nr = r; break; } c = P ? M.wood[P === 2 ? ((x + y) % 4 === 0 ? 2 : 4) : 1] : nr < 2 ? M.w1[5] : nr < 5 ? M.w1[4 - (di(x, y) > .1 ? 1 : 0)] : nr < 9 ? M.w1[3] : M.sea[(x + (n * 60 | 0)) % 23 < 5 && y % 7 === 0 ? 4 : lv(x, y, n * .8)]; set(x, y, c); continue; }
-    let [r, i] = GRD[o](x, y, n); if (P) { r = ROADC[o]; i = P === 2 ? (h2(x, y, 2) > .86 ? 3 : 4) : 1; }
+  const own = (x, y) => y >= MH || y < 0 || x < 0 || x >= MW ? -1 : OWN[y * MW + x], ht = (x, y) => own(x, y) < 0 ? 0 : HGT[y * MW + x];
+  for (let y = 0; y < MH; y++) { if (y % 8 === 0) await breath(.3 + y / MH * .4); for (let x = 0; x < MW; x++) { const K = y * MW + x, o = OWN[K], n = fb(x / 30, y / 30, 50), e = ht(x, y), P = PATH[K]; let c;
+    if (o < 0) { let nr = 9; for (let r = 1; r < 9; r++) if (own(x, y - r) >= 0 || own(x - r, y) >= 0 || own(x + r, y) >= 0 || own(x, y + r) >= 0) { nr = r; break; } c = nr < 2 ? M.w1[5] : nr < 5 ? M.w1[4 - (di(x, y) > .1 ? 1 : 0)] : nr < 9 ? M.w1[3] : M.sea[(x + (n * 60 | 0)) % 23 < 5 && y % 7 === 0 ? 4 : lv(x, y, n * .8)]; set(x, y, c); continue; }
+    /* 境目では隣の地面が入り混じる。近いほど多い */
+    const u = SEC[K], q = DIF[K] / 2, mix = u >= 0 && u !== o && joined(o, u) && !gapOf(o, u) && q < 20 && vn(x / 4.2, y / 3.4, 61) * .74 + di(x, y) * .26 + .13 < .5 * (1 - q / 20); let [r, i] = GRD[mix ? u : o](x, y, n); if (P) { r = ROADC[o]; i = P === 2 ? (h2(x, y, 2) > .86 ? 3 : 4) : 1; }
     /* 北か西の隣が高い時は影。北西の縁には光 */
-    const up = EL_(own(x, y - 1)), lf = EL_(own(x - 1, y)); let sh = 0; for (let q = 1; q <= 7; q++) if (EL_(own(x - q, y - (q >> 1))) > e + 2) { sh = 1; break; } if (sh) i = Math.max(0, i - 1); if (e && (up < e || lf < e)) i = 5;
-    set(x, y - e, r[Math.min(5, i)]); const dn = EL_(own(x, y + 1)); if (dn < e) { const F = FACE[o]; for (let q = 1; q <= e - dn; q++) { const s = h2(x >> 1, 0, o + 70) * 3 | 0, b = o === 10 ? (q % 6 < 2 + s ? 4 : 2) : q === 1 ? 4 : (x + s) % 7 === 0 ? 0 : (q + s) % 5 === 0 ? 1 : 2; set(x, y - e + q, F[q === e - dn ? 0 : b]); } } } }
+    const up = ht(x, y - 1), lf = ht(x - 1, y); let sh = 0; for (let q = 1; q <= 7; q++) if (ht(x - q, y - (q >> 1)) > e + 2) { sh = 1; break; } if (sh) i = Math.max(0, i - 1); if (e && (up < e || lf < e)) i = Math.min(5, up < e - 3 || lf < e - 3 ? 5 : i + 1);
+    set(x, y - e, r[Math.min(5, i)]); const dn = ht(x, y + 1); if (dn < e) { const F = FACE[mix ? u : o]; for (let q = 1; q <= e - dn; q++) { const s = h2(x >> 1, 0, o + 70) * 3 | 0, b = o === 10 ? (q % 6 < 2 + s ? 4 : 2) : q === 1 ? 4 : (x + s) % 7 === 0 ? 0 : (q + s) % 5 === 0 ? 1 : 2; set(x, y - e + q, F[q === e - dn && e - dn > 3 ? 0 : b]); } } } }
+  for (const w of WAY) { await breath(.7); lay(w, set, D); }
   mg.putImageData(im, 0, 0);
   await breath(.75);
-  { const L = []; for (let y = 8; y < MH - 4; y += 11) for (let x = 8; x < MW - 8; x += 13) { const a = Math.round(x + (h2(x, y, 20) - .5) * 10), b = Math.round(y + (h2(x, y, 21) - .5) * 8), o = OWN[b * MW + a]; if (o < 0) continue; const l = LN[o]; if (Math.abs(a - l.x) < 36 && b > l.y - 34 && b < l.y + 13) continue; let ok = h2(x, y, 22) < (o === 6 ? .9 : .68); for (let j = -3; ok && j <= 11; j += 2) for (let i = -8; i <= 8; i += 2) if (PATH[(b + j) * MW + a + i] || OWN[(b + Math.min(2, j)) * MW + a + i] !== o) { ok = false; break; } if (ok) L.push([a, b, o]); }
-  const E = mg; for (const [a, b, o] of L) { const S_ = PSET[o], q = PR[S_[h2(a, b, 23) * S_.length | 0]], im = q[h2(a, b, 24) * q.length | 0], n = im.width, e = LN[o].e; E.fillStyle = 'rgba(24,22,52,.32)'; for (let j = 0; j < 4; j++) E.fillRect(a - n * .3 + j * 1.5 | 0, b - e - 1 + j, n * .62 | 0, 1); E.drawImage(im, a - (n >> 1), b - e - n + 1); } }
+  { const L = []; for (let y = 8; y < MH - 4; y += 11) for (let x = 12; x < MW - 12; x += 13) { const a = Math.round(x + (h2(x, y, 20) - .5) * 10), b = Math.round(y + (h2(x, y, 21) - .5) * 8), o = OWN[b * MW + a]; if (o < 0) continue; const l = LN[o]; if (Math.abs(a - l.x) < 36 && b > l.y - 34 && b < l.y + 13) continue; let ok = h2(x, y, 22) < (o === 6 ? .9 : .68); for (let j = -3; ok && j <= (o === 6 ? 19 : 14); j += 2) for (let i = -8; i <= 8; i += 2) if (PATH[(b + j) * MW + a + i] || WAYM[(b + j) * MW + a + i] || HGT[(b + Math.min(2, j)) * MW + a + i] !== l.e || OWN[(b + Math.min(2, j)) * MW + a + i] !== o) { ok = false; break; } if (ok) L.push([a, b, o]); } for (const w of WAY) if (w.at) L.push([w.at[0], w.at[1], w.i, w]); L.sort((p, q) => p[1] - q[1]);
+  const E = mg; for (const [a, b, o, w] of L) { const S_ = PSET[o], q = PR[w ? w.prop : S_[h2(a, b, 23) * S_.length | 0]], im = q[h2(a, b, 24) * q.length | 0], n = im.width, e = w ? w.at[2] : LN[o].e; if (w) { E.drawImage(im, a - (n >> 1), b - e - n + 1); continue; } E.fillStyle = 'rgba(24,22,52,.32)'; for (let j = 0; j < 4; j++) E.fillRect(a - n * .3 + j * 1.5 | 0, b - e - 1 + j, n * .62 | 0, 1); E.drawImage(im, a - (n >> 1), b - e - n + 1); } }
 };
 /* ---------- 毎コマ ---------- */
 const wheel = (g, x, y, t) => { g.fillStyle = '#8b2f2a'; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; g.fillRect(Math.round(x + Math.cos(a) * 25) - 1, Math.round(y + Math.sin(a) * 25) - 1, 2, 2); } for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + t * .25, c = Math.cos(a), s = Math.sin(a); g.fillStyle = '#f3e7cc'; for (let r = 2; r < 25; r += 1) g.fillRect(Math.round(x + c * r), Math.round(y + s * r), 1, 1); const u = Math.round(x + c * 25), v = Math.round(y + s * 25); g.fillStyle = '#2a2233'; g.fillRect(u - 4, v, 8, 7); g.fillStyle = ['#d8503e', '#e9b53c', '#3f8f8a', '#ece3cd'][i % 4]; g.fillRect(u - 3, v + 1, 6, 5); g.fillStyle = '#2a2233'; g.fillRect(u - 2, v + 2, 4, 2); } g.fillStyle = '#e9b53c'; g.fillRect(x - 2, y - 2, 5, 5); };
 const sails = (g, x, y, t) => { for (let i = 0; i < 4; i++) { const r = t * .5 + i * PI / 2, u = Math.cos(r), v = Math.sin(r); for (let d = 3; d < 26; d += .5) for (let w = 0; w < 6; w++) { if (d < 7 && w) continue; g.fillStyle = w === 0 ? '#6a4d38' : Math.floor(d) % 5 === 0 ? '#c9bb96' : w === 5 ? '#d8cba8' : '#fdf5de'; g.fillRect(Math.round(x + u * d - v * w), Math.round(y + v * d + u * w), 1, 1); } } g.fillStyle = '#4b3527'; g.fillRect(x - 2, y - 2, 4, 4); };
+/* 手前の土地を後から描く */
+const ORD = [...LN].sort((a, b) => a.y - b.y);
 /* v: 視点x,y / open 開いた土地数 / prog その難度でクリアした数 / tint 時間帯の色 */
   const draw = (g, w, h, v, t) => { const ox = Math.round(v.x - w / 2), oy = Math.round(v.y - h / 2); g.fillStyle = '#23608f'; g.fillRect(0, 0, w, h); g.drawImage(mapC, -ox, -oy);
   for (let i = 0; i < 26; i++) { const x = (h2(i, 1, 90) * MW | 0), y = (h2(i, 2, 90) * MH | 0); if (OWN[y * MW + x] < 0 && OWN[Math.min(MH - 1, y + 26) * MW + x] < 0) { const k = (t * .7 + h2(i, 3, 90) * 4) % 4; if (k < 1) { g.fillStyle = '#cfe6ea'; g.fillRect(x - ox - (k * 4 | 0), y - oy, 3 + (k * 6 | 0), 1); } } }
-  for (const L of LN) { if (L.x - ox < -110 || L.x - ox > w + 110 || L.y - oy < -90 || L.y - oy > h + 120) continue; const cl = L.i < v.open, X0 = L.x - ox, Y0 = L.y - L.e - oy;
-    if (cl) L.nd.forEach(([a, b], k) => { const n = L.i * 10 + k, x = a - ox, y = b - L.e - oy, dn = n < v.prog, bs = k === 9; if (n > v.prog) { g.fillStyle = 'rgba(28,24,48,.55)'; g.fillRect(x - 2, y - 1, 4, 3); return; } const r = bs ? 6 : 4; g.fillStyle = '#231f2c'; g.fillRect(x - r, y - r + 2, r * 2, r * 2 - 2); g.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2); const c = dn ? ['#a9741c', '#e9b53c', '#ffe79a'] : ['#8f2519', '#d8432c', '#ffb59a']; g.fillStyle = c[0]; g.fillRect(x - r + 1, y - r + 2, r * 2 - 2, r * 2 - 3); g.fillStyle = c[1]; g.fillRect(x - r + 1, y - r + 2, r * 2 - 2, r * 2 - 5); g.fillStyle = c[2]; g.fillRect(x - r + 1, y - r + 2, r * 2 - 3, 1); if (bs) { g.fillStyle = '#231f2c'; g.fillRect(x - 3, y - 1, 1, 3); g.fillRect(x, y - 1, 1, 3); g.fillRect(x + 3 - 1, y - 1, 1, 3); g.fillRect(x - 3, y + 1, 6, 1); } });
+  for (const L of ORD) { if (L.x - ox < -110 || L.x - ox > w + 110 || L.y - oy < -90 || L.y - oy > h + 120) continue; const cl = L.i < v.open, X0 = L.x - ox, Y0 = L.y - L.e - oy;
+    if (cl) L.nd.forEach(([a, b, e], k) => { const n = L.i * 10 + k, x = a - ox, y = b - e - oy, dn = n < v.prog, bs = k === 9; if (n > v.prog) { g.fillStyle = 'rgba(28,24,48,.55)'; g.fillRect(x - 2, y - 1, 4, 3); return; } const r = bs ? 6 : 4; g.fillStyle = '#231f2c'; g.fillRect(x - r, y - r + 2, r * 2, r * 2 - 2); g.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2); const c = dn ? ['#a9741c', '#e9b53c', '#ffe79a'] : ['#8f2519', '#d8432c', '#ffb59a']; g.fillStyle = c[0]; g.fillRect(x - r + 1, y - r + 2, r * 2 - 2, r * 2 - 3); g.fillStyle = c[1]; g.fillRect(x - r + 1, y - r + 2, r * 2 - 2, r * 2 - 5); g.fillStyle = c[2]; g.fillRect(x - r + 1, y - r + 2, r * 2 - 3, 1); if (bs) { g.fillStyle = '#231f2c'; g.fillRect(x - 3, y - 1, 1, 3); g.fillRect(x, y - 1, 1, 3); g.fillRect(x + 3 - 1, y - 1, 1, 3); g.fillRect(x - 3, y + 1, 6, 1); } });
     const up = L.i === 11 ? 14 + Math.round(Math.sin(t * .9) * 2.4) : 0; g.fillStyle = 'rgba(22,18,48,.34)'; for (let j = 0; j < 7; j++) g.fillRect(X0 - 28 + j * 2, Y0 - 3 + j, 60 - (up ? 14 : 0), 1); g.drawImage(LM[L.i], X0 - 35, Y0 - 67 - up);
     if (L.i === 0) sails(g, X0 - 2, Y0 - 45, t); if (L.i === 7) wheel(g, X0 - 2, Y0 - 34, t);
     if (L.i === 2 || L.i === 8) for (let i = 0; i < 5; i++) { const k = (t * .35 + i / 5) % 1, x = X0 + (L.i === 2 ? 0 : -19) + Math.sin(k * 5 + i) * 3 + k * (L.i === 2 ? 14 : 2), y = Y0 - (L.i === 2 ? 48 : 42) - k * 30, r = L.i === 2 ? 2 + k * 5 : 1.5; g.fillStyle = L.i === 2 ? (k < .3 ? '#8a5a4c' : '#5d5662') : '#bfe9ea'; if (k > .75 && i % 2) continue; g.fillRect(Math.round(x - r), Math.round(y - r + 1), Math.round(r * 2), Math.round(r * 2 - 2) || 1); g.fillRect(Math.round(x - r + 1), Math.round(y - r), Math.round(r * 2 - 2) || 1, Math.round(r * 2) || 1); }
     if (L.i === 6) for (let i = 0; i < 9; i++) if (Math.floor(t * 3 + i) % 3 === 0) { g.fillStyle = '#fff3b0'; g.fillRect(X0 - 10 + i * 2, Y0 - 52, 1, 1); g.fillRect(X0 - 10 + i * 2, Y0 - 41, 1, 1); }
-    if (!cl || (v.fade && v.fade.l === L.i)) { const f = v.fade && v.fade.l === L.i ? v.fade.k : 0; for (let i = 0; i < 30; i++) { const a = h2(i, L.i, 80) * TAU, r = Math.sqrt(h2(i, L.i, 81)) * 62, im = FOG[i % 2], x = X0 + Math.cos(a) * r * (1 + f * 1.6) + Math.sin(t * .3 + i) * 3, y = Y0 - 10 + Math.sin(a) * r * .8 * (1 + f * 1.3); g.globalAlpha = 1 - f; g.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height / 2)); } g.globalAlpha = 1; } }
+    if (!cl || (v.fade && v.fade.l === L.i)) { const f = v.fade && v.fade.l === L.i ? v.fade.k : 0; for (let i = 0; i < 30; i++) { const a = h2(i, L.i, 80) * TAU, r = Math.sqrt(h2(i, L.i, 81)) * 56, im = FOG[i % 2], x = L.cx - ox + Math.cos(a) * r * (1 + f * 1.6) + Math.sin(t * .3 + i) * 3, y = Y0 - 10 + Math.sin(a) * r * .8 * (1 + f * 1.3); g.globalAlpha = 1 - f; g.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height / 2)); } g.globalAlpha = 1; } }
   for (let i = 0; i < 7; i++) { const im = FOG[i % 2], x = ((h2(i, 5, 70) * (MW + 200) + t * 3.2) % (MW + 200)) - 100 - ox, y = h2(i, 6, 70) * MH - oy; g.globalAlpha = .13; g.globalCompositeOperation = 'multiply'; g.fillStyle = '#20305a'; for (let j = -8; j <= 8; j++) { const q = Math.round(Math.sqrt(64 - j * j) * 3.4 + Math.sin(j) * 2); g.fillRect(Math.round(x - q), Math.round(y + j), q * 2, 1); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   if (v.tint) { g.globalCompositeOperation = 'multiply'; g.fillStyle = v.tint; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; } };
   S.map = { build, draw, LN, LM, PR, GRD, M, MW, MH, h2, fb, di };

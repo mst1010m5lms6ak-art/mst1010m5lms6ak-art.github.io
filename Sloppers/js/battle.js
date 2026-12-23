@@ -175,7 +175,7 @@
       const all = [...this.live(0), ...this.live(1)]; let u = null, best = Infinity;
       for (const x of all) { const need = Math.max(0, (GAUGE - x.g) / this.spdOf(x)); if (need < best) { best = need; u = x; } }
       for (const x of all) x.g += this.spdOf(x) * best;
-      u.g = 0; this.acts++; this.waveActs++; this.turn(u);
+      u.g = 0; this.on = u; this.acts++; this.waveActs++; this.turn(u);
       this.emit('gauge', { v: [...this.allies, ...this.foes].map(x => [x.key, clamp(x.g / GAUGE, 0, 1)]) });
       if (!this.live(0).length) this.finish('lose', 1);
       else if (!this.live(1).length && this.wave + 1 >= this.o.waves.length) this.finish('win', 1);

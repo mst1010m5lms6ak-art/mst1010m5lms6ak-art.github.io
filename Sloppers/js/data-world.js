@@ -6,87 +6,87 @@
   /* F(id, 名前, 属性, 種族, クラス, 格 0雑魚/1強敵/2主, 技[], 特性) */
   const F = (id, name, el, race, cls, rank, sk, p) => { FOES[id] = { id, name, el, race, cls, rank, sk, p: p || '' }; return id; };
   const LANDS = [];
-  /* L(名前, 背景, 主な属性, 地図の位置, 雑魚4, 強敵, 主) */
+  /* L(名前, 背景, 主な属性, 地図での真ん中(ドット), 雑魚4, 強敵, 主) */
   const L = (key, name, el, x, y, foes) => LANDS.push({ i: LANDS.length, key, name, el, x, y, foes });
 
-  L('mill', '風車高原', 'wind', 13, 80, [
+  L('mill', '風車高原', 'wind', 104, 522, [
     F('a1', 'カザミドリ', 'wind', 'mc', 'ar', 0, [['くるりと回る', 4, 'er d50x3 b5']]),
     F('a2', 'わたぼうず', 'wind', 'fa', 'pr', 0, [['綿をまく', 4, 'al h170']]),
     F('a3', '石ころ番', 'none', 'mo', 'kn', 0, [['立ちはだかる', 4, 'self +taunt 0 2; self +guard 25 2']]),
     F('a4', '草刈りイタチ', 'wind', 'be', 'as', 0, [['すね斬り', 3, 'e1 d140 crt15']]),
     F('a5', '粉ひき大臼', 'none', 'mc', 'wa', 1, [['ひきつぶす', 4, 'e1 d210 b20'], ['粉まみれ', 5, 'ea d90; ea +blind 25 2 60%']]),
     F('a6', '暴れ風車', 'wind', 'mc', 'wa', 2, [['羽根で薙ぐ', 3, 'ea d110'], ['大回転', 6, 'ea d85x2; self +spdUp 25 3'], ['突風', 5, 'ea g-25; ea +defDn 15 2']], 'hp50: self +atkUp 25 4')]);
-  L('canal', '沈み水路', 'water', 37, 84, [
+  L('canal', '沈み水路', 'water', 254, 528, [
     F('b1', 'ふやけガエル', 'water', 'be', 'wa', 0, [['舌でひく', 4, 'e1 d130; e1 g-20']]),
     F('b2', '水門の錠', 'none', 'mc', 'kn', 0, [['錠をおろす', 4, 'aa +defUp 25 2']]),
     F('b3', 'アブクビ', 'water', 'mo', 'wi', 0, [['泡をとばす', 3, 'e1 d140; e1 +spdDn 20 2 80%']]),
     F('b4', '藻かぶり', 'wind', 'mo', 'pr', 0, [['ぬめる藻', 4, 'al h160; e1 +atkDn 15 2 80%']]),
     F('b5', '水道ワニ', 'water', 'be', 'wa', 1, [['噛んで回る', 4, 'e1 d95x3; e1 +bleed 40 3 80%'], ['沈む', 5, 'self +guard 35 2; self hp6']]),
     F('b6', '水門番ダバロ', 'water', 'dr', 'kn', 2, [['放流', 3, 'ea d115; ea +spdDn 15 2 70%'], ['水圧', 5, 'e1 d260 b20'], ['水かさを増す', 6, 'self sh8; self +atkUp 25 3']], 'hp50: ea d120; ea g-30')]);
-  L('forge', '溶岩鍛冶場', 'fire', 18, 60, [
+  L('forge', '溶岩鍛冶場', 'fire', 404, 516, [
     F('c1', '火の粉ネズミ', 'fire', 'be', 'as', 0, [['尻に火', 3, 'e1 d125; e1 +burn 35 3 80%']]),
     F('c2', 'ふいご男', 'fire', 'mc', 'me', 0, [['風をおくる', 4, 'aa +atkUp 22 3']]),
     F('c3', '鉱石くらい', 'none', 'mo', 'kn', 0, [['かたくなる', 4, 'self +defUp 45 3']]),
     F('c4', 'ヒダルマ', 'fire', 'mo', 'wi', 0, [['もらい火', 4, 'ea d75; ea +burn 25 2 60%']]),
     F('c5', '片目の親方', 'fire', 'hu', 'wa', 1, [['真っ赤な槌', 3, 'e1 d200; e1 +burn 45 3'], ['どなる', 5, 'ea +atkDn 18 2 85%; self g30']]),
     F('c6', '溶鉱炉ドガマ', 'fire', 'mc', 'wa', 2, [['湯をこぼす', 3, 'ea d100; ea +burn 40 3 80%'], ['鋳込み', 5, 'e1 d280'], ['炉を閉じる', 6, 'self +guard 40 2; self +regen 2 3']], 'hp50: self +atkUp 35 5; ea +burn 50 3')]);
-  L('sakura', '桜城下', 'wind', 40, 62, [
+  L('sakura', '桜城下', 'wind', 408, 384, [
     F('d1', '提灯オバケ', 'fire', 'mo', 'wi', 0, [['ふっと消す', 4, 'e1 d130; e1 +blind 30 2 80%']]),
     F('d2', '足軽人形', 'none', 'mc', 'wa', 0, [['槍ぶすま', 4, 'e1 d70x2']]),
     F('d3', 'キツネ面', 'light', 'be', 'as', 0, [['化かし合い', 3, 'e1 d130; self +avdUp 25 2']]),
     F('d4', '三味線猫', 'wind', 'be', 'pr', 0, [['弾き語り', 4, 'aa +spdUp 20 3; al h120']]),
     F('d5', '夜桜の花守', 'wind', 'fa', 'ar', 1, [['花いかだ', 3, 'ea d95'], ['散りぎわ', 5, 'e1 d240 crt30']]),
     F('d6', '天守のカラクリ', 'none', 'mc', 'ar', 2, [['千本の矢', 3, 'er d55x6'], ['瓦落とし', 5, 'ea d140; ea +para 30 1 25%'], ['早鐘', 6, 'self g60; self +crtUp 30 3']], 'hp50: self +spdUp 40 6')]);
-  L('candy', '飴の森', 'light', 62, 70, [
+  L('candy', '飴の森', 'light', 256, 376, [
     F('e1x', 'グミの兵', 'light', 'mo', 'kn', 0, [['はねかえす', 4, 'self +reflect 25 2; self +taunt 0 2']]),
     F('e2x', '角砂糖', 'none', 'mo', 'kn', 0, [['とける', 4, 'al h200; self +defDn 20 2']]),
     F('e3x', 'ペロペロ', 'fire', 'fa', 'wi', 0, [['ぐるぐる', 3, 'e1 d130; e1 +spdDn 25 2 80%']]),
     F('e4x', 'ミツバチ郵便', 'wind', 'be', 'ar', 0, [['速達', 3, 'e1 d120; e1 +poison 35 3 85%']]),
     F('e5x', 'ウェハス門番', 'light', 'mc', 'kn', 1, [['重ねる', 4, 'self sh20; self +taunt 0 2'], ['さくっと', 4, 'e1 d190 crt20']]),
     F('e6x', '女王バター', 'light', 'fa', 'pr', 2, [['あまい命令', 4, 'ea +sleep 0 1 35%; ea d90'], ['たっぷり塗る', 5, 'ea d130; ea +healDn 50 3'], ['おかわり', 6, 'self hp7; self +regen 2 3']], 'hp50: ea +vuln 25 3; self cl3')]);
-  L('manor', '墓守の館', 'dark', 86, 80, [
+  L('manor', '墓守の館', 'dark', 104, 388, [
     F('f1x', '燭台うさぎ', 'dark', 'be', 'wi', 0, [['灯をうつす', 3, 'e1 d130; e1 +burn 35 3 80%']]),
     F('f2x', '肖像画の客', 'dark', 'hu', 'as', 0, [['額から手', 3, 'e1 d135; e1 +healDn 50 2']]),
     F('f3x', '骨の楽団', 'none', 'mo', 'pr', 0, [['調子はずれ', 4, 'ea +atkDn 15 2 75%; al h130']]),
     F('f4x', 'よろい掛け', 'dark', 'mc', 'kn', 0, [['空の籠手', 4, 'e1 d140; self +guard 25 2']]),
     F('f5x', '墓掘りのジジ', 'dark', 'hu', 'wa', 1, [['深く掘る', 3, 'e1 d200; e1 +defDn 25 3'], ['埋める', 5, 'e1 +para 40 2 70%; e1 d120']]),
     F('f6x', '館の主ノクタ', 'dark', 'mo', 'wi', 2, [['夜会', 3, 'ea d105; ea +blind 20 2 60%'], ['血の杯', 4, 'e1 d220 ls60'], ['招かれざる客', 6, 'ea d120; ea dp1; ea +silence 0 1 40%']], 'hp50: self +avdUp 20 5; self +atkUp 25 5')]);
-  L('denshoku', '電飾街', 'none', 85, 57, [
+  L('denshoku', '電飾街', 'none', 102, 252, [
     F('g1', '配線トカゲ', 'none', 'mc', 'as', 0, [['漏電', 3, 'e1 d125; e1 +para 30 2 50%']]),
     F('g2', '呼び込みロボ', 'light', 'mc', 'pr', 0, [['いらっしゃい', 4, 'aa +dmgUp 18 3']]),
     F('g3', '屋台ドローン', 'fire', 'mc', 'ar', 0, [['熱々をどうぞ', 3, 'er d60x3; e1 +burn 25 2 50%']]),
     F('g4', '路地裏の改造屋', 'dark', 'hu', 'me', 0, [['ばらす', 4, 'e1 d120 b20; e1 +defDn 20 2']]),
     F('g5', '看板巨人', 'light', 'mc', 'wa', 1, [['点滅', 4, 'ea d85; ea +blind 25 2 60%'], ['倒れかかる', 5, 'e1 d260 b25']]),
     F('g6', '電脳元締ゲンマ', 'none', 'hu', 'me', 2, [['取り立て', 3, 'e1 d200; e1 dp2'], ['一斉送電', 5, 'ea d140; ea +para 35 2 35%'], ['増設', 6, 'self +atkUp 25 3; self +spdUp 25 3']], 'hp50: self g100; self cd9; self sh8')]);
-  L('park', '砂の遊園地', 'fire', 62, 46, [
+  L('park', '砂の遊園地', 'fire', 254, 246, [
     F('h1x', '砂のピエロ', 'fire', 'hu', 'as', 0, [['玉乗り', 3, 'e1 d125; self +avdUp 20 2']]),
     F('h2x', 'メリーの馬', 'light', 'mc', 'wa', 0, [['もう一周', 4, 'e1 d150; self g40']]),
     F('h3x', 'サボテン係', 'wind', 'fa', 'kn', 0, [['針だらけ', 4, 'self +reflect 30 3; self +taunt 0 2']]),
     F('h4x', '蜃気楼', 'none', 'mo', 'wi', 0, [['ゆらぐ', 4, 'ea d70; aa +avdUp 15 2']]),
     F('h5x', '暴走コースター', 'fire', 'mc', 'wa', 1, [['急降下', 3, 'e1 d230 crt20'], ['連結', 5, 'er d80x4']]),
     F('h6x', '団長スナジゴク', 'fire', 'be', 'wa', 2, [['開演', 3, 'ea d105; ea g-15'], ['引きずりこむ', 5, 'e1 d290; e1 +spdDn 30 3'], ['火の輪', 5, 'ea d120; ea +burn 45 3 80%']], 'hp50: ea +defDn 25 4; self +spdUp 25 5')]);
-  L('undersea', '海底工場', 'water', 38, 40, [
+  L('undersea', '海底工場', 'water', 406, 254, [
     F('i1', '潜水夫', 'water', 'hu', 'me', 0, [['酸素を抜く', 4, 'e1 d120; e1 +silence 0 1 50%']]),
     F('i2', 'ちょうちん魚雷', 'water', 'be', 'ar', 0, [['体当たり', 3, 'e1 d160']]),
     F('i3', '缶詰ガニ', 'fire', 'mc', 'kn', 0, [['ふたを閉じる', 4, 'self sh18; self +defUp 25 2']]),
     F('i4', '圧力クラゲ', 'light', 'be', 'wi', 0, [['しびれる触手', 4, 'ea d70; ea +para 25 1 30%']]),
     F('i5', '蛸の工場長', 'water', 'be', 'me', 1, [['八本勤務', 3, 'er d48x8'], ['増産', 5, 'aa +atkUp 25 3; self g25']]),
     F('i6', '深海圧搾機', 'water', 'mc', 'kn', 2, [['締めあげる', 3, 'e1 d210; e1 +defDn 25 3'], ['大水圧', 5, 'ea d150 b20'], ['排水', 6, 'ea dp1; ea +spdDn 25 3; self cl2']], 'hp50: self +defUp 40 6; ea d130')]);
-  L('orbit', '軌道港', 'none', 82, 33, [
+  L('orbit', '軌道港', 'none', 404, 118, [
     F('j1', '貨物アーム', 'none', 'mc', 'wa', 0, [['つまみ出す', 4, 'e1 d140; e1 g-25']]),
     F('j2', '密航ダヌキ', 'dark', 'be', 'as', 0, [['くすねる', 3, 'e1 d120; e1 dp1; self +atkUp 15 2']]),
     F('j3', '検疫ポッド', 'light', 'mc', 'pr', 0, [['消毒', 4, 'aa cl2; al h170']]),
     F('j4', '星くず食い', 'none', 'mo', 'wi', 0, [['吸いこむ', 4, 'ea d80; ea g-10']]),
     F('j5', '入港管制官', 'light', 'hu', 'me', 1, [['進入禁止', 4, 'ea +spdDn 25 3 85%; ea d80'], ['誘導灯', 4, 'e1 +vuln 30 3; e1 d150']]),
     F('j6', '廃棄衛星ロゴス', 'none', 'mc', 'wi', 2, [['軌道修正', 3, 'e1 d210; self +crtUp 25 3'], ['落下', 6, 'ea d180 b20'], ['太陽板', 5, 'self hp4; self +atkUp 25 3']], 'hp50: ea +vuln 25 4; self +immune 0 3')]);
-  L('shrine', '雲の神殿', 'light', 56, 19, [
+  L('shrine', '雲の神殿', 'light', 254, 112, [
     F('k1x', '雲の巫女', 'light', 'hu', 'pr', 0, [['鈴の音', 4, 'al h190; aa +immune 0 1']]),
     F('k2x', '石像の獅子', 'light', 'mc', 'kn', 0, [['阿', 4, 'e1 d140; self +taunt 0 2']]),
     F('k3x', '千羽鶴', 'wind', 'fa', 'ar', 0, [['折り目正しく', 3, 'er d55x4 crt10']]),
     F('k4x', '虹の角シカ', 'light', 'be', 'wi', 0, [['七色', 4, 'ea d85; e1 dp1']]),
     F('k5x', '片翼の門番', 'light', 'dr', 'kn', 1, [['通さない', 4, 'self +guard 35 2; self +taunt 0 2; e1 d130'], ['裁き', 5, 'e1 d250 vs:defDn+40']]),
     F('k6x', '雲竜タタラ', 'light', 'dr', 'wi', 2, [['稲光', 3, 'ea d115; ea +para 25 1 25%'], ['雲を呑む', 5, 'e1 d270; self hp4'], ['天の川', 6, 'ea d170; aa +atkUp 25 3']], 'hp50: self cl5; self +immune 0 4; self +atkUp 30 5')]);
-  L('inverted', '逆さ城', 'dark', 18, 30, [
+  L('inverted', '逆さ城', 'dark', 106, 120, [
     F('l1', '天井歩き', 'dark', 'mo', 'as', 0, [['頭上から', 3, 'e1 d150 crt25']]),
     F('l2', '裏返しの騎士', 'dark', 'hu', 'kn', 0, [['裏の盾', 4, 'self +reflect 30 2; self +taunt 0 2; self sh12']]),
     F('l3', '落ちる本', 'none', 'mo', 'wi', 0, [['逆さ読み', 4, 'e1 d140; e1 +silence 0 2 55%']]),

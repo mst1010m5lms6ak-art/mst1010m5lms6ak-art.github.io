@@ -21,7 +21,7 @@
     root.style.setProperty('--sat', t + 'px'); root.style.setProperty('--sab', Math.min(b, 34) + 'px'); root.style.setProperty('--vh', H + 'px');
     const w = Math.min(W, 520), bh = H - t, u = Math.max(.76, Math.min(w / 390, bh / 640, 1.25)); root.style.setProperty('--u', u.toFixed(4) + 'px');
     const r = el.top.getBoundingClientRect(), g = { w: Math.round(r.width), h: Math.round(r.height), u, b }; if (!g.w || !g.h) return; const same = geo.w === g.w && geo.h === g.h && geo.u === u && geo.b === b; geo = UI.geo = g; if (same) return;
-    UI.small = (H / 2 - Math.max(0, Math.min(b, 34) - 8)) / u < 380; el.app.classList.toggle('small', UI.small); S.stage.size(g.w, g.h, 0, u); if (UI.cur && !UI.fighting) draw(); else fitAll(el.app);
+    UI.small = (H / 2 - Math.min(b, 34)) / u < 380; el.app.classList.toggle('small', UI.small); S.stage.size(g.w, g.h, 0, u); if (UI.cur && !UI.fighting) draw(); else fitAll(el.app);
   };
 
   /* 所持金は数えながら動かす */

@@ -2,15 +2,15 @@
   "id": "./",
   "name": "Sloppers",
   "short_name": "Sloppers",
-  "description": "24の土地へ冒険者の部隊を送り出し、素材を集めて装備を作るゲーム。",
+  "description": "5人の冒険者と24の土地を踏破する、CT制オートバトルRPG。",
   "lang": "ja",
   "dir": "ltr",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0f1820",
-  "theme_color": "#0f1820",
+  "background_color": "#0e151c",
+  "theme_color": "#0e151c",
   "categories": [
     "games"
   ],

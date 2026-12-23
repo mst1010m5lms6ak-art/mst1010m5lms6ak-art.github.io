@@ -1,8 +1,7 @@
 // プレイヤーの操作が進行データに与える変化。画面からも自動プレイの検証からもここを通す。
-SL('acts', ['rules', 'state'], ({ item, zr, pathTo, recipe, canWear, power, canOpen, nextJobs, TIER_LV, JOBS, hirePrice, lapGold, board, freePts, skillsOf, ZONES }, { G, byId, partyOf, worn, capacity, rollCand, see }) => {
+SL('acts', ['rules', 'state'], ({ item, zr, pathTo, recipe, canWear, power, canOpen, nextJobs, TIER_LV, JOBS, board, skillsOf, rng, newSeed, refLv, makeAdv, makeUnique, RAR_RATE, RAR_NAMED, U_RAR, lapGold }, { G, byId, busy, worn, see, SIZE, CAPACITY }) => {
 const owned = id => G.gear[id] || 0;
 const free = id => owned(id) - worn(id);
-const busy = a => { const i = partyOf(a.id); return i >= 0 && !!G.parties[i].run; };
 
 // 装備
 function equip(a, slot, id) { if (id != null && (!canWear(a, id) || Math.floor(id / 1000) !== slot || free(id) < (a.eq[slot] === id ? 0 : 1))) return false; a.eq[slot] = id; return true; }
@@ -30,25 +29,43 @@ function trade(give, want, n) { const c = rate(give, want) * n; if (give === wan
 function openCell(a, t, at) { if (!canOpen(a, t, at)) return false; a.open[t].push(at); return true; }
 // 狙ったマスまで、近い道を順に開ける
 function openPath(a, t, at) { const l = pathTo(a, t, at); if (!l.length || !l.every(c => openCell(a, t, c))) return false; return true; }
-// 点が続くかぎり、その職に合う技とパッシブを優先して開ける
+// 点が続くかぎり、その職に合うスキルとパッシブを優先して開ける
 function autoBoard(a) { let n = 0; for (let g = 0; g < 200; g++) { let best = null, bv = -1; for (let t = 0; t <= JOBS[a.job].tier; t++) for (const c of board(a)[t].values()) if (canOpen(a, t, c.at)) { const v = (c.good ? 6 : 0) + c.links.filter(l => { const o = board(a)[t].get(l); return o.good && !a.open[t].includes(l); }).length * 2 + t * 3 + (c.p ? 1 : 0); if (v > bv) { bv = v; best = [t, c.at]; } } if (!best || !openCell(a, ...best)) break; n++; } return n; }
 const canPromote = a => JOBS[a.job].tier < 2 && a.lv >= TIER_LV[JOBS[a.job].tier + 1];
 function promote(a, job) { if (!canPromote(a) || !nextJobs(a).includes(job)) return false; a.job = job; for (let k = 0; k < 2; k++) if (a.eq[k] != null && !canWear(a, a.eq[k])) a.eq[k] = null; return true; }
 
-// 技の入切。切った技は戦闘で選ばれない
+// スキルの入切。切ったスキルは戦闘で選ばれない
 function toggle(a, name) { const i = a.off.indexOf(name); if (i >= 0) a.off.splice(i, 1); else if (skillsOf(a).some(x => x.s.name === name)) a.off.push(name); return i >= 0; }
 
-// 雇用と解雇
-const price = a => hirePrice(a, Math.min(ZONES - 1, G.top));
-const rerollPrice = () => Math.round(lapGold(Math.min(ZONES - 1, G.top)) * (.3 + Math.min(59, G.top) * .02) / 10) * 10;
-function hire(id) { const i = G.cand.findIndex(c => c.id === id); if (i < 0) return 'gone'; const a = G.cand[i], p = price(a); if (G.adv.length >= capacity()) return 'full'; if (G.gold < p) return 'gold'; G.gold -= p; G.cand.splice(i, 1); G.adv.push(a); return 'ok'; }
-function reroll() { const p = rerollPrice(); if (G.gold < p) return false; G.gold -= p; rollCand(); return true; }
-function dismiss(id) { const a = byId(id); if (!a || a.lock || busy(a) || G.adv.length <= 1) return false; const p = partyOf(id); if (p >= 0) G.parties[p].mem = G.parties[p].mem.map(m => m === id ? 0 : m); G.adv = G.adv.filter(x => x.id !== id); G.sets = G.sets.map(s => { const m = s && s.filter(x => x !== id); return m && m.length ? m : null; }); return true; }
-
-// 編成。派遣中の部隊からは動かせない
-function place(pi, slot, id) { const p = G.parties[pi]; if (p.run) return false; const from = id ? partyOf(id) : -1; if (from >= 0 && G.parties[from].run) return false; const old = p.mem[slot]; if (from >= 0) { const k = G.parties[from].mem.indexOf(id); G.parties[from].mem[k] = from === pi ? old : 0; } p.mem[slot] = id; return true; }
-// 編成帳。4つまで残せる。ほかの部隊で派遣中の者は動かせないので、その席は空く
-function keepSet(pi, i) { const m = G.parties[pi].mem.filter(Boolean); if (!m.length) return false; G.sets[i] = m; return true; }
-function callSet(pi, i) { const s = G.sets[i]; if (!s || G.parties[pi].run) return -1; for (let k = 0; k < 4; k++) place(pi, k, 0); let miss = 0; s.forEach((id, k) => { if (!place(pi, k, id)) miss++; }); return miss; }
-return { rate, givers, trade, openPath, keepSet, callSet, owned, free, busy, equip, autoEquip, boss, short, lack, craft, sellPrice, kept, keep, sell, openCell, autoBoard, canPromote, promote, toggle, price, rerollPrice, hire, reroll, dismiss, place };
+// ---- 召喚 ----
+// 1回で石10。10回召喚は、最後の1回までにSR以上がなければ、最後がSR以上に決まる
+const COST = 10, SURE = 2;
+function rollRar(R, min = 0) { const sum = RAR_RATE.slice(min).reduce((a, b) => a + b, 0); let x = R() * sum; for (let i = min; i < 7; i++) if ((x -= RAR_RATE[i]) <= 0) return i; return min; }
+const canSummon = n => G.stone < COST * n ? 'stone' : G.adv.length + n > CAPACITY ? 'full' : 'ok';
+// 戻り値は結果の列 [{ a: 冒険者, dup: 欠片になったか }]。召喚した冒険者は、そのまま仲間に加わる
+function summon(n) {
+  if (canSummon(n) !== 'ok') return null; G.stone -= COST * n; const R = rng(newSeed()), out = [], lv = Math.max(1, Math.round(refLv(Math.max(0, G.top - 1)) * .75)), used = new Set(G.adv.map(a => a.name)); let high = false;
+  for (let i = 0; i < n; i++) {
+    const rar = rollRar(R, n >= 10 && i === n - 1 && !high ? SURE : 0), l = Math.max(1, lv + R.int(3) - 1), named = rar > 2 && R.chance(RAR_NAMED) ? U_RAR.map((r, u) => u).filter(u => U_RAR[u] === rar) : []; high = high || rar >= SURE;
+    if (named.length) { const u = R.pick(named), dup = G.adv.some(a => a.u === u), a = makeUnique(u, l, dup ? 0 : G.nid++); if (dup) G.shard[u] = (G.shard[u] || 0) + 1; else G.adv.push(a); out.push({ a, dup }); }
+    else { const a = makeAdv(R, l, null, G.nid++, used, rar); G.adv.push(a); out.push({ a, dup: false }); }
+  }
+  return out;
+}
+// 送還。レアリティに応じたGと引き換えに、元の世界へ還す。ロック中と編成中の者は還せない
+const BACK = [.15, .3, .7, 2, 5, 12, 30];
+const backGold = a => Math.round(lapGold(G.top) * BACK[a.rar] / 10) * 10;
+const canBack = a => !!a && !a.lock && !busy(a.id) && G.adv.length > 1;
+function sendBack(id) { const a = byId(id); if (!canBack(a)) return 0; const g = backGold(a); G.gold += g; G.adv = G.adv.filter(x => x.id !== id); G.sets = G.sets.map(s => { const m = s && s.filter(x => x !== id); return m && m.length ? m : null; }); return g; }
+const spares = rar => G.adv.filter(a => a.rar <= rar && a.u < 0 && canBack(a)); // まとめて還せる者
+// 編成。探索中に変えた分は、次の周から効く
+function place(slot, id) { const m = G.party.mem, k = id ? m.indexOf(id) : -1; if (k >= 0) m[k] = m[slot]; m[slot] = id; }
+const canLeave = slot => G.party.mem.filter(Boolean).length > 1 || !G.party.mem[slot];
+function autoParty() { // 戦力順に選ぶ。回復役がいれば1人は入れる
+  const l = G.adv.slice().sort((a, b) => power(b) - power(a)), m = l.slice(0, SIZE), heal = a => JOBS[a.job].line === 3; if (!m.some(heal)) { const h = l.find(heal); if (h && m.length === SIZE) m[SIZE - 1] = h; }
+  const now = G.party.mem.slice(), ids = m.map(a => a.id), stay = now.map(id => ids.includes(id) ? id : 0), rest = ids.filter(id => !stay.includes(id)); G.party.mem = stay.map(id => id || rest.shift() || 0); return G.party.mem.some((id, i) => id !== now[i]);
+}
+function keepSet(i) { const m = G.party.mem.filter(Boolean); if (!m.length) return false; G.sets[i] = m; return true; }
+function callSet(i) { const s = G.sets[i]; if (!s) return false; G.party.mem = Array.from({ length: SIZE }, (_, k) => s[k] || 0); return true; }
+return { rate, givers, trade, openPath, keepSet, callSet, owned, free, equip, autoEquip, boss, short, lack, craft, sellPrice, kept, keep, sell, openCell, autoBoard, canPromote, promote, toggle, COST, canSummon, summon, backGold, canBack, sendBack, spares, place, canLeave, autoParty };
 });

@@ -1,5 +1,5 @@
-// 絵はすべてここで組み立てる。アイコン、24の土地の風景、地図。
-SL('art', ['rules'], ({ WORLD, item }) => {
+// 絵はすべてここで組み立てる。アイコン、冒険者の紋章、敵の刻印、召喚陣、24の土地の風景、地図。
+SL('art', ['rules'], ({ WORLD, JOBS, item }) => {
 const NS = 'http://www.w3.org/2000/svg';
 function svg(tag, at = {}, kids = []) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); for (const c of kids) if (c) e.append(c); return e; }
 
@@ -18,7 +18,7 @@ const I = {
   R: 'M7.300 1.300c2.700 1.900 3.700 3.500 3.700 5.200a3 3 0 0 1-6 0c0-1.300.7-1.900 1-2.900.7.300 1 .8 1.100 1.300.5-1 .6-2.200.2-3.600zM1.500 11.700l12.600-1.900.3 1.700-12.600 1.900zM1.800 9.900l12.600 1.800-.3 1.700L1.500 11.600z',
   field: 'M1 13.500 5.500 5l2.600 4.600L10 6.500l5 7zM10.700 1h1.400v1.200L15 3.300l-2.900 1.300v2h-1.400z',
   roster: 'M5.700 2.200a2.600 2.600 0 1 1 0 5.200 2.600 2.600 0 0 1 0-5.200zM1 13.500c0-3.300 2-5 4.700-5s4.700 1.700 4.700 5zM11 3.600a2.100 2.100 0 1 1-.2 4.200c.5-.7.800-1.500.800-2.300 0-.7-.2-1.300-.6-1.900zM11.700 13.500c0-1.900-.5-3.400-1.600-4.500 2.900-.5 4.900 1.200 4.900 4.500z',
-  hire: 'M2.500 1h8l3 3v11h-11zM4.500 5v1.500h7V5zm0 3v1.500h7V8zm0 3v1.500h4V11z',
+  summon: 'M8 .8a7.200 7.200 0 1 1 0 14.400A7.200 7.200 0 0 1 8 .8zm0 1.500a5.700 5.700 0 1 0 0 11.400A5.700 5.700 0 0 0 8 2.300zM8 3.300l1.400 3.300L12.700 8 9.400 9.400 8 12.700 6.600 9.400 3.300 8l3.300-1.400z', stone: 'M5 1.500h6L14.800 6 8 15 1.200 6zM5.800 3.200 4.100 5.300h3L8 3.200zM4.600 7l2.700 3.700V7z',
   craft: 'M1 3.500h8.500L13 5.200V7.500L9.500 6.800V8H6.800v6.800H4.200V8H1zM10.700 9l4 1.800v4h-4z',
   book: 'M1.200 2.500c2.500-.7 4.700-.4 6.100.8v10.900c-1.400-1-3.600-1.300-6.100-.6zM14.800 2.500c-2.500-.7-4.700-.4-6.100.8v10.900c1.400-1 3.600-1.300 6.100-.6z',
   gear: 'M6.700 1h2.600l.4 2 1.300.6 1.800-1.100 1.800 1.800-1.100 1.800.5 1.300 2 .4v2.400l-2 .5-.5 1.300 1.100 1.700-1.800 1.800-1.800-1.100-1.300.6-.4 2H6.700l-.4-2-1.300-.6-1.800 1.100-1.800-1.800 1.100-1.700L2 10.700l-2-.5V7.800l2-.4.500-1.300L1.400 4.300l1.800-1.800L5 3.600 6.300 3zM8 5.700a2.900 2.900 0 1 0 0 5.800 2.900 2.900 0 0 0 0-5.800z',
@@ -34,10 +34,44 @@ Object.assign(I, {
   x0: 'M5.800 1.500h4.400l1.600 2.200L10 5.600a5 5 0 1 1-4 0L4.200 3.700zM8 7.200a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', x1: 'M2 3h12v10H2zm2 2v1.500h5V5zm0 3v1.500h8V8zm0 2.500V12h3v-1.500z', x2: 'M7 1.200h2v1.500c2.300.5 3.500 2.300 3.500 5v3l1.500 1.500v1h-4a2 2 0 0 1-4 0H2v-1L3.500 10.700v-3c0-2.700 1.200-4.500 3.500-5z', x3: 'M8 1a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3.500 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm9 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM4.500 9.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
   m0: 'M5 2h5l4.500 5L12 13.500H4.500L1.500 8.500zM6 4 4 8l2 3.500L8 8z', m1: 'M5 1.500a3.500 3.500 0 0 1 3.500 3.500v2H7V5a2 2 0 1 0-2 2h1v1.500H5a3.500 3.500 0 0 1 0-7zM7.500 7.500H9v3a2 2 0 1 0 2-2h-1V7h1a3.500 3.500 0 1 1-3.500 3.500z', m2: 'M7 1l6.500 4.500L11 9l3 2.500L6 15 2 9.500 4.500 7 2.500 4.500zM7.500 4 6 7l3 1.500z', m3: 'M3 2.500h10v2.300h-1.500v6.400H13v2.300H3v-2.300h1.500V4.800H3zm3.200 3v1.300h3.600V5.500zm0 2.500v1.300h3.600V8z', m4: 'M4.500 2h7L15 6.200 8 14.800 1 6.200zM5.500 3.700 4 6h2.700zM7 3.700 8 6l1-2.300zm2.300 2.300H12l-1.500-2.300z',
 });
+Object.assign(I, { heroes: I.roster,
+  menu: 'M1.500 2.300h13v2.700h-13zM1.500 6.650h13v2.700h-13zM1.500 11h13v2.700h-13z', close: 'M3.200 1.400 8 6.200 12.800 1.400 14.600 3.200 9.800 8 14.600 12.800 12.800 14.600 8 9.800 3.200 14.600 1.400 12.800 6.200 8 1.400 3.200z',
+  named: 'M8 .8 10.200 5.700 15.400 6.300 11.500 9.800 12.600 15 8 12.400 3.400 15 4.500 9.800 .6 6.300 5.800 5.700z', help: 'M1.500 1.500h13v10H8.800L5 14.800v-3.300H1.500zM7 3.200v2h1.900v1H7v2.200h2V7.600h1.900V3.200zM7 9h2v1.500H7z', sound: 'M1 5.500h3L8.500 1.500v13L4 10.500H1zM10 5l1.400-1.200c2 2.300 2 6 0 8.400L10 11c1.300-1.700 1.300-4.300 0-6zM12.300 2.900l1.300-1.100c2.500 3.500 2.500 8.900 0 12.400l-1.300-1.100c1.900-2.900 1.900-7.300 0-10.200z',
+}); I.setting = I.gear;
 const itemIcon = id => item(id).ic;
 const hasIcon = k => k in I;
 function icon(k, cls = 'ic') { return svg('svg', { viewBox: '0 0 16 16', class: cls + (WCLS[k] ? ' el el-' + WCLS[k] : ''), 'aria-hidden': 'true' }, [svg('path', { d: I[k] || I.無, 'fill-rule': 'evenodd' })]); }
 function setIcon(e, k, cls = 'ic') { if (e.dataset.k === k) return; e.dataset.k = k; e.firstChild.setAttribute('d', I[k] || I.無); e.setAttribute('class', cls + (WCLS[k] ? ' el el-' + WCLS[k] : '')); }
+// ---- 紋章。盾の形=職の段階、地の色=属性、割り方=冒険者ごと、図=武器、下の点=職の別、縁=レアリティ ----
+const EL = { 炎: ['#d8432b', '#8e2317', '#ffa184'], 水: ['#2674c8', '#124380', '#93ccff'], 風: ['#1f8c5d', '#0e5337', '#8fe9bb'], 光: ['#f3c61c', '#d99a00', '#fff0a0'], 闇: ['#6c43b4', '#3a2170', '#c9abff'], 無: ['#667583', '#3a4753', '#cdd8e1'] };
+const RC = ['#87949f', '#2ba88c', '#3b8ae8', '#f5bf23', '#ff5638', '#e8439a', '#ffffff'];
+const SHIELD = ['M4 5H60V38C60 55 47 65 32 71 17 65 4 55 4 38z', 'M3 9 14 3 32 9 50 3 61 9V38C61 55 47 65 32 71 17 65 3 55 3 38z', 'M1 1 17 8 32 1 47 8 63 1 60 40C59 55 46 65 32 72 18 65 5 55 4 40z'];
+const CUT = ['M32 0H64V72H32z', 'M0 34H64V72H0z', 'M0 0 64 72H0z', 'M0 0H32V34H0zM32 34H64V72H32z', 'M0 72 32 26 64 72z', 'M0 0H11V72H0zM21 0H32V72H21zM43 0H54V72H43z', 'M0 0H64V12H0zM0 24H64V36H0zM0 48H64V60H0z', 'M0 0H18L64 52V72H46L0 20z', 'M0 0H12L64 62V72H52L0 10zM64 0H52L0 62V72H12L64 10z', 'M24 0H40V28H64V44H40V72H24V44H0V28H24z', 'M0 56 32 22 64 56V74L32 40 0 74z', 'M4 0H60L32 66z', 'M0 0H16V18H0zM32 0H48V18H32zM16 18H32V36H16zM48 18H64V36H48zM0 36H16V54H0zM32 36H48V54H32zM16 54H32V72H16zM48 54H64V72H48z', 'M32 2 62 36 32 70 2 36z', 'M0 0H32L0 40zM64 0V40L32 0zM0 72V40L26 72zM64 72V40L38 72z', 'M0 0H64V22H0z'];
+// 同じ形で切り抜く型。文書に1つだけ置いて使い回す
+let cuts = null; const small = (d, k) => ({ d, transform: `translate(${32 * (1 - k)} ${36 * (1 - k)}) scale(${k})` });
+function defs() { if (cuts) return; cuts = svg('svg', { width: 0, height: 0, class: 'defs', 'aria-hidden': 'true' }, [svg('defs', {}, [...SHIELD.map((d, i) => svg('clipPath', { id: 'sh' + i }, [svg('path', small(d, .8))])), ...SHIELD.map((d, i) => svg('clipPath', { id: 'fr' + i }, [svg('path', { d })]))])]); document.body.append(cuts); }
+function emblem(a, cn = 'emb') {
+  defs(); const j = JOBS[a.job], t = j.tier, [c1, c2, c3] = EL[a.el], ink = a.el === '光' ? '#1b1500' : '#ffffff', p = CUT[((a.seed >>> 7) ) % CUT.length], flip = a.seed >>> 3 & 1, second = t && JOBS.findIndex(x => x.parent === j.parent) !== a.job, big = t === 1 ? 2.1 : 2.25;
+  const frame = a.rar < 6 ? [svg('path', { d: SHIELD[t], fill: RC[a.rar] })] : [svg('g', { 'clip-path': `url(#fr${t})` }, [['0', '0', '#ff5638'], ['32', '0', '#f5bf23'], ['0', '36', '#3b8ae8'], ['32', '36', '#2ba88c']].map(([x, y, f]) => svg('rect', { x, y, width: 32, height: 37, fill: f })))];
+  const pips = t ? Array.from({ length: t }, (_, i) => { const x = 32 + (i - (t - 1) / 2) * 10; return svg('path', { d: second ? `M${x} 53l3.600 3.600-3.600 3.600-3.600-3.600z` : `M${x - 3} 53.600h6v6h-6z`, fill: ink }); }) : [];
+  const charge = o => svg('path', { d: I['w' + j.weapon], 'fill-rule': 'evenodd', fill: o ? '#00000059' : ink, transform: `translate(${32 - 8 * big} ${(t ? 13 : 17) + o}) scale(${big})` });
+  return svg('svg', { viewBox: '0 0 64 73', class: cn, 'aria-hidden': 'true' }, [...frame, svg('path', { ...small(SHIELD[t], .87), fill: '#10171e' }), svg('g', { 'clip-path': `url(#sh${t})` }, [svg('rect', { width: 64, height: 73, fill: c1 }), svg('path', { d: p, fill: c2, ...(flip ? { transform: 'matrix(-1 0 0 1 64 0)' } : {}) })]), charge(1.8), charge(0), ...pips, a.u >= 0 ? svg('path', { d: 'M32 -1 36 6 32 13 28 6z', fill: '#ffffff', stroke: '#10171e', 'stroke-width': 1.5, transform: 'translate(0 1)' }) : null]);
+}
+// ---- 敵の刻印。とげの形=敵ごと、色=属性、中の印=型。ボスはとげが二重になる ----
+const RG = { 打: 'M3.400 1.500h2.600L4.700 14.500H2zM7.700 1h2.600L9 15H6.300zM12 1.500h2.600L13.300 14.500h-2.700z', 硬: 'M8 .8 14.400 4.400V11.600L8 15.200 1.600 11.600V4.400zM8 3.400 4 5.700V10.300L8 12.600 12 10.300V5.700zM8 5.800 9.900 6.900V9.100L8 10.200 6.100 9.100V6.900z', 術: 'M8 .5 9.800 6.200 15.500 8 9.800 9.800 8 15.500 6.200 9.800 .5 8 6.200 6.200z', 速: 'M1 2.500h4L10.200 8 5 13.500H1L6.200 8zM7 2.500h4L16 8 11 13.500H7L12 8z', 癒: 'M6 1h4v5h5v4h-5v5H6v-5H1V6h5z', 厄: 'M.5 8C3 4 5.500 2.500 8 2.500S13 4 15.500 8C13 12 10.500 13.500 8 13.500S3 12 .5 8zM8 4.600a3.400 3.400 0 1 0 0 6.800 3.400 3.400 0 0 0 0-6.800zM8 6.400a1.600 1.600 0 1 1 0 3.200 1.600 1.600 0 0 1 0-3.200z' };
+const at = (r, d) => `${(36 + r * Math.sin(d * Math.PI / 180)).toFixed(1)} ${(36 - r * Math.cos(d * Math.PI / 180)).toFixed(1)}`;
+const spikes = (n, R, r, kind, turn = 0) => { const s = 360 / n; let d = ''; for (let i = 0; i < n; i++) { const a = i * s + turn; d += kind === 0 ? `L${at(R, a)}L${at(r, a + s / 2)}` : kind === 1 ? `L${at(R, a - s * .22)}L${at(R, a + s * .22)}L${at(r, a + s * .3)}L${at(r, a + s * .7)}` : kind === 2 ? `L${at(R, a)}L${at(r, a + s * .18)}L${at(r * 1.08, a + s * .8)}` : `L${at(r, a - s * .3)}Q${at(R * 1.12, a)} ${at(r, a + s * .3)}`; } return 'M' + d.slice(1) + 'z'; };
+const nameSeed = s => { let x = 7; for (const c of s.replace(/[ＡＢＣＤ]$/u, '')) x = Math.imul(x ^ c.codePointAt(0), 16777619) >>> 0; return x; };
+function seal(e, cn = 'seal') { // e = { name, el, role, boss, rare }
+  const [c1, c2, c3] = EL[e.el], s = nameSeed(e.name), n = 5 + s % 8, k = (s >>> 5) % 4, r = 21 + (s >>> 9) % 5, light = e.el === '光';
+  return svg('svg', { viewBox: '0 0 72 72', class: cn, 'aria-hidden': 'true' }, [e.boss ? svg('path', { d: spikes(n + 4, 36, 25, 0, 180 / (n + 4)), fill: c2 }) : null, svg('path', { d: spikes(n, e.boss ? 33 : 35, r, k), fill: e.rare ? '#ffffff' : c1 }), svg('circle', { cx: 36, cy: 36, r: 20.500, fill: '#10171e' }), svg('circle', { cx: 36, cy: 36, r: 17.500, fill: e.boss ? c1 : c2 }), svg('path', { d: RG[e.role] || RG.打, 'fill-rule': 'evenodd', fill: light && e.boss ? '#1b1500' : '#ffffff', transform: 'translate(24.800 24.800) scale(1.400)' })]);
+}
+// 召喚陣。2枚を互いに逆へ回す
+function ringArt() {
+  const pt = (r, d) => `${(100 + r * Math.sin(d * Math.PI / 180)).toFixed(1)} ${(100 - r * Math.cos(d * Math.PI / 180)).toFixed(1)}`, c = (r, w) => svg('circle', { cx: 100, cy: 100, r, 'stroke-width': w }), poly = (r, ds, w = 2) => svg('path', { d: 'M' + ds.map(d => pt(r, d)).join('L') + 'z', 'stroke-width': w });
+  return [svg('svg', { viewBox: '0 0 200 200', class: 'ring' }, [c(97, 3), c(80, 1.500), ...Array.from({ length: 24 }, (_, i) => svg('path', { d: `M${pt(82, i * 15)}L${pt(i % 2 ? 87 : 94, i * 15)}`, 'stroke-width': i % 2 ? 1.500 : 5 }))]), svg('svg', { viewBox: '0 0 200 200', class: 'ring' }, [poly(77, [0, 120, 240], 3), poly(77, [60, 180, 300], 3), poly(52, [0, 60, 120, 180, 240, 300], 1.500), ...[0, 60, 120, 180, 240, 300].map(d => { const [cx, cy] = pt(64, d + 30).split(' '); return svg('circle', { cx, cy, r: 5, 'stroke-width': 2 }); })])];
+}
+
 // 装備と素材の印は、出どころの土地の色の札にする
 const tint = (e, r) => { if (e._c !== r) { e._c = r; e.classList.add('tile'); e.style.background = mix(WORLD[r].c[1], '#101a23', .35); e.style.color = WORLD[r].c[2]; } return e; };
 const untint = e => { e._c = null; e.style.background = e.style.color = ''; };
@@ -109,13 +143,13 @@ function world(half) {
   }, C)); return { cells: cells.map(P => 'M' + P.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'z'), pts, coast: 'M' + C.map(p => p.join(' ')).join('L') + 'z' };
 }
 // top=行ける土地まで色が付く。now=今見ている土地、at=部隊のいる土地
-function worldMap(half, top, now, at) {
+function worldMap(half, top, now, at, tap) {
   const { cells, pts, coast } = world(half), g = [svg('path', { d: coast, class: 'sh', transform: 'translate(0 5)' })];
-  cells.forEach((d, i) => { const r = half * 12 + i, on = r <= top; g.push(svg('path', { d, class: 'ld' + (on ? '' : ' un'), fill: on ? mix(WORLD[r].c[1], WORLD[r].c[0], .3) : '#56636f' })); });
+  cells.forEach((d, i) => { const r = half * 12 + i, on = r <= top; const e = svg('path', { d, class: 'ld' + (on ? '' : ' un'), fill: on ? mix(WORLD[r].c[1], WORLD[r].c[0], .25) : '#2c3944' }); if (tap) e.addEventListener('click', () => tap(r)); g.push(e); });
   const n = Math.min(11, top - half * 12); if (n > 0) g.push(svg('path', { d: 'M' + pts.slice(0, n + 1).map(p => p.join(' ')).join('L'), class: 'rt' }));
   pts.forEach(([x, y], i) => { const r = half * 12 + i, on = r <= top; g.push(svg('circle', { cx: x, cy: y, r: on ? 4 : 2.500, class: 'pt' + (on ? '' : ' un') })); });
   g.push(svg('path', { d: cells[now % 12], class: 'cu' })); for (const r of at) if (Math.floor(r / 12) === half) { const [x, y] = pts[r % 12]; g.push(svg('path', { d: `M${x - 1} ${y}V${y - 15}h2v1l9 3.500-9 3.500V${y}z`, class: 'fg' })); }
   return svg('svg', { viewBox: '0 0 154 188', class: 'wmap' }, g);
 }
-return { svg, itemIcon, icon, setIcon, tint, untint, hex, mix, landscape, worldMap };
+return { EL, RC, emblem, seal, ringArt, svg, itemIcon, icon, setIcon, tint, untint, hex, mix, landscape, worldMap };
 });

@@ -39,16 +39,16 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const anim = (e, frames, ms, o = {}) => e.animate(frames, { duration: calm.matches ? 1 : ms, easing: 'cubic-bezier(.2,.7,.2,1)', ...o });
 const slideIn = (e, dx, dy = 0) => anim(e, [{ transform: `translate3d(${dx}px,${dy}px,0)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 200);
 
-// ---- 境目の帯に出す知らせ ----
+// ---- 知らせ。左から入る札。押せないので操作の邪魔をしない ----
 let nq = [], nEl = null, nBusy = false;
 const bindNotice = e => { nEl = e; };
 function notice(t, kind = '') { if (nq.length > 4) nq.shift(); nq.push([t, kind]); if (!nBusy) next(); }
-function next() { const n = nq.shift(); if (!n || !nEl) { nBusy = false; return; } nBusy = true; fit(nEl.firstChild, n[0], 21.5); nEl.className = 'note on ' + n[1]; anim(nEl, [{ transform: 'translateX(-100%)' }, { transform: 'none' }], 260); setTimeout(() => { const a = anim(nEl, [{ transform: 'none' }, { transform: 'translateX(-100%)' }], 200); a.onfinish = () => { nEl.className = 'note'; next(); }; }, nq.length ? 1500 : 2600); }
+function next() { const n = nq.shift(); if (!n || !nEl) { nBusy = false; return; } nBusy = true; fit(nEl.firstChild, n[0], 22); nEl.className = 'note on ' + n[1]; anim(nEl, [{ transform: 'translateX(-102%)' }, { transform: 'none' }], 220); setTimeout(() => { const a = anim(nEl, [{ transform: 'none' }, { transform: 'translateX(-102%)' }], 180); a.onfinish = () => { nEl.className = 'note'; next(); }; }, nq.length ? 1500 : 2600); }
 
-// ---- 確認。下半分の中だけに出す ----
-let host = null; const bindDialog = e => { host = e; };
-function ask(title, body, opts) { return new Promise(done => { const close = v => { anim(box, [{ transform: 'none' }, { transform: 'translateY(100%)' }], 140).onfinish = () => { wrap.remove(); done(v); }; }; const box = h('div.ask', {}, h('div.ask-t', {}, title), h('div.ask-b', {}, body.map(l => fit(h('p'), l, 25))), h('div.acts', {}, opts.map(([t, v, c = '']) => btn(t, () => close(v), c)))), wrap = h('div.ask-w', {}, box); host.append(wrap); anim(box, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 200); }); }
+// ---- 確認。画面の下側にせり上がる ----
+let host = null, shut = null; const dismiss = () => shut?.(), bindDialog = e => { host = e; };
+function ask(title, body, opts) { dismiss(); return new Promise(done => { const close = v => { shut = null; anim(box, [{ transform: 'none' }, { transform: 'translateY(100%)' }], 140).onfinish = () => { wrap.remove(); done(v); }; }; const box = h('div.ask', {}, h('div.ask-t', {}, title), h('div.ask-b', {}, body.map(l => fit(h('p'), l, 25))), h('div.acts', {}, opts.map(([t, v, c = '']) => btn(t, () => close(v), c)))), wrap = h('div.ask-w', {}, box); shut = () => { shut = null; wrap.remove(); done(opts[0][1]); }; host.append(wrap); anim(box, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 200); }); }
 // 並んだ中から1つ選ぶ。rows = [値, 見出し, 補足]。補足がなければ2列に並べる
-function choose(title, body, rows) { const two = !rows.some(r => r[2]); return new Promise(done => { const close = v => { anim(box, [{ transform: 'none' }, { transform: 'translateY(100%)' }], 140).onfinish = () => { wrap.remove(); done(v); }; }; const box = h('div.ask', {}, h('div.ask-t', {}, title), h('div.ask-b.one', {}, body.map(l => fit(h('p'), l, 25))), h('div.picks' + (two ? '.duo' : ''), {}, rows.map(([v, a, b]) => h('button.pick', { tap: () => close(v) }, fit(h('b'), a, two ? 9 : 5), two ? null : fit(h('span'), b, 18)))), h('div.acts', {}, btn('やめる', () => close(null), '', { se: 'back' }))), wrap = h('div.ask-w', {}, box); host.append(wrap); anim(box, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 200); }); }
-return { icon, svg, h, txt, cls, show, em, fit, num, list, scroller, seg, btn, lab, anim, slideIn, bindNotice, notice, bindDialog, ask, choose };
+function choose(title, body, rows) { const two = !rows.some(r => r[2]); dismiss(); return new Promise(done => { const close = v => { shut = null; anim(box, [{ transform: 'none' }, { transform: 'translateY(100%)' }], 140).onfinish = () => { wrap.remove(); done(v); }; }; const box = h('div.ask', {}, h('div.ask-t', {}, title), h('div.ask-b.one', {}, body.map(l => fit(h('p'), l, 25))), h('div.picks' + (two ? '.duo' : ''), {}, rows.map(([v, a, b]) => h('button.pick', { tap: () => close(v) }, fit(h('b'), a, two ? 9 : 5), two ? null : fit(h('span'), b, 18)))), h('div.acts', {}, btn('やめる', () => close(null), '', { se: 'back' }))), wrap = h('div.ask-w', {}, box); shut = () => { shut = null; wrap.remove(); done(null); }; host.append(wrap); anim(box, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 200); }); }
+return { icon, svg, h, txt, cls, show, em, fit, num, list, scroller, seg, btn, lab, anim, slideIn, bindNotice, notice, bindDialog, dismiss, ask, choose };
 });

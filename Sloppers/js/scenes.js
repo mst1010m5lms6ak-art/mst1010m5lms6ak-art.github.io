@@ -12,7 +12,7 @@
 
   class BattleScene {
     constructor(o) { this.o = o; const kind = o.kind || 0; this.z = G.arena(o.reg, o.seed || 1, kind); this.b = new G.Battle(o); this.v = new Map(); this.t = 0; this.zoom = 0; this.cx = 0; this.dimT = 1; this.dim = 1; this.auto = G.S.opts.auto; this.esc = false;
-      const f = this.b.foes(), big = f.some(u => u.tier === 3), n = f.length; /* 上下に広く、左右に互い違い。体が重ならない間隔を取る */ f.forEach((u, i) => { let x, z; if (u.tier === 3) { x = 11.2; z = 18.6; } else if (n === 1) { x = 11.4; z = 17; } else { const st = n > 4 ? 3.5 : n > 3 ? 4.2 : n > 2 ? 5 : 7; z = 16 + (i - (n - 1) / 2) * st; x = (i % 2 ? 9.6 : 13.1) + Math.max(0, z - 15) * .16; } this.v.set(u, mkV(u, x, z)); });
+      const f = this.b.foes(), big = f.some(u => u.tier === 3), n = f.length; /* 上下に広く、左右に互い違い。体が重ならない間隔を取る */ f.forEach((u, i) => { let x, z; if (u.tier === 3) { x = 11.2 + Math.max(0, G.atlas.get('f:' + u.id).w - 132) / 22; z = 18.6; } else if (n === 1) { x = 11.4; z = 17; } else { const st = n > 4 ? 3.5 : n > 3 ? 4.2 : n > 2 ? 5 : 7; z = 16 + (i - (n - 1) / 2) * st; x = (i % 2 ? 9.6 : 13.1) + Math.max(0, z - 15) * .16; } this.v.set(u, mkV(u, x, z)); });
       const al = this.b.al(), m = al.length, gs = m > 3 ? big ? 4.2 : 4.6 : m > 2 ? 5 : 6; al.forEach((u, i) => this.v.set(u, mkV(u, 16.8 - i * .15 + (u.row ? .6 : 0) + i % 2 * 2.1, (big ? 14.7 : 15.9) + (i - (m - 1) / 2) * gs))); this.list = [...this.v.values()].sort((a, b) => a.z - b.z); F.clear(); F.nums.length = 0; this.big = big; }
     enter() { R.useZone(this.z); G.look(this.o.reg, { well: this.o.kind === 'well', dof: [.18, .5, .5, 1] }); F.weather(this.o.kind === 'well' ? '' : G.REG[this.o.reg].wx); }
     /* 1手ずつ進める */

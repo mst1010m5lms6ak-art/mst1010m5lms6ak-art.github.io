@@ -67,7 +67,7 @@ G.tap = (e, fn) => {
   let last = 0;
   e.addEventListener('click', ev => {
     const n = performance.now(); if (n - last < 90 || e.disabled) return; last = n;
-    if (G.audio) { G.audio.unlock(); G.audio.se(e.dataset.se || 'tap'); }
+    if (G.audio) { G.audio.se(e.dataset.se || 'tap'); }
     fn(ev);
   });
 };

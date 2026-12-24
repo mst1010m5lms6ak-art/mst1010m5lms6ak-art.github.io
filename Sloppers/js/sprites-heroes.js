@@ -1,213 +1,253 @@
 'use strict';
-/* 冒険者のドット絵。見た目の設定(look)と姿勢(pose)と向きから1枚を組み立てる */
+/* 冒険者のドット絵。頭と髪は1ドットずつの下書き、体は関節の位置から組み立てる。左上から光が当たる */
 (() => {
-  const W = 48, H = 48, GY = 45, CX = 25;
-  const D = Math.PI / 180;
-  /* 姿勢: b上下 ln前傾 F手前の足[前後,上げ] K奥の足 fa手前の腕 ba奥の腕 wa武器の角度 c屈み z目を閉じる */
+  const W = 80, H = 64, GY = 60, CX = 40, D = Math.PI / 180, ramp = G.ramp;
+  /* 姿勢。x は後ろが正、y は下が正
+     hp腰 ln胸のずれ hd頭のずれ N手前の足 K奥の足[前後,上げ] n手前の手 f奥の手(肩から) wa武器の角度(0=上 90=前) fl布のなびき z目を閉じる */
   const POSES = {
-    idle: { b: 0, ln: 0, F: [2, 0], K: [-2, 0], fa: 18, ba: 34, wa: 28 },
-    idle2: { b: 1, ln: 0, F: [2, 0], K: [-2, 0], fa: 22, ba: 30, wa: 32 },
-    walk1: { b: 0, ln: 1, F: [4, 0], K: [-4, 1], fa: -26, ba: 34, wa: 10 },
-    walk2: { b: 1, ln: 1, F: [0, 0], K: [0, 2], fa: 6, ba: 8, wa: 18 },
-    walk3: { b: 0, ln: 1, F: [-4, 1], K: [4, 0], fa: 34, ba: -26, wa: 34 },
-    walk4: { b: 1, ln: 1, F: [0, 2], K: [0, 0], fa: 6, ba: 8, wa: 18 },
-    ready: { b: 1, ln: -2, F: [3, 0], K: [-4, 0], fa: -128, ba: 50, wa: -48 },
-    swing: { b: 2, ln: 4, F: [6, 0], K: [-5, 0], fa: 74, ba: -30, wa: 118 },
-    cast: { b: 0, ln: 0, F: [2, 0], K: [-2, 0], fa: 122, ba: 112, wa: 8 },
-    hurt: { b: 1, ln: -3, F: [3, 0], K: [-3, 0], fa: 44, ba: 56, wa: 70, z: 1 },
-    down: { b: 9, ln: 2, F: [4, 0], K: [-5, 0], fa: 30, ba: 20, wa: 96, z: 1, c: 1 },
-    win: { b: 0, ln: 0, F: [2, 0], K: [-2, 0], fa: 158, ba: 20, wa: 6 }
+    idle: { hp: [0, 0], ln: 0, N: [2, 0], K: [-2, 0], n: [1, 7.6], f: [-1.6, 7.2], fl: 0 },
+    idle2: { hp: [0, 0], cy: 1, ln: 0, N: [2, 0], K: [-2, 0], n: [1.2, 7], f: [-1.8, 6.6], fl: .5 },
+    walk1: { hp: [0, 0], ln: -1, N: [-4, 0], K: [4, 1], n: [4.4, 6], f: [-4, 5.8], fl: 1.4 },
+    walk2: { hp: [0, -1], ln: -1, N: [-.6, 0], K: [2, 3], n: [1.6, 7.4], f: [-1.2, 7], fl: 1 },
+    walk3: { hp: [0, 0], ln: -1, N: [4.4, 1], K: [-4, 0], n: [-3.8, 6.2], f: [3, 6.6], fl: 1.4 },
+    walk4: { hp: [0, -1], ln: -1, N: [2, 3], K: [-.4, 0], n: [.6, 7.4], f: [-1.4, 7], fl: 1 },
+    dash: { hp: [-1, 2], ln: -5, hd: [-1, 1], N: [7, 3], K: [-7, 0], n: [6.6, 2.4], f: [-5, 4.6], fl: 3 },
+    ready: { hp: [0, 2], ln: -1, N: [5, 0], K: [-4.4, 0], n: [-2.6, 4.6], f: [-5, 2.4], fl: .7 },
+    ready2: { hp: [0, 2], cy: 1, ln: -1, N: [5, 0], K: [-4.4, 0], n: [-2.4, 4], f: [-4.8, 2], fl: 1.2 },
+    wind: { hp: [2, 2], ln: 2, hd: [-1, 0], N: [6, 0], K: [-5, 0], n: [3.4, -6.4], f: [-6.6, 1], wa: -58, fl: 1.4 },
+    swing: { hp: [-3, 4], ln: -5, hd: [-1, 1], N: [8, 1], K: [-8, 0], n: [-7.6, 3], f: [6, 3.4], wa: 104, fl: 3 },
+    magic: { hp: [0, 0], ln: 1, N: [4, 0], K: [-3.4, 0], n: [-7.4, -2.6], f: [-4.6, 5], wa: 8, fl: 2.2 },
+    cast: { hp: [0, -1], ln: 1, hd: [1, 0], N: [2.4, 0], K: [-2.4, 0], n: [-7, -3.4], f: [-7, -1.6], fl: 2.2 },
+    hurt: { hp: [2, 2], ln: 4, hd: [1, 1], N: [4, 0], K: [-5, 2], n: [6, 1.6], f: [-6, .6], fl: -1.4, z: 1 },
+    down: { hp: [0, 0], ln: 1, N: [2, 0], K: [-2.6, 1], n: [3.4, 6.4], f: [-3, 6.6], fl: 0, z: 1, lie: 1 },
+    win: { hp: [0, 0], ln: 0, N: [2.4, 0], K: [-2.6, 0], n: [5, -6.8], f: [-3.6, 5], fl: 1 }
   };
-  const VIEW = { S: 'S', F: 'F', B: 'B' };
 
-  function weapon(P, L, hx, hy, wa, view) {
+  /* 1..5=髪の濃い方から明るい方 a..c=肌の影・地・光。枠は横14×縦13、右下が影 */
+  const FACE = {
+    S: [1, 1, ['...bbbbbb...', '.bccbbbbbba.', 'bccbbbbbbbba', 'bcbbbbbbbbba', 'bcbbbbbbbbba', 'bcbbbbbbbbba', 'bbbbbbbbbbba', 'bbbbbbbbbbaa', 'bcbbbbbbbbaa', '.bcbbbbbbaa.', '..bbbbbbaa..', '...bbbba....']],
+    F: [1, 1, ['...bbbbbb...', '.bccbbbbbba.', 'bccbbbbbbbba', 'bcbbbbbbbbba', 'bcbbbbbbbbba', 'bbbbbbbbbbba', 'bbbbbbbbbbba', 'bbbbbbbbbbba', 'bbcbbbbbbbaa', '.bbbbbbbbba.', '..bbbbbbaa..', '....bbaa....']],
+    B: [1, 1, ['...bbbbbb...', '.bccbbbbbba.', 'bccbbbbbbbba', 'bcbbbbbbbbba', 'bcbbbbbbbbba', 'bbbbbbbbbbba', 'bbbbbbbbbbaa', 'bbbbbbbbbbaa', 'bbbbbbbbbbaa', '.bbbbbbbbaa.', '..bbbbbaaa..', '....aaaa....']]
+  };
+  const HAIR = {
+    part: {
+      S: [0, 0, ['....34443.....', '..3455443332..', '.345544333322.', '.3455433343322', '34543324333222', '3442.23.233222', '232....2.23222', '.2.......23322', '.........23221', '..........2221', '..........221.', '...........1..']],
+      F: [0, 0, ['....344433....', '..3455443332..', '.345544333322.', '34554333433322', '34543.34343322', '3443...2334322', '343......23432', '32.........232', '3...........22', '2............2']]
+    },
+    bob: {
+      S: [0, 0, ['....34443.....', '..3455443332..', '.345544333322.', '34554333433322', '34543343343322', '34433433433222', '3423.34.333222', '32...2..343222', '2.......343221', '........343221', '........333221', '........232221', '.........2221.']],
+      F: [0, 0, ['....344433....', '..3455443332..', '.345544333322.', '34554333433322', '34543343343322', '34434334334322', '343.34.34.3432', '34..2..2...332', '34..........32', '343........332', '333........322', '2332......2322', '.22........22.']]
+    },
+    tail: {
+      S: [0, 0, ['....34443.....', '..3455443332..', '.34554333332..', '.3543343333322', '34432334333222', '3422.23.33322.', '32....2..3322.', '3.........322.', '3.........22..', '2.........2...']],
+      F: [0, 0, ['....344433....', '..3455443332..', '.345544333322.', '34554333433322', '34533433433322', '343.3432..3322', '32...32....322', '3............2', '3............2', '2............2']]
+    },
+    spiky: {
+      S: [-1, -3, ['........4.........', '....4..44..43.....', '....44444.443..43.', '...3455444443.433.', '.4334554443434332.', '..34544334344332..', '..345433433333322.', '.34443343343332222', '.342.34.34332322..', '.32...3..33322222.', '.2.........332.22.', '...........3222...', '...........222....', '............2.....']],
+      F: [-2, -3, ['........4.........', '....4..44..4......', '....44.444.44.3...', '.4...44544444.33..', '.4434455444443332.', '..44455444434333..', '.34455443343433322', '..34543343343333..', '.3443.343.34.33222', '..343..3...2.332..', '.34..........232..', '..3...........2...']]
+    },
+    long: {
+      S: [0, 0, ['....34443.....', '..3455443332..', '.345543333332.', '34554334333322', '34533433433322', '3443.343343322', '343...3.343322', '33......343322', '32......343222', '32......334222', '.2......234222', '........23.222', '........23.222', '.........2.22.']],
+      F: [0, 0, ['....344433....', '..3455443332..', '.345544333322.', '34554333433322', '34543343343322', '3443.343.34322', '343...3...3432', '343........332', '343........332', '343........332', '343........332', '343........322', '343........322', '33..........32', '32..........32', '2............2']]
+    },
+    twin: {
+      S: [0, 0, ['....34443.....', '..3455443332..', '.345544333322.', '34554333433322', '34543343343322', '34433433433222', '3423.34.33322.', '32...2...3322.', '2.........32..', '..........2...']],
+      F: [0, 0, ['....344433....', '..3455443332..', '.345544233322.', '34554324433322', '34543343343322', '34434334334322', '34..34.34..332', '3...2..2....32', '2............2']]
+    },
+    bun: {
+      S: [0, 0, ['....34443.....', '..3455443332..', '.345544333322.', '.3455433333322', '.3.34433333222', '.....234333222', '.......2433222', '........23322.', '.........2322.', '..........22..']],
+      F: [0, 0, ['....344433....', '..3455443332..', '.345544233322.', '34554324433322', '34543...343322', '343......34322', '33........3322', '3..........332', '2...........22']]
+    }
+  };
+  const BACK = [0, 0, ['....344433....', '..3455443332..', '.345544333322.', '34554443333322', '34544343333322', '34443443433222', '34434433433222', '33434333432222', '33433343432221', '.334334343221.', '.233233232221.', '..2.22.22.21..']];
+  const SPB = [-2, -3, ['........4.........', '....4..44..4......', '....44.444.44.3...', '.4...44544444.33..', '.4434455444443332.', '..44455444434333..', '.34455443343433322', '..34543343343333..', '.34434334334333222', '..343343343433322.', '.34433433433433222', '..334334334332222.', '..3.23323323222...', '....2.32.22.2.....']];
+
+  const put = (P, m, X, Y, r, dk) => { P.part++; const [ox, oy, rows] = m; for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const c = rows[j][i]; if (c === '.') continue; P.set(X + ox + i, Y + oy + j, r[c < 'a' ? +c - 1 : c === 'a' ? 1 : c === 'b' ? 2 : 3], dk || r[0]); } };
+  /* 風に流れる帯。根元の点から後ろへ波打って細くなる */
+  const flow = (P, x, y, len, dx, dy, w0, w1, c, wave = 1, ph = 0, o) => { const r = ramp(c), n = len * 2; P.part++; let px = x, py = y; for (let i = 0; i <= n; i++) { const k = i / n, w = G.lerp(w0, w1, k), s = Math.sin(k * 5 + ph) * wave * k, X = x + dx * len * k - dy * s, Y = y + dy * len * k + dx * s + k * k * .8; const vert = Math.abs(dy) > Math.abs(dx); for (let q = 0; q < w; q++) { const a = q - w / 2 + .5, l = (o ? -1 : 0) + (q === 0 ? 3 : q >= w - 1 && w > 1.5 ? 1 : 2); vert ? P.set(X + a, Y, r[G.clamp(l, 0, 4)], r[0]) : P.set(X, Y + a, r[G.clamp(l, 0, 4)], r[0]); } px = X; py = Y; } return [px, py]; };
+  /* 縦のひだ。明暗の2本を1組にする */
+  const fold = (P, x1, y1, x2, y2, c, lit = 1) => { P.part--; P.line(x1, y1, x2, y2, c, 1); if (lit) { P.part--; P.line(x1 - 1, y1 + 1, x2 - 1, y2, c, 3); } };
+  /* 2本の骨の曲がる位置 */
+  const bend = (ax, ay, bx, by, l1, l2, sx, sy) => { let dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || .01; const M = l1 + l2 - .05; if (d > M) { dx *= M / d; dy *= M / d; bx = ax + dx; by = ay + dy; d = M; } const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)), mx = ax + dx * a / d, my = ay + dy * a / d, nx = -dy / d, ny = dx / d, s = nx * sx + ny * sy > 0 ? 1 : -1; return [mx + nx * h * s, my + ny * h * s, bx, by]; };
+
+  function weapon(P, L, hx, hy, wa) {
     const t = L.weapon, c = L.wc || '#c9d2d8', a = wa * D, dx = -Math.sin(a), dy = -Math.cos(a), nx = -dy, ny = dx;
     const at = (d, s = 0) => [hx + dx * d + nx * s, hy + dy * d + ny * s];
     const go = (d1, d2, r1, r2, col, o) => { const p = at(d1), q = at(d2); P.cap(p[0], p[1], q[0], q[1], r1, r2, col, o); };
-    if (t === 'sword') { go(3, 17, 1.7, 1.1, c); go(-2.5, 1, .9, .9, '#6b4128'); const p = at(2, -3), q = at(2, 3); P.cap(p[0], p[1], q[0], q[1], .9, .9, L.trim || '#c98f2e'); }
-    else if (t === 'axe') { go(-5, 15, .9, .9, '#7a4a2c'); const p = at(13, 3.2); P.ell(p[0], p[1], 4.4, 4.4, c); const q = at(13, 5.6); P.ell(q[0], q[1], 2.6, 3.6, c, { up: .35 }); }
-    else if (t === 'dagger') { go(1, 9, 1.4, .7, c); go(-2, 1, .9, .9, '#3d2a30'); }
-    else if (t === 'bow') {
-      const s = view === 'S' ? -1 : -1; P.part++;
-      for (let k = -9; k <= 9; k++) { const x = hx + s * (3.4 - Math.abs(k) * Math.abs(k) * .052), y = hy + k; P.px(x, y, c, k < -3 ? 3 : k < 4 ? 2 : 1); P.px(x + 1, y, c, 1); }
-      for (let k = -8; k <= 8; k++) P.px(hx + 1.6, hy + k, '#d8d3c0', 2);
-    }
-    else if (t === 'gun') { go(-3, 9, 1.9, 1.5, c); go(9, 12, 1.1, 1.1, '#3a3f4a'); const p = at(-2, 2); P.cap(hx, hy, p[0], p[1] + 2, 1.2, 1.1, '#6b4128'); const g = at(4, -1.6); P.glow(() => P.px(g[0], g[1], L.glow || '#7fe0c8', 3)); }
-    else if (t === 'staff') { go(-8, 13, .9, .9, '#7d5836'); const p = at(15); P.ring(p[0], p[1], 3.2, L.trim || '#c98f2e', 2, 1.3); P.glow(() => P.ell(p[0], p[1], 1.7, 1.7, L.glow || c)); }
-    else if (t === 'mace') { go(-3, 9, .9, .9, '#6b4128'); const p = at(11); P.ell(p[0], p[1], 3.1, 3.1, c); const q = at(14.4); P.ell(q[0], q[1], 1.1, 1.1, L.trim || '#c98f2e'); }
-    else if (t === 'lantern') { go(-1, 7, .8, .8, '#7d5836'); const p = at(7); P.line(p[0], p[1], p[0], p[1] + 3, '#7d5836', 1); P.glow(() => P.ell(p[0], p[1] + 5.5, 2.4, 2.8, L.glow || '#f3b64a')); P.rect(p[0] - 2, p[1] + 2.4, 4, 1, L.trim || '#7a3a2a', 1); }
+    if (t === 'sword') { go(2.4, 19, 1.5, .8, c); P.part--; const p0 = at(3), p1 = at(17); P.line(p0[0], p0[1], p1[0], p1[1], c, 4); go(-3, 1, .8, .8, '#6b4128'); const p = at(1.8, -3), q = at(1.8, 3); P.cap(p[0], p[1], q[0], q[1], .8, .8, L.trim || '#c98f2e'); }
+    else if (t === 'axe') { go(-6, 16, .8, .8, '#7a4a2c'); const e = [at(16.6, -1), at(17.6, -6), at(13, -7.6), at(8.6, -6), at(10, -1)]; P.poly(e, c); const f = [at(17.6, -6), at(13, -7.6), at(8.6, -6), at(13, -6.2)]; P.poly(f, c, { shade: 4 }); const g = [at(15, 1), at(13, 4), at(11, 1)]; P.poly(g, c, { shade: 1 }); }
+    else if (t === 'dagger') { go(1, 10, 1.2, .5, c); go(-2, .6, .8, .8, '#3d2a30'); }
+    else if (t === 'bow') { P.part++; for (let k = -11; k <= 11; k++) { const x = hx - 3.6 + Math.abs(k) ** 1.7 * .075, y = hy + k; P.px(x, y, c, k < -3 ? 3 : k < 5 ? 2 : 1); P.px(x + 1, y, c, 1); } }
+    else if (t === 'gun') { go(-3, 10, 1.7, 1.2, c); go(10, 13, .9, .9, '#3a3f4a'); const p = at(-2, -2); P.cap(hx, hy, p[0], p[1] + 2, 1.1, 1, '#6b4128'); const g = at(4, 1.4); P.glow(() => P.px(g[0], g[1], L.glow || '#7fe0c8', 3)); }
+    else if (t === 'staff') { go(-9, 13, .8, .8, '#7d5836'); const p = at(15.4); P.ring(p[0], p[1], 3.4, L.trim || '#c98f2e', 2, 1.3); P.glow(() => P.ell(p[0], p[1], 1.7, 1.7, L.glow || c)); }
+    else if (t === 'mace') { go(-3, 10, .8, .8, '#6b4128'); const p = at(12); P.ell(p[0], p[1], 3, 3, c); for (const s of [-3.4, 3.4]) { const q = at(12, s); P.ell(q[0], q[1], 1, 1, c); } const q = at(15.6); P.ell(q[0], q[1], 1, 1, L.trim || '#c98f2e'); }
+    else if (t === 'lantern') { go(-2, 9, .8, .8, '#7d5836'); const p = at(9); P.line(p[0], p[1], p[0], p[1] + 3, '#7d5836', 1); P.glow(() => P.ell(p[0], p[1] + 5.5, 2.4, 2.8, L.glow || '#f3b64a')); P.rect(p[0] - 2, p[1] + 2.4, 4, 1, L.trim || '#7a3a2a', 1); }
   }
 
-  function hair(P, L, x, y, v) {
-    const c = L.hair, s = L.hs; if (!c || s === 'none') return;
-    const back = v === 'B';
-    if (s === 'bald') return;
-    /* 頭頂。つむじから房の筋を流し、光の当たる所だけを明るくする */
-    const r = ramp(c), S = v === 'S', cx = x + (S ? 1 : 0), cy = y - 2, pt = (px, py, i) => P.set(px, py, r[i], r[0]); P.part++;
-    const tone = (nx, ny) => { const a = Math.atan2(nx + .12, ny + 1.5), k = Math.floor(a * 9 + 20), g = ny + nx * nx * .5; if (nx > .72 || ny > .74) return 1; if (g > -.62 && g < -.3 && nx < .34 && k % 3) return 3; if (g > -.12 && k % 3 === 0) return 1; return 2; };
-    const by = back ? 7.4 : 5.8; for (let py = Math.floor(cy - 6.4); py <= cy + by + 1; py++) for (let px = Math.floor(cx - 8); px <= cx + 8; px++) { const nx = (px + .5 - cx) / 7.4, dy = py + .5 - cy, ny = dy / (dy < 0 ? 6 : by + .6); if (nx * nx + ny * ny > 1) continue; if (!back && !(py < y - 2.6 || (S ? px > x + 2.4 - (py > y + 1 ? 0 : 1) : Math.abs(px + .5 - x) > 5.2))) continue; pt(px, py, tone(nx, ny)); }
-    if (!back) {
-      /* 前髪の房 [左端, 右端, 先端x, 先端y] */
-      const LK = { spiky: [[-6.6, -3.2, -6.4, 2.4], [-4, -.6, -3, 1], [-1.4, 2, -.4, .2], [1.2, 4.4, 2.6, .8], [3.6, 6.4, 6, 1.6]], part: [[-6.6, -3, -6.8, 3.4], [-4.4, .4, -4.4, .8], [-1.2, 3, 1.6, -1.2], [1.4, 6.4, 5.8, 1.6]], tail: [[-6.6, -3.4, -6.4, 2], [-4.2, .6, -3.4, -.2], [-.6, 6.4, 5.4, .4]], bun: [[-6.6, -2, -6.2, .8], [-2.6, 2.6, 0, -1.6], [2, 6.4, 5.8, .8]] }[s] || [[-6.6, -3.4, -6.4, 2.6], [-4, -1, -2.8, .4], [-1.6, 1.6, .2, .8], [1, 4, 2.6, .4], [3.4, 6.4, 6, 2]], o = S ? -1 : 0;
-      P.part++; for (const [a, b, tx, ty] of LK) { const y0 = y - 3.6, y1 = y + ty * .8 - .9; for (let py = Math.floor(y0); py < y1; py++) { const k = (py + .5 - y0) / (y1 - y0 + .4), xa = G.lerp(a, tx - .4, k), xb = G.lerp(b, tx + .5, k); for (let px = Math.round(x + o + xa); px < x + o + xb; px++) pt(px, py, px + 1 >= x + o + xb ? 1 : k > .7 ? 1 : px <= x + o + xa + 1 && k < .5 ? 3 : 2); } }
-    }
-    if (s === 'spiky') for (const [ax, ay, bx, by] of [[4, -6, 9, -10], [6, -3, 11, -5], [0, -7, 1, -12], [6, 0, 10, 1]]) { const m = v === 'S' ? 1 : (ax % 4 ? 1 : -1); P.cap(x + ax * m, y + ay, x + bx * m, y + by, 2, .5, c); if (v !== 'S') P.cap(x - ax * m, y + ay, x - bx * m, y + by, 2, .5, c); }
-    if (s === 'long') { if (v === 'S') P.poly([[x + 2, y - 3], [x + 8, y - 2], [x + 9, y + 10], [x + 6, y + 14], [x + 3, y + 8]], c); else if (back) P.poly([[x - 7, y - 1], [x + 7, y - 1], [x + 7.4, y + 11], [x, y + 14], [x - 7.4, y + 11]], c); else { P.cap(x - 6.6, y, x - 7, y + 8, 1.7, 1.1, c); P.cap(x + 6.6, y, x + 7, y + 8, 1.7, 1.1, c); } }
-    if (s === 'bob') { if (v === 'S') P.ell(x + 5, y + 1.6, 3.6, 5, c); else if (back) P.ell(x, y + 2, 7.6, 5.4, c); else { P.ell(x - 6.4, y + 1.6, 1.9, 4.4, c); P.ell(x + 6.4, y + 1.6, 1.9, 4.4, c); } }
-    if (s === 'tail') { const t = v === 'S' ? 7 : back ? 0 : 7; P.ell(x + t, y - 2, 2.2, 2.2, L.trim || '#b5472f'); P.cap(x + t + (back ? 0 : 1), y - 1, x + t + (back ? 1 : 3), y + 9, 2.7, .8, c); }
-    if (s === 'bun') { P.ell(x + (v === 'S' ? 4 : 0), y - 8, 3.4, 3, c); }
-    if (s === 'twin') { if (v === 'S') P.cap(x + 6, y - 2, x + 9, y + 9, 2.4, 1, c); else { P.cap(x - 7, y - 2, x - 9.5, y + 8, 2.3, 1, c); P.cap(x + 7, y - 2, x + 9.5, y + 8, 2.3, 1, c); } }
-  }
-
-  function hat(P, L, x, y, v) {
-    const c = L.hc || L.top, t = L.trim || '#c98f2e';
+  function hat(P, L, X, Y, v) {
+    const c = L.hc || L.top, t = L.trim || '#c98f2e', S = v === 'S', x = X + 7, y = Y + 6;
     switch (L.hat) {
-      case 'helm': P.ell(x + (v === 'S' ? .6 : 0), y - 2.4, 7.4, 6.2, c, { clip: (px, py) => py < y - 1 || (v === 'S' ? px > x + 2.4 : v === 'B' || Math.abs(px + .5 - x) > 4.6) }); P.cap(x - 6, y - 2, x + 6, y - 2, .9, .9, t); if (v !== 'B') P.cap(x - (v === 'S' ? 3 : 0), y - 3, x - (v === 'S' ? 3.4 : 0), y + 1, .8, .6, t); P.cap(x + 1, y - 8, x + (v === 'S' ? 9 : 3), y - 7, 1.8, .7, L.plume || '#b83a2c'); break;
-      case 'hood': P.ell(x + 1, y - 1, 8, 7.6, c, { clip: (px, py) => v === 'B' || py < y - 3.4 || (v === 'S' ? px > x + 1.6 : Math.abs(px + .5 - x) > 4.8) }); P.cap(x + (v === 'S' ? 6 : 0), y - 6, x + (v === 'S' ? 10 : 1), y - 8, 2.4, .5, c); break;
-      case 'mush': P.ell(x + (v === 'S' ? .5 : 0), y - 4.6, 10.4, 6.8, c, { clip: (px, py) => py < y - 2 }); for (const [a, b, r] of [[-5, -6, 1.6], [1, -9, 1.9], [6, -5.4, 1.5], [-1, -4.4, 1.1]]) P.ell(x + a, y + b, r, r * .8, L.spot || '#f1e6cf'); break;
-      case 'wide': P.ell(x, y - 3.4, 11, 2.3, c); P.poly([[x - 5, y - 4], [x - 1, y - 13], [x + 4, y - 11], [x + 6, y - 4]], c); P.cap(x - 5, y - 4.8, x + 5.4, y - 4.8, .9, .9, t); break;
-      case 'cap': P.ell(x + .5, y - 3.6, 7.2, 5, c, { clip: (px, py) => py < y - 2 }); if (v !== 'B') P.cap(x - 7, y - 2.6, x - (v === 'S' ? 2 : -7), y - 2.6, 1, 1, c, { up: -.3 }); P.ell(x, y - 8.4, 1, .9, t); break;
-      case 'crown': P.poly([[x - 5.6, y - 4], [x - 6.4, y - 10], [x - 3, y - 7], [x, y - 11], [x + 3, y - 7], [x + 6.4, y - 10], [x + 5.6, y - 4]], t); P.glow(() => P.px(x, y - 6, L.glow || '#d8432b', 3)); break;
-      case 'band': P.cap(x - 6.4, y - 2.8, x + 6.6, y - 2.8, 1, 1, t); if (v !== 'F') P.cap(x + (v === 'S' ? 7 : 1), y - 2, x + (v === 'S' ? 11 : 3), y + 3, 1, .5, t); break;
-      case 'goggle': P.cap(x - 6.4, y - 3.6, x + 6.8, y - 3.6, .9, .9, '#4a3328'); if (v !== 'B') { P.ell(x - 3.4, y - 3.8, 2.2, 2, t); P.glow(() => P.ell(x - 3.4, y - 3.8, 1.2, 1.1, L.glow || '#8fd6c4')); if (v === 'F') { P.ell(x + 3.4, y - 3.8, 2.2, 2, t); P.glow(() => P.ell(x + 3.4, y - 3.8, 1.2, 1.1, L.glow || '#8fd6c4')); } } break;
-      case 'kasa': P.poly([[x - 11, y - 1.6], [x, y - 10], [x + 11, y - 1.6]], c, { shade: 'v' }); P.ell(x, y - 1.8, 10.6, 1.2, c, { up: -.5 }); break;
-      case 'cone': P.poly([[x - 5.6, y - 4], [x + 2, y - 16], [x + 5.8, y - 4]], c); P.ell(x + 2, y - 15.6, 1.8, 1.8, t); break;
+      case 'mush': P.ell(x, y - 3.4, 9.6, 7, c, { clip: (px, py) => py < y - 2 }); P.cap(x - 8, y - 2, x + 8, y - 2, .8, .8, L.spot || '#f1e6cf', { up: -.3 }); P.part++; for (const [a, b, r] of [[-5, -6, 1.5], [1, -8.4, 1.7], [6, -5.4, 1.4], [-1, -4.4, 1]]) P.ell(x + a, y + b, r, r * .8, L.spot || '#f1e6cf'); break;
+      case 'wide': P.poly([[x - 5, y - 3], [x - 3, y - 9], [x + 3, y - 12.4], [x + 9, y - 11], [x + 5, y - 8.4], [x + 6, y - 3]], c); P.cap(x - 4.6, y - 4.2, x + 5.4, y - 4.2, .8, .8, t); P.ell(x, y - 2.6, 10.4, 1.9, c); break;
+      case 'cap': P.ell(x, y - 2, 7.2, 5.2, c, { clip: (px, py) => py < y - 1.4 }); if (v !== 'B') P.cap(x - 7.4, y - 1.6, x + (S ? 0 : 7), y - 1.6, .9, .9, c, { up: -.35 }); P.cap(x - 5, y - 3, x + 6, y - 3, .6, .6, t); P.ell(x + .5, y - 7, 1, .8, t); break;
+      case 'crown': P.poly([[x - 5.4, y - 3], [x - 6, y - 7.4], [x - 3, y - 5.4], [x - .4, y - 9], [x + 2.6, y - 5.4], [x + 6, y - 7.4], [x + 5.4, y - 3]], t); P.glow(() => { P.px(x - 1, y - 5, L.glow || '#d8432b', 3); P.px(x - 1, y - 4, L.glow || '#d8432b', 2); }); break;
+      case 'band': P.cap(x - 6, y - 2, x + 6.4, y - 2, .8, .8, t); break;
+      case 'goggle': P.cap(x - 6, y - 2.8, x + 6.4, y - 2.8, .8, .8, '#4a3328'); if (v !== 'B') for (const e of S ? [-4.6, .4] : [-3, 3]) { P.ell(x + e, y - 3, 2, 1.8, t); P.glow(() => P.ell(x + e, y - 3, 1.1, 1, L.glow || '#8fd6c4')); } break;
+      case 'kasa': P.poly([[x - 10.4, y - 1], [x - 1, y - 8.6], [x + 1, y - 8.6], [x + 10.4, y - 1]], c); P.part--; for (const a of [-6, -2, 3, 7]) P.line(x + a * .16, y - 7.6, x + a, y - 2, c, 1); P.ell(x, y - 1.2, 10, 1, c, { up: -.55 }); break;
+      case 'cone': { const s = S ? 1 : .4; P.poly([[x - 5.8, y - 3], [x - 2, y - 9], [x + 4 * s, y - 14], [x + 9 * s, y - 13], [x + 5, y - 8], [x + 6.2, y - 3]], c); P.cap(x - 6, y - 3, x + 6.4, y - 3, 1, 1, t); P.ell(x + 9 * s, y - 12.4, 1.6, 1.6, t); break; }
     }
   }
 
-  function head(P, L, x, y, v, z) {
-    const sk = L.skin;
-    if (L.kind === 'robot') {
-      P.poly([[x - 7, y - 6], [x + 6.5, y - 6.6], [x + 7, y + 4], [x + 3, y + 6], [x - 5, y + 6], [x - 7.4, y + 3]], sk, { shade: 'cyl' });
-      P.rect(x - 7, y - 7.4, 13, 2, L.top, 3);
-      if (v === 'B') { P.rect(x - 3, y - 2, 6, 5, L.top, 1); P.rect(x - 2, y - 1, 1, 3, sk, 3); P.rect(x + 1, y - 1, 1, 3, sk, 3); }
-      else {
-        const fx = v === 'S' ? x - 7 : x - 5.4, fw = v === 'S' ? 9 : 11;
-        P.rect(fx, y - 3, fw, 6, '#20262c', 1);
-        P.glow(() => { const e = L.eye || '#f0a63a'; if (z) { P.rect(fx + 1, y, 2, 1, e, 2); P.rect(fx + fw - 3, y, 2, 1, e, 2); } else { P.rect(fx + 1, y - 2, 2, 3, e, 3); P.rect(fx + fw - 3, y - 2, 2, 3, e, 3); } });
-      }
-      P.ell(x + (v === 'S' ? 4.6 : 7), y, 1.9, 2.3, L.trim); if (v !== 'S') P.ell(x - 7, y, 1.9, 2.3, L.trim);
-      P.line(x + 3, y - 8, x + 4, y - 12, '#59626b', 2); P.glow(() => P.ell(x + 4, y - 12.4, 1.4, 1.4, L.glow || '#e0573a'));
-      return;
-    }
-    /* 奥の耳 */
-    if (L.ears === 'beast') { const e = L.ec || L.hair || sk; if (v === 'S') P.poly([[x - 5, y - 4], [x - 5.4, y - 11.6], [x - 1, y - 6.4]], e, { shade: 1 }); }
-    { const r = ramp(sk), S = v === 'S'; P.part++; for (let py = Math.floor(y - 7); py <= y + 7; py++) for (let px = Math.floor(x - 8); px <= x + 7; px++) { const dy = (py + .5 - y) / 6.3, w = dy > .2 ? 6.7 - (dy - .2) * 2.6 : 6.7, c = x - (S && dy > 0 ? .7 : 0), nx = (px + .5 - c) / w; if (nx * nx + dy * dy > 1) continue; P.set(px, py, r[nx > .66 || dy > .8 ? 1 : nx < -.3 && dy > .05 && dy < .55 ? 3 : 2], r[0]); } }
-    if (L.muzzle && v !== 'B') { P.ell(x - (v === 'S' ? 5.4 : 0), y + 2.8, 3, 2.3, L.muzzle); }
-    if (v !== 'B') {
-      if (L.beard) { P.ell(x - (v === 'S' ? 2.6 : 0), y + 5, 4.6, 3.6, L.beard, { clip: (px, py) => py > y + 2.2 }); }
-      if (L.mark) { const e1 = v === 'S' ? x - 5 : x - 4, e2 = v === 'S' ? x - .2 : x + 2; P.px(e1 - (v === 'S' ? 0 : 1), y + 2.6, L.mark, 2); if (v !== 'S') P.px(e2 + 2, y + 2.6, L.mark, 2); }
-      if (L.mask) P.poly([[x - 7, y + 1.6], [x + 5, y + 1.6], [x + 4, y + 7], [x - 4, y + 7]], L.mask);
-    }
-    if (L.ears === 'elf') { const s = v === 'S' ? [[3.4, 11]] : [[6, 12.4], [-6, -12.4]]; for (const [a, b] of s) P.poly([[x + a, y - 1.6], [x + b, y - 4], [x + a, y + 2.4]], sk, { shade: v === 'S' ? 3 : 2 }); }
-    hair(P, L, x, y, v);
-    if (v !== 'B' && L.hs !== 'bald' && L.hs !== 'none') { const r = ramp(sk), hr = ramp(L.hair), same = (a, b, q) => { const j = ((b | 0) * P.w + (a | 0)) * 4; return P.d[j] === q[0] && P.d[j + 1] === q[1] && P.d[j + 2] === q[2]; }; for (let px = Math.round(x - 7); px < x + 6; px++) for (let py = Math.round(y - 5); py < y + 3; py++) if ((same(px, py, r[2]) || same(px, py, r[3])) && hr.some(q => same(px, py - 1, q))) { P.part--; P.set(px, py, r[1], r[0]); P.part++; break; } }
-    if (v !== 'B') {
-      /* 目: 上まつげ、瞳、白目の縦3段 */
-      const dark = L.eye || '#3a2430', e1 = v === 'S' ? x - 5 : x - 4, e2 = v === 'S' ? x - .2 : x + 2; P.part++;
-      for (const [ex, m] of [[e1, v === 'S' ? 0 : 1], [e2, 0]]) {
-        if (z) { P.px(ex, y + 1, dark, 1); P.px(ex + 1, y + 1, dark, 1); continue; }
-        P.px(ex, y - 1, dark, 0); P.px(ex + 1, y - 1, dark, 0); P.px(ex + m, y, dark, 0); P.px(ex + 1 - m, y, '#f7f3ea', 2); P.px(ex + m, y + 1, dark, 2); P.px(ex + 1 - m, y + 1, '#d8cfc6', 2);
-      }
-    }
-    if (L.ears === 'beast') { const e = L.ec || L.hair || sk; const s = v === 'S' ? [[1, 6, 4.6, -12.6]] : [[1.4, 7, 6.6, -12], [-1.4, -7, -6.6, -12]]; for (const [a, b, tx, ty] of s) { P.poly([[x + a, y - 5.4], [x + tx, y + ty], [x + b, y - 2.6]], e); if (v !== 'B') P.poly([[x + a + (b - a) * .32, y - 5.8], [x + tx * .92, y + ty + 3], [x + a + (b - a) * .72, y - 4.6]], L.earIn || '#d99a86', { shade: 2 }); } }
-    if (L.ears === 'fin') { const s = v === 'S' ? [1] : [1, -1]; for (const k of s) { P.poly([[x + 5 * k, y - 3], [x + 12 * k, y - 6], [x + 10 * k, y - 1], [x + 12 * k, y + 3], [x + 5 * k, y + 2]], L.ec || L.top, { shade: 'v' }); } }
-    hat(P, L, x, y, v);
-    if (L.horn) { const c = L.horn, m = v === 'S' ? [[2, -5, 9, -9, 11, -13], [-4, -5, -6, -9, -5, -12]] : [[4, -5, 9, -8, 10, -13], [-4, -5, -9, -8, -10, -13]]; for (const [a, b, d, e, f, g] of m) { P.cap(x + a, y + b, x + d, y + e, 1.9, 1.4, c); P.cap(x + d, y + e, x + f, y + g, 1.4, .5, c); } }
-    if (L.antler) for (const k of v === 'S' ? [1] : [1, -1]) { P.cap(x + 3 * k, y - 5, x + 6 * k, y - 13, 1, .7, L.antler); P.cap(x + 5 * k, y - 9, x + 9 * k, y - 11, .9, .5, L.antler); }
-  }
-  const ramp = G.ramp;
-
-  function body(P, L, q, v, ln) {
-    const cx = CX - ln * .5, top = 26 + q.b, hip = GY - 9 + (q.c ? 6 : 0) + Math.min(q.b, 2) * .4, w = L.build || 0;
-    const o = L.outfit, main = L.top, sub = L.top2 || L.top, leg = L.leg || '#4b4350', boot = L.boot || '#53382c', trim = L.trim || '#c98f2e';
-    const sw = 5.2 + w, ww = 4 + w * .8;
-    /* 足 */
-    const lgs = v === 'S' ? [[2, q.K, 1], [-1, q.F, 0]] : [[2.6 + w * .4, q.K, 0], [-2.6 - w * .4, q.F, 0]];
-    for (const [hx, f, far] of lgs) {
-      const fx = v === 'S' ? cx + hx - f[0] : cx + hx + (v === 'S' ? 0 : 0), fy = GY - 1 - f[1] - (v !== 'S' ? Math.max(0, f[0] * .35) : 0);
-      const c = far ? { up: -.45 } : null;
-      if (L.kind === 'robot') { P.cap(cx + hx, hip, fx, fy - 2, 1.6, 1.6, '#5d6670', c); P.ell(fx - (v === 'S' ? .8 : 0), fy - 1.2, 3.4, 2.4, L.boot || main, c); }
-      else { P.cap(cx + hx, hip, fx, fy - 1.5, 2.3 + w * .2, 1.9, leg, c); P.cap(fx, fy - 4, fx, fy - 1.4, 2, 2, boot, c); P.ell(fx - (v === 'S' ? 1.3 : 0), fy - .7, 2.9, 1.7, boot, c); }
-    }
-    /* 胴 */
-    const T = [[cx - sw, top], [cx + sw, top], [cx + ww, hip + 1], [cx - ww, hip + 1]];
-    if (o === 'robe') {
-      const hem = q.c ? GY - 1 : GY - 3; P.poly([[cx - sw + .6, top], [cx + sw - .6, top], [cx + 5 + w, hip - 1], [cx + 8 + w, hem], [cx - 7.4 - w, hem], [cx - 4.4 - w, hip - 1]], main);
-      P.cap(cx - 7 - w, hem - .6, cx + 7.4 + w, hem - .6, .9, .9, trim); P.cap(cx - 4.6, hip - 2.4, cx + 4.8, hip - 2.4, 1, 1, sub); if (v !== 'B') { P.poly([[cx - 3.4, top], [cx + 1.6, top], [cx - 1, top + 5]], sub, { shade: 'v' }); P.cap(cx - (v === 'S' ? 1.6 : 0), hip, cx - (v === 'S' ? 2.4 : 0), hem - 2, 1.2, 1.5, sub); }
-    } else if (o === 'armor') {
-      P.poly(T, sub); P.poly([[cx - sw, top], [cx + sw, top], [cx + ww + .6, top + 6], [cx, top + 8], [cx - ww - .6, top + 6]], main); P.cap(cx - ww - .5, hip - .5, cx + ww + .5, hip - .5, 1.2, 1.2, trim);
-      P.poly([[cx - ww - 1.4, hip], [cx - .6, hip], [cx - 1.4, hip + 4.6], [cx - ww - 2.2, hip + 3.6]], main, { shade: 'v' }); P.poly([[cx + .6, hip], [cx + ww + 1.4, hip], [cx + ww + 2.2, hip + 3.6], [cx + 1.4, hip + 4.6]], main, { shade: 'v' });
-      if (v !== 'B') { const ex = cx - (v === 'S' ? 1.6 : 0); P.px(ex, top + 3, trim, 3); P.px(ex, top + 4, trim, 2); P.px(ex - 1, top + 3, trim, 2); P.px(ex + 1, top + 3, trim, 2); }
-    } else if (o === 'coat') {
-      P.poly(T, sub); const hem = hip + 5.6; P.poly([[cx - sw, top], [cx - 1.6, top], [cx - 2.4, hip], [cx - 3, hem], [cx - ww - 2.6, hem - .6]], main); P.poly([[cx + (v === 'B' ? -2 : 1), top], [cx + sw, top], [cx + ww + 3.4, hem], [cx + (v === 'B' ? -3 : 1.4), hem]], main); if (v === 'B') P.poly([[cx - sw, top], [cx + sw, top], [cx + ww + 3, hem], [cx - ww - 3, hem]], main); P.cap(cx - ww, hip - 1.4, cx + ww, hip - 1.4, .9, .9, trim);
-    } else if (o === 'wrap') {
-      P.poly([[cx - sw, top], [cx + sw, top], [cx + ww + 1, hip + 4.6], [cx - ww - 1, hip + 4.6]], main); if (v !== 'B') { P.line(cx - 3.4, top, cx + 1, top + 6, sub, 3); P.line(cx - 2.4, top, cx + 2, top + 6, sub, 2); P.line(cx + 3.4, top, cx - .4, top + 5, sub, 3); } P.cap(cx - ww - .6, hip - 1.6, cx + ww + .6, hip - 1.6, 1.7, 1.7, trim);
-    } else if (o === 'frame') {
-      P.poly([[cx - sw - .6, top], [cx + sw + .6, top], [cx + ww + .8, hip], [cx - ww - .8, hip]], main); P.rect(cx - ww, hip - 1, ww * 2, 2, '#4f5861', 1);
-      if (v !== 'B') { P.rect(cx - 4, top + 3, 5, 4, '#2a3138', 1); P.glow(() => { P.rect(cx - 3, top + 4, 1, 2, L.glow || '#f0a63a', 3); P.rect(cx - 1, top + 4, 1, 2, L.eye || '#7fe0c8', 2); }); P.px(cx + 3, top + 2, trim, 3); P.px(cx + 3, hip - 3, trim, 3); } else { P.rect(cx - 3.6, top + 2, 7, 6, sub, 1); P.rect(cx - 2.4, top + 3, 2, 4, trim, 2); P.rect(cx + .6, top + 3, 2, 4, trim, 2); }
-    } else {
-      P.poly([[cx - sw, top], [cx + sw, top], [cx + ww, hip - 1], [cx + ww + 1.8, hip + 3.4], [cx - ww - 1.8, hip + 3.4], [cx - ww, hip - 1]], main); P.cap(cx - ww - .2, hip - 1.2, cx + ww + .2, hip - 1.2, 1.1, 1.1, trim); if (v !== 'B') P.poly([[cx - 3, top], [cx + 2, top], [cx - .6, top + 4]], sub, { shade: 'v' });
-    }
-    if (L.scarf) { P.cap(cx - 4.4, top + .4, cx + 4.6, top + .4, 1.9, 1.9, L.scarf); if (v !== 'F') P.cap(cx + 4, top + 1, cx + 10, top + 4 + (q.b % 2), 1.5, .8, L.scarf); }
-    return { cx, top, hip, sw };
-  }
-  function arm(P, L, x, y, a, far, v) {
-    const l = 4.7, A = a * D, ex = x - Math.sin(A) * l, ey = y + Math.cos(A) * l, B = A + (a > 60 ? .1 : .32), hx = ex - Math.sin(B) * 4, hy = ey + Math.cos(B) * 4, o = far ? { up: -.42 } : null, w = (L.build || 0) * .3;
-    const c = L.kind === 'robot' ? '#5d6670' : (L.sleeve || (L.outfit === 'armor' ? L.top2 : L.top));
-    P.cap(x, y, ex, ey, 2.1 + w, 1.9 + w, c, o); P.cap(ex, ey, hx, hy, 1.9 + w, 1.5 + w, L.outfit === 'armor' ? L.top : L.kind === 'robot' ? L.top : c, o);
-    if (L.outfit === 'robe') P.cap(ex, ey, hx, hy, 1.9, 2.8, c, o);
-    P.ell(hx, hy, 1.9 + w, 1.9 + w, L.glove || (L.kind === 'robot' ? '#8a949c' : L.skin), o);
-    if (L.outfit === 'armor') P.ell(x + .2, y - .6, 3.3 + w, 2.8 + w, L.top, o);
-    return [hx, hy];
-  }
-
-  G.drawHero = (L, poseName, view = 'S') => {
-    const q = POSES[poseName] || POSES.idle, P = new G.Painter(W, H), v = VIEW[view] || 'S';
-    const ln = v === 'S' ? q.ln : 0, cx = CX - ln * .5, top = 26 + q.b, hx = CX - ln - (v === 'S' ? 1 : 0), hy = 19 + q.b + (L.short || 0);
-    /* 背面の部品 */
-    const flap = q.b % 2 ? 1 : 0;
-    const wings = () => {
-      const c = L.wing, k = v === 'S' ? [1] : [1, -1];
-      for (const s of k) {
-        if (L.wings === 'leaf') { const tip = [cx + 16 * s, top - 11 + flap], lo = [cx + 13 * s, top + 11 - flap]; P.poly([[cx + 2 * s, top + 4], [cx + 5 * s, top - 6 + flap], [cx + 10 * s, top - 10 + flap], tip, [cx + 14 * s, top - 3 + flap], [cx + 9 * s, top + 3]], c, { shade: 'v' }); P.line(cx + 3 * s, top + 3, cx + 14 * s, top - 9 + flap, c, 1); P.poly([[cx + 2 * s, top + 5], [cx + 7 * s, top + 4], [cx + 12 * s, top + 6 - flap], lo, [cx + 6 * s, top + 10]], c, { shade: 2 }); }
-        else if (L.wings === 'dragon') { P.poly([[cx + 2 * s, top + 3], [cx + 9 * s, top - 9 + flap], [cx + 18 * s, top - 6 + flap], [cx + 16 * s, top + 6], [cx + 12 * s, top + 3], [cx + 9 * s, top + 8], [cx + 6 * s, top + 5]], c, { shade: 'v' }); P.cap(cx + 2 * s, top + 3, cx + 9 * s, top - 9 + flap, 1.2, 1, L.horn || c); P.cap(cx + 9 * s, top - 9 + flap, cx + 18 * s, top - 6 + flap, 1, .5, L.horn || c); }
-        else if (L.wings === 'feather') { for (let i = 0; i < 4; i++) P.cap(cx + 3 * s, top + 2 + i, cx + (15 - i * 1.6) * s, top - 7 + i * 4.4 + flap, 2, 1, c); }
-      }
-    };
-    const tail = () => {
-      const c = L.tailc || L.hair || L.top, bx = cx + (v === 'S' ? 4 : 1), by = GY - 9;
-      if (L.tail === 'fox') { P.cap(bx, by, bx + 8, by - 1 - flap, 2, 4, c); P.cap(bx + 8, by - 1 - flap, bx + 12, by - 7 - flap, 4, 1, c); P.ell(bx + 12, by - 7 - flap, 1.8, 2.2, L.tailTip || '#f1e6cf'); }
-      else if (L.tail === 'cat') { P.cap(bx, by, bx + 7, by + 2, 1.3, 1.2, c); P.cap(bx + 7, by + 2, bx + 10, by - 5 - flap, 1.2, 1, c); }
-      else if (L.tail === 'dragon') { P.cap(bx, by, bx + 8, by + 4, 3, 2, c); P.cap(bx + 8, by + 4, bx + 14, by + 3 - flap, 2, .6, c); }
-    };
-    const cape = () => { const c = L.cape, s = q.ln > 2 ? 5 : 0; if (v === 'S') P.poly([[cx + 1, top], [cx + 5.4, top], [cx + 10 + s, GY - 4 - flap - s * .5], [cx + 3, GY - 3]], c); else P.poly([[cx - 5, top], [cx + 5, top], [cx + 8, GY - 4], [cx - 8, GY - 4]], c); };
-    if (v !== 'B') { if (L.wings) wings(); if (L.tail) tail(); if (L.cape) cape(); if (L.pack) P.ell(cx + (v === 'S' ? 7 : 0), top + 5, 4.6, 6, L.pack); }
-
-    if (v === 'S') {
-      const isBow = L.weapon === 'bow', far = arm(P, L, cx - 3.6, top + 2, isBow ? (poseName === 'ready' || poseName === 'swing' ? 88 : 52) : q.ba, true, v);
-      const m = body(P, L, q, v, ln);
-      if (isBow) weapon(P, L, far[0] - 1, far[1], 0, v);
-      if (L.shield) { const sx = far[0] - 1.6, sy = far[1] - 1; P.poly([[sx - 4, sy - 6], [sx + 3.6, sy - 6], [sx + 3.6, sy + 2], [sx, sy + 7], [sx - 4, sy + 2]], L.shield); P.cap(sx, sy - 5, sx, sy + 4, .8, .7, L.trim); P.cap(sx - 3.4, sy - 1.6, sx + 3, sy - 1.6, .8, .8, L.trim); }
-      head(P, L, hx, hy, v, q.z);
-      const a = L.weapon === 'bow' ? (poseName === 'ready' ? 58 : poseName === 'swing' ? 20 : q.fa) : L.weapon === 'gun' ? (poseName === 'ready' || poseName === 'swing' ? 80 : q.fa) : q.fa;
-      const A = a * D, B = A + (a > 60 ? .1 : .32), sx = m.cx + 3.8, sy = top + 2.2, wx = sx - Math.sin(A) * 4.7 - Math.sin(B) * 4, wy = sy + Math.cos(A) * 4.7 + Math.cos(B) * 4;
-      const rest = poseName === 'idle' || poseName === 'idle2' || poseName.startsWith('walk');
-      const wa = rest && L.weapon !== 'gun' && L.weapon !== 'lantern' ? (L.weapon === 'dagger' ? 112 : L.weapon === 'staff' ? -12 : -44) - (q.b % 2) * 3 : L.weapon === 'gun' ? (poseName === 'ready' || poseName === 'swing' ? 92 + (poseName === 'swing' ? -14 : 0) : 62 + q.wa * .4) : q.wa;
-      if (L.weapon && L.weapon !== 'bow') weapon(P, L, wx, wy, wa, v);
-      arm(P, L, sx, sy, a, false, v);
-    } else {
-      const s = v === 'F' ? 1 : -1, sw = (q.F[0]) * 3;
-      if (v === 'B') { arm(P, L, cx - 6, top + 2, -14 * -1, false, v); arm(P, L, cx + 6, top + 2, -14, false, v); }
-      body(P, L, q, v, 0);
-      if (v === 'F') { arm(P, L, cx - 6, top + 2 + (sw > 0 ? 0 : -.6), 12, false, v); arm(P, L, cx + 6, top + 2 + (sw > 0 ? -.6 : 0), -34, false, v); }
-      if (v === 'B') { if (L.cape) cape(); if (L.pack) P.ell(cx, top + 5, 5.4, 6, L.pack); }
-      head(P, L, CX, hy, v, 0);
-      if (v === 'B') { if (L.tail) tail(); if (L.wings) wings(); }
-      if (L.weapon && v === 'B' && !L.pack) { const w = L.weapon; if (w !== 'gun' && w !== 'dagger') { P.oy = 0; weapon(P, L, cx + 4, GY - 11, 24, 'B'); } }
-    }
-    return P.finish();
+  const ROBO = {
+    box: { S: [0, 1, ['.3333333333..', '333333333332.', '3322222222222', '3KKKKKKKK2221', '3KeeKKeeK2ttt', '2KeeKKeeK2ttt', '2KKKKKKKK2ttt', '2222222222211', '.222222222111', '.21111111111.']], F: [0, 1, ['..333333333...', '.33333333322..', '.33222222222..', 'tKKKKKKKKKK2t.', 'tKeeKKKKeeK2t.', 'tKeeKKKKeeK2t.', 'tKKKKKKKKKK1t.', '.22222222221..', '.22222222211..', '..111111111...']] },
+    dome: { S: [0, 0, ['....33333....', '..334433332..', '.33443333322.', '.3443333332221', '33433333322221', '3KKKKKKK222211', 'KKeeKKeeK2221.', 'KKeeKKeeK2221.', '3KKKKKKK22211.', '33222222222111', '.322222222111.', '..2121212111..']], F: [0, 0, ['....333332....', '..3344333322..', '.334433333222.', '33443333332222', '33433333322221', '3KKKKKKKKKKK21', '3KeeKKKKKeeK21', '3KeeKKKKKeeK21', '3KKKKKKKKKKK21', '.332222222221.', '.322222222211.', '..2121212121..']] },
+    slim: { S: [0, 0, ['.....333332...', '...33443332222', '..334433332211', '.3344333322111', '.34433333221..', 'KKKKKKKK221...', 'eeKKeeKK221...', 'KKKKKKKK2211..', '.33322222111..', '..3322221111..', '...322221111..', '....2221......']], F: [0, 0, ['.....3333.....', '...33443322...', '..3344333222..', '.334433332221.', '.344333332221.', '.KKKKKKKKKKK1.', '.KeeKKKKKeeK1.', '.KKKKKKKKKKK1.', '..33322222211.', '...332222211..', '....3222211...', '.....2211.....']] }
   };
+  function robot(P, L, X, Y, v, z) {
+    const m = ROBO[L.hd || 'box'][v === 'B' ? 'F' : v], r = ramp(L.skin), t = ramp(L.trim), k = ramp('#1d242a'), e = ramp(L.eye || '#f0a63a'); P.part++;
+    m[2].forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = row[i], x = X + m[0] + i, y = Y + m[1] + j; if (c === '.') continue; if (c === 't') P.set(x, y, t[j % 3 + 1], t[0]); else if (c === 'K' || c === 'e') { if (v === 'B') P.set(x, y, r[c === 'e' ? 1 : 2], r[0]); else if (c === 'e' && !(z && m[2][j - 1][i] !== 'e')) { P.em = true; P.set(x, y, e[3], e[0]); P.em = false; } else P.set(x, y, k[j % 2 ? 2 : 1], k[0]); } else P.set(x, y, r[+c - 1 + (c === '1' ? 1 : 0)], r[0]); } });
+    if (L.hd === 'slim') { P.cap(X + 9, Y + 1, X + 14, Y - 4, 1, .5, L.trim); } else if (L.hd === 'dome') { P.cap(X + 3, Y + .6, X + 10, Y + .6, .9, .9, L.top); P.line(X + 9, Y - 1, X + 11, Y - 4, '#59626b', 2); P.glow(() => P.ell(X + 11.5, Y - 4.5, 1.3, 1.3, L.glow)); } else { P.rect(X + 1, Y, 11, 2, L.top, 3); P.line(X + 9, Y - 1, X + 10, Y - 4, '#59626b', 2); P.glow(() => P.ell(X + 10.5, Y - 4.5, 1.3, 1.3, L.glow || '#e0573a')); }
+  }
+
+  function head(P, L, X, Y, v, z, fl) {
+    if (L.kind === 'robot') return robot(P, L, X, Y, v, z);
+    const sk = ramp(L.skin), S = v === 'S', B = v === 'B', hm = HAIR[L.hs], x = X + 6.5, y = Y + 6.5;
+    if (L.ears === 'beast' && S) { const e = L.ec || L.hair; P.poly([[X + 2, Y + 2], [X + 1.6, Y - 4], [X + 6, Y + 1]], e, { shade: 1 }); }
+    put(P, FACE[v], X, Y, sk);
+    if (L.beard && !B) { const r = ramp(L.beard); P.part++; const rows = S ? ['.........2', '........22', '.3333.222.', '..333222..', '...3222...', '....22....'] : ['..........', '3........2', '33.3322.22', '.33333222.', '..333222..', '....32....']; rows.forEach((s, j) => [...s].forEach((c, i) => { if (c !== '.') P.set(X + (S ? 1 : 2) + i, Y + 8 + j, r[+c - 1], r[0]); })); }
+    if (L.mask && !B) { const r = ramp(L.mask); P.part++; for (let j = 0; j < 4; j++) for (let i = 1 + (j > 1 ? j - 1 : 0); i < (S ? 12 : 13) - (j > 1 ? j - 1 : 0) - (S ? j * .5 : 0); i++) P.set(X + i, Y + 9 + j, r[i < 4 && j < 2 ? 3 : i > 9 || j === 3 ? 1 : 2], r[0]); }
+    if (hm) {
+      put(P, B ? (L.hs === 'spiky' ? SPB : BACK) : hm[v], X, Y, ramp(L.hair));
+      /* 前髪が落とす影 */
+      if (!B) { const h = ramp(L.hair), is = (a, b, q) => { const j = ((b | 0) * P.w + (a | 0)) * 4; return P.d[j] === q[0] && P.d[j + 1] === q[1] && P.d[j + 2] === q[2]; }; for (let a = X + 1; a < X + 13; a++) for (let b = Y + 4; b < Y + 11; b++) if ((is(a, b, sk[2]) || is(a, b, sk[3])) && h.some(q => is(a, b - 1, q))) { P.part--; P.set(a, b, sk[1], sk[0]); P.part++; break; } }
+    }
+    if (!B) {
+      /* 目。まつげ、瞳、白目。横向きでも両目を描く */
+      const e = ramp(L.eye || '#3a2430'), wh = ramp('#f4efe4'); P.part++;
+      if (z) { for (const a of S ? [2, 6, 7] : [3, 4, 9, 10]) P.set(X + a, Y + 8, e[0], e[0]); }
+      else for (const [a, w] of S ? [[2, 0], [6, 1]] : [[4, -1], [9, 1]]) { P.set(X + a, Y + 6, e[0], e[0]); if (w) P.set(X + a + w, Y + 6, e[0], e[0]); P.set(X + a, Y + 7, e[0], e[0]); P.set(X + a, Y + 8, e[2], e[0]); if (w) { P.set(X + a + w, Y + 7, wh[2], wh[1]); P.set(X + a + w, Y + 8, wh[1], wh[1]); } }
+      if (L.mark) { for (const a of S ? [2, 7] : [3, 10]) P.px(X + a, Y + 10, L.mark, 2); }
+    }
+    /* 耳、角、結んだ髪 */
+    if (L.ears === 'elf') for (const s of S ? [1] : [1, -1]) P.poly(S ? [[X + 9, Y + 6], [X + 15, Y + 3.4], [X + 11, Y + 9.6]] : [[x + .5 + 5.4 * s, Y + 6], [x + .5 + 10 * s, Y + 4], [x + .5 + 5.4 * s, Y + 9]], L.skin, { shade: s > 0 && !S ? 1 : 2 });
+    else if (!L.ears && !B && S && L.hs !== 'long' && L.hs !== 'bob') { P.part++; P.set(X + 9, Y + 7, sk[2], sk[0]); P.set(X + 10, Y + 7, sk[1], sk[0]); P.set(X + 9, Y + 8, sk[1], sk[0]); P.set(X + 10, Y + 8, sk[1], sk[0]); }
+    if (L.ears === 'beast') { const e = L.ec || L.hair; for (const s of S ? [1] : [1, -1]) { const b = S ? X + 9 : x + .5 + 3.6 * s, d = S ? 1 : s; P.poly([[b - 3 * d, Y + 2], [b + 1.6 * d, Y - 5], [b + 3.2 * d, Y + 3]], e, { shade: s < 0 ? 3 : 'cyl' }); if (!B) P.poly([[b - 1.4 * d, Y + 1.4], [b + 1.2 * d, Y - 2.6], [b + 1.6 * d, Y + 2]], L.earIn || '#d99a86', { shade: 2 }); } }
+    if (L.ears === 'fin') for (const s of S ? [1] : [1, -1]) { const a = S ? X + 10 : x + .5 + 5.4 * s; P.poly([[a, Y + 5], [a + 6 * s, Y + 2], [a + 4.4 * s, Y + 6], [a + 6.4 * s, Y + 10], [a, Y + 9.6]], L.ec || L.top, { shade: 'v' }); P.part--; P.line(a, Y + 7, a + 4 * s, Y + 4, L.ec, 4); }
+    if (L.hs === 'bun') { P.ell(X + (S ? 10 : 7), Y - .8, 3, 2.6, L.hair); P.cap(X + (S ? 8 : 5), Y + 1, X + (S ? 11 : 9), Y + 1.4, .6, .6, L.trim || '#b5472f'); }
+    hat(P, L, X, Y, v);
+    if (L.horn) for (const [a, b, d, e, f, g] of S ? [[4, 2, 1, -1, 1, -5], [9, 2, 14, -1, 14, -6]] : [[3, 2, -2, 0, -2.4, -5], [11, 2, 16, 0, 16.4, -5]]) { P.cap(X + a, Y + b, X + d, Y + e, 1.6, 1.3, L.horn); P.cap(X + d, Y + e, X + f, Y + g, 1.3, .4, L.horn); }
+  }
+  /* 頭より後ろに流れる髪 */
+  function mane(P, L, X, Y, v, fl, ph) {
+    const s = L.hs, c = L.hair, S = v === 'S', B = v === 'B'; if (!c) return;
+    const d = G.clamp(fl, -1, 3), dx = S ? .12 + d * .24 : .05, dy = Math.sqrt(Math.max(.15, 1 - dx * dx));
+    if (s === 'long') { if (S) { flow(P, X + 10, Y + 5, 15, dx, dy, 4, 2, c, .8, ph); flow(P, X + 8, Y + 6, 13, dx * .8, dy, 3, 1, c, .6, ph + 1, 1); } else for (const [a, w] of B ? [[3, 4], [7, 5], [11, 4]] : [[1, 3], [12, 3]]) flow(P, X + a, Y + 6, B ? 14 : 12, B ? 0 : a < 6 ? -.1 : .1, 1, w, B ? 3 : 1, c, .5, ph + a); }
+    if (s === 'tail') { const a = S ? X + 12 : B ? X + 7 : X + 11; flow(P, a, Y + 3, S ? 13 : 12, S ? .3 + d * .2 : B ? .05 : .3, S ? Math.max(.3, .9 - d * .2) : .95, 4, 1, c, 1.4, ph); P.ell(a + .4, Y + 3, 1.6, 1.6, L.trim || '#b5472f'); }
+    if (s === 'twin') for (const a of S ? [11] : [0, 13]) { const g = S ? 1 : a ? 1 : -1; flow(P, X + a + g * .5, Y + 4, 13, (S ? .22 + d * .2 : .28 * g), S ? Math.max(.35, .92 - d * .18) : .95, 4, 1, c, 1.2 * g, ph); P.ell(X + a + g * .5, Y + 4, 1.5, 1.5, L.trim || '#b5472f'); }
+    if (s === 'bob' && B) P.ell(X + 7, Y + 9, 6.6, 4.4, c);
+  }
+
+  G.drawHero = (L, pn, view = 'S') => {
+    const q0 = POSES[pn] || POSES.idle, P = new G.Painter(W, H), v = view === 'E' ? 'S' : view, S = v === 'S', B = v === 'B', bl = L.build || 0, bot = L.kind === 'robot', wp = L.weapon, armed = pn === 'wind' || pn === 'swing' || pn === 'magic';
+    let q = q0; const ph = { idle2: 1, walk2: 1.4, walk3: 2.8, walk4: 4.2, ready2: 1.4, swing: 2, dash: 1 }[pn] || 0;
+    /* 武器ごとの構え */
+    if (armed) { const o = wp === 'bow' ? { wind: { hp: [1, 2], ln: 1, n: [1.4, .8], f: [-7.8, .6] }, swing: { hp: [0, 2], ln: 0, N: [6, 0], K: [-5, 0], n: [6, -1.4], f: [-7.8, .6], fl: 2 } } : wp === 'gun' ? { wind: { hp: [1, 2], ln: 0, n: [-3.6, 3.4], f: [-6, 3.4], wa: 90 }, swing: { hp: [2, 2], ln: 2, N: [6, 0], K: [-5, 0], n: [-2.4, 2], f: [-5, 2], wa: 80, fl: 2 }, magic: { n: [-3.6, 3.4], f: [-6, 3.4], wa: 90 } } : wp === 'dagger' ? { wind: { hp: [1, 3], ln: -1, n: [6.6, 1.4], f: [-5.6, 1], wa: 30 }, swing: { wa: 92 } } : null; if (o && o[pn]) q = Object.assign({}, q0, o[pn]); }
+    const hp = S ? q.hp : [0, Math.min(1, q.hp[1])], ln = S ? q.ln : 0, sh = Math.round((L.short || 0)), px = CX + hp[0], hy = GY - 8 + hp[1] * .75, cx = px + ln, cy = Math.round(GY - 18 + hp[1] + (q.cy || 0) + sh), fl = q.fl || 0, lift = pn === 'idle2' ? 1 : 0;
+    const X = Math.round(cx - (S ? 7.4 : 7) + (S && q.hd ? q.hd[0] : 0)), Y = cy - 12 + (q.hd ? q.hd[1] : 0), sw = (S ? 3.4 : 3.8) + bl * .55, ww = (S ? 2.7 : 2.9) + bl * .5;
+    const o = L.outfit, main = L.top, sub = L.top2 || main, leg = L.leg || '#4b4350', boot = L.boot || '#53382c', trim = L.trim || '#c98f2e', slv = L.sleeve || (o === 'armor' ? sub : main), DK = { up: -.42 }, metal = '#5d6670';
+
+    /* --- 背中側の物 --- */
+    const flap = [0, 1, 1, 0][Math.round(ph) & 3] + (fl > 2 ? -2 : 0);
+    const wings = () => { const c = L.wing; for (const s of S ? [1] : [1, -1]) { const a = cx + (S ? 1.6 : 1.4) * s, t = cy + 2, f = flap;
+      if (L.wings === 'leaf') { P.poly([[a, t + 1], [a + 4 * s, t - 6 + f], [a + 10 * s, t - 11 + f], [a + 14 * s, t - 10 + f], [a + 13 * s, t - 4 + f], [a + 7 * s, t + 1]], c, { shade: 'v' }); P.part--; P.line(a + s, t, a + 12 * s, t - 9 + f, c, 1); P.line(a + 5 * s, t - 1, a + 12 * s, t - 5 + f, c, 1); P.poly([[a, t + 2], [a + 6 * s, t + 2], [a + 11 * s, t + 6 - f], [a + 9 * s, t + 10 - f], [a + 4 * s, t + 7]], c, { shade: 'v' }); P.part--; P.line(a + 2 * s, t + 3, a + 9 * s, t + 8 - f, c, 1); }
+      else if (L.wings === 'dragon') { const k = [a + 6 * s, t - 10 + f], e = [a + 16 * s, t - 7 + f]; P.poly([[a, t + 1], k, e, [a + 15 * s, t + 5], [a + 11.6 * s, t + 1], [a + 9.6 * s, t + 7], [a + 6.4 * s, t + 3], [a + 3 * s, t + 6]], c, { shade: 'v' }); P.part--; P.line(k[0], k[1], a + 11 * s, t + 1, c, 1); P.line(k[0], k[1], a + 6 * s, t + 3, c, 1); P.cap(a, t + 1, k[0], k[1], 1, .8, L.horn || c); P.cap(k[0], k[1], e[0], e[1], .8, .4, L.horn || c); }
+      else for (let i = 0; i < 5; i++) { P.cap(a + s, t + i * 1.2, a + (15 - i * 1.9) * s, t - 9 + i * 4.4 + f, 1.7, .7, c, { up: i % 2 ? -.2 : .12 }); } } };
+    const tail = () => { const c = L.tailc || L.hair || main, a = px + (S ? 2.4 : 1), b = hy - 1, d = S ? 1 : 1, f = flap;
+      if (L.tail === 'fox') { P.cap(a, b, a + 6 * d, b + 2 - f, 1.2, 2.6, c); P.cap(a + 6 * d, b + 2 - f, a + 10 * d, b - 4 - f, 2.8, 2.4, c); P.cap(a + 10 * d, b - 4 - f, a + 10.6 * d, b - 8 - f, 1.8, .6, L.tailTip || '#f1e6cf'); }
+      else if (L.tail === 'cat') { flow(P, a, b, 7, .9, .3, 2, 2, c, .6, ph); P.cap(a + 6.6, b + 2, a + 9, b - 5 - f, 1, .9, c); }
+      else { P.cap(a, b, a + 6, b + 4, 2.4, 1.8, c); P.cap(a + 6, b + 4, a + 12, b + 5 - f, 1.8, 1, c); P.cap(a + 12, b + 5 - f, a + 15, b + 2 - f, 1, .4, c); P.part--; for (let i = 0; i < 4; i++) P.px(a + 3 + i * 3, b + 1 + i, c, 4); } };
+    const cape = () => { const c = L.cape, e = S ? 2 + Math.max(0, fl) * 3.2 : 1.6, u = S ? Math.max(0, fl) * 1.6 : 0, w = Math.sin(ph) * .8; if (S) { P.poly([[cx - 1, cy], [cx + sw, cy], [cx + sw + 1.4 + e * .5, cy + 8], [cx + sw + 2 + e + w, GY - 4 - u], [cx + 1 + e * .5, GY - 2 - u * .4]], c); fold(P, cx + 2, cy + 4, cx + 2.4 + e * .7, GY - 4 - u, c); fold(P, cx + 4, cy + 7, cx + 4 + e, GY - 5 - u, c, 0); } else { P.poly([[cx - sw, cy], [cx + sw, cy], [cx + sw + 1.4, cy + 8], [cx + sw + 2 + w, GY - 3], [cx - sw - 2 + w, GY - 3], [cx - sw - 1.4, cy + 8]], c); if (B) for (const a of [-3, 0, 3]) fold(P, cx + a * .6, cy + 3, cx + a + w, GY - 4, c); } };
+    const sash = () => { if (!L.sash) return; const a = px + (S ? ww : 2), d = .25 + Math.max(0, fl) * .22; flow(P, a, hy - 2, 8, S ? d : .2, Math.max(.3, 1 - d * .8), 2, 1, L.sash, 1, ph); flow(P, a, hy - 2, 10, S ? d + .12 : .3, Math.max(.3, .9 - d * .8), 2, 1, L.sash, 1, ph + 2, 1); };
+    const scarfT = () => { if (!L.scarf) return; const d = .5 + Math.max(0, fl) * .2; flow(P, cx + (S ? 2.4 : 2), cy + 1, 11, S ? Math.min(1, d) : .3, S ? Math.max(.1, .8 - d * .7) : .9, 3, 1, L.scarf, 1.3, ph); };
+    const pack = () => { const a = cx + (S ? 4.6 : 0); P.ell(a, cy + 5, S ? 3.6 : 4.8, 5, L.pack); P.cap(a - 2, cy + .4, a + 2.4, cy + .4, 1.5, 1.5, L.top2); P.part++; P.rect(a - 1, cy + 5, 2, 2, L.trim, 2); };
+
+    /* --- 足 --- */
+    const footY = GY, one = (hx, f, far) => {
+      let fx, fy; const dk = far ? DK : null, tw = (o === 'wrap' ? 1.9 : 1.45) + bl * .16;
+      if (S) { fx = CX + f[0] + (bl > 1 ? Math.sign(f[0]) : 0); fy = footY - f[1]; } else { fx = hx; const m = f[0] < -3 ? 1 : f[0] > 3 ? -1 : 0; fy = footY - f[1] * .8 + (B ? -m : m) * .8 - .4; }
+      const ay = fy - 1.6, k = bend(hx, hy, fx + (S ? .6 : 0), ay, 3.9, 3.9, S ? -1 : 0, 0), kx = S ? k[0] : (hx + fx) / 2, ky = S ? k[1] : (hy + ay) / 2;
+      if (bot) { P.cap(hx, hy, kx, ky, 1.2, 1.1, metal, dk); P.cap(kx, ky, k[2], k[3], 1.7, 1.9, boot, dk); }
+      else { P.cap(hx, hy - .4, kx, ky, tw + .25, tw, leg, dk); const hi = o === 'armor' || o === 'coat' || o === 'tunic'; P.cap(kx, ky + (hi ? 0 : 1.4), k[2], k[3], hi ? tw + .15 : tw, 1.4, hi ? boot : o === 'wrap' ? leg : boot, dk); if (hi && !far) { P.part--; P.px(kx - 1, ky, boot, 4); } }
+      const c = boot; if (S) { P.cap(k[2] + .4, fy - .7, k[2] - 1.9 - (bot ? .5 : 0), fy - .5 + (f[1] > 1 ? .8 : 0), 1.35, 1, c, dk); } else P.cap(fx - .7, fy - .7, fx + .7, fy - .7, 1.2 + (bot ? .4 : 0), 1.2 + (bot ? .4 : 0), c, dk);
+    };
+    const legs = () => { if (S) { one(px - 1.1, q.K, 1); one(px + 1.1, q.N, 0); } else { const w = 1.7 + bl * .35; one(px - w, q.K, 0); one(px + w, q.N, 0); } };
+
+    /* --- 腕。武器は攻撃の間だけ --- */
+    const arm = (sx, sy, h, far) => {
+      const dk = far ? DK : null, tw = 1.15 + bl * .2, e = bend(sx, sy, sx + h[0], sy + h[1], 4.1, 4.1, S ? (h[1] < -2 ? .3 : 1) : Math.sign(h[0]) || 1, .8), c = bot ? metal : slv, fc = bot ? main : o === 'armor' ? main : L.glove && o !== 'robe' ? L.glove : slv;
+      P.cap(sx, sy, e[0], e[1], tw + .15, tw, c, dk); P.cap(e[0], e[1], e[2], e[3], tw, o === 'robe' ? 2.3 : tw - .1 + (bot ? .4 : 0), fc, dk); if (o === 'robe' || o === 'coat') { P.part--; const m = Math.hypot(e[2] - e[0], e[3] - e[1]) || 1, ux = (e[2] - e[0]) / m, uy = (e[3] - e[1]) / m; for (const s of [-1, 0, 1]) P.px(e[2] - uy * s * 1.2 - ux * .2, e[3] + ux * s * 1.2 - uy * .2, trim, far ? 1 : 2); }
+      const d = Math.hypot(e[2] - e[0], e[3] - e[1]) || 1, hx = e[2] + (e[2] - e[0]) / d * 1, hyy = e[3] + (e[3] - e[1]) / d * 1; P.ell(hx, hyy, 1.35 + bl * .12, 1.35 + bl * .12, L.glove || (bot ? '#8a949c' : L.skin), dk);
+      if (o === 'armor') { P.ell(sx + (S ? .2 : 0), sy - .3, 2.5 + bl * .2, 2.1 + bl * .2, main, dk); if (!far) { P.part--; P.px(sx - 1, sy + 1.4, trim, 2); P.px(sx, sy + 1.6, trim, 2); P.px(sx + 1, sy + 1.4, trim, 1); } }
+      return [hx, hyy];
+    };
+
+    /* --- 胴と服 --- */
+    const torso = (c, a = sw, b = ww, y2 = hy + .6) => P.poly([[cx - a, cy + .6], [cx - a + .8, cy], [cx + a - .8, cy], [cx + a, cy + .8], [px + b, y2], [px - b, y2]], c);
+    const belt = (c, y = hy - 2, r = .9) => P.cap(px - ww - .2, y, px + ww + .2, y, r, r, c), fx = S ? -1.4 : 0, sway = S ? Math.max(-1, fl) * 1.1 : 0, wob = Math.sin(ph) * .6;
+    const skirt = (c, y1, y2, w1, w2, n = 3) => { P.poly([[px - w1, y1], [px + w1, y1], [px + (w1 + w2) / 2 + sway * .5, (y1 + y2) / 2], [px + w2 + sway + wob, y2 - Math.max(0, sway) * .4], [px + sway * .5, y2 + .6], [px - w2 + sway * .3 + wob, y2]], c); for (let i = 0; i < n; i++) { const k = (i + 1) / (n + 1) * 2 - 1; fold(P, px + k * w1, y1 + 2, px + k * w2 + sway * .7 + wob, y2 - 1, c, i < 2 ? 1 : 0); } };
+    const body = () => {
+      if (o === 'robe') {
+        torso(main); skirt(main, hy - 3, GY - 1.6, ww + .2, ww + 3.2 + bl); { P.part--; for (let a = Math.ceil(px - ww - 3 + sway * .3); a < px + ww + 3.4 + sway; a++) for (const b of [GY - 3, GY - 2]) { const j = (b * W + a) * 4; if (P.d[j + 3] && P.id[b * W + a] >= P.part - 1) P.px(a, b, trim, b === GY - 3 ? 3 : 2); } }
+        if (!B) { P.poly([[cx + fx - 2.2, cy], [cx + fx + 2.2, cy], [cx + fx, cy + 4.4]], sub, { shade: 3 }); P.poly([[px + fx - 1.4, hy - 2], [px + fx + 1.4, hy - 2], [px + fx + 1.9 + sway * .5, GY - 3], [px + fx - 1.9 + sway * .5, GY - 3]], sub); P.part--; P.px(px + fx, hy + 2, trim, 2); P.px(px + fx, hy + 4, trim, 2); } belt(sub === main ? trim : trim, hy - 2.6, .8);
+      } else if (o === 'armor') {
+        torso(sub); skirt(sub, hy - 2, hy + 4, ww, ww + 1.4, 2); P.poly([[cx - sw + .2, cy + .4], [cx + sw - .2, cy + .4], [px + ww + .3, hy - 3.4], [px + fx, hy - 2], [px - ww - .3, hy - 3.4]], main);
+        P.part--; if (!B) { P.line(cx + fx, cy + 2, px + fx, hy - 3, main, 4); P.line(cx + fx + 1, cy + 3, px + fx + 1, hy - 3, main, 1); P.line(cx - sw + 1, cy + 1, cx + sw - 2, cy + 1, trim, 2); } else P.line(cx, cy + 2, px, hy - 3, main, 1);
+        for (const s of [-1, 1]) { P.poly([[px + s * .6, hy - 1], [px + s * (ww + .8), hy - 1], [px + s * (ww + 1.8) + sway * .3, hy + 3], [px + s * 1.4, hy + 3.6]], main, { shade: 'v' }); } belt(trim);
+      } else if (o === 'coat') {
+        torso(sub); const hem = GY - 2.6, k = S ? sway : 0; if (B) { torso(main); skirt(main, hy - 3, hem, ww, ww + 2.4); P.part--; P.line(px, hy, px + wob, hem - 1, main, 0); } else {
+          P.poly([[cx + fx + 1.6, cy], [cx + sw - .4, cy], [cx + sw, cy + 1], [px + ww + .4, hy - 2], [px + ww + 2.6 + k * 1.5 + wob, hem - Math.max(0, k) * .6], [px + 1 + k, hem], [px + .4, hy - 2]], main); fold(P, px + ww - 1, hy, px + ww + k + wob, hem - 1, main);
+          P.poly([[cx - sw, cy + .8], [cx + fx - 1, cy], [px + fx - .8, hy - 2], [px - ww - 1.4 + k * .4, hem - .4], [px - ww - .4, hy - 2]], main); P.part--; P.line(cx + fx - 1, cy + 1, px + fx - .8, hy, trim, 2); P.line(cx + fx + 2, cy + 1, px + fx + 2, hy, trim, 1); } belt(trim, hy - 2.4, .7);
+      } else if (o === 'wrap') {
+        torso(main, sw + .2, ww + .2); skirt(main, hy - 2, hy + 3.6, ww, ww + 1.3, 2); if (!B) { P.part--; for (const [d, i] of [[0, 3], [1, 2]]) { P.line(cx - sw + 1.4 + d, cy, cx + 1.6 + d, hy - 4, sub, i); } P.line(cx + sw - 1.6, cy, cx - .4, cy + 5, sub, 2); fold(P, cx + 2, cy + 6, px + 2, hy - 3, main, 0); } belt(trim, hy - 2, 1.3); P.part--; P.line(px - ww + .4, hy - 2, px + ww - 1, hy - 1.4, trim, 1);
+      } else if (o === 'frame') {
+        P.cap(cx, cy + 1, px, hy, 1.6, 1.6, metal); P.poly([[cx - sw - .4, cy + 1], [cx - sw + .8, cy], [cx + sw - .8, cy], [cx + sw + .4, cy + 1], [cx + sw - .4, cy + 6], [cx - sw + .4, cy + 6]], main); P.poly([[px - ww + .4, hy - 2], [px + ww - .4, hy - 2], [px + ww + .6, hy + 1.6], [px - ww - .6, hy + 1.6]], sub); P.part++;
+        if (!B) { P.line(cx - sw, cy + 1, cx + sw - 1, cy + 1, trim, 2); P.rect(cx + fx - 1.4, cy + 2.6, 4, 3, '#2a3138', 1); P.glow(() => { P.px(cx + fx - .6, cy + 3.6, L.glow, 3); P.px(cx + fx + 1.2, cy + 3.6, L.eye, 3); }); } else { P.rect(cx - 2.6, cy + 2, 2, 4, trim, 2); P.rect(cx + 1, cy + 2, 2, 4, trim, 1); }
+      } else {
+        torso(main); skirt(main, hy - 2, hy + 3, ww, ww + 1.9, 2); if (!B) { P.poly([[cx + fx - 2, cy], [cx + fx + 2, cy], [cx + fx + .4, cy + 3.4]], sub, { shade: 3 }); fold(P, cx + 1.6, cy + 3, px + 1.4, hy - 3, main); } P.part--; for (let a = -ww - 1; a < ww + 1.6; a += 1) P.px(px + a + sway * .6, hy + 2, trim, a > 1 ? 1 : 2); belt(L.sash || trim, hy - 2.4, .8);
+      }
+      if (L.scarf) { P.cap(cx - sw + .6, cy + .4, cx + sw - .6, cy + .6, 1.4, 1.4, L.scarf); }
+      if (L.cape && !B) { P.cap(cx - sw + .8, cy + .2, cx + sw - .6, cy + .2, 1, 1, L.cape); P.part++; P.px(cx + fx, cy + 1, trim, 4); P.px(cx + fx + 1, cy + 1, trim, 2); }
+    };
+
+    if (S) {
+      if (L.wings) wings(); if (L.tail) tail(); if (L.cape) cape(); if (L.pack) pack(); sash(); scarfT(); mane(P, L, X, Y, v, fl, ph);
+      const fs = [cx - sw + .8, cy + 2], ns = [cx + sw - 1.2, cy + 2.2], bow = wp === 'bow' && armed;
+      legs(); const fh = arm(fs[0], fs[1], q.f, true);
+      if (bow) { weapon(P, L, fh[0], fh[1]); arm(fs[0], fs[1], q.f, true); }
+      body();
+      if (L.shield && armed) { const a = fh[0] - .6, b = fh[1] + (pn === 'wind' ? 1 : 0); P.poly([[a - 3.4, b - 5], [a + 3.4, b - 5], [a + 3.2, b + 2], [a, b + 6], [a - 3.2, b + 2]], L.shield); P.part--; P.line(a - .5, b - 4, a - .5, b + 4, trim, 3); P.line(a - 3, b - 1, a + 2.6, b - 1, trim, 2); }
+      head(P, L, X, Y, v, q.z, fl);
+      if (armed && !bow && wp) { const e = bend(ns[0], ns[1], ns[0] + q.n[0], ns[1] + q.n[1], 4.1, 4.1, 1, .8); weapon(P, L, e[2], e[3], q.wa || 0); }
+      const nh = arm(ns[0], ns[1], q.n, false);
+      if (bow) { P.part++; const a = fh[0] + 1.4, st = pn === 'wind'; for (const s of [-1, 1]) P.line(a, fh[1] + s * 11, st ? nh[0] : a, st ? nh[1] : fh[1], '#e4dfcc', 2); if (st) { P.line(nh[0], nh[1], fh[0] - 6, fh[1], '#7a4a2c', 2); P.px(fh[0] - 6, fh[1], '#d5dcde', 3); P.px(fh[0] - 7, fh[1], '#d5dcde', 3); } }
+    } else {
+      const m = q.N[0] < -2 ? 1 : q.N[0] > 3 ? -1 : 0, a1 = [-1.7 - bl * .1, 7.4 - lift - Math.max(0, m) * 1.6], a2 = [1.7 + bl * .1, 7.4 - lift - Math.max(0, -m) * 1.6], as = sw - .2;
+      if (!B) { if (L.wings) wings(); if (L.tail) tail(); if (L.cape) cape(); if (L.pack) pack(); scarfT(); mane(P, L, X, Y, v, fl, ph); }
+      legs(); if (B) { arm(cx - as, cy + 2, a1, false); arm(cx + as, cy + 2, a2, false); }
+      body(); if (!B) { arm(cx - as, cy + 2, a1, false); arm(cx + as, cy + 2, a2, false); }
+      if (B) { if (L.cape) cape(); if (L.pack) pack(); scarfT(); }
+      sash(); head(P, L, X, Y, v, 0, fl); if (B) { mane(P, L, X, Y, v, fl, ph); if (L.hs === 'long' && L.hat) hat(P, L, X, Y, v); if (L.tail) tail(); if (L.wings) wings(); }
+    }
+    if (q.lie) lay(P);
+    return trimTo(outline(P));
+  };
+  /* 倒れた姿は、立ち姿を横へ倒して作る */
+  const lay = P => { const d = P.d, id = P.id, dk = P.dk, w = P.w, h = P.h; P.d = new Uint8Array(d.length); P.id = new Uint16Array(id.length); P.dk = new Uint8Array(dk.length); let bot = 0; const out = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = y * w + x; if (!d[s * 4 + 3]) continue; const ny = x, nx = CX + (GY - 15) - y; bot = Math.max(bot, ny); out.push([nx, ny, s]); } for (const [a, b, s] of out) { const y = b - bot + GY; if (a < 0 || a >= w || y < 0) continue; const t = y * w + a; for (let c = 0; c < 4; c++) P.d[t * 4 + c] = d[s * 4 + c]; P.id[t] = id[s]; for (let c = 0; c < 3; c++) P.dk[t * 3 + c] = dk[s * 3 + c]; } };
+  /* 輪郭は黒ではなくその場所の濃い色。光の当たる左上は少し明るくする */
+  const outline = P => { P.finish({ outline: false }); const { w, h, d, dk } = P, out = d.slice(), A = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + 3]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = (y * w + x) * 4; if (d[j + 3]) continue; let s = 0, r = 0, g = 0, b = 0, lt = 0; for (const [a, c, l] of [[1, 0, 1], [0, 1, 1], [-1, 0, 0], [0, -1, 0]]) if (A(x + a, y + c) === 255) { const q = ((y + c) * w + x + a) * 3; r += dk[q]; g += dk[q + 1]; b += dk[q + 2]; s++; lt += l; } if (s) { const k = lt === s ? .86 : .6; out[j] = r / s * k + 7; out[j + 1] = g / s * k + 4; out[j + 2] = b / s * k + 11; out[j + 3] = 255; } } P.d = out; return P; };
+  /* 左右同じ幅で余白を切り落とす。足元と中心は変わらない */
+  const trimTo = P => { const { w, h, d } = P; let m = 0, t = h; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) { m = Math.max(m, x < CX ? CX - x : x - CX + 1); t = Math.min(t, y); } const nw = m * 2, nh = h - t, o = new G.Painter(nw, nh); for (let y = 0; y < nh; y++) { const s = ((y + t) * w + CX - m) * 4; o.d.set(d.subarray(s, s + nw * 4), y * nw * 4); } return o; };
+
   G.HERO_POSES = Object.keys(POSES);
   /* 必要になった時に描く。名前は h:番号:姿勢:向き */
   const skins = new Map(), skinRamp = c => { if (Array.isArray(c)) return c; let r = skins.get(c); if (!r) { const [h, a, l] = G.toHsl(G.hex(c)), T = G.toRgb, w = G.toward; r = [T(w(h, 350, 14), a * .7, l * .4), T(w(h, h > 60 && h < 300 ? 230 : 0, 9), a * .82, l * .8), G.hex(c), T(w(h, 45, 5), a, l + (1 - l) * .26), T(w(h, 45, 8), a, l + (1 - l) * .5)]; skins.set(c, r); } return r; };
@@ -216,5 +256,5 @@
     if (!G.atlas.map[n]) { const L0 = (G.HEROES[id] || G.NPCS[id]).look, L = L0.kind === 'robot' ? L0 : Object.assign({}, L0, { skin: skinRamp(L0.skin) }); G.atlas.add(n, G.drawHero(L, pose, view)); }
     return n;
   };
-  G.HERO_SIZE = { w: W, h: H, foot: H - GY - 1 + 1 };
+  G.HERO_SIZE = { w: 48, h: 48, foot: 3 };
 })();

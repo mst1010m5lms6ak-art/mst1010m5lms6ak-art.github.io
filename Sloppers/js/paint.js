@@ -124,7 +124,7 @@
   G.css = (c, i = 2) => { const r = ramp(c)[i]; return `rgb(${r[0]},${r[1]},${r[2]})`; };
 
   /* すべての絵を1枚にまとめる場所 */
-  const AW = 2048, AH = 2048;
+  const AW = 2048, AH = 3072;
   G.atlas = {
     w: AW, h: AH, data: new Uint8Array(AW * AH * 4), map: Object.create(null), src: Object.create(null), sy: 1, row: 0, rows: [], dirty: [], full: true,
     define(name, fn) { this.src[name] = fn; },

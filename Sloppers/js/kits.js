@@ -96,5 +96,29 @@
     part(o) { const p = this.T([o.x || 0, o.y || 0, o.z || 0]); this.Z.props.push(Object.assign({}, o, { x: p[0], y: p[1], z: p[2], s: (o.s || 1) * this.s, ph: this.sd || 0 })); return this; }
     done() { this.Z.geo.push({ x: this.x, z: this.z, q: this.out }); }
   }
+  /* ---------- 目印や置物を1枚のドット絵に焼く ----------
+     形は立体で組むが、画面に出るのは人物と同じ細かさのドット絵。見下ろしの角度は歩く画面に合わせる。
+     家とビルだけは立体のまま建てる(G.SOLID) */
+  const BP = G.PITCH = .49, SB = sin(BP), CB = cos(BP), baked = new Map(); G.SOLID = n => /^house|^bldg/.test(n);
+  const VAR = ['stall', 'mill', 'tent', 'booth', 'fence']; G.bakeKit = (n, vr, s) => { if (!VAR.includes(n)) vr = 0;
+    const key = n + '_' + vr + '_' + Math.round(s * 100); let r = baked.get(key); if (r) return r;
+    const Z = { ys: 1, props: [], geo: [], light() { /* 灯りは置く側で付ける */ } }, K = new Kit(Z, 0, 0, 0, s, 0, 11 + vr * 53); G.KIT[n](K, {}); const A = G.atlas, AD = A.data, AW = A.w, AH = A.h;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const zf = K.fz * s, Q = K.out.map(q => { const p = []; for (let i = 0; i < 4; i++) { const X = q[1][i * 3] * 16, Y = -(q[1][i * 3 + 1] - (q[1][i * 3 + 2] - zf) * SB) * 16, D = q[1][i * 3 + 2] * CB + q[1][i * 3 + 1] * SB; p.push([X, Y, D]); x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); } return [p, q[0].uv, q[2]]; });
+    const ox = 2 - Math.floor(x0), oy = 2 - Math.floor(y0), w = Math.ceil(x1) + ox + 2, h = Math.ceil(Math.min(y1, 10)) + oy + 2, P = new G.Painter(w, h), zb = new Float32Array(w * h).fill(-1e9);
+    for (const [p, uv, sh] of Q) for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) {
+      const A0 = p[a], B0 = p[b], C0 = p[c], den = (B0[1] - C0[1]) * (A0[0] - C0[0]) + (C0[0] - B0[0]) * (A0[1] - C0[1]); if (abs(den) < 1e-6) continue; const mx = Math.min(A0[0], B0[0], C0[0]) + ox, Mx = Math.max(A0[0], B0[0], C0[0]) + ox, my = Math.min(A0[1], B0[1], C0[1]) + oy, My = Math.max(A0[1], B0[1], C0[1]) + oy;
+      for (let y = Math.max(0, Math.floor(my)); y <= Math.min(h - 1, My); y++) for (let x = Math.max(0, Math.floor(mx)); x <= Math.min(w - 1, Mx); x++) {
+        const px = x + .5 - ox, py = y + .5 - oy, i = ((B0[1] - C0[1]) * (px - C0[0]) + (C0[0] - B0[0]) * (py - C0[1])) / den, j = ((C0[1] - A0[1]) * (px - C0[0]) + (A0[0] - C0[0]) * (py - C0[1])) / den, k = 1 - i - j; if (i < -.001 || j < -.001 || k < -.001) continue; const d = A0[2] * i + B0[2] * j + C0[2] * k, o = y * w + x; if (d <= zb[o]) continue;
+        const U = Math.min(AW - 1, (uv[a * 2] * i + uv[b * 2] * j + uv[c * 2] * k) * AW | 0), V = Math.min(AH - 1, (uv[a * 2 + 1] * i + uv[b * 2 + 1] * j + uv[c * 2 + 1] * k) * AH | 0), t = (V * AW + U) * 4; if (AD[t + 3] < 76) continue; zb[o] = d; const em = AD[t + 3] < 230; let l = sh.length ? sh[a] * i + sh[b] * j + sh[c] * k : sh; l = em ? 1 : Math.round(Math.min(1.08, l * 1.04) * 9) / 9;
+        for (let q = 0; q < 3; q++) { P.d[o * 4 + q] = Math.min(255, AD[t + q] * l); P.dk[o * 3 + q] = AD[t + q] * .34; } P.d[o * 4 + 3] = em ? 170 : 255; P.id[o] = 1;
+      }
+    }
+    /* 奥と手前の境目を暗くし、手前の上の縁を明るくする */
+    const src = P.d.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const o = y * w + x; if (src[o * 4 + 3] !== 255) continue; const z = zb[o]; let f = 1; if (zb[o + 1] - z > .3 || zb[o - 1] - z > .3 || zb[o + w] - z > .34) f = .62; else if (z - zb[o - w] > .34) f = 1.16; if (f !== 1) for (let q = 0; q < 3; q++) P.d[o * 4 + q] = Math.min(255, src[o * 4 + q] * f); }
+    P.finish({ inner: false, outK: .8 }); G.atlas.define('p:k_' + key, () => P); G.atlas.get('p:k_' + key);
+    /* 揺らぐ光や旗は、絵のすぐ手前の面へ移す */
+    const add = Z.props.map(p => Object.assign({}, p, { z: zf + .07, y: (p.y - (p.z - zf) * SB) / CB }));
+    r = { n: 'k_' + key, zf, dx: (w / 2 - ox) / 16, h: h / 16, w: w / 16, ft: (h - oy) / 16 , add }; baked.set(key, r); return r;
+  };
   G.Kit = Kit; G.KIT = Object.create(null); G.mats = { tex, lit };
 })();

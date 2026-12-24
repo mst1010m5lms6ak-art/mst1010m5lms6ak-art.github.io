@@ -76,8 +76,10 @@
   R.useZone = z => { zone = z; };
   R.freeZone = z => { zones.delete(z); if (z.gpu && gl) { gl.deleteBuffer(z.gpu.vbo); gl.deleteVertexArray(z.gpu.vao); gl.deleteTexture(z.gpu.light); z.gpu = null; } if (zone === z) zone = null; };
   function upload(z) {
-    const g = z.gpu = {}; zones.add(z); g.vao = gl.createVertexArray(); gl.bindVertexArray(g.vao); g.vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, g.vbo); gl.bufferData(gl.ARRAY_BUFFER, z.mesh.data, gl.STATIC_DRAW); attribs(); gl.bindVertexArray(null);
+    for (let i = 0; i < 9 && gl.getError(); i++); const g = z.gpu = {}; zones.add(z); g.vao = gl.createVertexArray(); gl.bindVertexArray(g.vao); g.vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, g.vbo); gl.bufferData(gl.ARRAY_BUFFER, z.mesh.data, gl.STATIC_DRAW); attribs(); gl.bindVertexArray(null);
     g.light = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, g.light); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, z.lm.w, z.lm.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, z.lm.d); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    /* 端末のメモリが足りずに送れなかった時は、次のコマでもう一度送る */
+    if (gl.getError() && (z.retry = (z.retry || 0) + 1) < 30) { gl.deleteBuffer(g.vbo); gl.deleteVertexArray(g.vao); gl.deleteTexture(g.light); z.gpu = null; return false; } return true;
   }
 
   /* カメラ */
@@ -119,7 +121,7 @@
   R.light = (x, y, z, r, c, k = 1) => { if (R.lights.length < 4) R.lights.push([x, y, z, r, c[0] * k, c[1] * k, c[2] * k]); };
 
   R.end = time => {
-    if (!R.ok || gl.isContextLost()) return; if (zone && !zone.gpu) upload(zone); flushAtlas();
+    if (!R.ok || gl.isContextLost()) return; if (zone && !zone.gpu && !upload(zone)) return; flushAtlas();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fS.f); gl.viewport(0, 0, fS.w, fS.h); gl.clearColor(R.fog[0], R.fog[1], R.fog[2], 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.useProgram(prog.p); const u = prog.u; gl.uniformMatrix4fv(u.M, false, M); gl.uniform2f(u.F, R.fogR[0], R.fogR[1]); gl.uniform3fv(u.G, R.fog); gl.uniform3fv(u.D, R.dim); gl.uniform1i(u.T, 0); gl.uniform1i(u.K, 1);
     lp.fill(0); lc.fill(0); R.lights.forEach((l, i) => { lp.set([l[0], l[1], l[2], l[3]], i * 4); lc.set([l[4], l[5], l[6]], i * 3); }); gl.uniform4fv(u.P, lp); gl.uniform3fv(u.Q, lc);

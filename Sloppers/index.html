@@ -7,11 +7,11 @@
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1b2529">
+<meta name="theme-color" content="#101218">
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Sloppers">
 <title>Sloppers</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,9 +20,10 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div id="bar"></div>
 <div id="app">
   <div id="top"><canvas id="gl"></canvas><div id="hud"></div></div>
-  <div id="bot"><main id="stage"></main><nav id="nav"></nav></div>
+  <div id="bot"><canvas id="bd" width="96" height="104"></canvas><div id="bdv"></div><main id="stage"></main><nav id="nav"></nav></div>
   <div id="boot"><div id="thread"><i></i></div><p id="bootmsg"></p></div>
 </div>
 <div id="turn"><p>端末を縦に持ち替えてください</p></div>

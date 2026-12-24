@@ -87,6 +87,11 @@
     }
   }
   G.Sculpt = Sculpt;
+  /* 口。奥の角(x0,y0)から先(x1,y1)へ、cだけ下へたわむ線。opは先の開き、teは牙の間隔(0なら牙なし) */
+  G.maw = (S, x0, y0, x1, y1, c, op, te, col = '#3a161c') => S.post(P => {
+    const PI = Math.PI; P.part++; const n = Math.abs(Math.round(x1 - x0)) || 1, on = (x, y) => { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < P.w && y < P.h && P.d[(y * P.w + x) * 4 + 3] > 0; }, put = (x, y, q, i) => { if (on(x, y)) P.px(x, y, q, i); };
+    for (let i = 0; i <= n; i++) { const t = i / n, x = Math.round(x0 + (x1 - x0) * t), y = Math.round(y0 + (y1 - y0) * t + Math.sin(t * PI) * c), h = Math.round(op * Math.sin(Math.min(1, t * 1.15) * PI * .56)); for (let j = 0; j <= h; j++) put(x, y + j, col, j < 1 || j === h ? 0 : 2); if (te && h > 1) { const m = i % te, L = Math.min(h - 1, te > 3 ? 3 : 2); if (m < 2) for (let j = 0; j < (m ? L - 1 : L); j++) put(x, y + 1 + j, '#f6f0dc', j ? 2 : 4); if (h > 4 && (i + 2) % te < 1) { put(x, y + h - 1, '#f6f0dc', 2); put(x, y + h - 2, '#f6f0dc', 3); } } }
+  });
   /* 動く敵の登録。fn(S, k, atk): k は動きの段階 0〜2 */
   G.foeFrames = Object.create(null);
   G.defBig = (id, w, h, fn, cyc = [0, 1, 2, 1]) => { G.foeFrames[id] = cyc; G.FOE_SIZE[id] = [w, h]; for (const k of [0, 1, 2, 'a']) G.atlas.define('f:' + id + (k ? '~' + k : ''), () => { const S = new Sculpt(w, h); fn(S, k === 'a' ? 1 : k, k === 'a'); return S.render(); }); };

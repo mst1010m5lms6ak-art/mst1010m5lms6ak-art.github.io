@@ -9,7 +9,7 @@
 
   G.newHero = id => ({ lv: 1, exp: 0, rar: G.HEROES[id].rar, sh: 0, rb: 0, pas: {}, pick: null, sk: [1, 1, 1, 1], eq: [0, 0, 0] });
   G.newState = () => {
-    const s = { v: 1, gold: 500, mats: [0, 0, 0, 0, 0, 0], th: 300, stone: 20, pin: 3, book: 0, seal: 0, heroes: {}, party: G.START.slice(), form: 'patch', forms: ['patch'], inv: {}, uid: 1, pos: { x: 64.5, z: 101.5 }, warps: ['6-0'], chests: {}, events: {}, stocks: [], rank: 0, rankMax: 0, boss: {}, bossSel: {}, dex: {}, well: { best: 0, run: null }, dexGot: {}, opts: { bgm: 6, se: 7, auto: false, low: false, scrap: -1 }, time: 0, n: { win: 0, pull: 0, lose: 0, brk: 0 }, best: 0, tip: {}, seek: null };
+    const s = { v: 1, gold: 500, mats: [0, 0, 0, 0, 0, 0], th: 300, stone: 20, pin: 3, book: 0, seal: 0, heroes: {}, party: G.START.slice(), form: 'patch', forms: ['patch'], inv: {}, uid: 1, map: 2, pos: { x: 111.5, z: 171.5 }, warps: ['6-0'], chests: {}, events: {}, stocks: [], rank: 0, rankMax: 0, boss: {}, bossSel: {}, dex: {}, well: { best: 0, run: null }, dexGot: {}, opts: { bgm: 6, se: 7, auto: false, low: false, scrap: -1 }, time: 0, n: { win: 0, pull: 0, lose: 0, brk: 0 }, best: 0, tip: {}, seek: null };
     for (const h of G.START) s.heroes[h] = G.newHero(h);
     const sv = G.S; G.S = s; G.START.forEach(h => { const it = G.makeItem({ slot: 0, reg: 3, lv: 1, rar: 0, w: G.HEROES[h].look.weapon }); s.inv[it.id] = it; s.heroes[h].eq[0] = it.id; }); G.S = sv; return s;
   };

@@ -1,5 +1,5 @@
 'use strict';
-/* 画面部品の絵: アイコン、織り柄、縫い目の枠 */
+/* 画面部品の絵: アイコンと顔 */
 (() => {
   const S = 16, defs = Object.create(null), I = (n, fn) => { defs[n] = fn; };
   const ST = '#cfd6d8', WD = '#8a5a34', RD = '#c4553a', YL = '#d9a03a', TL = '#3f8a82', CR = '#ece4d0', DK = '#3a444c';
@@ -43,10 +43,5 @@
   G.setFace = (e, id) => { if (e._f === id) return; e._f = id; G.face(id); e.style.backgroundImage = `url(${cache.get('f' + id)})`; };
   G.foeIcon = (id, box = 48, dark) => { const k = 'e' + id + box + (dark ? 'd' : ''); let u = cache.get(k); const r = G.atlas.get('f:' + id); if (!u) { const c = G.spriteCanvas('f:' + id, Math.max(1, Math.round(box / Math.max(r.w, r.h) * dpr()) || 1)); if (dark) { const x = c.getContext('2d'); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#17242b'; x.fillRect(0, 0, c.width, c.height); } u = url(c); cache.set(k, u); } const e = document.createElement('i'); e.className = 'foei'; e.style.cssText = `width:${box}px;height:${box}px;background-image:url(${u})`; return e; };
 
-  /* 織り柄。pat: tab平織り / twill綾 / herr杉綾 / check格子 / kasuri絣 / sash刺し子 */
-  const PAT = { tab: (x, y) => (x >> 1) + (y >> 1) & 1 ? 1 : 0, twill: (x, y) => (x + y) % 8 < 4 ? 1 : 0, herr: (x, y) => { const X = x % 16, d = X < 8 ? X : 15 - X; return (d + y) % 8 < 4 ? 1 : 0; }, check: (x, y) => (x % 16 < 8 ? 1 : 0) + (y % 16 < 8 ? 1 : 0), kasuri: (x, y) => { const a = Math.abs(x % 24 - 12) + Math.abs(y % 24 - 12); return a < 3 ? 2 : a > 8 && a < 11 ? 1 : 0; }, sash: (x, y) => { const q = x % 24, r = y % 24; return (Math.abs(q - r) < 1 && (q >> 1) % 3 < 2) || (Math.abs(q + r - 24) < 1 && (q >> 1) % 3 < 2) ? 2 : 0; }, wave: (x, y) => { const d = Math.hypot(x % 24 - 12, (y % 12) + 1); const e = Math.hypot((x + 12) % 24 - 12, (y + 6) % 12 + 1); return (Math.abs(d - 10) < .8 || Math.abs(d - 6) < .8 || Math.abs(e - 10) < .5) ? 2 : 0; } };
-  G.weave = (pat, base, d = 1) => { const k = 'w' + pat + base + d; if (cache.has(k)) return cache.get(k); const N = 48, s = dpr(), c = document.createElement('canvas'); c.width = c.height = N * s; const x = c.getContext('2d'), b = G.hex(base), f = PAT[pat]; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = f(i, j) * 5 * d + ((i + j) & 1 ? 1.5 : 0) + (G.hash(i, j, 9) - .5) * 3; x.fillStyle = `rgb(${b.map(v => Math.max(0, Math.min(255, v + q)) | 0)})`; x.fillRect(i * s, j * s, s, s); } const u = url(c); cache.set(k, u); return u; };
-  /* 縫い目のある布の枠 (border-image用) */
-  G.patch = (fill, edge, stitch) => { const k = 'p' + fill + edge + stitch; if (cache.has(k)) return cache.get(k); const N = 36, s = dpr(), c = document.createElement('canvas'); c.width = c.height = N * s; const x = c.getContext('2d'), f = G.hex(fill); const px = (i, j, v) => { x.fillStyle = v; x.fillRect(i * s, j * s, s, s); }; const hi = `rgb(${f.map(v => Math.min(255, v + 16))})`, lo = `rgb(${f.map(v => Math.max(0, v - 14))})`; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = Math.min(i, N - 1 - i), b = Math.min(j, N - 1 - j), m = Math.min(a, b); if (a + b < 2) continue; if (m === 0 || a + b === 2) { px(i, j, edge); continue; } let v = `rgb(${f.map(q => q + ((i + j) & 1 ? 1 : 0))})`; if (m === 1) v = j === 1 || i === 1 ? hi : lo; if (m === 4) { const t = b === 4 ? i : j; if (t > 5 && t < N - 6 && (t - 6) % 6 < 4) v = stitch; } px(i, j, v); } const u = url(c); cache.set(k, u); return u; };
   G.iconNames = () => Object.keys(defs);
 })();

@@ -7,18 +7,18 @@
   const POSES = {
     idle: { hp: [0, 0], ln: 0, N: [2, 0], K: [-2, 0], n: [1, 7.6], f: [-1.6, 7.2], fl: 0 },
     idle2: { hp: [0, 0], cy: 1, ln: 0, N: [2, 0], K: [-2, 0], n: [1.2, 7], f: [-1.8, 6.6], fl: .5 },
-    walk1: { hp: [0, 0], ln: -1, N: [-4, 0], K: [4, 1], n: [4.4, 6], f: [-4, 5.8], fl: 1.4 },
-    walk2: { hp: [0, -1], ln: -1, N: [-.6, 0], K: [2, 3], n: [1.6, 7.4], f: [-1.2, 7], fl: 1 },
-    walk3: { hp: [0, 0], ln: -1, N: [4.4, 1], K: [-4, 0], n: [-3.8, 6.2], f: [3, 6.6], fl: 1.4 },
-    walk4: { hp: [0, -1], ln: -1, N: [2, 3], K: [-.4, 0], n: [.6, 7.4], f: [-1.4, 7], fl: 1 },
-    dash: { hp: [-1, 2], ln: -5, hd: [-1, 1], N: [7, 3], K: [-7, 0], n: [6.6, 2.4], f: [-5, 4.6], fl: 3 },
-    ready: { hp: [0, 2], ln: -1, N: [5, 0], K: [-4.4, 0], n: [-2.6, 4.6], f: [-5, 2.4], fl: .7 },
-    ready2: { hp: [0, 2], cy: 1, ln: -1, N: [5, 0], K: [-4.4, 0], n: [-2.4, 4], f: [-4.8, 2], fl: 1.2 },
-    wind: { hp: [2, 2], ln: 2, hd: [-1, 0], N: [6, 0], K: [-5, 0], n: [3.4, -6.4], f: [-6.6, 1], wa: -58, fl: 1.4 },
-    swing: { hp: [-3, 4], ln: -5, hd: [-1, 1], N: [8, 1], K: [-8, 0], n: [-7.6, 3], f: [6, 3.4], wa: 104, fl: 3 },
-    magic: { hp: [0, 0], ln: 1, N: [4, 0], K: [-3.4, 0], n: [-7.4, -2.6], f: [-4.6, 5], wa: 8, fl: 2.2 },
+    walk1: { hp: [0, 0], ln: -1, N: [-3.8, 0], K: [3.6, 1], n: [4.2, 6], f: [-3.8, 5.8], fl: 1.4 },
+    walk2: { hp: [0, -1], ln: -1, N: [-.4, 0], K: [1.6, 1], n: [1.6, 7.4], f: [-1.2, 7], fl: 1 },
+    walk3: { hp: [0, 0], ln: -1, N: [3.8, 1], K: [-3.8, 0], n: [-3.6, 6.2], f: [3, 6.6], fl: 1.4 },
+    walk4: { hp: [0, -1], ln: -1, N: [1.8, 1], K: [-.6, 0], n: [.6, 7.4], f: [-1.4, 7], fl: 1 },
+    dash: { hp: [-1, 1], ln: -4, hd: [-1, 1], N: [5.4, 2], K: [-5.6, 0], n: [6.6, 2.4], f: [-5, 4.6], fl: 3 },
+    ready: { hp: [0, 1], ln: -1, N: [3.8, 0], K: [-3.6, 0], n: [-2.6, 4.6], f: [-5, 2.4], fl: .7 },
+    ready2: { hp: [0, 1], cy: 1, ln: -1, N: [3.8, 0], K: [-3.6, 0], n: [-2.4, 4], f: [-4.8, 2], fl: 1.2 },
+    wind: { hp: [1, 1], ln: 2, hd: [-1, 0], N: [5, 0], K: [-3.6, 0], n: [3.4, -6.4], f: [-6.6, 1], wa: -58, fl: 1.4 },
+    swing: { hp: [-2, 2], ln: -4, hd: [-1, 1], N: [4.6, 0], K: [-6.6, 0], n: [-7.6, 3], f: [6, 3.4], wa: 104, fl: 3 },
+    magic: { hp: [0, 0], ln: 1, N: [3.4, 0], K: [-3, 0], n: [-7.4, -2.6], f: [-4.6, 5], wa: 8, fl: 2.2 },
     cast: { hp: [0, -1], ln: 1, hd: [1, 0], N: [2.4, 0], K: [-2.4, 0], n: [-7, -3.4], f: [-7, -1.6], fl: 2.2 },
-    hurt: { hp: [2, 2], ln: 4, hd: [1, 1], N: [4, 0], K: [-5, 2], n: [6, 1.6], f: [-6, .6], fl: -1.4, z: 1 },
+    hurt: { hp: [1, 1], ln: 3, hd: [1, 1], N: [4, 0], K: [-3, 1], n: [6, 1.6], f: [-6, .6], fl: -1.4, z: 1 },
     down: { hp: [0, 0], ln: 1, N: [2, 0], K: [-2.6, 1], n: [3.4, 6.4], f: [-3, 6.6], fl: 0, z: 1, lie: 1 },
     win: { hp: [0, 0], ln: 0, N: [2.4, 0], K: [-2.6, 0], n: [5, -6.8], f: [-3.6, 5], fl: 1 }
   };
@@ -122,10 +122,10 @@
       if (!B) { const h = ramp(L.hair), is = (a, b, q) => { const j = ((b | 0) * P.w + (a | 0)) * 4; return P.d[j] === q[0] && P.d[j + 1] === q[1] && P.d[j + 2] === q[2]; }; for (let a = X + 1; a < X + 13; a++) for (let b = Y + 4; b < Y + 11; b++) if ((is(a, b, sk[2]) || is(a, b, sk[3])) && h.some(q => is(a, b - 1, q))) { P.part--; P.set(a, b, sk[1], sk[0]); P.part++; break; } }
     }
     if (!B) {
-      /* 目。まつげ、瞳、白目。横向きでも両目を描く */
-      const e = ramp(L.eye || '#3a2430'), wh = ramp('#f4efe4'); P.part++;
-      if (z) { for (const a of S ? [2, 6, 7] : [3, 4, 9, 10]) P.set(X + a, Y + 8, e[0], e[0]); }
-      else for (const [a, w] of S ? [[2, 0], [6, 1]] : [[4, -1], [9, 1]]) { P.set(X + a, Y + 6, e[0], e[0]); if (w) P.set(X + a + w, Y + 6, e[0], e[0]); P.set(X + a, Y + 7, e[0], e[0]); P.set(X + a, Y + 8, e[2], e[0]); if (w) { P.set(X + a + w, Y + 7, wh[2], wh[1]); P.set(X + a + w, Y + 8, wh[1], wh[1]); } }
+      /* 目。まつげ、瞳、白目。横向きでも奥の目を手前と同じ2ドット幅で描き、正面は間を2ドットあける */
+      P.keep = [X, Y + 5, X + 13, Y + 11]; const e = ramp(L.eye || '#3a2430'), wh = ramp('#f4efe4'); P.part++;
+      if (z) { for (const a of S ? [2, 3, 6, 7] : [4, 5, 8, 9]) P.set(X + a, Y + 8, e[0], e[0]); }
+      else for (const [a, w] of S ? [[2, 1], [6, 1]] : [[5, -1], [8, 1]]) { P.set(X + a, Y + 6, e[0], e[0]); P.set(X + a + w, Y + 6, e[0], e[0]); P.set(X + a, Y + 7, e[0], e[0]); P.set(X + a, Y + 8, e[2], e[0]); P.set(X + a + w, Y + 7, wh[2], wh[1]); P.set(X + a + w, Y + 8, wh[1], wh[1]); }
       if (L.mark) { for (const a of S ? [2, 7] : [3, 10]) P.px(X + a, Y + 10, L.mark, 2); }
     }
     /* 耳、角、結んだ髪 */
@@ -151,7 +151,7 @@
     const q0 = POSES[pn] || POSES.idle, P = new G.Painter(W, H), v = view === 'E' ? 'S' : view, S = v === 'S', B = v === 'B', bl = L.build || 0, bot = L.kind === 'robot', wp = L.weapon, armed = pn === 'wind' || pn === 'swing' || pn === 'magic';
     let q = q0; const ph = { idle2: 1, walk2: 1.4, walk3: 2.8, walk4: 4.2, ready2: 1.4, swing: 2, dash: 1 }[pn] || 0;
     /* 武器ごとの構え */
-    if (armed) { const o = wp === 'bow' ? { wind: { hp: [1, 2], ln: 1, n: [1.4, .8], f: [-7.8, .6] }, swing: { hp: [0, 2], ln: 0, N: [6, 0], K: [-5, 0], n: [6, -1.4], f: [-7.8, .6], fl: 2 } } : wp === 'gun' ? { wind: { hp: [1, 2], ln: 0, n: [-3.6, 3.4], f: [-6, 3.4], wa: 90 }, swing: { hp: [2, 2], ln: 2, N: [6, 0], K: [-5, 0], n: [-2.4, 2], f: [-5, 2], wa: 80, fl: 2 }, magic: { n: [-3.6, 3.4], f: [-6, 3.4], wa: 90 } } : wp === 'dagger' ? { wind: { hp: [1, 3], ln: -1, n: [6.6, 1.4], f: [-5.6, 1], wa: 30 }, swing: { wa: 92 } } : null; if (o && o[pn]) q = Object.assign({}, q0, o[pn]); }
+    if (armed) { const o = wp === 'bow' ? { wind: { hp: [1, 1], ln: 1, n: [1.4, .8], f: [-7.8, .6] }, swing: { hp: [0, 1], ln: 0, N: [4.4, 0], K: [-4, 0], n: [6, -1.4], f: [-7.8, .6], fl: 2 } } : wp === 'gun' ? { wind: { hp: [1, 1], ln: 0, n: [-3.6, 3.4], f: [-6, 3.4], wa: 90 }, swing: { hp: [1, 1], ln: 2, N: [5, 0], K: [-3.6, 0], n: [-2.4, 2], f: [-5, 2], wa: 80, fl: 2 }, magic: { n: [-3.6, 3.4], f: [-6, 3.4], wa: 90 } } : wp === 'dagger' ? { wind: { hp: [1, 1], ln: -1, n: [6.6, 1.4], f: [-5.6, 1], wa: 30 }, swing: { wa: 92 } } : null; if (o && o[pn]) q = Object.assign({}, q0, o[pn]); }
     const hp = S ? q.hp : [0, Math.min(1, q.hp[1])], ln = S ? q.ln : 0, sh = Math.round((L.short || 0)), px = CX + hp[0], hy = GY - 8 + hp[1] * .75, cx = px + ln, cy = Math.round(GY - 18 + hp[1] + (q.cy || 0) + sh), fl = q.fl || 0, lift = pn === 'idle2' ? 1 : 0;
     const X = Math.round(cx - (S ? 7.4 : 7) + (S && q.hd ? q.hd[0] : 0)), Y = cy - 12 + (q.hd ? q.hd[1] : 0), sw = (S ? 3.4 : 3.8) + bl * .55, ww = (S ? 2.7 : 2.9) + bl * .5;
     const o = L.outfit, main = L.top, sub = L.top2 || main, leg = L.leg || '#4b4350', boot = L.boot || '#53382c', trim = L.trim || '#c98f2e', slv = L.sleeve || (o === 'armor' ? sub : main), DK = { up: -.42 }, metal = '#5d6670';
@@ -175,7 +175,7 @@
     const footY = GY, one = (hx, f, far) => {
       let fx, fy; const dk = far ? DK : null, tw = (o === 'wrap' ? 1.9 : 1.45) + bl * .16;
       if (S) { fx = CX + f[0] + (bl > 1 ? Math.sign(f[0]) : 0); fy = footY - f[1]; } else { fx = hx; const m = f[0] < -3 ? 1 : f[0] > 3 ? -1 : 0; fy = footY - f[1] * .8 + (B ? -m : m) * .8 - .4; }
-      const ay = fy - 1.6, k = bend(hx, hy, fx + (S ? .6 : 0), ay, 3.9, 3.9, S ? -1 : 0, 0), kx = S ? k[0] : (hx + fx) / 2, ky = S ? k[1] : (hy + ay) / 2;
+      const ay = fy - 1.6, k = [0, 0, fx + (S ? .6 : 0), ay], kx = (hx + k[2]) / 2, ky = (hy + ay) / 2; /* 膝は曲げない。腰から足首まで1本の線で、途中から靴の色に替える */
       if (bot) { P.cap(hx, hy, kx, ky, 1.2, 1.1, metal, dk); P.cap(kx, ky, k[2], k[3], 1.7, 1.9, boot, dk); }
       else { P.cap(hx, hy - .4, kx, ky, tw + .25, tw, leg, dk); const hi = o === 'armor' || o === 'coat' || o === 'tunic'; P.cap(kx, ky + (hi ? 0 : 1.4), k[2], k[3], hi ? tw + .15 : tw, 1.4, hi ? boot : o === 'wrap' ? leg : boot, dk); if (hi && !far) { P.part--; P.px(kx - 1, ky, boot, 4); } }
       const c = boot; if (S) { P.cap(k[2] + .4, fy - .7, k[2] - 1.9 - (bot ? .5 : 0), fy - .5 + (f[1] > 1 ? .8 : 0), 1.35, 1, c, dk); } else P.cap(fx - .7, fy - .7, fx + .7, fy - .7, 1.2 + (bot ? .4 : 0), 1.2 + (bot ? .4 : 0), c, dk);
@@ -239,7 +239,19 @@
       sash(); head(P, L, X, Y, v, 0, fl); if (B) { mane(P, L, X, Y, v, fl, ph); if (L.hs === 'long' && L.hat) hat(P, L, X, Y, v); if (L.tail) tail(); if (L.wings) wings(); }
     }
     if (q.lie) lay(P);
-    return trimTo(outline(P));
+    tidy(P); return trimTo(outline(P));
+  };
+  /* 仕上げの掃除。周りに同じ色が無い1ドットをなじませ、平らな縁に出た1ドットを削り、くぼみを埋める */
+  const tidy = P => {
+    const { w, h, d, id, dk } = P, K = P.keep || [0, 0, -1, -1], c = i => d[i * 4 + 3] ? d[i * 4] << 16 | d[i * 4 + 1] << 8 | d[i * 4 + 2] : -1, src = new Int32Array(w * h); for (let i = 0; i < w * h; i++) src[i] = c(i);
+    const paint = (i, j) => { for (let q = 0; q < 4; q++) d[i * 4 + q] = d[j * 4 + q]; for (let q = 0; q < 3; q++) dk[i * 3 + q] = dk[j * 3 + q]; id[i] = id[j]; };
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, N4 = [i - w, i - 1, i + 1, i + w], n = N4.filter(j => src[j] >= 0); if (y >= K[1] && y <= K[3] && x >= K[0] && x <= K[2]) continue;
+      if (src[i] < 0) { if (n.length === 4) paint(i, i - 1); continue; } if (d[i * 4 + 3] !== 255) continue;
+      if (n.length === 1 && y > K[3] + 2 && K[3] > 0) { const j = n[0], v = Math.abs(j - i) === w, a = v ? 1 : w; let lone = src[j] !== src[i]; for (let q = -1; q < 2 && lone; q++) for (let k = -1; k < 2; k++) if ((q || k) && src[i + q * w + k] === src[i]) lone = false; if (lone || src[j - a] >= 0 && src[j + a] >= 0) { d[i * 4 + 3] = 0; id[i] = 0; continue; } }
+      if (n.length < 3) continue; let same = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if ((a || b) && src[i + b * w + a] === src[i]) same++; if (same) continue;
+      let best = -1, m = 0; for (const j of n) { if (id[j] !== id[i] || d[j * 4 + 3] !== 255) continue; let k = 0; for (const q of n) if (src[q] === src[j]) k++; if (k > m) { m = k; best = j; } } if (best >= 0) { const o = id[i]; paint(i, best); id[i] = o; }
+    }
   };
   /* 倒れた姿は、立ち姿を横へ倒して作る */
   const lay = P => { const d = P.d, id = P.id, dk = P.dk, w = P.w, h = P.h; P.d = new Uint8Array(d.length); P.id = new Uint16Array(id.length); P.dk = new Uint8Array(dk.length); let bot = 0; const out = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = y * w + x; if (!d[s * 4 + 3]) continue; const ny = x, nx = CX + (GY - 15) - y; bot = Math.max(bot, ny); out.push([nx, ny, s]); } for (const [a, b, s] of out) { const y = b - bot + GY; if (a < 0 || a >= w || y < 0) continue; const t = y * w + a; for (let c = 0; c < 4; c++) P.d[t * 4 + c] = d[s * 4 + c]; P.id[t] = id[s]; for (let c = 0; c < 3; c++) P.dk[t * 3 + c] = dk[s * 3 + c]; } };

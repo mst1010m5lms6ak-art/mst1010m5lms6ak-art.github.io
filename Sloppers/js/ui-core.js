@@ -10,7 +10,7 @@
     for (const k of ['app', 'sat', 'top', 'cv', 'hud', 'view', 'toast', 'bot', 'panel', 'nav', 'sheet', 'probe']) el[k] = $(k);
     for (const [k, t, i] of NAV) el.nav.append(navs[k] = h('button', { tap: () => { if (!UI.fighting) go(k); }, 'aria-label': t }, icon(i), h('span', null, t)));
     el.coin = h('b.n', null, '0'); el.stone = h('b.n', null, '0'); put(el.hud, h('div', null, icon('coin'), el.coin), h('div', null, icon('stone'), el.stone));
-    el.tt = h('span'); el.toast.append(h('span.fit', null, el.tt)); S.stage.mount(el.cv); S.bindTaps(el.bot); layout();
+    el.tt = h('span'); el.toast.append(h('span.fit', null, el.tt)); S.paintParts(); S.stage.mount(el.cv); S.bindTaps(el.bot); layout();
   };
   /* ---------- 寸法。起動直後や回転で後から変わるので、その都度測り直す ---------- */
   const alone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
@@ -45,11 +45,13 @@
   const ask = (ttl, lines, yes, f, bad) => sheet(ttl, b => put(b, h('div.sc.pad', null, lines.map(t => h('p', null, t))), foot(btn('やめる', hide), btn(yes, () => { hide(); f(); }, bad ? 'bad' : 'main'))));
 
   /* ---------- 部品 ---------- */
-  const btn = (t, tap, cls = '', o = {}) => h('button.btn' + (cls ? '.' + cls.split(' ').join('.') : ''), { tap, disabled: o.off, 'data-native': o.native, 'data-snd': o.snd, 'aria-label': o.label }, o.icon && icon(o.icon), o.gl && gl(o.gl), t != null && h('span.fit', null, h('span', null, t)), o.sub && h('small.fit', null, h('span', null, o.sub)));
+  const btn = (t, tap, cls = '', o = {}) => h('button.btn' + (cls ? '.' + cls.split(' ').join('.') : ''), { tap, disabled: o.off, 'data-native': o.native, 'data-snd': o.snd, 'aria-label': o.label }, o.icon && icon(o.icon), o.im && S.mini(o.im), o.gl && gl(o.gl), t != null && h('span.fit', null, h('span', null, t)), o.sub && h('small.fit', null, h('span', null, o.sub)));
   /* 下端の操作列。w で横幅の比を渡す */
   const foot = (...k) => { let w = null; if (Array.isArray(k[0]) && typeof k[0][0] === 'number') w = k.shift(); k = k.flat().filter(Boolean); return h('div.foot', { css: { 'grid-template-columns': (w || k.map(() => 1)).map(n => `minmax(0,${n}fr)`).join(' ') } }, k); };
   /* 切り替え。押した時は中身だけ差し替えられるよう、選択の印は自分で動かす */
   const seg = (list, cur, f, cls = 'seg') => { const e = h('div.' + cls, null, list.map(([v, t, o = {}]) => h('button' + (v === cur ? '.sel' : '') + (o.dot ? '.dot' : '') + (o.cls || ''), { tap: (_, b) => { if (b.classList.contains('sel')) return; for (const q of e.children) { q.classList.toggle('sel', q === b); q.setAttribute('aria-pressed', q === b); } f(v); }, disabled: o.off, 'aria-pressed': v === cur ? 'true' : 'false' }, o.icon && icon(o.icon), o.el, h('span', null, t)))); return e; };
+  /* 絵つきの言葉 */
+  const ig = (k, t) => h('span.ig', null, S.mini(k), h('span', null, t));
   const rar = r => h('span.rar.r' + r, null, S.RAR[r]);
   /* 見出し。右に小さな数を置ける */
   const head = (t, r) => h('div.hd', null, h('span.fit.grow', null, h('span', null, t)), r != null && r !== false && h('span.sub', null, r));
@@ -64,8 +66,8 @@
   const gtile = (gid, o = {}) => { const g = G.d.gear[gid]; return h('button.gtile' + (o.sel ? '.sel' : ''), { tap: o.tap, 'data-id': gid, css: { '--c': S.RCOL[g.r] }, 'aria-label': S.SMAP[g.set].parts[g.s] }, S.gearIcon(g.set, g.s, g.r), g.e > 0 && h('b.e.n', null, '+' + g.e), o.by && S.crest(S.CMAP[o.by], 'w'), (g.lk || g.nw && !o.by) && h('span.mb' + (g.lk ? '' : '.new'), null, g.lk ? gl('lock') : gl('star'))); };
   /* 数の付いた品 */
   const cn = (k, v, name) => h('span.cn', null, k.nodeType ? k : icon(k), name && h('span', null, name), h('b.n', null, typeof v === 'number' ? num(v) : v));
-  const empty = (t, ...b) => h('div.empty', null, h('p', null, t), b);
-  const statList = (v, w) => [['HP', v.hp], ['ATK', v.atk], ['DEF', v.def], ['INT', v.int], ['RES', v.res], ['SPD', v.spd], ['AVD', v.avd, 1], ['CRT', v.crt, 1], ['CRT.D', v.crd, 1]].map(([n, x, p]) => h('div', null, h('span', null, n), h('b.n', null, num(x) + (p ? '%' : ''))));
+  const empty = (t, pic, ...b) => h('div.empty', null, pic && S.scenePic(pic), h('p', null, t), b);
+  const statList = (v, w) => [['HP', v.hp], ['ATK', v.atk], ['DEF', v.def], ['INT', v.int], ['RES', v.res], ['SPD', v.spd], ['AVD', v.avd, 1], ['CRT', v.crt, 1], ['CRT.D', v.crd, 1]].map(([n, x, p]) => h('div', null, ig('s:' + (n === 'CRT.D' ? 'crd' : n.toLowerCase()), n), h('b.n', null, num(x) + (p ? '%' : ''))));
   /* 上の絵の左下に置く名前と説明 */
   const cap = (v, big, sub, ...k) => put(v, h('div.cap', null, k, sub && h('div.s', null, [sub].flat(2).filter(Boolean).map(x => x.nodeType ? x : h('span', null, x))), h('div.h.fit', null, h('span', null, big))));
 
@@ -80,5 +82,5 @@
   const filterBtn = () => btn(filterOn() ? '絞込中' : '並べ替え', () => filterSheet(), filterOn() ? 's on2' : 's', { gl: 'sort' });
   /* 冒険者を1人選ぶ */
   const pickHero = (ttl, f, mark) => sheet(ttl, b => put(b, h('div.sc.grid.g6', null, heroes().map(c => tile(c.id, { mark: mark ? mark(c) : null, tap: () => { hide(); f(c.id); } })))));
-  Object.assign(UI, { init, layout, go, draw, redrawTop, toast, sheet, resheet, hide, ask, btn, foot, seg, rar, head, pips, shards, delta, meter, tile, gtile, cn, empty, statList, cap, heroes, filterBtn, filterSheet, pickHero, money, el, marks, F, put });
+  Object.assign(UI, { ig, init, layout, go, draw, redrawTop, toast, sheet, resheet, hide, ask, btn, foot, seg, rar, head, pips, shards, delta, meter, tile, gtile, cn, empty, statList, cap, heroes, filterBtn, filterSheet, pickHero, money, el, marks, F, put });
 })();

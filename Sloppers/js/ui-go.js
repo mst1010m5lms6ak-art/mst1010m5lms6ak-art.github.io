@@ -13,13 +13,13 @@
   /* ---------- 部品 ---------- */
   const foesOf = d => { const m = new Map(); for (const w of d.waves()) for (const f of w) m.set(f.id, f); return [...m.values()].sort((a, b) => b.rank - a.rank); };
   /* 出てくる敵の詳細 */
-  const foeSheet = d => UI.sheet('敵', b => put(b, h('div.sc', null, foesOf(d).map(f => { const w = Object.keys(S.BEATS).find(k => S.BEATS[k] === f.el), o = S.FOES[f.id], t = f.type; return h('div.sk', null, h('div.line', null, crest(f), h('div.grow', null, h('div.line', null, h('b.nm', null, f.name), f.rank >= 2 && h('span.tg.ul', null, 'BOSS')), h('div.line.sub', null, S.elIcon(f.el), S.RACE[f.race], S.CLS[f.cls][0], w && ['弱点', S.elIcon(w)]))), f.sk.map((k, i) => h('p', null, h('b', null, k.name + '　'), S.saySkill(o.sk[i][2], t).join('、')))); }))));
+  const foeSheet = d => UI.sheet('敵', b => put(b, h('div.sc', null, foesOf(d).map(f => { const w = Object.keys(S.BEATS).find(k => S.BEATS[k] === f.el), o = S.FOES[f.id], t = f.type; return h('div.sk', null, h('div.line', null, crest(f), h('div.grow', null, h('div.line', null, h('b.nm', null, f.name), f.rank >= 2 && h('span.tg.ul', null, 'BOSS')), h('div.line.sub', null, S.elIcon(f.el), UI.ig('r:' + f.race, S.RACE[f.race]), UI.ig('c:' + f.cls, S.CLS[f.cls][0]), w && ['弱点', S.elIcon(w)]))), f.sk.map((k, i) => h('p', null, h('b', null, k.name + '　'), S.saySkill(o.sk[i][2], t).join('、')))); }))));
   const crs = L => h('div.crs', null, L.map(f => crest(f))), gears = (set, n = 3) => [0, 1, 2].slice(0, n).map(i => S.gearIcon(set, i, 0));
   const lvLine = (d, b) => { const a = Math.round(S.pLv()), k = a / d.L; return h('div.line', null, h('span', null, '推奨 ', h('b.n', null, 'Lv' + d.L)), h('span.grow', null, '平均 ', h('b.n' + (k >= .95 ? '.grn' : k < .8 ? '.red' : ''), null, 'Lv' + a)), b != null && h('span', null, '特効 ', h('b.n' + (b ? '.grn' : ''), null, `+${b}%`))); };
   const foeLine = (d, drops) => h('div.line', null, h('button.grow.line', { tap: () => foeSheet(d), 'aria-label': '敵の詳細' }, crs(foesOf(d).slice(0, 5)), gl('right')), h('div.crs', null, drops));
   /* 特効の印を付ける相手 */
   const hot = c => { const e = key() === 'ev' && S.EVENTS.find(v => v.id === sel.ev.id); return e && (c.el === e.bo[0] || c.race === e.bo[1] || c.ev === e.id); };
-  const teamRow = () => h('button.row.tm', { tap: () => UI.go('form') }, h('b', null, '隊' + (G.d.pi + 1)), h('div.crs.grow', null, S.party().filter(Boolean).map(id => hot(S.CMAP[id]) ? h('span.f', null, crest(S.CMAP[id]), h('span.mb.up', { 'aria-label': '特効' }, gl('inc'))) : crest(S.CMAP[id]))), h('span.sub.n', null, '強さ ' + num(S.party().filter(Boolean).reduce((a, id) => a + S.unit(id).pow, 0))), gl('right'));
+  const teamRow = () => h('button.row.tm', { tap: () => UI.go('form') }, h('b', null, '隊' + (G.d.pi + 1)), h('div.crs.grow', null, S.party().filter(Boolean).map(id => hot(S.CMAP[id]) ? h('span.f', null, crest(S.CMAP[id]), h('span.mb.up', { 'aria-label': '特効' }, gl('inc'))) : crest(S.CMAP[id]))), h('span.sub.n.ig', null, S.mini('f:pow'), '強さ ' + num(S.party().filter(Boolean).reduce((a, id) => a + S.unit(id).pow, 0))), gl('right'));
   /* 10段の並び。本編のステージと同じ見た目 */
   const steps = (n, o) => h('div.st', null, Array.from({ length: 10 }, (_, i) => h('button' + (i === n ? '.sel' : '') + (o.done(i) ? '.dn' : o.open(i) ? '.nx' : ''), { disabled: !o.open(i), tap: () => o.pick(i), 'aria-label': `${i + 1}番` }, h('i.n', null, i === 9 && o.boss ? gl('skull') : i + 1))));
   const loop = () => seg(UI.LOOP, G.d.opt.loop, v => { G.d.opt.loop = v; G.dirty(); });
@@ -32,13 +32,13 @@
     const x = sel.main, lim = G.d.prog.main, base = S.mainIdx(x.t, x.l, 0), d = S.dest(cur()), to = (t, l) => { const n = Math.min(l, Math.max(0, Math.floor((lim - t * 120) / 10))); sel.main = { m: 'main', t, l: Math.min(11, n), z: Math.max(0, Math.min(9, lim - S.mainIdx(t, Math.min(11, n), 0))) }; UI.draw(); };
     put(p, h('div.strip.lands', { 'data-sc': 'lands' }, S.LANDS.map((L, i) => h('button' + (i === x.l ? '.sel' : ''), { disabled: S.mainIdx(x.t, i, 0) > lim, tap: () => to(x.t, i) }, landPic(i), h('span.fit.c', { css: { width: '94%' } }, h('span', null, L.name))))),
       steps(x.z, { boss: 1, done: i => base + i < lim, open: i => base + i <= lim, pick: i => { x.z = i; UI.draw(); } }),
-      h('div.inf', null, lvLine(d), foeLine(d, gears('s' + x.l)), h('div.hr.line', null, d.done ? h('span.tg.ok2', null, gl('check'), 'クリア済み') : [h('span.tg.fst', null, '初クリア'), h('span.cn', null, icon('stone'), h('b.n', null, x.z === 9 ? 30 : 10))])), teamRow(), goFoot());
+      h('div.inf', null, lvLine(d), foeLine(d, gears('s' + x.l)), h('div.hr.line', null, d.done ? h('span.line', null, S.mini('win'), h('b', null, 'クリア済み')) : [h('span.line', null, S.mini('first'), h('b', null, '初クリア')), h('span.cn', null, icon('stone'), h('b.n', null, x.z === 9 ? 30 : 10))])), teamRow(), goFoot());
   };
   /* 難度は押すたびに次へ。開いていない所は飛ばし、最後まで行くと NORMAL に戻る */
   const tier = () => {
     const x = sel.main, lim = G.d.prog.main, on = i => i * 120 <= lim, n = S.TIERS.length;
     const go = () => { let i = (x.t + 1) % n; while (!on(i)) i = (i + 1) % n; if (i === x.t) { UI.toast(`${S.TIERS[1]}は${S.TIERS[0]}の${S.LANDS[11].name}10をクリアすると開放`, 'no'); return; } const l = Math.min(x.l, 11, Math.max(0, Math.floor((lim - i * 120) / 10))); sel.main = { m: 'main', t: i, l, z: Math.max(0, Math.min(9, lim - S.mainIdx(i, l, 0))) }; UI.draw(); };
-    return h('button.tier.t' + x.t, { tap: go, 'aria-label': `難度 ${S.TIERS[x.t]}。押すと次の難度` }, h('b', null, S.TIERS[x.t]), h('span.pips', null, S.TIERS.map((_, i) => h('i' + (i === x.t ? '.sel' : on(i) ? '.op' : '')))));
+    return h('button.tier.t' + x.t, { tap: go, 'aria-label': `難度 ${S.TIERS[x.t]}。押すと次の難度` }, S.icon('d:' + x.t), h('b', null, S.TIERS[x.t]), h('span.pips', null, S.TIERS.map((_, i) => h('i' + (i === x.t ? '.sel' : on(i) ? '.op' : '')))));
   };
 
   /* ---------- 挑戦の入口。その場所の景色をそのまま敷く ---------- */
@@ -49,7 +49,7 @@
     const L = CH.map(([k, n, s, sc]) => { const on = S.isOpen(k), e = h('button' + (on ? '' : '.shut'), { tap: () => { if (!on) { UI.toast(S.openAt(k), 'no'); return; } sel.ch = k; sel.sub = 'go'; UI.draw(); } }, h('span.tx', null, fit(n), h('small.fit', null, h('span', null, on ? s : S.openAt(k))))); put(b, e); return [e, k, sc]; });
     const one = i => { if (my !== seq || i >= L.length || !b.isConnected) return; const [e, k, sc] = L[i], r = e.getBoundingClientRect(), w = Math.ceil(r.width / 2), hh = Math.ceil(r.height / 2); if (w > 4 && hh > 4) { const c = S.dom(pic(k, sc, w, hh, FO[k].map(([id, n, a]) => [S.CMAP[id] || foeO(id), hh < n ? 32 : n, a])), ''); c.style.width = w * 2 + 'px'; c.style.height = hh * 2 + 'px'; e.prepend(c); } setTimeout(one, 0, i + 1); }; requestAnimationFrame(() => one(0));
   };
-  const backBar = (t, ...k) => h('div.bk', null, h('button', { 'aria-label': '挑戦へ戻る', tap: () => { sel.ch = null; UI.draw(); } }, gl('left')), h('span.t.grow.fit', null, h('span', null, t)), k);
+  const backBar = (t, ...k) => h('div.bk', null, h('button', { 'aria-label': '挑戦へ戻る', tap: () => { sel.ch = null; UI.draw(); } }, gl('left')), icon({ ev: 'ev', ar: 'ar', dr: 'dr', rd: 'rd', wb: 'wbi' }[sel.ch]), h('span.t.grow.fit', null, h('span', null, t)), k);
   const setId = (k, id) => () => { sel[k].id = id; sel[k].i = top(k, id); UI.draw(); };
   const stepOf = k => { const x = sel[k], n = G.d.prog[k][x.id] || 0; return steps(x.i, { done: i => i < n, open: i => i <= n, pick: i => { x.i = i; UI.draw(); } }); };
   /* 稼いだ場所で交換する */
@@ -71,15 +71,15 @@
       put(p, backBar(e.name, cn('ev:' + x.id, E.c), cn('tix', E.k)), h('div.strip.evs', { 'data-sc': 'evs' }, S.EVENTS.map(v => h('button' + (v.id === x.id ? '.sel' : ''), { tap: setId('ev', v.id) }, icon('ev:' + v.id), h('span.fit.c', { css: { width: '94%' } }, h('span', null, v.name))))),
         seg([['go', '挑む'], ['rw', '通算報酬'], ['ex', '交換'], ['gc', 'イベント召喚']], sel.sub, t => { sel.sub = t; UI.draw(); }, 'tabs'));
       if (sel.sub === 'go') { const b = S.evBonus(x.id); put(p, stepOf('ev'), h('div.inf', null, lvLine(d, b), foeLine(d, [icon('ev:' + x.id), icon('tix'), icon({ coin: 'coin', steel: 'steel', exp: 'up', stone: 'stone', book: 'tip', feast: 'steel' }[x.id])]), h('div.hr.sub.fit', null, h('span', null, e.rule))), teamRow(), goFoot()); }
-      else if (sel.sub === 'rw') { const nx = S.MILE.find(m => m[0] > E.t); put(p, h('div.bar', null, h('span', null, '通算 ', h('b.n', null, num(E.t))), h('div.grow', null, UI.meter(nx ? E.t / nx[0] : 1)), h('span.sub.n', null, nx ? `次まで ${num(nx[0] - E.t)}` : 'すべて獲得')), h('div.sc', { 'data-sc': 'rw' }, S.MILE.map(([n, w, k]) => h('div.row' + (E.t >= n ? '.sel' : ''), null, icon(w), h('div.grow', null, `${{ stone: '召喚石', tix: 'イベント召喚券', steel: '鋼片', core: '刻印鋼' }[w]} `, h('b.n', null, k)), h('span.n.sub', null, `通算 ${num(n)}`), E.t >= n && gl('check'))))); }
+      else if (sel.sub === 'rw') { const nx = S.MILE.find(m => m[0] > E.t); put(p, h('div.bar', null, h('span.line', null, icon('f:mile'), h('span', null, '通算 ', h('b.n', null, num(E.t)))), h('div.grow', null, UI.meter(nx ? E.t / nx[0] : 1)), h('span.sub.n', null, nx ? `次まで ${num(nx[0] - E.t)}` : 'すべて獲得')), h('div.sc', { 'data-sc': 'rw' }, S.MILE.map(([n, w, k], i) => h('div.row' + (E.t >= n ? '.sel' : ''), null, icon(E.t >= n ? 'x:o' : 'x:' + Math.min(4, Math.floor(i / S.MILE.length * 5))), icon(w), h('div.grow', null, `${{ stone: '召喚石', tix: 'イベント召喚券', steel: '鋼片', core: '刻印鋼' }[w]} `, h('b.n', null, k)), h('span.n.sub', null, `通算 ${num(n)}`), E.t >= n && gl('check'))))); }
       else if (sel.sub === 'ex') put(p, h('div.sc', { 'data-sc': 'ex' + x.id }, shopRows('ev:' + x.id, () => UI.draw())));
       else { const w = L.map(c => c.rar >= 4 ? 1 : 2), W = w.reduce((a, b) => a + b); put(p, h('div.sc', { 'data-sc': 'gc' }, L.map((c, i) => h('div.row', null, crest(c), h('div.grow', null, h('div.line', null, h('b', null, c.name), UI.rar(c.rar), S.inst(c.id).got && h('span.sub', null, '仲間')), fit(`${S.RACE[c.race]}　${S.CLS[c.cls][0]}`, '.sub')), h('b.n', null, (S.EV_RATE * w[i] / W).toFixed(1) + '%'))), h('p.pad.sub', null, `残りの${100 - S.EV_RATE}%は通常の召喚と同じ割合`)), foot(btn('1回', () => evPull(1), '', { off: E.k < 1, icon: 'tix', sub: '1枚' }), btn('10回', () => evPull(10), 'main', { off: E.k < 10, icon: 'tix', sub: '10枚' }))); }
     },
     /* ---------- 闘技場 ---------- */
     ar: p => {
       const A = sel.ar, find = () => { A.list = S.search(A.g); A.n = 0; UI.draw(); S.sfx('roll'); S.stage.shuffle(['e0', 'e1', 'e2', 'e3'], .55); };
-      put(p, backBar('闘技場', swapBtn('arena')), h('div.bar', null, h('div.grow', null, seg(S.GRADE.map((t, i) => [i, t]), A.g, g => { A.g = g; A.list = []; UI.draw(); })), btn(A.list.length ? '探し直す' : '相手を探す', find, A.list.length ? 's' : 's main', { gl: 'swap' })));
-      if (!A.list.length) { put(p, UI.empty(`強さは今の編成が基準です。勝利ごとに闘技札 ${[3, 5, 8][A.g]}以上。`), teamRow()); return; }
+      put(p, backBar('闘技場', swapBtn('arena')), h('div.bar', null, h('div.grow', null, seg(S.GRADE.map((t, i) => [i, t, { el: S.mini('g:' + i) }]), A.g, g => { A.g = g; A.list = []; UI.draw(); })), btn(A.list.length ? '探し直す' : '相手を探す', find, A.list.length ? 's' : 's main', { gl: 'swap' })));
+      if (!A.list.length) { put(p, UI.empty(`強さは今の編成が基準です。勝利ごとに闘技札 ${[3, 5, 8][A.g]}以上。`, 'ring'), teamRow()); return; }
       put(p, h('div.sc', { 'data-sc': 'ar' }, A.list.map((q, i) => { const a = S.arenaTeam(q); return h('div.team3' + (i === A.n ? '.sel' : ''), { tap: () => { if (A.n === i) return; A.n = i; UI.draw(); } }, h('div', null, h('div.line', null, h('b.fit', null, h('span', null, a.name)), h('span.sub.n', null, `Lv${a.L}　強さ ${num(a.pow)}`)), crs(a.team)), btn('編成', () => detail(q), 's')); })), goFoot());
     },
     /* ---------- 鍛錬場 ---------- */

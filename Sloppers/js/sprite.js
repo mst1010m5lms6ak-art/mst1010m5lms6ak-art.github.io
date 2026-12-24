@@ -15,24 +15,30 @@
 
   /* ---------- 描き込む面。1ドットごとに [色の列, 段, 部品の番号, 光るか] ---------- */
   class Pix {
-    constructor() { this.p = new Array(W * H).fill(null); this.id = 0; }
+    constructor() { this.p = new Array(W * H).fill(null); this.id = 0; this.m = null; this.q = 1; }
+    /* 服を体の細さに合わせて横だけ縮める。m(y) が中心、q が倍率。sq() で戻す */
+    sq(m, q) { this.m = m || null; this.q = q || 1; return this; }
+    to(x, y) { return this.m ? this.m(y) + (x - this.m(y)) * this.q : x; }
+    un(x, y) { return this.m ? this.m(y) + (x - this.m(y)) / this.q : x; }
     /* 新しい部品を始める。前の部品との境目には後で影が落ちる */
     part() { this.id++; return this; }
-    set(x, y, r, i, e) { x = Math.round(x) + OX; y = Math.round(y) + OY; if (y > OY + 1 || x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return this; this.p[y * W + x] = [r, cl(i | 0, 0, 4), this.id, e]; return this; }
-    at(x, y) { return this.p[(Math.round(y) + OY) * W + Math.round(x) + OX]; }
+    set(x, y, r, i, e) { return this.dot(this.m ? this.to(x, y) : x, y, r, i, e); }
+    dot(x, y, r, i, e) { x = Math.round(x) + OX; y = Math.round(y) + OY; if (y > OY + 1 || x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return this; this.p[y * W + x] = [r, cl(i | 0, 0, 4), this.id, e]; return this; }
+    at(x, y) { return this.p[(Math.round(y) + OY) * W + Math.round(this.to(x, y)) + OX]; }
     /* 太さの変わる棒。丸みに光を当てる */
     limb(x1, y1, r1, x2, y2, r2, r, o = 0) {
       const dx = x2 - x1, dy = y2 - y1, q = dx * dx + dy * dy || 1, R = Math.max(r1, r2) + 1;
-      for (let y = Math.floor(Math.min(y1, y2) - R); y <= Math.max(y1, y2) + R; y++) for (let x = Math.floor(Math.min(x1, x2) - R); x <= Math.max(x1, x2) + R; x++) {
+      for (let y = Math.floor(Math.min(y1, y2) - R); y <= Math.max(y1, y2) + R; y++) for (let z = Math.floor(this.to(Math.min(x1, x2) - R, y)), e = this.to(Math.max(x1, x2) + R, y); z <= e; z++) {
+        const x = this.un(z, y);
         const t = cl(((x - x1) * dx + (y - y1) * dy) / q, 0, 1), k = r1 + (r2 - r1) * t, u = x - x1 - dx * t, v = y - y1 - dy * t; if (u * u + v * v > k * k + .3) continue;
-        const b = (-u * .62 - v * .78) / (k || 1); this.set(x, y, r, (b > .62 ? 4 : b > .1 ? 3 : b > -.5 ? 2 : 1) + o);
+        const b = (-u * .62 - v * .78) / (k || 1); this.dot(z, y, r, (b > .62 ? 4 : b > .1 ? 3 : b > -.5 ? 2 : 1) + o);
       }
       return this;
     }
     /* 多角形。f(x, y) が段を返す */
     poly(P, r, f) {
       const n = P.length, ys = P.map(p => p[1]), a = Math.floor(Math.min(...ys)), b = Math.ceil(Math.max(...ys));
-      for (let y = a; y <= b; y++) { const X = []; for (let i = 0, j = n - 1; i < n; j = i++) { const [x1, y1] = P[i], [x2, y2] = P[j]; if ((y1 > y) !== (y2 > y)) X.push(x1 + (y - y1) * (x2 - x1) / (y2 - y1)); } X.sort((p, q) => p - q); for (let i = 0; i + 1 < X.length; i += 2) for (let x = Math.ceil(X[i] - .5); x <= Math.floor(X[i + 1] + .5); x++) { const v = f(x, y, X[i], X[i + 1]); if (v != null) this.set(x, y, r, v); } }
+      for (let y = a; y <= b; y++) { const X = []; for (let i = 0, j = n - 1; i < n; j = i++) { const [x1, y1] = P[i], [x2, y2] = P[j]; if ((y1 > y) !== (y2 > y)) X.push(x1 + (y - y1) * (x2 - x1) / (y2 - y1)); } X.sort((p, q) => p - q); for (let i = 0; i + 1 < X.length; i += 2) for (let z = Math.ceil(this.to(X[i], y) - .5), e = Math.floor(this.to(X[i + 1], y) + .5); z <= e; z++) { const v = f(this.un(z, y), y, X[i], X[i + 1]); if (v != null) this.dot(z, y, r, v); } }
       return this;
     }
     line(x1, y1, x2, y2, r, i, e) { const n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1); for (let k = 0; k <= n; k++) this.set(x1 + (x2 - x1) * k / n, y1 + (y2 - y1) * k / n, r, i, e); return this; }
@@ -54,20 +60,16 @@
   /* 肘と膝。付け根と先から曲がる位置を出す */
   const bend = (a, b, l1, l2, s) => { const dx = b[0] - a[0], dy = b[1] - a[1], d = cl(Math.hypot(dx, dy), .5, l1 + l2 - .1), k = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)) * s, u = dx / d, v = dy / d; return [a[0] + u * k - v * h, a[1] + v * k + u * h]; };
 
-  /* 手袋。w 手首の手前, h 握る所, d 柄の向き。指は柄を横切る向きに並べる */
-  const fist = (P, w, h, d, o = 0, r = C.glove) => {
-    const l = Math.hypot(h[0] - w[0], h[1] - w[1]) || 1, u = [(h[0] - w[0]) / l, (h[1] - w[1]) / l]; if (d == null) d = Math.atan2(u[1], u[0]) + PI / 2; let c = Math.cos(d), q = Math.sin(d), n = [-q, c]; if (n[0] * u[0] + n[1] * u[1] < 0) n = [q, -c];
-    P.part().limb(w[0], w[1], 2.5, h[0], h[1], 2.1, r, o); P.line(w[0] - u[1] * 2.4, w[1] + u[0] * 2.4, w[0] + u[1] * 2.4, w[1] - u[0] * 2.4, r, 1 + o); P.part().limb(h[0] - c * .7, h[1] - q * .7, 2.4, h[0] + c * .7, h[1] + q * .7, 2.4, r, o);
-    for (const i of [-1, 1]) for (const j of [1, 2]) P.set(h[0] + c * i * 1.1 + n[0] * j, h[1] + q * i * 1.1 + n[1] * j, r, 1 + o);
-  };
-  /* 大槌が通った跡。先ほど濃く、後ろは網点で消える */
-  const smear = (P, g, a0, a1, s, r, wd = 17) => {
+  /* 手。w 手首の手前, h 手のひら。袖口の線を1本入れる */
+  const fist = (P, w, h, r = C.glove, o = 0, z = 1.9) => { const l = Math.hypot(h[0] - w[0], h[1] - w[1]) || 1, u = [(h[0] - w[0]) / l, (h[1] - w[1]) / l]; P.part().limb(h[0] - u[0] * .8, h[1] - u[1] * .8, z, h[0] + u[0] * .5, h[1] + u[1] * .5, z - .2, r, o); };
+  /* 手や足が通った跡。先ほど濃く、後ろは網点で消える */
+  const smear = (P, g, a0, a1, s, r, wd = 8) => {
     P.part(); const n = Math.abs(a1 - a0), d = Math.sign(a1 - a0), R1 = s + 1;
-    for (let y = -R1; y <= R1; y++) for (let x = -R1; x <= R1; x++) { const q = Math.hypot(x, y); if (q > R1 || q < s - wd) continue; let t = (Math.atan2(y, x) - a0) * d; while (t < 0) t += PI * 2; if (t > n) continue; const k = t / n, e = (q - s + wd) / (wd + 1), w = Math.sin(e * PI) * .9 + .1; if (w < 1 - k * 1.05) continue; const m = ((x + y) & 1); if (k < .38 && m) continue; P.set(g[0] + x, g[1] + y, r, k > .86 && e > .35 ? 4 : k > .6 ? 3 : k > .32 ? 2 : 1, 1); }
+    for (let y = -R1; y <= R1; y++) for (let x = -R1; x <= R1; x++) { const q = Math.hypot(x, y); if (q > R1 || q < s - wd) continue; const t = ((Math.atan2(y, x) - a0) * d % (PI * 2) + PI * 2) % (PI * 2); if (t > n) continue; const k = t / n, e = (q - s + wd) / (wd + 1), w = Math.sin(e * PI) * .9 + .1; if (w < 1 - k * 1.05) continue; if (k < .38 && ((x + y) & 1)) continue; P.set(g[0] + x, g[1] + y, r, k > .86 && e > .35 ? 4 : k > .6 ? 3 : k > .32 ? 2 : 1, 1); }
   };
-  /* 火の粉と土煙。L は [x, y, 大きさ, 色, 段] */
-  const bits = (P, L, D = {}) => { P.part(); for (const [x, y, r, c, i] of L) if (r < 1) P.set(x, y, (c === 'sp' ? D.sp || C.hot : C[c]), i, 1); else P.limb(x, y, r, x, y, r, (c === 'sp' ? D.sp || C.hot : C[c]), i); };
-  /* 目もと。左上の角が (-8, -10)。n ふだん、b まばたき、a 気合い、x 痛がる、t つらい */
+  /* 光の粒と土煙。L は [x, y, 大きさ, 色, 段]。光は縁取りなしの十字にする */
+  const bits = (P, L, D = {}) => { P.part(); for (const [x, y, r, c, i] of L) { const q = c === 'sp' ? RP(D.sp) || C.hot : C[c]; if (r < 1) P.set(x, y, q, i, 1); else if (c === 'sp') { const n = Math.round(r); for (let j = -n; j <= n; j++) { const v = Math.abs(j) === n ? 2 : 3; P.set(x + j, y, q, v, 1).set(x, y + j, q, v, 1); } if (n > 2) for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P.set(x + u, y + v, q, 2, 1); P.set(x, y, q, 4, 1); } else P.limb(x, y, r, x, y, r, q, i); } };
+  /* 目もと。左上の角が (-8, -10)。n ふだん、b まばたき、a 気合い、x 痛がる、t つらい、d 気絶 */
   const FACE = {
     n: ['..........', 'ee..eeee..', 'ew..eeww..', 'xw..xyww..', '..........'],
     b: ['..........', '..........', '..........', 'ee..eeee..', '..........'],
@@ -76,192 +78,153 @@
     t: ['..zzz.....', '..........', 'ee..eeee..', 'xw..xyww..', '..........'],
     d: ['..........', '..........', '..........', 'ee..eeee..', '..........']
   };
-  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  const RP = r => typeof r === 'string' ? C[r] : r;
-  /* 突きや射撃の線。先から後ろへ流れる */
-  const streak = (P, k, X, D) => { const r = RP(D.sr) || C.cloth, a = k.nw ? PI : k.a, p = k.nw ? (D.wf && k.aF != null ? X.fh : X.nh) : [k.g[0] + Math.cos(a) * k.s, k.g[1] + Math.sin(a) * k.s], n = 16 + k.st * 6; P.part(); for (const [v, u0, l] of [[-4, 4, n - 6], [0, -8, n], [4, 6, n - 8]]) for (let i = 0; i < l; i++) { const u = (D.wf && k.nw ? -10 : 2) - u0 + 8 + i, x = p[0] - Math.cos(a) * u - Math.sin(a) * v, y = p[1] - Math.sin(a) * u + Math.cos(a) * v; if (i > l * .5 && i & 1) continue; const q = P.at(x, y); if (!q) P.set(x, y, r, i < l * .3 ? 4 : i < l * .6 ? 3 : 2, 1); } };
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], RP = r => typeof r === 'string' ? C[r] : r;
+  /* 突きや射撃の線。h の先から左へ走り、後ろへ細く流れる */
+  const streak = (P, h, n, r) => { P.part(); for (const [v, u0, l] of [[-3, -5, n - 7], [0, 0, n], [3, -4, n - 9]]) for (let i = 0; i < l; i++) { if (i > l * .5 && i & 1) continue; const x = h[0] - n + 6 - u0 + i, y = h[1] + v; if (!P.at(x, y)) P.set(x, y, r, i < l * .3 ? 4 : i < l * .6 ? 3 : 2, 1); } };
   /* =====================================================================
-     1コマを描く。
-     k 姿勢: hip 腰, ch 首の付け根, hd 頭のずれ, f 顔, fN/fF 足, lN/lF 走る足, g/a/s 手前の手と武器の向き・長さ, t 奥の手の柄の上での位置, hN/hF 手だけ別に置く時,
-       aF 奥の手の武器の向き, z 武器の重なり(0一番奥 1胴の前 2頭の前), r 肩のひねり, tw 布のなびき, hot 光り方, sm 残像, b 粒, ic 顔だけ
-     D 見た目: c 色(leg shoe cuff top skin hand), body 体格, head/map/face, wp 手前の武器, wf 奥の武器, back 背中, wear 服, neck 首まわり, hat かぶり物, front 一番手前
+     1コマを描く。頭16・胴13・脚19で全高48。脚は伸ばし、足は体の真下に置く。武器は持たない
+     k 姿勢: hip 腰, ch 首の付け根, hd 頭のずれ, f 顔, fN/fF 足, lN/lF 走る足, hN/hF 手, bN/bF 肘の向き(-1で右), oF 奥の腕を胴の前に出す, hid 手前の腕を背中へ回す,
+       r 肩のひねり, tw 布のなびき, sm 手の跡の角度(先を手に合わせる。sF で奥の手), st 突きの線, b 粒, ic 顔だけ, ly 倒れて寝る
+     D 見た目: c 色(leg shin shoe cuff top cap slv arm skin hand), body 体格, head/map/face, back 背中, wear 服, neck 首まわり, hat かぶり物, over 腕の上, front 一番手前
      ===================================================================== */
+  const AL = 6.9, LL = 8.1;
+  const body = b => { const g = (k, d, m) => m + (b && b[k] != null ? b[k] : d) * .5; return { ch: g('ch', 6, 2), hp: g('hp', 5.2, 1.8), sx: g('sx', 5.2, 2.1), up: g('up', 3, .85), lo: g('lo', 2.3, .85), th: g('th', 3.7, 1), cf: g('cf', 3.4, .75), slv: b && b.slv != null ? b.slv : .3 }; };
+  const reach = (s, h) => { const x = h[0] - s[0], y = h[1] - s[1], d = Math.hypot(x, y), m = AL * 2 - .2; return d > m ? [s[0] + x / d * m, s[1] + y / d * m] : h; };
+  const lay = P => { const p = new Array(W * H).fill(null); P.p.forEach((q, i) => { if (!q) return; const x = i % W - OX, y = Math.floor(i / W) - OY, u = -y - 26 + OX, v = x - 8 + OY; if (v < OY + 1 && v > 0 && u > 0 && u < W - 1) p[v * W + u] = q; }); P.p = p; return P; };
+  /* 膝。伸ばした脚は横へずらさず、深く曲げた時だけ前へ出す */
+  const knee = (a, b) => { const n = bend(a, b, LL, LL, 1), t = cl((.985 - Math.hypot(b[0] - a[0], b[1] - a[1]) / (LL * 2)) * 11, 0, 1), m = mix(a, b, .5); return mix(m, n, t); };
   const draw = (D, k) => {
-    const P = new Pix(); if (D.mech) { D.mech(P, k.m, k); if (k.b && !k.ic) bits(P, k.b, D); return P.bake(); } const B = { ch: 6.4, hp: 5.6, sx: 5.5, up: 3.2, lo: 2.5, th: 4, cf: 4.2, slv: .3, ...D.body }, c = D.c, [hx0, hy] = k.hip, [cx, cy] = k.ch, h = k.hd || [0, 0], q0 = Math.cos(k.a), q1 = Math.sin(k.a), nh = k.hN || k.g, fh = k.hF || [k.g[0] + q0 * k.t, k.g[1] + q1 * k.t], tw = k.tw || 0, rt = k.r || 0;
-    const sN = [cx + B.sx - rt, cy + 5], sF = [cx - B.sx + .5 + rt, cy + 5], eN = bend(sN, nh, 8.5, 8.5, k.bN || 1), eF = bend(sF, fh, 8.5, 8.5, k.bF || 1), hand = c.hand || c.skin, two = !k.hF, bt = k.lN ? hy + 8 : Math.max(k.fN[1], k.fF[1]) - 10;
-    const X = { P, k, D, B, hx: hx0, hy, cx, cy, tw, bt, sw: k.ap || 0, nh, fh, sN, sF, eN, eF, C }, wp = () => D.wp && !k.nw && D.wp(P, k.g, k.a, k.s, k.hot, X);
+    const P = new Pix(); if (D.mech) { D.mech(P, k.m, k); if (k.b && !k.ic) bits(P, k.b, D); return P.bake(); }
+    const B = body(D.body), c = D.c, [hx0, hy] = k.hip, [cx, cy] = k.ch, h = k.hd || [0, 0], tw = k.tw || 0, rt = k.r || 0, sr = RP(k.sr === 'hot' ? C.hot : D.sk || D.sr) || C.cloth;
+    const sN = [cx + B.sx - rt, cy + 5.2], sF = [cx - B.sx + .4 + rt, cy + 5.2], nh = reach(sN, k.hN), fh = reach(sF, k.hF), eN = bend(sN, nh, AL, AL, k.bN || -1), eF = bend(sF, fh, AL, AL, k.bF || -1), hand = c.hand || c.skin, bt = k.lN ? hy + 9 : Math.max(k.fN[1], k.fF[1]) - 9;
+    const X = { P, k, D, B, hx: hx0, hy, cx, cy, tw, bt, sw: k.ap || 0, nh, fh, sN, sF, eN, eF, C }, q = D.sq || B.ch / ((D.body && D.body.ch) || 6), mid = y => hx0 + (cx - hx0) * cl((y - hy) / (cy - hy || 1), 0, 1), sq = (f, m = mid, s = q) => { if (!f) return; P.sq(m, s); f(X); P.sq(); };
+    const arm = (s, e, h, o) => { P.part().limb(s[0], s[1], B.up, e[0], e[1], B.up - .35, c.slv || c.skin, o).limb(s[0], s[1], B.up + .25, s[0] + (e[0] - s[0]) * B.slv, s[1] + (e[1] - s[1]) * B.slv, B.up + .1, c.cap || c.top, o).limb(e[0], e[1], B.lo + .1, h[0], h[1], B.lo - .3, c.arm || c.skin, o); fist(P, e, h, hand, o, D.hz || 1.9); };
     if (!k.ic) {
-      if (k.sm) smear(P, k.sc || k.g, k.sm[0], k.sm[1], k.sR || k.s, RP(k.sr === 'own' ? D.sk || D.sr : k.sr || D.sr) || C.cloth, k.sw); if (k.z === 0) wp(); D.back && D.back(X);
-      /* 奥の腕と、奥の手の武器 */
-      if (D.wf && k.aF != null) D.wf(P, fh, k.aF, X); P.part().limb(sF[0], sF[1], B.up - .6, eF[0], eF[1], B.up - 1, c.slv || c.skin, -1).limb(eF[0], eF[1], B.lo - .4, fh[0], fh[1], B.lo - .6, c.arm || c.skin, -1); if (!two) fist(P, mix(eF, fh, .5), fh, k.aF, -1, hand);
-      /* 脚。立つ脚は足の裏を地面に付け、走る脚は足首を軸に靴を回す */
-      const leg = (f, ox, o, q) => {
-        const a = [hx0 + ox, hy]; if (q) return stride(a, q, o); const n = bend(a, [f[0] + .5, f[1] - 4], 8.5, 8.5, k.kn || 1); n[1] = Math.min(n[1], -4.2); P.part().limb(a[0], a[1], B.th, n[0], n[1], B.cf, c.leg, o).limb(n[0], n[1], B.cf, f[0] + 1, f[1] - 5, B.cf - 1.2, c.shin || c.leg, o);
-        if (!D.bare) P.line(n[0] + 1, n[1] + 3, n[0] - 2, n[1] + 4, c.shin || c.leg, 1).line(n[0] + 2, n[1], n[0], n[1] + 1, c.leg, 1); P.part().limb(f[0] + 1, f[1] - 3, 2.2, f[0] - 2, f[1] - 1.4, 1.6, c.shoe, o).line(f[0] - 4, f[1], f[0] + 3, f[1], c.shoe, 0); if (c.cuff) P.line(f[0] - 1, f[1] - 4, f[0] + 3, f[1] - 4, c.cuff, 2 + o);
-      };
-      const stride = (a, [x, y, t], o) => {
-        const n = bend(a, [x, y], 8.5, 8.5, k.kn || 1), u = Math.cos(t), z = Math.sin(t), at = (m, v) => [x - m * u + v * z, y + m * z + v * u]; P.part().limb(a[0], a[1], B.th + .1, n[0], n[1], B.cf - .4, c.leg, o).limb(n[0], n[1], B.cf - .5, x + (n[0] - x) * .15, y + (n[1] - y) * .15, B.cf - 1.6, c.shin || c.leg, o); if (!D.bare) P.line(n[0] + 2, n[1] + 1, n[0], n[1] + 2, c.leg, 1);
-        const e = at(-1.4, 1.2), m = at(3, 2.3), b0 = at(-3, 3.6), b1 = at(4.4, 3.6), r0 = at(-2.2, -.6), r1 = at(2, -.6); P.part().limb(e[0], e[1], 2.3, m[0], m[1], 1.7, c.shoe, o).line(b0[0], b0[1], b1[0], b1[1], c.shoe, 0); if (c.cuff) P.line(r0[0], r0[1], r1[0], r1[1], c.cuff, 2 + o);
-      }, ox = k.lN ? 1 : 3;
-      if (!D.noleg) { leg(k.fF, -ox, -1, k.lF); leg(k.fN, ox, 0, k.lN); }
+      if (k.sm) { const g = k.sF ? fh : nh, s = [cx, cy + 4], a = Math.atan2(g[1] - s[1], g[0] - s[0]) + Math.sign(k.sm) * .16; smear(P, s, a - k.sm, a, Math.round(Math.max(18, Math.hypot(g[0] - s[0], g[1] - s[1]) + 1)) + (k.sR || 3), sr, k.sw || 8); }
+      D.back && D.back(X); if (!k.oF) arm(sF, eF, fh, -1); if (k.hid) arm(sN, eN, nh, -1);
+      const shoe = (at, t, o) => { const e = at(-1.3, 1.2), m = at(2.6, 2.4), b0 = at(-2.8, 3.8), b1 = at(4, 3.8); P.part().limb(e[0], e[1], 2, m[0], m[1], 1.6, c.shoe, o).line(b0[0], b0[1], b1[0], b1[1], c.shoe, 0); if (c.cuff) { const r0 = at(-1.9, -.7), r1 = at(1.8, -.7); P.line(r0[0], r0[1], r1[0], r1[1], c.cuff, 2 + o); } };
+      const leg = (ox, f, q, o) => { const a = [hx0 + ox, hy], t = q ? q[2] : f[2] || 0, an = q ? q : [f[0] + .4, f[1] - 4], n = knee(a, an), u = Math.cos(t), z = Math.sin(t); P.part().limb(a[0], a[1], B.th, n[0], n[1], B.cf + .1, c.leg, o).limb(n[0], n[1], B.cf, an[0], an[1] - 1, B.cf - .7, c.shin || c.leg, o); shoe((m, v) => [an[0] - m * u + v * z, an[1] + m * z + v * u], t, o); };
+      if (!D.noleg) { const w = k.lN ? 1 : Math.min(2.9, B.hp * .56); leg(-w, k.fF, k.lF, -1); leg(w, k.fN, k.lN, 0); }
     }
-    P.part().limb(hx0, hy - 1, B.hp, cx, cy + 5, B.ch, c.top); D.wear && D.wear(X); P.part().limb(cx - 1, cy, 2.6, cx - 1, cy + 3, 2.6, c.skin, -1); D.neck && D.neck(X); if (k.z === 1 && !k.ic) wp();
-    /* 頭 */
+    P.part().limb(hx0, hy - .5, B.hp, cx, cy + 5.4, B.ch, c.top); if (!k.ic && k.oF === 2) arm(sF, eF, fh, -1); sq(D.wear); P.part().limb(cx - 1, cy, 2.3, cx - 1, cy + 3, 2.3, c.skin, -1); sq(D.neck); if (!k.ic && k.oF === 1) arm(sF, eF, fh, 0);
     const x = X.x = Math.round(cx + h[0]), y = X.y = Math.round(cy + h[1]) + 1, [ax, ay] = D.at || [-10, -16]; D.hair && D.hair(X); P.part().grid(D.head, x + ax, y + ay, D.map); if (k.mk !== 2) P.grid((D.face || FACE)[k.f || 'n'] || FACE.n, x - 7, y - 9, D.map); D.hat && D.hat(X); if (k.ic) return P.bake();
-    if (k.z === 2) wp(); if (k.z && two && D.wp && !k.nw) fist(P, mix(eF, fh, .72), fh, k.a, -1, hand); D.front && D.front(X);
-    /* 手前の腕 */
-    const e = B.slv; P.part().limb(sN[0], sN[1], B.up, eN[0], eN[1], B.up - .6, c.slv || c.skin).limb(sN[0], sN[1], B.up + .4, sN[0] + (eN[0] - sN[0]) * e, sN[1] + (eN[1] - sN[1]) * e, B.up + .2, c.cap || c.top).part().limb(eN[0], eN[1], B.lo, nh[0], nh[1], B.lo - .4, c.arm || c.skin); if (k.z === 3) wp(); fist(P, mix(eN, nh, .66), nh, k.hN ? null : k.a, 0, hand); D.over && D.over(X);
-    if (k.st) streak(P, k, X, D); if (k.b) bits(P, k.b, D); return P.bake();
+    if (k.oF === 3) arm(sF, eF, fh, 0); D.front && D.front(X); if (!k.hid) { arm(sN, eN, nh, 0); sq(D.over, () => sN[0], .82); }
+    if (k.st) streak(P, k.stF ? fh : nh, 14 + k.st * 6, sr); if (k.b) bits(P, k.b, D); return (k.ly ? lay(P) : P).bake();
   };
   const A = Math.PI / 180, dy = (p, n) => p && [p[0], p[1] + n];
   /* =====================================================================
-     武器の型ごとの動き。MOVE[型](直し) が {POSE, SEQ} を返す。直しの i は待機、u は必殺の1コマ目に重ねる本人の癖
+     動き。MOVE[型](待機, 決め) が {POSE, SEQ} を返す。型は攻め方で、武器は持たず手と体だけで見せる
      ===================================================================== */
-  /* 走り。着地 → 踏みしめ → 蹴り出し → 巻き上げ → 引きつけ → 振り出し。奥の腕は奥の脚と逆に振る */
-  const LEG = [[-10, -5, -.35], [1, -4, 0], [10, -7, .75], [12, -13, 1.35], [3, -12, .8], [-10, -10, .05]], ARM = [[-17, -25], [-14, -20], [-8, -16], [-2, -17], [-7, -16], [-14, -21]], TR = [1.5, .8, -.6, -1.5, -.8, .6];
-  const runs = f => [0, 1, 2, 3, 4, 5].map(i => { const b = [0, 1, -2][i % 3], l = j => { const q = LEG[j % 6]; return [q[0] + 1, q[1] + (b < 0 ? -1 : 0), q[2]]; }, w = [1, 2, 0][i % 3]; return { hip: [1, -18 + b], ch: [-5, -31 + b], hd: [-1, 0], f: 'a', fN: [0, 0], fF: [0, 0], lN: l(i), lF: l(i + 3), z: 1, hot: 1, tw: 8 + w * 2, ap: 1 + w, r: -TR[i], bN: -1, bF: -1, hF: dy(ARM[i], b), ...f(i, b, [-2, 0, 1][i % 3], TR[i]) }; });
-  /* 息づかい。胸が1ドット沈み、手と武器も一緒に下がる */
-  const idles = I => { const d = { ch: dy(I.ch, 1), g: dy(I.g, 1), hN: dy(I.hN, 1), hF: dy(I.hF, 1) }; return [I, { ...I, tw: 1 }, { ...I, ...d, hF: I.hF, hd: [0, -1], tw: 2 }, { ...I, ...d, tw: 3 }, { ...I, ...d, tw: 2, hot: (I.hot || 0) * 1.2 }, { ...I, f: 'b', tw: 1 }]; };
+  const P0 = { hip: [0, -20], ch: [0, -33], fN: [3.4, 0], fF: [-4, -1], hN: [6.4, -16], hF: [-6.4, -16.6], f: 'n', bN: -1, bF: -1 };
+  /* 待機の立ち方 */
+  const ST = {
+    n: {}, wide: { fN: [4.6, 0], fF: [-5, -1], hN: [9, -17], hF: [-9, -17], bF: 1 }, hip: { hN: [4.4, -20.6], fN: [4.4, 0] }, kim: { hN: [4.6, -20.6], hF: [-4.6, -20.6], bF: 1, oF: 2, fN: [4.4, 0], fF: [-4.8, -1] },
+    cross: { hF: [3.4, -23.4], oF: 1, hN: [-4.6, -24.4] }, clasp: { hF: [-2, -20], bF: 1, oF: 1, hN: [0, -19.6] }, low: { hF: [-2, -17], bF: 1, oF: 1, hN: [0, -16.6] }, pray: { hF: [-3.4, -25], bF: 1, oF: 1, hN: [-1.6, -24.6] },
+    chin: { hF: [1, -22.6], oF: 1, hN: [-3.4, -29.6], hd: [0, 0] }, back: { hN: [1, -19], hid: 1, hF: [0, -19], bF: 1 }, palm: { hF: [-14, -24], bF: 1, hN: [4.4, -20.6] }, open: { hF: [-12.6, -22], bF: 1, hN: [12.6, -22] },
+    guard: { hF: [-9, -26], bF: 1, oF: 1, hN: [-1, -23], fN: [4.6, 0], fF: [-5, -1] }, paws: { hF: [-10, -20.6], bF: 1, oF: 1, hN: [-1, -20], hd: [-1, 1] }, belly: { hN: [-2, -18.6], hF: [-6.6, -17] }, cheek: { hN: [2.6, -30.4], hF: [1.4, -21], oF: 1 },
+    brim: { hF: [-9.6, -39.6], bF: 1, oF: 3, hN: [4.4, -20.6] }, salute: { hN: [6.6, -39.4], bN: 1 }, scarf: { hN: [-1, -28.6], hF: [-6.4, -17] }, pocket: { hN: [4, -18.4], hF: [-5, -18.6], bF: 1 }, cheer: { hF: [-11.4, -27], bF: 1, oF: 2, hN: [11.4, -27] }, fist: { hN: [8.6, -30], hF: [-6.4, -17] }
+  };
+  /* 必殺の決め */
+  const UL = {
+    up: { hN: [15, -42], bN: 1, hF: [-13, -25], bF: 1, oF: 1, hd: [0, -1] }, fwd: { hF: [-19, -29], bF: 1, oF: 1, hN: [4.4, -20.6], ch: [-1, -33] }, both: { hN: [16, -41], bN: 1, hF: [-16, -41], bF: 1, oF: 3, hd: [0, -1] }, open: { hN: [16, -30], hF: [-16, -30], bF: 1, hd: [0, -1] },
+    x: { hF: [5, -28], oF: 1, hN: [-7, -28], fN: [5, 0], fF: [-5.4, -1] }, thrust: { hF: [-18, -30], bF: 1, oF: 1, hN: [-9, -25], ch: [-2, -32], fN: [7, 0], fF: [-6, 0] }, charge: { hF: [-2, -22], bF: 1, oF: 1, hN: [8, -21], hip: [1, -19.4], ch: [2, -32.4], fN: [6, 0], fF: [-6, 0], r: -1.5 },
+    roar: { hN: [13, -21], hF: [-13, -21], bF: 1, hd: [1, -1], ch: [0, -33], hip: [0, -19.6], fN: [6, 0], fF: [-6, 0] }, hat: { hF: [-9.6, -39.6], bF: 1, oF: 3, hN: [13, -23] }, pray: { hF: [-4, -27], bF: 1, oF: 1, hN: [-2, -26.6], hd: [0, 1] }, face: { hN: [-4, -31], hF: [-13, -20], bF: 1, hd: [0, 0] }, point: { hF: [-15, -40], bF: 1, oF: 3, hN: [4.4, -20.6], hd: [0, -1] }
+  };
+  /* 走り。着地 → 踏みしめ → 蹴り出し → 巻き上げ → 引きつけ → 振り出し。腕は脚と逆に振る */
+  const LEG = [[-9, -5, -.35], [0, -4, 0], [8, -6.4, .75], [10.6, -12, 1.35], [3, -12, .8], [-8, -9.4, .05]], ARM = [[-9, 4], [-5, 9], [1, 11.4], [7, 8], [3, 10.6], [-5, 8]];
+  const run = [0, 1, 2, 3, 4, 5].map(i => { const b = [0, 1, -2][i % 3], l = j => { const q = LEG[j % 6]; return [q[0], q[1] + (b < 0 ? -1 : 0), q[2]]; }, c = [-4, -32 + b], m = (j, s) => { const q = ARM[j % 6]; return [c[0] + s + q[0], c[1] + 5 + q[1]]; }, w = [1, 2, 0][i % 3]; return { ...P0, hip: [0, -19 + b], ch: c, hd: [-1, 0], f: 'a', lN: l(i), lF: l(i + 3), hN: m(i + 3, 5), hF: m(i, -5), tw: 8 + w * 2, ap: 1 + w }; });
+  /* 息づかい。胸と手が1ドット沈み、頭が少し遅れる */
+  const idles = I => { const d = { ch: dy(I.ch, 1), hN: dy(I.hN, 1), hF: dy(I.hF, 1) }; return [I, { ...I, tw: 1 }, { ...I, ...d, hd: [I.hd ? I.hd[0] : 0, (I.hd ? I.hd[1] : 0) - 1], tw: 2 }, { ...I, ...d, tw: 3 }, { ...I, ...d, tw: 2 }, { ...I, f: 'b', tw: 1 }]; };
   const SQ = {
     idle: { q: [[0, .5], [1, .14], [2, .14], [3, .4], [4, .14], [1, .14], [0, .5], [1, .14], [2, .14], [3, .4], [4, .14], [5, .12]], loop: 1 }, run: { q: [0, 1, 2, 3, 4, 5].map(i => [i, .075]), loop: 1 }, weak: { q: [[0, .42], [1, .3], [2, .42], [3, .3]], loop: 1 },
-    hurt: { q: [[0, .13], [1, .14]] }, down: { q: [[0, .16], [1, .22], [2, 9]] }, cut: { q: [[0, .14], [1, .06], [2, .16], [3, .6]] }
+    hurt: { q: [[0, .13], [1, .14]] }, down: { q: [[0, .16], [1, .2], [2, 9]] }, cut: { q: [[0, .14], [1, .06], [2, .16], [3, .6]] }
   };
-  const red = o => ({ ...o, sr: 'own' });
-  /* 武器を下ろして片膝をつく。O は武器の置き方 */
-  const kneel = (I, O) => [0, 1, 1, 0].map((b, i) => ({ ...I, hip: [4, -11], ch: [-2, -24 + b], hd: [-2, 2], f: 't', fN: [13, 0], fF: [-6, 0], z: 1, bN: -1, bF: -1, r: 0, hN: null, hF: null, hot: i > 1 ? .2 : .6, tw: 1, ...O(b, 0) }));
-  const fall = (I, O) => [{ ...I, hip: [5, -15], ch: [7, -28], hd: [2, 1], f: 'x', g: [I.g[0] + 9, I.g[1] + 5], hF: [-7, -26], bF: -1, tw: -5, hot: .4 }, { ...kneel(I, O)[0], f: 'x', hot: .2 }, { ...I, hip: [6, -9], ch: [-4, -18], hd: [-3, 4], f: 'd', mk: 2, fN: [14, 0], fF: [-5, 0], z: 1, bN: -1, bF: -1, r: 0, hN: null, hF: null, hot: .1, tw: 1, ...O(1, 1) }];
-  const hurts = (I, o1 = {}, o2 = {}) => [{ ...I, hip: [4, -17], ch: [7, -30], hd: [2, 1], f: 'x', fF: [-7, -1], g: [I.g[0] + 8, I.g[1] + 2], hF: I.hF && [-8, -29], bF: -1, tw: -5, hot: .6, ...o1 }, { ...I, hip: [3, -17], ch: [3, -31], hd: [1, 1], f: 'x', g: [I.g[0] + 4, I.g[1] + 2], hF: I.hF && [-9, -21], bF: -1, tw: -2, hot: .8, ...o2 }];
-
+  /* 片膝をつき、手前の手を膝に置く */
+  const kneel = b => ({ ...P0, hip: [2, -11], ch: [-1, -23 + b], hd: [-1, 1], f: 't', fN: [11, 0], fF: [-6, 0], hN: [-5, -12 + b], hF: [-9, -11 + b], bF: 1, oF: 1, tw: 1 });
+  const weak = [0, 1, 1, 0].map(kneel), hurt = [{ ...P0, hip: [2, -19], ch: [5, -31], hd: [1, 1], f: 'x', fN: [6, 0], fF: [-4, -1], hN: [14, -24], hF: [-7, -26], bF: 1, tw: -5 }, { ...P0, hip: [1, -19], ch: [3, -32], hd: [1, 1], f: 'x', fN: [5, 0], hN: [10, -20], hF: [-6, -21], tw: -2 }];
+  const down = [{ ...hurt[0], hip: [3, -17], ch: [7, -29] }, { ...kneel(1), f: 'x', hN: [6, -9], hF: [-10, -7] }, { ...P0, f: 'd', hN: [9, -18], hF: [-8, -18], hd: [1, 0], ly: 1 }];
+  /* 攻めの部品 */
+  const WD = { ...P0, hip: [2, -19], ch: [3, -32], hd: [-1, 0], f: 'a', fN: [6, 0], fF: [-5, 0], r: -1.4, tw: -1 }, LG = { ...P0, hip: [-4, -17], ch: [-7, -30], hd: [-1, 0], f: 'a', fN: [7, 0], fF: [-12, 0], r: 1.4, tw: 11, bF: 1 };
+  const dust = [[-27, -2, 2.2, 'cloth', -1], [-31, -1.6, 1.5, 'cloth', 0], [-23, -1.4, 1.8, 'cloth', 0], [-30, -6, 1.2, 'cloth', 0], [-10, -1.4, 1.6, 'cloth', -1]], sp = (x, y, n = 6) => [[x, y, n > 4 ? 3 : 2, 'sp', 4], ...[[-5, -3, 4], [4, -5, 3], [-3, 5, 3], [6, 2, 4], [-8, 2, 3]].slice(0, n - 1).map(([a, b, i]) => [x + a, y + b, .5, 'sp', i])];
+  const q_ = L => L.map((t, i) => [i, t]), sq_ = (L, h) => ({ q: q_(L), hit: h }), qU = (L, h) => ({ q: L.map((t, i) => [i + 4, t]), hit: h }), off = p => ({ ...p, sm: null, st: 0, b: null, tw: 5 });
+  /* 必殺の大写し4コマ。待機から決めへ */
+  const cutP = (I, U) => [{ ...I, f: 'a' }, { ...P0, ...U, f: 'a', tw: 5 }, { ...P0, ...U, f: 'a', tw: 3 }, { ...P0, ...U, f: 'a', tw: 1 }];
+  const mk = (I, U, atk, sk, ult, qa, qs, qu) => ({ POSE: { idle: idles(I), run, hurt, weak, down, atk, sk, ult: [...cutP(I, U), ...ult] }, SEQ: { ...SQ, atk: qa, sk: qs, ult: qu } });
+  const slash = (a, o) => ({ sm: a * A, ...o });
+  const mkM = (POSE, SEQ) => ({ POSE, SEQ: { ...SQ, ...SEQ } });
   const MOVE = {
-    /* 大槌。肩に担ぎ、両手で叩きつける。握る所から頭まで37、両手の間9 */
-    hammer: (o = {}) => {
-      const S0 = (o.i && o.i.s) || 37, I = { hip: [1, -19], ch: [-1, -33], fN: [9, 0], fF: [-8, 0], s: S0, hot: 1, g: [-7, -24], a: -36 * A, t: 0, z: 1, bN: -1, hF: [-14, -16], bF: -1, ...o.i }, D2 = { hF: null, s: S0, t: 9, r: 0 };
-      const back = { ...I, ...D2, hip: [3, -16], ch: [4, -30], hd: [-1, 0], f: 'a', fN: [11, 0], g: [2, -22], a: -26 * A, t: 7, r: -2 }, deep = { ...back, hip: [5, -14], ch: [7, -28], fN: [12, 0], g: [9, -23], a: -8 * A, r: -2.5, tw: -1 }, low = { ...deep, hip: [6, -13], ch: [8, -27], hd: [-1, 1], g: [10, -21], a: 2 * A };
-      const top = { ...I, ...D2, hip: [1, -20], ch: [0, -34], f: 'a', fN: [10, 0], fF: [-13, -3], g: [4, -42], a: -72 * A, bN: 1, bF: 1, tw: 5, sm: [-10 * A, -72 * A], sc: [3, -36] }, mid = { ...I, ...D2, hip: [-3, -18], ch: [-6, -32], hd: [-1, 0], f: 'a', fN: [10, 0], fF: [-15, -1], g: [-15, -36], a: -148 * A, z: 2, bN: 1, bF: 1, tw: 9, sm: [-60 * A, -148 * A], sc: [-10, -34] };
-      const land = { ...I, ...D2, hip: [-4, -14], ch: [-9, -27], hd: [-1, 1], f: 'a', fN: [11, 0], fF: [-16, 0], g: [-15, -17], a: -198 * A, z: 2, tw: 12, r: 1.5 }, hit = { ...land, sm: [-112 * A, -196 * A], sc: [-13, -26] }, sink = { ...land, hip: [-4, -13], ch: [-9, -26], g: [-15, -16], a: -199 * A, tw: 5 }, rise = { ...land, hip: [-2, -16], ch: [-5, -30], hd: [0, 0], fF: [-13, 0], g: [-11, -20], a: -186 * A, tw: 2, r: 1 };
-      const rest = { ...I, ...D2, hip: [1, -18], ch: [0, -32], g: [-4, -24], a: -42 * A, t: 7, tw: -1 }, ready = { ...I, ...D2, hip: [2, -18], ch: [1, -32], f: 'a', g: [-5, -23], a: -36 * A, t: 7 };
-      const cane = (b, d) => d ? { g: [-19, -14], a: 90 * A, s: 13, t: 0, hN: [-2, -3], hF: [-19, -14] } : { g: [-19, -20 + b], a: 90 * A, s: 19 - b, t: 0, hN: [1, -10 + b], hF: [-19, -20 + b] };
-      return { POSE: {
-        idle: idles(I), run: runs((i, b, lag, tr) => ({ s: S0, g: [-11 - tr * .6, -21 + b], a: (-37 + lag * 2) * A, t: 0 })),
-        atk: [ready, back, { ...back, hip: [4, -15], ch: [5, -29], g: [5, -22], a: -18 * A, r: -2.5 }, top, mid, hit, sink, rise, rest],
-        sk: [ready, { ...deep, hot: 1.2 }, { ...low, hot: 1.6, b: [[36, -26, .5, 'sp', 3], [43, -20, .5, 'sp', 2], [31, -31, .5, 'sp', 4]] }, red({ ...top, hot: 2 }), red({ ...mid, hot: 2 }), red({ ...hit, hot: 2, b: [[-58, -12, 1.4, 'sp', 1], [-55, -21, .5, 'sp', 4], [-37, -20, .5, 'sp', 4], [-60, -25, .5, 'sp', 3], [-34, -1, 1.6, 'cloth', -1], [-30, -2, 2, 'cloth', 0], [-60, -1, 1.6, 'cloth', -1]] }), { ...sink, hot: 1.6, b: [[-60, -21, .5, 'sp', 3], [-52, -29, .5, 'sp', 3], [-35, -25, .5, 'sp', 2]] }, { ...rise, hot: 1.2 }, rest],
-        ult: [{ ...I, hF: [-13, -41], f: 'a' }, { ...I, hF: [-14, -39], mk: 1, f: 'a' }, { ...I, hF: [-13, -33], mk: 2, hot: 1.2 }, { ...I, mk: 2, hip: [1, -18], ch: [-1, -32], hot: 1.6 },
-          { ...ready, mk: 2, hot: 1.6 }, { ...deep, mk: 2, hot: 1.8 }, { ...low, mk: 2, hot: 2, tw: 3, b: [[44, -44, 1.4, 'sp', 1], [38, -48, .5, 'sp', 4], [48, -30, .5, 'sp', 3]] }, red({ ...top, mk: 2, hot: 2 }), red({ ...mid, mk: 2, hot: 2 }),
-          red({ ...hit, mk: 2, hot: 2, tw: 15, b: [[-58, -14, 2.2, 'sp', 1], [-52, -28, 1.4, 'sp', 1], [-40, -24, .5, 'sp', 4], [-60, -32, .5, 'sp', 4], [-46, -36, .5, 'sp', 3], [-34, -1, 2, 'cloth', -1], [-29, -3, 2.6, 'cloth', 0], [-25, -1, 1.4, 'cloth', -1], [-60, -1, 1.8, 'cloth', -1]] }), { ...sink, mk: 2, hot: 2, tw: 8, b: [[-56, -31, 1.4, 'sp', 1], [-46, -39, .5, 'sp', 3], [-60, -23, .5, 'sp', 3], [-36, -31, .5, 'sp', 2]] }, { ...rise, mk: 2, hot: 1.6 }, { ...rest, mk: 1, hot: 1.2 }],
-        hurt: hurts(I), weak: kneel(I, cane), down: fall(I, cane)
-      }, SEQ: { ...SQ, atk: { q: [[0, .06], [1, .07], [2, .13], [3, .05], [4, .05], [5, .09], [6, .18], [7, .09], [8, .08]], hit: 5 }, sk: { q: [[0, .07], [1, .08], [2, .18], [3, .05], [4, .05], [5, .1], [6, .24], [7, .1], [8, .08]], hit: 5 }, ult: { q: [[4, .08], [5, .08], [6, .2], [7, .05], [8, .05], [9, .14], [10, .3], [11, .1], [12, .1]], hit: 5 } } };
+    /* 両こぶしを組んで振り下ろす */
+    hammer: (I, U) => {
+      const up = { ...WD, hip: [1, -20], ch: [2, -34], hd: [-1, 0], hN: [17, -44], bN: 1, hF: [-13, -44], bF: 1, oF: 3, r: 0, tw: 2 }, hit = { ...LG, hip: [-4, -14], ch: [-8, -26], hd: [-1, 1], hN: [-18, -12], hF: [-21, -13], oF: 1, sF: 1, tw: 12, ...slash(-114, { sR: 3 }), b: dust }, rs = { ...P0, ...I, tw: 2 }, w = { ...WD, hN: [12, -36], bN: 1, hF: [2, -34], bF: 1, oF: 1 };
+      return mk(I, U, [w, up, hit, off(hit), rs], [w, up, { ...up, hd: [-1, -1], tw: 4, b: null }, hit, off(hit), rs], [w, up, { ...up, hd: [-1, -1], b: sp(2, -63) }, { ...hit, b: [...dust, ...sp(-22, -18)] }, off(hit), rs], sq_([.09, .13, .1, .17, .09], 2), sq_([.08, .1, .16, .11, .22, .09], 3), qU([.1, .1, .2, .12, .3, .12], 3));
     },
-    /* 大盾。g が盾の右の縁を持つ手、a は盾の傾き。盾は体の前に立てて置く */
-    shield: (o = {}) => {
-      const I = { hip: [3, -19], ch: [2, -33], fN: [11, 0], fF: [-5, 0], s: 0, g: [-10, -20], a: 0, t: 0, z: 3, bN: -1, hF: [-14, -23], bF: -1, hot: 0, ...o.i };
-      const pull = { ...I, hip: [6, -17], ch: [7, -31], f: 'a', fN: [14, 0], fF: [-4, 0], g: [-3, -21], hF: [-7, -24], a: 6 * A, r: -2, tw: -1 }, bash = { ...I, hip: [-4, -16], ch: [-7, -29], hd: [-1, 0], f: 'a', fN: [12, 0], fF: [-14, 0], g: [-20, -22], hF: [-24, -25], a: -9 * A, r: 2, tw: 10 }, back = { ...I, hip: [0, -18], ch: [-2, -32], fF: [-9, 0], g: [-12, -21], hF: [-16, -24], a: -3 * A, tw: 3 };
-      const lift = { ...I, hip: [4, -19], ch: [4, -33], f: 'a', g: [-5, -31], hF: [-9, -34], a: 6 * A, bN: -1, tw: 1 }, slam = { ...I, hip: [-3, -14], ch: [-5, -27], hd: [-1, 1], f: 'a', fN: [11, 0], fF: [-12, 0], g: [-17, -20], hF: [-21, -23], a: 0, tw: 9, b: [[-34, -1, 2, 'cloth', -1], [-39, -2, 1.4, 'cloth', 0], [-12, -1, 1.8, 'cloth', -1], [-31, -4, 1.2, 'cloth', 0]] };
-      const lay = (b, d) => d ? { g: [-14, -13], a: -58 * A, z: 1, hF: [-18, -10] } : { g: [-10, -18 + b], a: -4 * A, z: 3, hF: [-14, -20 + b] };
-      return { POSE: {
-        idle: idles(I), run: runs((i, b, lag, tr) => ({ s: 0, g: [-16 - tr * .5, -22 + b], hF: [-20, -25 + b], a: (-6 + lag * 2) * A, t: 0, z: 3 })), atk: [{ ...pull, g: [-3, -22], hF: [-7, -25], ch: [5, -32] }, pull, { ...bash, hip: [0, -17], ch: [-2, -30], g: [-12, -22], hF: [-16, -25] }, bash, { ...bash, tw: 4 }, back],
-        sk: [pull, lift, { ...lift, ch: [4, -34], g: [-5, -33], hF: [-9, -36] }, slam, { ...slam, b: null, tw: 4 }, back], ult: [{ ...pull, f: 'a' }, lift, slam, { ...slam, b: null, tw: 3 }, pull, lift, { ...lift, ch: [4, -34], g: [-5, -34], hF: [-9, -37], hot: 1 }, { ...slam, hot: 1 }, { ...slam, hot: 1, b: null, tw: 4 }, back],
-        hurt: hurts(I, { a: 9 * A, hF: [-4, -22] }, { a: 4 * A, hF: [-7, -22] }), weak: kneel(I, lay), down: fall(I, lay).map((k, i) => i ? k : { ...k, a: 10 * A, hF: [-3, -20] })
-      }, SEQ: { ...SQ, atk: { q: [[0, .07], [1, .14], [2, .05], [3, .1], [4, .12], [5, .1]], hit: 3 }, sk: { q: [[0, .07], [1, .08], [2, .16], [3, .1], [4, .2], [5, .1]], hit: 3 }, ult: { q: [[4, .1], [5, .1], [6, .2], [7, .12], [8, .34], [9, .12]], hit: 3 } } };
+    /* 体ごと押し込む。技は両手のひらを前へ */
+    shield: (I, U) => {
+      const w = { ...WD, hN: [2, -24], hF: [-6, -24], bF: 1, oF: 1 }, b = { ...LG, ch: [-9, -29], hN: [-13, -24], hF: [-14, -29], bF: -1, oF: 1, r: 2.4, st: 1 }, g = { ...P0, hip: [-1, -18], ch: [-3, -31], f: 'a', fN: [7, 0], fF: [-8, 0], hF: [-17, -30], bF: 1, oF: 1, hN: [-14, -23], tw: 7, b: sp(-20, -27) }, rs = { ...P0, ...I, tw: 2 };
+      return mk(I, U, [w, b, off(b), rs], [w, { ...w, hN: [1, -26], hF: [-7, -27], tw: 2 }, g, { ...g, b: sp(-21, -28, 4), tw: 4 }, rs], [w, { ...w, tw: 3 }, g, { ...g, b: sp(-21, -28), tw: 9 }, off(g), rs], sq_([.15, .11, .14, .09], 1), sq_([.09, .13, .14, .18, .1], 2), qU([.1, .16, .14, .28, .12, .1], 2));
     },
-    /* 杖。手前の手で杖を立てて持ち、掲げてから前へ振る */
-    staff: (o = {}) => {
-      const I = { hip: [1, -19], ch: [0, -33], fN: [7, 0], fF: [-6, 0], s: 25, g: [-9, -20], a: -98 * A, t: 0, z: 2, bN: -1, hF: [-12, -15], bF: -1, hot: 0, ...o.i };
-      const up1 = { ...I, f: 'a', hip: [2, -18], ch: [2, -32], g: [-9, -26], a: -88 * A, r: -1.5 }, up2 = { ...I, hip: [2, -20], ch: [1, -34], f: 'a', g: [-12, -34], a: -93 * A, hF: [-13, -20], r: -1, tw: 3, hot: 1 }, cast = { ...I, hip: [-1, -18], ch: [-3, -32], f: 'a', fN: [9, 0], fF: [-11, 0], g: [-18, -28], a: -158 * A, hF: [-5, -18], r: 2, tw: 8, hot: 1 };
-      const lean = (b, d) => d ? { g: [-14, -4], a: 176 * A, z: 1, hF: [-9, -3] } : { g: [-14, -19 + b], a: -90 * A, z: 2, hF: [-12, -8 + b] };
-      return { POSE: {
-        idle: idles(I), run: runs((i, b, lag, tr) => ({ hot: 0, s: 25, g: [-12 - tr, -20 + b], a: (-118 + lag * 3) * A, t: 0, z: 2 })), atk: [up1, { ...up2, hip: [2, -19], ch: [1, -33], g: [-10, -31], a: -78 * A }, { ...cast, sm: [-80 * A, -156 * A], sc: [-12, -30], sR: 30, sw: 9 }, { ...cast, hot: .5, tw: 4 }, { ...I, g: [-12, -23], a: -120 * A }],
-        sk: [up1, up2, { ...up2, hd: [0, -1], tw: 5, hot: 2 }, { ...up2, tw: 4, hot: 2, hF: [-17, -25] }, { ...up1, hot: .5 }], ult: [up1, up2, { ...up2, hot: 2, hF: [-17, -25] }, { ...up2, hot: 2, hF: [-17, -27], hd: [0, -1], tw: 5 }, up1, up2, { ...up2, hd: [0, -1], hot: 2, tw: 5 }, { ...up2, hip: [2, -21], ch: [1, -35], g: [-12, -36], hF: [-16, -30], hot: 2, tw: 8 }, { ...up2, hF: [-17, -25], hot: 1, tw: 4 }, { ...up1, hot: .5 }],
-        hurt: hurts(I, { a: -134 * A }, { a: -112 * A }), weak: kneel(I, lean), down: fall(I, lean)
-      }, SEQ: { ...SQ, atk: { q: [[0, .07], [1, .12], [2, .07], [3, .16], [4, .09]], hit: 2 }, sk: { q: [[0, .08], [1, .1], [2, .12], [3, .26], [4, .1]], hit: 3 }, ult: { q: [[4, .08], [5, .1], [6, .16], [7, .3], [8, .14], [9, .1]], hit: 3 } } };
+    /* 片手を高く掲げ、前へ振り出す */
+    staff: (I, U) => {
+      const up = { ...P0, hip: [1, -20], ch: [1, -33], f: 'a', fN: [4.4, 0], hN: [3, -21], hF: [-13, -44], bF: 1, oF: 3, tw: 3, b: sp(-13, -47) }, w = { ...WD, hN: [13, -34], bN: 1, hF: [-8, -24], bF: 1, oF: 1 }, c = { ...LG, hip: [-2, -18], ch: [-4, -31], fN: [5, 0], fF: [-9, 0], hN: [-17, -30], hF: [-8, -20], tw: 8, ...slash(-108, { sR: 2, sw: 6 }), b: sp(-21, -30) }, rs = { ...P0, ...I, tw: 2 };
+      return mk(I, U, [w, c, off(c), rs], [{ ...up, b: null, tw: 1 }, up, { ...up, b: sp(-14, -48, 4), tw: 6, hd: [0, -1] }, rs], [{ ...up, b: null }, up, { ...up, tw: 6, hd: [0, -1], b: sp(-14, -49) }, { ...c, b: sp(-22, -31) }, off(c), rs], sq_([.15, .1, .15, .09], 1), sq_([.12, .14, .26, .1], 2), qU([.1, .14, .24, .14, .24, .1], 3));
     },
-    /* 両手の短い刃物。低く構え、跳び込んで2回斬る */
-    twin: (o = {}) => {
-      const I = { hip: [2, -16], ch: [-3, -30], fN: [10, 0], fF: [-9, 0], s: 13, g: [-7, -12], a: -186 * A, t: 0, z: 2, bN: -1, hF: [-17, -29], aF: -104 * A, bF: -1, hot: 0, ...o.i };
-      const coil = { ...I, hip: [5, -13], ch: [3, -26], hd: [-2, 1], f: 'a', fN: [13, 0], fF: [-7, 0], g: [15, -21], a: -28 * A, z: 1, hF: [-8, -20], aF: -60 * A, r: -2.5, tw: 1 }, sl1 = { ...I, hip: [-3, -16], ch: [-8, -28], hd: [-1, 0], f: 'a', fN: [13, -1], fF: [-14, 0], g: [-24, -24], a: 168 * A, hF: [2, -18], aF: 10 * A, r: 2.5, tw: 11, sm: [-70 * A, -182 * A], sc: [-7, -24], sR: 29, sw: 9 };
-      const sl2 = { ...I, hip: [-4, -15], ch: [-10, -27], hd: [-1, 1], f: 'a', fN: [13, 0], fF: [-15, 0], g: [-3, -13], a: 60 * A, z: 2, hF: [-26, -25], aF: 178 * A, r: -2, tw: 8, sm: [100 * A, 196 * A], sc: [-11, -22], sR: 28, sw: 9 }, rec = { ...I, hip: [0, -15], ch: [-5, -28], fF: [-11, 0], tw: 3 };
-      const drop = (b, d) => d ? { g: [-12, -2], a: 180 * A, hF: [-17, -3], aF: 160 * A } : { g: [-3, -9 + b], a: -200 * A, hF: [-16, -5], aF: 175 * A };
-      const open = { ...I, hip: [2, -18], ch: [0, -32], hd: [-1, 0], f: 'a', fN: [11, 0], fF: [-10, 0], g: [15, -38], a: -52 * A, z: 1, bN: 1, hF: [-17, -39], aF: -112 * A, bF: 1, tw: 2 }, cross = { ...sl2, g: [-20, -14], a: 150 * A, hF: [-24, -27], aF: 200 * A, r: 0, tw: 10, sm: [-60 * A, -205 * A], sc: [-8, -24], sR: 31, sw: 11 };
-      return { POSE: {
-        idle: idles(I), run: runs((i, b, lag, tr) => ({ hip: [2, -16 + b], ch: [-8, -28 + b], s: 13, g: [6 + tr * 4, -17 + b], a: 24 * A, z: 1, hF: [[-19, -22], [-16, -19], [-9, -16], [-3, -17], [-8, -16], [-16, -19]][i].map((v, j) => v + (j ? b : 0)), aF: -150 * A })), atk: [{ ...coil, hip: [4, -14], ch: [1, -28], g: [9, -19], a: -50 * A }, coil, sl1, sl2, { ...sl2, sm: null, tw: 4 }, rec],
-        sk: [{ ...coil, g: [9, -19], a: -50 * A }, coil, sl1, sl2, open, cross, { ...cross, sm: null, tw: 5 }, rec], ult: [{ ...I, f: 'a', g: [-6, -28], a: -140 * A, hF: [-14, -31], aF: -120 * A }, { ...I, f: 'a', g: [-4, -29], a: -112 * A, hF: [-12, -31], aF: -150 * A }, { ...coil, f: 'a' }, { ...coil, f: 'a', tw: 4 }, coil, { ...coil, hip: [6, -12], ch: [4, -25], tw: 4 }, sl1, sl2, open, cross, { ...cross, sm: null, tw: 5 }, rec],
-        hurt: hurts(I), weak: kneel(I, drop), down: fall(I, drop)
-      }, SEQ: { ...SQ, atk: { q: [[0, .06], [1, .1], [2, .08], [3, .08], [4, .13], [5, .09]], hit: 2 }, sk: { q: [[0, .06], [1, .12], [2, .08], [3, .08], [4, .09], [5, .08], [6, .18], [7, .1]], hit: 2 }, ult: { q: [[4, .08], [5, .14], [6, .08], [7, .08], [8, .12], [9, .08], [10, .28], [11, .12]], hit: 5 } } };
-    }
-  };
-  /* ここから下は、初期の4人の後に足した型 */
-  const mk2 = (POSE, SEQ) => ({ POSE, SEQ: { ...SQ, ...SEQ } }), q_ = L => L.map((t, i) => [i, t]), qU = (L, h) => ({ q: L.map((t, i) => [i + 4, t]), hit: h }), dn = (o, u) => ({ ...o, ...u });
-  /* 必殺の大写し4コマ。待機から決めの姿勢 o.u へ */
-  const cutP = (I, U) => [{ ...I, f: 'a' }, { ...I, ...U, f: 'a', tw: 5 }, { ...I, ...U, f: 'a', tw: 3, hot: 1.4 }, { ...I, ...U, f: 'a', tw: 1, hot: 1.8 }];
-  Object.assign(MOVE, {
-    /* 片手の武器。奥の手は空くか、小物を持つ */
-    sword: (o = {}) => {
-      const s = o.s || 26, I = { hip: [1, -19], ch: [-1, -33], fN: [9, 0], fF: [-8, 0], s, g: [-9, -19], a: -148 * A, t: 0, z: 3, bN: -1, hF: [-11, -17], aF: -90 * A, bF: -1, hot: 0, ...o.i }, w = { sR: s + 3, sw: 11 };
-      const bk = { ...I, hip: [4, -17], ch: [4, -31], f: 'a', fN: [12, 0], g: [13, -28], a: -38 * A, z: 1, r: -2, tw: -1, ...o.b }, up = { ...I, hip: [1, -20], ch: [0, -34], f: 'a', g: [8, -43], a: -72 * A, z: 1, bN: 1, tw: 3 }, hit = { ...I, hip: [-4, -15], ch: [-8, -28], hd: [-1, 1], f: 'a', fN: [12, 0], fF: [-15, 0], g: [-19, -20], a: 158 * A, z: 3, r: 2, tw: 11, sm: [-70 * A, -200 * A], sc: [-10, -27], ...w }, sink = { ...hit, sm: null, a: 146 * A, g: [-18, -18], tw: 5 };
-      const rev = { ...I, hip: [-3, -17], ch: [-7, -31], f: 'a', fN: [12, 0], fF: [-13, 0], g: [-10, -39], a: -112 * A, z: 3, bN: 1, r: -1, tw: 9, sm: [130 * A, 246 * A], sc: [-11, -27], ...w }, rs = { ...I, hip: [0, -18], ch: [-3, -31], tw: 3 };
-      const lay = (b, d) => d ? { g: [-13, -2], a: 178 * A, z: 1, hF: [-9, -3] } : { g: [-10, -14 + b], a: 100 * A, s: 13, z: 3, hF: [-12, -6] };
-      return mk2({ idle: idles(I), run: runs((i, b, l, t) => ({ s, g: [8 + t * 2, -20 + b], a: ((s > 26 ? -42 : 28) + l * 3) * A, t: 0, z: 1, hF: [[-19, -24], [-15, -20], [-9, -17], [-3, -18], [-8, -17], [-15, -21]][i].map((v, j) => v + (j ? b : 0)) })), atk: [bk, up, hit, sink, rs], sk: [bk, up, hit, sink, rev, { ...rev, sm: null, tw: 5 }, rs], ult: [...cutP(I, { g: [-6, -44], a: -92 * A, bN: 1, z: 1, ...o.u }), bk, { ...bk, hip: [5, -15], ch: [6, -29], hot: 1.6 }, up, hit, rev, { ...up, hot: 2 }, { ...hit, sR: s + 6, sw: 15, hot: 2 }, { ...sink, hot: 2, tw: 8 }, rs], hurt: hurts(I), weak: kneel(I, lay), down: fall(I, lay) },
-        { atk: { q: q_([.12, .06, .09, .15, .09]), hit: 2 }, sk: { q: q_([.12, .06, .09, .08, .09, .16, .09]), hit: 2 }, ult: qU([.1, .14, .06, .08, .09, .1, .11, .3, .12], 6) });
+    /* 踏み込んで左右の手で二度 */
+    twin: (I, U) => {
+      const w = { ...WD, hip: [3, -16], ch: [2, -28], hd: [-2, 0], fN: [9, 0], fF: [-6, 0], hN: [14, -22], hF: [2, -20], oF: 1 }, a = { ...LG, hN: [-19, -22], hF: [4, -21], bF: -1, r: 2, ...slash(-116) }, b = { ...LG, hip: [-5, -16], ch: [-9, -28], hN: [4, -20], bN: -1, hF: [-23, -24], oF: 1, sF: 1, r: -1.6, tw: 9, ...slash(90) }, x = { ...LG, hip: [-4, -18], ch: [-7, -31], hN: [-15, -40], bN: 1, hF: [-20, -32], oF: 1, sF: 1, ...slash(196, { sR: 5, sw: 9 }) }, rs = { ...P0, ...I, tw: 2 };
+      return mk(I, U, [w, a, b, off(b), rs], [w, a, b, { ...w, tw: 3 }, x, off(x), rs], [w, { ...w, tw: 4 }, a, b, a, x, off(x), rs], sq_([.14, .08, .08, .13, .09], 1), sq_([.14, .08, .08, .1, .1, .17, .09], 1), qU([.08, .12, .08, .08, .08, .12, .28, .11], 5));
     },
-    /* 槍や棹。両手で突く */
-    spear: (o = {}) => {
-      const s = o.s || 30, I = { hip: [1, -19], ch: [-1, -33], fN: [9, 0], fF: [-8, 0], s, g: [-9, -21], a: -97 * A, t: 0, z: 2, bN: -1, hF: [-12, -14], bF: -1, hot: 0, ...o.i }, T2 = { hF: null, t: 13, s: s - 4 };
-      const lv = { ...I, ...T2, hip: [2, -17], ch: [0, -31], f: 'a', g: [2, -21], a: -174 * A, z: 2 }, pull = { ...lv, hip: [6, -15], ch: [6, -29], fN: [13, 0], g: [12, -22], a: -177 * A, r: -2, tw: -1 }, thr = { ...lv, hip: [-5, -15], ch: [-9, -28], hd: [-1, 0], fN: [12, 0], fF: [-17, 0], g: [-10, -23], a: -179 * A, r: 2, tw: 12, st: 1 }, th2 = { ...thr, st: 0, tw: 6 };
-      const wind = { ...I, ...T2, hip: [3, -19], ch: [3, -33], f: 'a', g: [10, -31], a: -52 * A, z: 1, bN: 1, tw: 2 }, sw = { ...I, ...T2, hip: [-4, -15], ch: [-8, -28], f: 'a', fN: [12, 0], fF: [-15, 0], g: [-6, -17], a: 164 * A, tw: 11, sm: [-60 * A, -196 * A], sc: [-9, -22], sR: s + 2, sw: 11 }, rs = { ...lv, tw: 2 };
-      const lay = (b, d) => d ? { g: [-12, -2], a: 178 * A, z: 1, hF: [-17, -2] } : { g: [-12, -20 + b], a: -88 * A, z: 2, hF: [-12, -10 + b] };
-      return mk2({ idle: idles(I), run: runs((i, b, l, t) => ({ s: s - 6, g: [2 - t, -20 + b], a: (-164 + l * 2) * A, t: 11, hF: null, z: 2 })), atk: [lv, pull, thr, th2, rs], sk: [lv, wind, sw, { ...sw, sm: null, tw: 5 }, pull, thr, th2, rs], ult: [...cutP(I, { ...T2, g: [3, -34], a: -128 * A, bN: 1, ...o.u }), wind, { ...wind, hot: 1.6 }, sw, pull, thr, pull, { ...thr, hot: 2, st: 2 }, { ...th2, hot: 2 }, rs], hurt: hurts(I), weak: kneel(I, lay), down: fall(I, lay) },
-        { atk: { q: q_([.06, .13, .1, .13, .09]), hit: 2 }, sk: { q: q_([.05, .12, .09, .08, .08, .1, .13, .09]), hit: 2 }, ult: qU([.08, .12, .09, .08, .09, .08, .12, .26, .12], 6) });
+    /* 片手で大きく斬り払う */
+    sword: (I, U) => {
+      const w = { ...WD, hN: [15, -36], bN: 1, hF: [-7, -22], oF: 1, bF: 1 }, a = { ...LG, hN: [-19, -19], hF: [2, -21], bF: -1, r: 2, ...slash(-128, { sR: 5, sw: 8 }) }, b = { ...LG, hip: [-3, -18], ch: [-6, -31], hN: [-16, -38], bN: 1, hF: [-5, -19], tw: 9, ...slash(122, { sR: 3 }) }, rs = { ...P0, ...I, tw: 2 };
+      return mk(I, U, [w, a, off(a), rs], [w, a, off(a), b, off(b), rs], [w, { ...w, tw: 3, hd: [-1, -1], b: sp(15, -39) }, a, b, { ...w, tw: 4 }, { ...a, sR: 9, sw: 11 }, off(a), rs], sq_([.16, .1, .15, .09], 1), sq_([.15, .1, .07, .1, .15, .09], 1), qU([.09, .16, .09, .09, .1, .12, .3, .11], 5));
     },
-    /* 弓。奥の手で弓、手前の手で弦を引く */
-    bow: (o = {}) => {
-      const I = { hip: [1, -19], ch: [1, -33], fN: [9, 0], fF: [-8, 0], s: 0, g: [3, -17], hN: [4, -15], a: 0, t: 0, nw: 1, z: 1, bN: -1, hF: [-14, -19], aF: 160 * A, bF: -1, pl: 0, hot: 0, ...o.i };
-      const up = { ...I, hip: [2, -18], ch: [2, -32], f: 'a', fN: [11, 0], hN: [-9, -28], hF: [-18, -29], aF: -179 * A }, draw_ = { ...up, ch: [3, -32], hN: [2, -30], pl: .7, r: -1.5 }, full = { ...draw_, hip: [3, -18], ch: [4, -32], hN: [7, -31], pl: 1, r: -2, hot: 1 }, rel = { ...up, hip: [1, -18], ch: [1, -32], hN: [12, -33], bN: 1, hF: [-19, -30], pl: -.3, r: -2.5, tw: 7, st: 1, hot: .5 }, rs = { ...up, hN: [5, -22], aF: 170 * A, tw: 2 };
-      const hi = { hF: [-15, -40], aF: -143 * A, bF: 1 }, hf = { ...full, ...hi, hN: [8, -25], hd: [0, -1] }, hr = { ...rel, ...hi, hN: [13, -25], st: 0 };
-      const lay = (b, d) => d ? { hF: [-15, -4], aF: 176 * A, hN: [-7, -3] } : { hF: [-13, -14 + b], aF: 165 * A, hN: [3, -9 + b] };
-      return mk2({ idle: idles(I), run: runs((i, b, l, t) => ({ hN: [[8, -22], [7, -20], [2, -17], [-4, -18], [1, -18], [7, -21]][i].map((v, j) => v + (j ? b : 0)), nw: 1, hF: [-15 - t, -21 + b], aF: (158 + l * 2) * A })), atk: [up, draw_, full, rel, rs], sk: [up, draw_, full, { ...full, hot: 1.6 }, rel, { ...rel, tw: 3, st: 0 }, rs], ult: [...cutP(I, { hF: [-17, -31], aF: -170 * A, hN: [6, -31], pl: 1, ...o.u }), { ...up, ...hi }, { ...hf, pl: .7, hN: [3, -28] }, hf, { ...hf, hot: 2 }, { ...hr, hot: 2 }, { ...hr, tw: 3 }, rs], hurt: hurts(I, { hN: [-1, -24] }, { hN: [1, -20] }), weak: kneel(I, lay), down: fall(I, lay) },
-        { atk: { q: q_([.07, .07, .11, .15, .09]), hit: 3 }, sk: { q: q_([.07, .07, .1, .08, .1, .12, .09]), hit: 4 }, ult: qU([.08, .08, .1, .14, .18, .16, .1], 4) });
+    /* 引いて突く */
+    spear: (I, U) => {
+      const w = { ...WD, hip: [4, -18], ch: [5, -31], fN: [9, 0], hN: [16, -26], hF: [-9, -28], bF: 1, oF: 1 }, t = { ...LG, hip: [-5, -16], ch: [-9, -29], hN: [-22, -25], hF: [1, -20], bF: -1, r: 2.6, st: 2 }, k = { ...LG, hN: [-18, -17], hF: [2, -21], bF: -1, ...slash(-132, { sR: 5 }) }, rs = { ...P0, ...I, tw: 2 };
+      return mk(I, U, [w, t, off(t), rs], [w, k, off(k), w, t, off(t), rs], [w, { ...w, tw: 3 }, t, w, t, w, { ...t, st: 4 }, off(t), rs], sq_([.17, .1, .14, .09], 1), sq_([.12, .09, .07, .1, .1, .14, .09], 1), qU([.1, .1, .08, .07, .08, .1, .12, .28, .11], 6));
     },
-    /* 両手で抱える飛び道具 */
-    gun: (o = {}) => {
-      const s = o.s || 18, tt = o.t || 10, I = { hip: [1, -19], ch: [0, -33], fN: [9, 0], fF: [-8, 0], s, g: [2, -17], a: 158 * A, t: tt, z: 2, bN: -1, bF: -1, hot: 0, ...o.i };
-      const aim = { ...I, hip: [2, -17], ch: [1, -31], f: 'a', fN: [12, 0], fF: [-10, 0], g: [3, -23], a: 180 * A, hF: null, t: tt }, load = { ...aim, g: [5, -22], a: 168 * A, hip: [3, -16], ch: [3, -30], tw: 1 }, fire = { ...aim, hip: [4, -16], ch: [5, -30], hd: [1, 0], g: [9, -25], a: -170 * A, hot: 2, fl: 1, tw: 8, r: -2 }, kick = { ...fire, fl: 0, hot: .5, g: [8, -26], a: -160 * A, tw: 4 }, rs = { ...aim, tw: 1 };
-      /* 吹き矢は口へ当てる */
-      if (o.mouth) [[aim, -9, -29], [load, -8, -29], [fire, -7, -30], [kick, -7, -30], [rs, -9, -29]].forEach(([p, x, y]) => { p.g = [x + p.ch[0] - 1, y + p.ch[1] + 31]; p.a = 180 * A; });
-      const lay = (b, d) => d ? { g: [-8, -3], a: 178 * A, z: 1, t: 8 } : { g: [-3, -12 + b], a: 150 * A, z: 2, t: tt };
-      return mk2({ idle: idles(I), run: runs((i, b, l, t) => ({ s, g: [3 - t, -19 + b], a: (158 + l * 3) * A, t: tt, hF: null, z: 2 })), atk: [aim, load, fire, kick, rs], sk: [aim, load, { ...load, hot: 1.4 }, fire, kick, fire, kick, rs], ult: [...cutP(I, { g: [3, -27], a: -160 * A, hF: null, ...o.u }), load, { ...load, hot: 1.6 }, fire, kick, fire, kick, { ...fire, fl: 2 }, { ...kick, tw: 6 }, rs], hurt: hurts(I), weak: kneel(I, lay), down: fall(I, lay) },
-        { atk: { q: q_([.08, .13, .08, .15, .09]), hit: 2 }, sk: { q: q_([.07, .1, .09, .07, .08, .07, .15, .09]), hit: 3 }, ult: qU([.1, .16, .07, .07, .07, .07, .1, .24, .1], 6) });
+    /* 弓を引くしぐさ。奥の手を的へ伸ばし、手前の手を頬まで引いて放つ */
+    bow: (I, U) => {
+      const a = { ...WD, hip: [1, -19], ch: [1, -32], hF: [-17, -29], bF: 1, oF: 1, hN: [-8, -29], fN: [5, 0], fF: [-6, 0] }, d = { ...a, ch: [2, -32], hN: [6, -30], r: -1.8, b: [[-14, -30, .5, 'sp', 4], [-9, -30, .5, 'sp', 3], [-4, -30, .5, 'sp', 3], [-19, -30, 1.2, 'sp', 2]] }, r = { ...a, ch: [1, -32], hN: [14, -32], bN: 1, r: -2, tw: 7, st: 2, stF: 1 }, hi = { hF: [-14, -40] }, rs = { ...P0, ...I, tw: 2 };
+      return mk(I, U, [a, d, r, off(r), rs], [a, d, { ...d, tw: 3, b: [...d.b, ...sp(-19, -30)] }, r, off(r), rs], [{ ...a, ...hi }, { ...d, ...hi, b: null }, { ...d, ...hi, b: sp(-17, -43) }, { ...r, ...hi, st: 0, b: sp(-24, -50) }, { ...off(r), ...hi }, rs], sq_([.09, .14, .11, .14, .09], 2), sq_([.08, .1, .14, .11, .15, .09], 3), qU([.09, .12, .24, .16, .22, .1], 3));
     },
-    /* 素手や籠手。手の先に D.over や D.wf で物を付ける */
-    fist: (o = {}) => {
-      const I = { hip: [1, -18], ch: [-2, -32], fN: [10, 0], fF: [-9, 0], s: 0, g: [-8, -24], hN: [-9, -24], a: 0, t: 0, z: 1, nw: 1, bN: -1, hF: [-18, -28], bF: -1, hot: 0, ...o.i }, w = { sR: 24, sw: 9 };
-      const bk = { ...I, hip: [4, -16], ch: [4, -30], f: 'a', fN: [13, 0], hN: [15, -24], bN: 1, hF: [-9, -27], r: -2.5, tw: -1 }, p1 = { ...I, hip: [-5, -15], ch: [-9, -28], hd: [-1, 0], f: 'a', fN: [12, 0], fF: [-16, 0], hN: [-21, -25], hF: [-9, -20], r: 2.5, tw: 11, st: 1 }, p2 = { ...p1, hN: [6, -21], bN: 1, hF: [-29, -26], r: -2, tw: 8 }, upc = { ...I, hip: [-3, -20], ch: [-6, -34], f: 'a', fN: [11, -1], fF: [-12, 0], hN: [-14, -45], bN: 1, hF: [-8, -23], r: 1, tw: 9, sm: [60 * A, 246 * A], sc: [-7, -28], ...w };
-      const hi = { ...I, hip: [1, -20], ch: [1, -34], hd: [0, -1], f: 'a', hN: [0, -48], bN: 1, hF: [-9, -48], bF: 1, tw: 2 }, slam = { ...I, hip: [-4, -13], ch: [-9, -25], hd: [-1, 1], f: 'a', fN: [12, 0], fF: [-15, 0], hN: [-20, -11], hF: [-25, -12], tw: 12, sm: [-88 * A, -200 * A], sc: [-9, -24], ...w, b: [[-35, -1, 2, 'cloth', -1], [-40, -2, 1.4, 'cloth', 0], [-15, -1, 1.6, 'cloth', -1], [-31, -5, 1.2, 'cloth', 0]] }, rs = { ...I, tw: 2 };
-      const lay = (b, d) => d ? { hN: [-9, -3], hF: [-15, -2] } : { hN: [6, -14 + b], hF: [-13, -4] };
-      return mk2({ idle: idles(I).map((p, i) => i > 1 && i < 5 ? { ...p, hN: dy(I.hN, 1) } : p), run: runs((i, b, l, t) => ({ hN: [[9, -22], [8, -20], [2, -17], [-5, -19], [1, -18], [8, -21]][i].map((v, j) => v + (j ? b : 0)), nw: 1 })), atk: [bk, p1, { ...p1, st: 0, tw: 5 }, rs], sk: [bk, p1, { ...p1, st: 0 }, p2, upc, { ...upc, sm: null, tw: 4 }, rs], ult: [...cutP(I, { hN: [-16, -30], hF: [-22, -32], ...o.u }), bk, p1, p2, hi, { ...hi, hot: 2, hd: [0, -2] }, slam, { ...slam, sm: null, b: null, tw: 5 }, rs], hurt: hurts(I, { hN: [2, -24] }, { hN: [-2, -22] }), weak: kneel(I, lay), down: fall(I, lay) },
-        { atk: { q: q_([.16, .1, .14, .09]), hit: 1 }, sk: { q: q_([.14, .08, .05, .09, .1, .14, .09]), hit: 1 }, ult: qU([.12, .08, .09, .08, .16, .11, .28, .1], 5) });
+    /* 指先から撃つ。手前の手を添え、反動で跳ねる */
+    gun: (I, U) => {
+      const a = { ...P0, hip: [1, -19], ch: [0, -32], f: 'a', fN: [6, 0], fF: [-6, 0], hF: [-18, -29], bF: 1, oF: 1, hN: [-8, -27] }, f = { ...a, hip: [2, -18], ch: [4, -31], hd: [1, 0], hF: [-13, -33], hN: [-3, -29], r: -1, tw: 8, stF: 1, st: 2, b: [[-20, -33, 2.4, 'sp', 1], [-24, -36, .5, 'sp', 4], [-25, -31, .5, 'sp', 4], [-22, -29, .5, 'sp', 3]] }, rs = { ...P0, ...I, tw: 2 };
+      return mk(I, U, [a, f, off(f), rs], [a, { ...a, b: sp(-20, -29, 4) }, f, off(f), f, off(f), rs], [a, { ...a, b: sp(-20, -29) }, f, off(f), f, off(f), { ...f, st: 4, b: [...f.b, ...sp(-24, -33)] }, off(f), rs], sq_([.18, .09, .15, .09], 1), sq_([.1, .13, .08, .07, .08, .14, .09], 2), qU([.1, .16, .08, .06, .08, .07, .12, .24, .1], 6));
     },
-    /* 術や投げ物。奥の手に本や道具、手前の手を振る */
-    cast: (o = {}) => {
-      const I = { hip: [1, -19], ch: [0, -33], fN: [7, 0], fF: [-6, 0], s: 0, g: [3, -17], hN: [5, -17], a: 0, t: 0, nw: 1, z: 1, bN: -1, hF: [-13, -22], aF: -90 * A, bF: -1, hot: 0, ...o.i }, sp = (x, y, n) => [0, 1, 2, 3, 4, 5].slice(0, n || 6).map(i => [x + Math.cos(i * 2.4) * (3 + i), y + Math.sin(i * 2.4) * (2.5 + i * .8), i % 3 ? .5 : 1.3, 'sp', i % 3 ? 4 : 1]);
-      const bk = { ...I, hip: [2, -18], ch: [2, -32], f: 'a', hN: [13, -28], bN: 1, r: -2, tw: -1, hot: .6 }, thr = { ...I, hip: [-2, -18], ch: [-4, -31], hd: [-1, 0], f: 'a', fN: [9, 0], fF: [-11, 0], hN: [-19, -28], hF: [-9, -20], r: 2, tw: 9, hot: 1, sm: [-60 * A, -190 * A], sc: [-3, -27], sR: 20, sw: 7, b: sp(-27, -29) }, up = { ...I, hip: [1, -20], ch: [0, -34], hd: [0, -1], f: 'a', hN: [-4, -49], bN: 1, tw: 4, hot: 1.4, b: sp(-4, -58) }, rs = { ...I, tw: 2 };
-      const lay = (b, d) => d ? { hN: [-9, -3], hF: [-14, -3], aF: -100 * A } : { hN: [5, -12 + b], hF: [-14, -9 + b] };
-      return mk2({ idle: idles(I).map((p, i) => i > 1 && i < 5 ? { ...p, hN: dy(I.hN, 1) } : p), run: runs((i, b, l, t) => ({ hN: [[9, -22], [8, -20], [3, -17], [-3, -19], [2, -18], [8, -21]][i].map((v, j) => v + (j ? b : 0)), nw: 1, hF: [-14 - t, -21 + b], aF: -95 * A })), atk: [bk, thr, { ...thr, sm: null, b: null, tw: 4 }, rs], sk: [bk, { ...up, b: null, hot: .8 }, up, { ...up, tw: 6, b: sp(-5, -59, 4) }, { ...rs, hot: .5 }], ult: [...cutP(I, { hN: [-8, -46], bN: 1, ...o.u }), { ...up, b: null }, up, { ...up, tw: 6, hot: 2 }, bk, { ...thr, hot: 2 }, { ...thr, sm: null, tw: 4, hot: 2 }, rs], hurt: hurts(I, { hN: [1, -26] }, { hN: [2, -20] }), weak: kneel(I, lay), down: fall(I, lay) },
-        { atk: { q: q_([.16, .1, .15, .09]), hit: 1 }, sk: { q: q_([.09, .09, .12, .2, .1]), hit: 2 }, ult: qU([.1, .12, .16, .1, .12, .24, .1], 4) });
+    /* 素手。突き、逆の手、突き上げ */
+    fist: (I, U) => {
+      const w = { ...WD, hN: [13, -26], hF: [-7, -26], bF: 1, oF: 1 }, a = { ...LG, hip: [-5, -16], ch: [-8, -29], hN: [-22, -26], hF: [-7, -21], r: 2.4, st: 1 }, b = { ...LG, ch: [-9, -29], hN: [2, -22], hF: [-24, -27], oF: 1, r: -1.8, tw: 8, st: 1, stF: 1 }, u = { ...LG, hip: [-3, -20], ch: [-6, -33], fF: [-9, 0], hN: [-13, -46], bN: 1, hF: [-9, -22], ...slash(176, { sR: 2 }) }, hi = { ...WD, hip: [0, -20], ch: [1, -34], hN: [16, -44], bN: 1, hF: [-14, -44], bF: 1, oF: 3, r: 0, tw: 2 }, sl = { ...LG, hip: [-4, -13], ch: [-8, -25], hd: [-1, 1], hN: [-18, -11], hF: [-21, -12], oF: 1, sF: 1, ...slash(-114), b: dust }, rs = { ...P0, ...I, tw: 2 };
+      return mk(I, U, [w, a, off(a), rs], [w, a, b, u, off(u), rs], [w, a, b, a, hi, { ...hi, hd: [0, -1], b: sp(0, -50) }, sl, off(sl), rs], sq_([.16, .1, .14, .09], 1), sq_([.14, .09, .09, .11, .16, .09], 1), qU([.1, .08, .08, .08, .1, .16, .12, .28, .1], 6));
+    },
+    /* 術や投げ物。手前の手を振る、または両手を掲げる */
+    cast: (I, U) => {
+      const w = { ...WD, hN: [14, -32], bN: 1, hF: [-8, -24], bF: 1, oF: 1 }, t = { ...LG, hip: [-2, -18], ch: [-4, -31], fN: [5, 0], fF: [-9, 0], hN: [-17, -28], hF: [-7, -20], tw: 9, ...slash(-122, { sR: 2, sw: 6 }), b: sp(-22, -28) }, up = { ...P0, hip: [0, -20], ch: [0, -33], hd: [0, -1], f: 'a', fN: [4.4, 0], hN: [16, -42], bN: 1, hF: [-16, -42], bF: 1, oF: 3, tw: 4, b: sp(0, -56) }, rs = { ...P0, ...I, tw: 2 };
+      return mk(I, U, [w, t, off(t), rs], [{ ...up, hN: [9, -30], hF: [-10, -30], b: null }, up, { ...up, tw: 6, b: sp(1, -57, 4) }, rs], [{ ...up, hN: [9, -30], hF: [-10, -30], b: null }, up, { ...up, tw: 7, b: sp(0, -57) }, w, { ...t, b: sp(-23, -29) }, off(t), rs], sq_([.16, .1, .15, .09], 1), sq_([.12, .14, .26, .1], 2), qU([.1, .12, .24, .1, .12, .24, .1], 4));
     },
     /* 人の形をしていない機械。m: y 上下, q つぶれ, r 傾き, e 主な道具の伸び, w 道具の角度, x 前後 */
-    mech: (o = {}) => {
+    mech: () => {
       const p = (m, e) => ({ ch: [0, -30], hip: [0, -18], m: { y: 0, q: 0, r: 0, e: 0, w: 0, x: 0, ...m }, tw: 0, hot: 0, f: 'n', ...e }), L = [0, 1, 2, 3, 4, 5];
       const bk = p({ x: 5, r: 7, q: 1, w: -35, e: -2 }, { f: 'a', tw: 1 }), hit = p({ x: -9, r: -10, w: 38, e: 9 }, { f: 'a', hot: 1.4, tw: 2 }), h2 = p({ x: -8, r: -7, w: 30, e: 6 }, { f: 'a', hot: .8, tw: 3 }), ch = i => p({ q: 2 - i % 2, y: i % 2, w: -60, e: i }, { f: 'a', hot: 1 + i * .4, tw: i }), rs = p({ x: -2, r: -2, w: 8, e: 2 });
-      return mk2({ idle: [p(), p({ y: 0 }, { tw: 1 }), p({ q: 1, w: 3 }, { tw: 2 }), p({ q: 1, w: 4 }, { tw: 3 }), p({ q: 1, w: 3 }, { tw: 2, hot: .3 }), p({}, { f: 'b', tw: 1 })], run: L.map(i => p({ y: [0, 0, -2, -3, -2, 0][i], q: [1, 0, 0, 0, 0, 1][i], r: -6, w: Math.sin(i / 6 * PI * 2) * 10, x: 0 }, { tw: i, go: 1 })), atk: [bk, hit, h2, rs], sk: [bk, ch(0), ch(1), hit, h2, rs], ult: [p({}, { f: 'a' }), ch(0), ch(1), ch(2), ch(1), ch(2), ch(3), hit, h2, hit, h2, rs], hurt: [p({ x: 6, r: 11, q: 1 }, { f: 'x' }), p({ x: 3, r: 5 }, { f: 'x' })], weak: [0, 1, 1, 0].map(i => p({ q: 3 + i, r: 4, w: 20 }, { f: 't', tw: i })), down: [p({ x: 6, r: 10 }, { f: 'x' }), p({ x: 7, r: 16, q: 3 }, { f: 'x' }), p({ x: 4, r: 14, q: 6, w: 40 }, { f: 'd', off: 1 })] },
+      return mkM({ idle: [p(), p({ y: 0 }, { tw: 1 }), p({ q: 1, w: 3 }, { tw: 2 }), p({ q: 1, w: 4 }, { tw: 3 }), p({ q: 1, w: 3 }, { tw: 2, hot: .3 }), p({}, { f: 'b', tw: 1 })], run: L.map(i => p({ y: [0, 0, -2, -3, -2, 0][i], q: [1, 0, 0, 0, 0, 1][i], r: -6, w: Math.sin(i / 6 * PI * 2) * 10, x: 0 }, { tw: i, go: 1 })), atk: [bk, hit, h2, rs], sk: [bk, ch(0), ch(1), hit, h2, rs], ult: [p({}, { f: 'a' }), ch(0), ch(1), ch(2), ch(1), ch(2), ch(3), hit, h2, hit, h2, rs], hurt: [p({ x: 6, r: 11, q: 1 }, { f: 'x' }), p({ x: 3, r: 5 }, { f: 'x' })], weak: [0, 1, 1, 0].map(i => p({ q: 3 + i, r: 4, w: 20 }, { f: 't', tw: i })), down: [p({ x: 6, r: 10 }, { f: 'x' }), p({ x: 7, r: 16, q: 3 }, { f: 'x' }), p({ x: 4, r: 14, q: 6, w: 40 }, { f: 'd', off: 1 })] },
         { atk: { q: q_([.16, .1, .14, .09]), hit: 1 }, sk: { q: q_([.1, .08, .12, .1, .15, .09]), hit: 3 }, ult: qU([.09, .09, .14, .09, .08, .12, .24, .1], 5) });
     }
-  });
-  /* 初期の4つの型にも、必殺の決めの姿勢 u を差し込めるようにする */
-  for (const k of ['hammer', 'shield', 'staff', 'twin']) { const f = MOVE[k]; MOVE[k] = (o = {}) => { const m = f(o); if (o.u) m.POSE.ult.splice(0, 4, ...cutP({ ...m.POSE.idle[0], ...o.i }, o.u)); return m; }; }
+    };
+  /* 1人ずつの立ち方と決め。[待機, 決め, 待機の直し] */
+  const TB = {
+    h01: ['cross', 'both'], h02: ['kim', 'thrust'], h03: ['clasp', 'open'], h04: ['hip', 'up'], h05: ['palm', 'point'], h06: ['pocket', 'x'], h07: ['chin', 'point'], h08: ['kim', 'roar'], h09: ['brim', 'fwd'], h10: ['back', 'fwd'], h11: ['pray', 'face'], h12: ['clasp', 'thrust'], h13: ['belly', 'open'], h14: ['low', 'pray'],
+    d01: ['wide', 'both'], d02: ['belly', 'thrust', { hd: [-1, 1] }], d03: ['cross', 'point'], d04: ['paws', 'open', { hF: [-11, -25], hN: [-4, -24] }], d05: ['guard', 'x'], d06: ['low', 'up'], d07: ['kim', 'both'], d08: ['cross', 'thrust'], d09: ['hip', 'charge'], d10: ['open', 'both'], d11: ['chin', 'fwd'], d12: ['kim', 'point'], d13: ['guard', 'up'], d14: ['hip', 'fwd'],
+    m01: ['wide', 'roar'], m02: ['n', 'charge', { hd: [-1, 1] }], m03: ['back', 'x'], m04: ['paws', 'roar'], m05: ['cheer', 'both'], m06: ['belly', 'roar'], m07: ['cheek', 'open'], m08: ['wide', 'charge'], m09: ['chin', 'face'], m10: ['paws', 'x', { hF: [-11, -25], hN: [-4, -24] }], m11: ['cross', 'up'], m12: ['palm', 'open'], m13: ['hip', 'both'], m14: ['belly', 'thrust'],
+    f01: ['cheer', 'up'], f02: ['n', 'fwd', { hd: [0, -1] }], f03: ['low', 'open'], f04: ['palm', 'up'], f05: ['cheek', 'fwd'], f06: ['hip', 'point'], f07: ['guard', 'x'], f08: ['cheek', 'open'], f09: ['scarf', 'point'], f10: ['kim', 'up'], f11: ['n', 'thrust', { fN: [3, 0] }], f12: ['back', 'both'], f13: ['cross', 'fwd'], f14: ['pray', 'open'],
+    b01: ['guard', 'x'], b02: ['paws', 'roar'], b03: ['belly', 'both'], b04: ['cross', 'up'], b05: ['brim', 'point'], b06: ['pray', 'open'], b07: ['kim', 'fwd'], b08: ['paws', 'roar', { hd: [-2, 1] }], b09: ['wide', 'both'], b10: ['chin', 'point'], b11: ['scarf', 'charge'], b12: ['paws', 'open'], b13: ['n', 'thrust'], b14: ['belly', 'up'],
+    k02: ['salute', 'fwd'], k03: ['salute', 'fwd'], k04: ['wide', 'thrust'], k05: ['chin', 'both'], k11: ['guard', 'x'], k13: ['hip', 'fwd']
+  };
   /* =====================================================================
      作り置き。古い物から捨てる
      ===================================================================== */
   const DASH = .16, WHO = {}, pool = new Map(), MAX = 420, mv = new Map();
-  const mo = id => { let m = mv.get(id); if (m) return m; const D = WHO[id]; m = MOVE[D.mv](D.mo); for (const k in m.SEQ) { const s = m.SEQ[k] = { ...m.SEQ[k] }; s.T = s.q.reduce((a, b) => a + b[1], 0); if (s.hit) s.at = s.q.slice(0, s.hit).reduce((a, b) => a + b[1], 0); } mv.set(id, m); return m; };
+  const mo = id => { let m = mv.get(id); if (m) return m; const D = WHO[id]; m = D.mech ? MOVE.mech() : (([s, u, o]) => MOVE[D.mv]({ ...P0, ...ST[s], ...o }, UL[u]))(TB[id] || ['n', 'up']); for (const k in m.SEQ) { const s = m.SEQ[k] = { ...m.SEQ[k] }; s.T = s.q.reduce((a, b) => a + b[1], 0); if (s.hit) s.at = s.q.slice(0, s.hit).reduce((a, b) => a + b[1], 0); } mv.set(id, m); return m; };
   const keep = (n, f) => { let c = pool.get(n); if (c) { pool.delete(n); pool.set(n, c); return c; } c = f(); pool.set(n, c); if (pool.size > MAX) pool.delete(pool.keys().next().value); return c; };
   const bake = (id, k) => { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(draw(WHO[id], k), W, H), 0, 0); return c; };
   const frame = (id, k, i) => { if (k === 'cut') k = 'ult'; return keep(id + k + i, () => bake(id, mo(id).POSE[k][i])); };

@@ -18,11 +18,34 @@
       const ex = Math.min(x, N - 1 - x), ey = Math.min(y, N - 1 - y); if (ex + ey < 1) return null; if (ex === 0 || ey === 0 || ex + ey < 2) return K;
       for (const [c, w, h] of CHIP[o.chip || 0]) { const cx = c & 1 ? N - 1 - x : x, cy = c & 2 ? N - 1 - y : y, d = cx / w + cy / h; if (d < 0.86) return (cx * 3 + cy * 5) % 7 < 2 ? K : iron; if (d < 1.16) return rust; }
       if (o.screw && ex >= 3 && ex <= 4 && ey >= 3 && ey <= 4) return ex === 3 && ey === 3 ? [214, 210, 200] : ex === 4 && ey === 4 ? K : [120, 118, 122];
-      if (y === 1) return lt; if (y === N - 2) return dk; if (!o.screw && (ex === 2 && ey >= 2 || ey === 2 && ex >= 2)) return mix(b, l, 0.8); return y > 2 && y < 6 && !o.flat ? mix(b, lt, 0.35) : b;
+      if (y === 1) return lt; /* 板の厚み。下の二点は影になった小口 */ if (y === N - 3) return dk; if (y === N - 2) return mix(b, [6, 6, 10], 0.74); if (!o.screw && (ex === 2 && ey >= 2 || ey === 2 && ex >= 2)) return mix(b, l, 0.8); return y > 2 && y < 6 && !o.flat ? mix(b, lt, 0.35) : b;
     });
   }
-  /* 下見板の壁 */
-  const wall = () => paint(96, 60, (x, y) => { const r = floor(y / 15), v = y % 15, n = h2(floor(x / 7) + r * 31, r, 3), j = (r * 41 + 20) % 96, d = Math.abs(x - j); let c = [38, 34, 34]; if (v === 0) c = [54, 48, 45]; else if (v >= 13) c = v === 14 ? [18, 16, 18] : [27, 24, 26]; else { if (h2(floor(x / 5), y + r * 7, 5) > 0.84) c = [33, 29, 30]; if (n > 0.8 && v === 5) c = [44, 39, 38]; } if (d === 0 && v < 13) c = [20, 18, 20]; if ((d === 3) && (v === 3 || v === 10)) c = [84, 78, 74]; return c; });
+  /* 下見板の壁。上のまん中の灯りに照らされ、離れるほど暗く沈む。明るさの段の境は市松に混ぜる */
+  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], bay = (x, y) => (B4[(y & 3) * 4 + (x & 3)] + 0.5) / 16, step = (v, x, y, n) => floor(v * n + bay(x, y)) / n;
+  const wall = () => paint(300, 250, (X, Y) => { const q = plank(X % 96, Y % 60), d = Math.hypot((X - 150) / 190, (Y + 10) / 230), l = step(Math.max(0, 1 - d), X, Y, 7); return [q[0] * (0.62 + l * 1.25), q[1] * (0.62 + l * 0.98), q[2] * (0.68 + l * 0.66)]; });
+  const plank = (x, y) => { const r = floor(y / 15), v = y % 15, n = h2(floor(x / 7) + r * 31, r, 3), j = (r * 41 + 20) % 96, d = Math.abs(x - j); let c = [38, 34, 34]; if (v === 0) c = [54, 48, 45]; else if (v >= 13) c = v === 14 ? [18, 16, 18] : [27, 24, 26]; else { if (h2(floor(x / 5), y + r * 7, 5) > 0.84) c = [33, 29, 30]; if (n > 0.8 && v === 5) c = [44, 39, 38]; } if (d === 0 && v < 13) c = [20, 18, 20]; if ((d === 3) && (v === 3 || v === 10)) c = [84, 78, 74]; return c; };
+  /* どの説明の画面でも後ろに敷く、ただ一枚の絵。夕方の詰所。左の窓から西日が差し、床に落ちる。人物が主役なので、色数も明るさも抑える
+     300×230点。床は 150 点から下。奥へ行くほど右へずれる、街の建物と同じ描き方 */
+  const room = () => paint(300, 230, (x, y) => {
+    const F = 146; let c, l = 0.5, warm = 0; const inR = (a, b, w, h) => x >= a && x < a + w && y >= b && y < b + h;
+    if (y < F) {
+      /* 壁。横板と柱 */ const v = y % 14, r = floor(y / 14), n = h2(floor(x / 9) + r * 17, r, 11), j = (r * 67 + 30) % 118, e = Math.abs(x % 118 - j); c = v === 0 ? [92, 72, 62] : v >= 12 ? [44, 34, 36] : n > 0.82 && v === 6 ? [70, 54, 50] : [78, 60, 54]; if (e === 0 && v < 12) c = [42, 32, 34]; if (y > F - 9) c = y === F - 9 ? [112, 86, 68] : y > F - 3 ? [40, 30, 32] : [88, 66, 56];
+      const px = x % 100; if (px < 8 && y < F) c = px === 0 ? [104, 82, 68] : px === 7 ? [40, 30, 32] : [84, 64, 56]; if (y < 7) c = y === 6 ? [30, 24, 28] : [66, 50, 48];
+      /* 西日の斜めの帯 */ const k = x - (F - y) * 0.62; if (k > 74 && k < 172 && y > 26 && (k - 74) % 50 > 4) warm = 0.3 * (0.35 + y / F * 0.65);
+      /* 琺瑯の看板。文字は無く、欠けと錆だけ */ if (inR(214, 34, 46, 30)) { const a = Math.min(x - 214, 259 - x), b = Math.min(y - 34, 63 - y); c = a === 0 || b === 0 ? [24, 24, 32] : a === 2 && b > 1 || b === 2 && a > 1 ? [150, 146, 136] : [36, 62, 98]; if (a + b < 4 && x > 236) c = [96, 58, 40]; if (Math.abs(x - 237) + Math.abs(y - 49) * 1.4 < 8) c = [158, 122, 62]; } if (inR(216, 64, 46, 3)) c = [46, 35, 37];
+      /* 棚と、並んだ箱や瓶 */ if (inR(204, 98, 76, 4)) c = y === 98 ? [128, 98, 74] : [58, 44, 42]; if (inR(206, 102, 76, 3)) c = [48, 36, 38]; for (const [a, w, h, q] of [[208, 13, 14, [104, 78, 56]], [224, 6, 18, [62, 88, 84]], [233, 7, 11, [120, 62, 50]], [244, 16, 9, [94, 88, 74]], [263, 5, 16, [84, 74, 96]], [270, 6, 12, [62, 88, 84]]]) if (inR(a, 98 - h, w, h)) c = x === a ? q.map(z => z * 1.25) : x === a + w - 1 || y === 97 ? q.map(z => z * 0.6) : y === 98 - h ? q.map(z => z * 1.4) : q;
+      /* 掛けた縄と帽子 */ if (Math.abs(Math.hypot((x - 190), (y - 62) * 0.8) - 9) < 1.2) c = [122, 98, 66]; if (inR(189, 46, 2, 6)) c = [150, 146, 136];
+      /* 窓。桟で六つに分かれ、外は暮れかけの空だけ */ if (inR(26, 24, 62, 62)) { const a = x - 26, b = y - 24, bar = a < 4 || a > 57 || b < 4 || b > 57 || Math.abs(a - 30.5) < 1.6 || Math.abs(b - 30.5) < 1.6; if (bar) c = a === 0 || b === 0 ? [132, 104, 82] : a > 57 || b > 57 ? [44, 34, 36] : [96, 74, 62]; else { const t = step((b + a * 0.12) / 62, x, y, 9); c = [214 - t * 6, 146 + t * 26 - 24, 92 + (1 - t) * 26]; if (Math.sin(a * 0.11 + 1) * 4 + Math.sin(a * 0.31) * 1.6 + 26 > b && Math.sin(a * 0.11 + 1) * 4 + 20 < b) c = c.map((z, i) => z * [1.08, 1.12, 1.14][i]); return c; } } if (inR(22, 86, 72, 4)) c = y === 86 ? [140, 110, 84] : [60, 46, 44];
+      if (inR(30, 90, 66, 4) || inR(88, 28, 4, 60)) c = c.map(z => z * 0.72);
+      l = 0.98 - Math.min(0.5, Math.hypot((x - 80) / 330, (y - 96) / 230));
+    } else {
+      /* 床板。奥から手前へ、少し右から左へ流れる */ const d = y - F, s = 14 + d * 0.16, u = x + d * 0.3 + 40, q = floor(u / s), e = u % s, n = h2(q, 3, 21), g = h2(q * 7 + floor(u / 3), floor(y / 9), 22); c = e < 1 ? [36, 27, 29] : e < 2 ? [104, 78, 60] : g > 0.86 ? [74, 55, 46] : n > 0.5 ? [88, 66, 54] : [80, 60, 50]; if ((d + floor(n * 60)) % 58 === 0 && d > 4) c = [40, 30, 31]; if (d < 3) c = [42, 32, 33];
+      /* 窓の形に落ちた西日 */ const w = x - 52 - d * 0.72, z = d - 12; if (z > 0 && z < 52 && w > 0 && w < 104 && Math.abs(w - 52) > 4 && Math.abs(z - 26) > 2) warm = 0.62;
+      l = 0.95 - Math.min(0.5, Math.hypot((x - 120) / 330, (y - 176) / 150));
+    }
+    /* 四隅を沈め、灯りの段を市松で混ぜる */ const k = step(l, x, y, 12), w = step(warm, x, y, 8); return [c[0] * k * (1 + w * 1.05), c[1] * k * (1 + w * 0.66), c[2] * k * (1 + w * 0.2)];
+  });
 
   /* ---- 小さな印 ---- */
   const INK = { K: '#15131a', r: '#a8322a', R: '#d8604a', s: '#f2c49a', b: '#2c5a92', B: '#5e93c4', w: '#c9c6bd', W: '#fffaf0', Y: '#f0c452', y: '#d99c34', n: '#7a4c2c', p: '#b27a46', P: '#d8a468', q: '#96613a', g: '#6b727c', G: '#aab0b4', c: '#5cb7dc', d: '#235a94', e: '#e8b85c', f: '#a86a2c', o: '#e07a3a', t: '#3f8f74', T: '#7cc4a0' };
@@ -33,6 +56,7 @@
     call: '..KKKKKKKKKK...|.KnnnnnnnnnnK..|.KnKKKKKKKKnK..|.KnKPppKYYKnK..|.KnKpppKYWKnK..|.KnKpppKYWKnK..|.KnKppyKYWKnK..|.KnKpppKYWKnK..|.KnKpppKYWKnK..|.KnKpppKYWKnK..|.KnKqqqKYYKnK..|KKKKKKKKKKKKKK.|KggGgggGgggGgK.',
     more: '..KKKKKKKKKK...|.KrRKWWWWWWWK..|.KrrKWggggwWK..|.KrrKWWWWWWWK..|.KrrKWgggWWWK..|.KrrKWWWWWWWK..|.KrrKWggggwWK..|.KrrKWWWWWWWK..|.KrrKWggWWWWK..|.KrrKWWWWWWWK..|.KrrKwwwwwwwK..|..KKKKKKKKKKK..|...............',
     back: '......KK..|.....KWK..|....KWWK..|...KWWK...|..KWWKKKKK|.KWWWWWWWK|KWWWWWWWWK|.KWWWWWWWK|..KWWKKKKK|...KWWK...|....KWWK..|.....KWK..|......KK..',
+    plus: '...KKK...|...KWK...|...KWK...|KKKKWKKKK|KWWWWWWWK|KKKKWKKKK|...KWK...|...KWK...|...KKK...',
     prev: '.....KK|....KbK|...KbbK|..KbbbK|.KbbbbK|KbbbbbK|.KbbbbK|..KbbbK|...KbbK|....KbK|.....KK',
     money: '..KKKKK..|.KYYYYyK.|KYyyyyyfK|KYyKKKyfK|KYyK.KyfK|KYyKKKyfK|KyyyyyyfK|.KyffffK.|..KKKKK..', stone: '...KKK...|..KcWcK..|.KcWcccK.|KcWccBBdK|KccccBBdK|KcccBBddK|.KcBBddK.|..KBddK..|...KKK...',
     scrap: '......KK.|..KK.KPpK|.KGgKPpnK|.KggKpnK.|..KKPpnK.|.KPpnKKK.|KPpnKGgK.|KpnK.KggK|.KK...KK.', kake: '....KKK..|...KeWeK.|..KeWeeK.|.KeWeeeK.|.KeeefeK.|KeeeffK..|KeeffK...|.KffK....|..KK.....',
@@ -77,9 +101,8 @@
   const still = (key, q, cb) => { const o = stills[key] || (stills[key] = { L: [] }); if (o.c) return cb(o.c); o.L.push(cb); if (o.ask) return; o.ask = 1; A.ask('s:' + key, q.k || 'still', q.n, 6, { a: q.a, x: q.x || 0, y: q.y || 0, cb: r => { const c = sheet(r.w, r.h); c.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(new Uint8ClampedArray(r.rgba.buffer), r.w, r.h), 0, 0); o.c = c; for (const f of o.L) f(c); o.L = []; } }); };
   /* 世界地図。裏方が升目から起こした 576四方の絵を一枚だけ持ち、地図も地域の拡大もここから切り出す */
   I.world = cb => still('world', { k: 'mini', n: 'w', x: 1 }, cb);
-  /* 景色の一枚。冒険者や地域の説明の後ろに敷く、本物の地図の切り抜き。k 倍で見せる */
-  I.scene = (map, w, h, k) => { const c = sheet(w, h); c.className = 'px bg'; c.style.width = w * k + 'px'; c.style.height = h * k + 'px'; still('sc' + map + w + 'x' + h, { k: 'scene', n: map, x: w, y: h }, s => c.getContext('2d').drawImage(s, 0, 0)); return c; };
-  I.lost = () => { for (const k in stills) if (!stills[k].c) delete stills[k]; };
+
+  I.lost = () => { for (const k in kept) if (!kept[k].F) delete kept[k]; for (const k in stills) if (!stills[k].c) delete stills[k]; };
   /* 冒険者の顔。24×20点 */
   I.face = (id, k) => { const c = sheet(24, 20); c.className = 'px'; c.style.width = 24 * (k || 2) + 'px'; c.style.height = 20 * (k || 2) + 'px'; still('f' + id, { n: id, a: 'idle' }, s => { const q = SL.CR[id]; c.getContext('2d').drawImage(s, -(q[0] + 6 - s.width * 0), -(q[1] + 2)); }); return c; };
   /* 敵や扉の全身。余白を切り、幅 w 点・高さ h 点の枠へ下そろえで置く */
@@ -89,11 +112,13 @@
   I.bust = (id, w, h, k, dark) => { const c = sheet(w, h); c.className = 'px'; c.style.width = w * (k || 2) + 'px'; c.style.height = h * (k || 2) + 'px'; still('f' + id, { n: id, a: 'idle' }, s => { const [a, b, bw, bh] = cut(s), cx = bw <= w ? (bw - w) / 2 : bw * (D.foes[id] && D.foes[id].boss ? 0.3 : 0.34) - w / 2; const x = c.getContext('2d'); x.drawImage(s, -Math.round(a + Math.max(cx, bw <= w ? cx : 0)), -Math.round(bh <= h ? b + bh - h : b)); if (dark) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#0e0d12'; x.fillRect(0, 0, w, h); } }); return c; };
   /* 召喚の扉。閉じた姿のまん中だけを切り取る */
   I.door = r => { const c = sheet(48, 62); c.className = 'px'; c.style.width = '100%'; c.style.height = '62px'; c.style.objectFit = 'cover'; still('d' + r, { n: 'door' + r, a: '' }, s => c.getContext('2d').drawImage(s, -42, -52)); return c; };
-  /* 動く姿。見えている間だけ、コマが変わる時にだけ描く */
-  I.living = (id, w, h, k) => { const c = sheet(w, h), x = c.getContext('2d'), ch = SL.chars[id]; c.className = 'px'; c.style.width = w * k + 'px'; c.style.height = h * k + 'px'; const L = ch.anims.idle; let F = null, i = 0, t = 0; A.ask('v:' + id, 'char', id, 5, { a: 'idle', cb: r => { F = r.f.map(f => { const o = sheet(f.w, f.h), im = new ImageData(f.w, f.h); for (let n = 0; n < f.w * f.h; n++) { const m = f.data[n * 2] | (f.data[n * 2 + 1] >> 3) << 8; if (m) { const q = SL.mats[m].ramp[f.data[n * 2 + 1] & 7]; im.data[n * 4] = q[0]; im.data[n * 4 + 1] = q[1]; im.data[n * 4 + 2] = q[2]; im.data[n * 4 + 3] = 255; } } o.getContext('2d').putImageData(im, 0, 0); return [o, f.x, f.y]; }); draw(); } }); const draw = () => { const q = F[i]; x.clearRect(0, 0, w, h); x.drawImage(q[0], Math.round(w / 2 - ch.ox + q[1]), h - 4 - ch.oy + q[2]); }; c.step = ms => { if (!F) return; t += ms; let g = 0; while (t > L[i].d) { t -= L[i].d; i = (i + 1) % L.length; g = 1; } if (g) draw(); }; c.quit = () => A.forget(q => q === 'v:' + id); return c; };
+  /* 動く姿。見えている間だけ、コマが変わる時にだけ描く。一度起こしたコマは控えておき、二度目からは待たせない */
+  const kept = {}; const frames = (id, cb) => { const o = kept[id] || (kept[id] = { L: [] }); if (o.F) return cb(o.F); o.L.push(cb); if (o.ask) return; o.ask = 1; A.ask('v:' + id, 'char', id, 5, { a: 'idle', cb: r => { o.F = r.f.map(f => { const c = sheet(f.w, f.h), im = new ImageData(f.w, f.h); for (let n = 0; n < f.w * f.h; n++) { const m = f.data[n * 2] | (f.data[n * 2 + 1] >> 3) << 8; if (m) { const q = SL.mats[m].ramp[f.data[n * 2 + 1] & 7]; im.data[n * 4] = q[0]; im.data[n * 4 + 1] = q[1]; im.data[n * 4 + 2] = q[2]; im.data[n * 4 + 3] = 255; } } c.getContext('2d').putImageData(im, 0, 0); return [c, f.x, f.y]; }); for (const f of o.L) f(o.F); o.L = []; } }); };
+  I.living = (id, w, h, k) => { const c = sheet(w, h), x = c.getContext('2d'), ch = SL.chars[id], L = ch.anims.idle; let F = null, i = 0, t = 0; c.className = 'px'; c.style.width = w * k + 'px'; c.style.height = h * k + 'px'; const draw = () => { const q = F[i]; x.clearRect(0, 0, w, h); x.drawImage(q[0], Math.round(w / 2 - ch.ox + q[1]), h - 4 - ch.oy + q[2]); }; frames(id, f => { F = f; draw(); }); c.step = ms => { if (!F) return; t += ms; let g = 0; while (t > L[i].d) { t -= L[i].d; i = (i + 1) % L.length; g = 1; } if (g) draw(); }; c.quit = () => {}; return c; };
+
 
   I.init = async () => {
     const root = document.documentElement.style, set = async (n, c, k) => root.setProperty(n, await url(k > 1 ? big(c, k) : c));
-    await Promise.all([set('--wall', wall(), 2), set('--navy', plate('#1d3f73', '#f6f1e2'), 4), set('--navy2', plate('#1d3f73', '#f6f1e2', { chip: 1 }), 4), set('--navy3', plate('#1d3f73', '#f6f1e2', { chip: 2 }), 4), set('--red', plate('#a8261f', '#fff0d8', { chip: 3 }), 4), set('--cream', plate('#efe3c4', '#6d5a3c', { chip: 2 }), 4), set('--cream2', plate('#efe3c4', '#6d5a3c'), 4), set('--off', plate('#45444c', '#77747a', { chip: 1, flat: 1 }), 4), set('--sign', plate('#1d3f73', '#f6f1e2', { screw: 1, chip: 1 }), 4), set('--board', plate('#efe3c4', '#6d5a3c', { screw: 1, chip: 3 }), 4), set('--items', I.items(), 2)]);
+    await Promise.all([set('--wall', wall(), 2), set('--room', room(), 2), set('--navy', plate('#1d3f73', '#f6f1e2'), 4), set('--navy2', plate('#1d3f73', '#f6f1e2', { chip: 1 }), 4), set('--navy3', plate('#1d3f73', '#f6f1e2', { chip: 2 }), 4), set('--red', plate('#a8261f', '#fff0d8', { chip: 3 }), 4), set('--cream', plate('#efe3c4', '#6d5a3c', { chip: 2 }), 4), set('--cream2', plate('#efe3c4', '#6d5a3c'), 4), set('--off', plate('#45444c', '#77747a', { chip: 1, flat: 1 }), 4), set('--sign', plate('#1d3f73', '#f6f1e2', { screw: 1, chip: 1 }), 4), set('--board', plate('#efe3c4', '#6d5a3c', { screw: 1, chip: 3 }), 4), set('--items', I.items(), 2)]);
   };
 })();

@@ -1,4 +1,4 @@
-/* Sloppers art pack: heroes2.js (21 new adventurers, Chapter 22 compliant — matched to heroes.js proportions & shading)
+/* Sloppers art pack: heroes2.js (21 new adventurers, Chapter 22 & 冒険者描き方講座 準拠)
    N: piko, tama, kona | R: gama, kippu, mimi | SR: baru, neon, hane
    SSR: penta, yurika, ame | UR: hotaru, garo, mori | LR: sera, kagari, shio | MR: reiji, tsuki, miri */
 (function (G) {
@@ -12,22 +12,22 @@
       '........y............',
       '........o............',
       '..apppppppppppppca...',
-      '.appppppppppppcccbba.',
-      '.apWWpppppppccccbbba.',
+      '.apWWpppppppppcccbba.',
+      '.apWppppppppccccbbba.',
       '.apcmmmmmmmmmmmccbba.',
-      '.apcmlllllllllmccbba.',
+      '.apcmWllllllllmccbba.',
       '.apcmlmmlmmlmmmccbba.',
       '.apcmxxlmxxxlmmccbba.',
       '.apcmxxlmxxxlmmccbba.',
-      '.apcmlllllllllmccbba.',
+      '.apcmllllllllmmccbba.',
       '.apcmmmmmmmmmmmccbba.',
-      '.apccccccyoyyccbbbba.',
+      '.apccbbccyoyyccbbbba.',
       '..abbbbbbbbbbbbbbaa..',
       '...aaabbbbbbbbaaaa...'
     ];
     const faces = {
-      1: ['.apcmlllllllllmccbba.', '.apcmmmmlmmmmmmccbba.', '.apcmlllllllllmccbba.'],
-      2: ['.apcmxxlmxxxlmmccbba.', '.apcmlxxmllxxmmccbba.', '.apcmlllllllllmccbba.'],
+      1: ['.apcmlllllllllmccbba.', '.apcmmmmlmmmmmmccbba.', '.apcmllllllllmmccbba.'],
+      2: ['.apcmxxlmxxxlmmccbba.', '.apcmlxxmllxxmmccbba.', '.apcmllllllllmmccbba.'],
       3: ['.apcmlllllllllmccbba.', '.apcmmxlmmlxmmmccbba.', '.apcmxlmllmxmmmccbba.']
     };
     const torso = [
@@ -114,7 +114,7 @@
       '.....WWWWWWWWw......',
       '...WWWWWWWWWWWww....',
       '..WWwWWWWWWWWwwvv...',
-      '..WWWWWWWWWWWWwwvv..',
+      '..WWWWwWWWWWWWwwvv..',
       '..WWwWWWWWWWWwwwvv..',
       '...wwwwwwwwwwwvvv...',
       '..bbcppppccccbbbb...',
@@ -160,29 +160,29 @@
     });
   }
 
-  /* === art/gama.js === 配管潜りのガマ（カエル獣人・潜水配管工。目は頭上の1対のみ！） */
+  /* === art/gama.js === 配管潜りのガマ（カエル獣人・琥珀の瞳と色トレス笑顔） */
   {
     const head = [
       '..bppp......bppp....',
       '.bpWWpc....bpWWpc...',
       '.bKWKWcbbbbcpKWKWb..',
-      '.bKKWWcppppcpKKWWb..',
+      '.bKyWWcppppcpKyWWb..',
       '..bcppppppppccppcb..',
-      '..bcppppccccccpcbb..',
-      '.bcpppccccccccccbbb.',
-      '.bcppcccccccccccbbb.',
-      '.bcpccccccccccbcbbb.',
-      '.bcpssssssssssccbba.',
-      '.bcssssssssssstcbbb.',
-      '.bcssKssssssKstcbbb.',
-      '..bsssKKKKKKsstcbb..',
-      '..stsssssssssttcb...',
+      '..bcggddyyddggccbb..',
+      '.bcppppcccccccccbbb.',
+      '.bcpppcccccccccbbbb.',
+      '.bcppccccccccbbcbbb.',
+      '.bcppsssssssssccbba.',
+      '.bcpsssssssssstcbbb.',
+      '.bcsstsssssssttcbbb.',
+      '..bsuaaaaaausttcbb..',
+      '..stsssssssssstcb...',
       '...uttssssstttub....',
       '....nnooyyyoonn.....'
     ];
     const faces = {
       1: ['.bcpppc....bcpppc...', '.bKKKKcbbbbcpKKKKb..', '.bcppppcppppcppccb..'],
-      2: ['.bKKKWc....bpKKKWc..', '.bKWKWcbbbbcpKWKWb..', '.bcppppcppppcppccb..'],
+      2: ['.bKKKWc....bpKKKWc..', '.bKWKWcbbbbcpKWKWb..', '.bKyWWcppppcpKyWWb..'],
       3: ['.bcpppc....bcpppc...', '.bKppKcbbbbcpKppKb..', '.bcppppcppppcppccb..']
     };
     const torso = [
@@ -218,8 +218,8 @@
       '...ljjjjyyyjjjjjii...',
       '...ljjjjyyyjjjjjii...',
       '...ijjjjjjjjjjjjii...',
-      '..ijjjjjjjjjjjjjiii..',
-      '.aiiiiiiiiiiiiiiiia..',
+      '..ljjjjjjjjjjjjjiii..',
+      '.biiiiiiiiiiiiiiibb..',
       '...bbcppppccccbbbb...',
       '..bcppppccccbccbcbb..',
       '..bcpccbccpccbccbcb..',
@@ -261,30 +261,30 @@
     });
   }
 
-  /* === art/mimi.js === 留守電番のミミ（フクロウ獣人・電話交換手） */
+  /* === art/mimi.js === 留守電番のミミ（フクロウ獣人・ハート型顔盤＋くっきり琥珀瞳＋独立した小さなくちばし） */
   {
     const head = [
       '..bb...........bb...',
       '.bpcb...nnnn..bpcb..',
       '.bppcnnyyyyynncppb..',
-      '.bcppnyccccccynppb..',
+      '.bcppnycpcppcynppb..',
       '..bccppppppppccbbb..',
-      '.bcpppssssssppccbb..',
-      '.bcpssssssssspccbb..',
-      '.bcpsssttssstpcbyb..',
-      '.bcpsstssssstpcbyy..',
-      '.bcKKKttssKKKtcbny..',
-      '..bKKjttKKjWtccybn..',
-      '..jWssyyssjWttcbnn..',
-      '..ssssysssssttcbb...',
-      '...sssssssssttcbb...',
-      '....tssssssttubb....',
-      '.....utttttuu.......'
+      '.bcppppccccccppccbb.',
+      '.bcppcssssssscpcbbb.',
+      '.bcpcssssssssspcybb.',
+      '.bcpcsttsssstspcyyb.',
+      '.bcKKsttKKKsstcynbb.',
+      '..bKWsstKWWsstcynnb.',
+      '..bjWsstjjWsttcynbb.',
+      '..sssyysstssstcbbb..',
+      '...ssntsssssstcbb...',
+      '....tsssssssttub....',
+      '.....uttttttu.......'
     ];
     const faces = {
-      1: ['.bcsssssssssstcbny..', '..bKKKttssKKKccybn..', '..ssssysssssttcbnn..'],
-      2: ['.bcKKKttssKKKtcbny..', '..bKKjttKKjWtccybn..', '..jWssyyssjWttcbnn..'],
-      3: ['.bcsssssssssstcbny..', '..bsKssttsKKtccybn..', '..bKKssyyKKsttcbnn..']
+      1: ['.bcsstttssssttcynbb.', '..bKKsstKKKsstcynnb.', '..bssssstsssstcynbb.'],
+      2: ['.bcKKsttKKKsstcynbb.', '..bKKsstKKWsstcynnb.', '..bjWsstjjWsttcynbb.'],
+      3: ['.bcsstttssssttcynbb.', '..bsKsstsKKsstcynnb.', '..bKKssstKKsstcynbb.']
     };
     const torso = [
       '..WWyyWW..',
@@ -313,30 +313,30 @@
     });
   }
 
-  /* === art/baru.js === 解体工のバル（クマ獣人・溶接バイザーと安全帯、精悍な目②） */
+  /* === art/baru.js === 解体工のバル（クマ獣人・目と鼻を完全に分離した精悍なクマ顔②） */
   {
     const head = [
       '..bbb.........bbb...',
       '.bpccb.hhhhh.bccpb..',
       '.bpcbbhWWWWWbhbcpb..',
       '..bbbhggdddgghbbbb..',
-      '..bcchdddddddhhccb..',
+      '..bcchddddddhhccbb..',
       '.bcppppccccccppccbb.',
       '.bcpppccccccccccbbb.',
       '.bcppccccccccccbbbb.',
-      '.bcpcccccccccccbbbb.',
       '.bcctttbtttccccbbbb.',
       '.bKtssssKKstcccbbbb.',
-      '..bKKsKKKWstcccbbb..',
-      '..csssKKssssttcbbb..',
-      '..ssssKKssssttubb...',
-      '...tsssssssttub.....',
+      '..aKKsKKKWstcccbbb..',
+      '...oWsssoWstttcbbb..',
+      '..ssssssssssstcbbb..',
+      '..sssKKsssssstcbb...',
+      '...tssssssssttub....',
       '....uttttttuu.......'
     ];
     const faces = {
-      1: ['.bcssssssssstccbbbb.', '..bKKsKKKsstcccbbb..', '..csssKKssssttcbbb..'],
-      2: ['.bKKsssKKKstcccbbbb.', '..bKKsKKKWstcccbbb..', '..csssKKssssttcbbb..'],
-      3: ['.bcssssssssstccbbbb.', '..bsKsssKKstcccbbb..', '..cKKsKKssssttcbbb..']
+      1: ['.btssssssssstccbbbb.', '..aKKsKKKsstcccbbb..', '...sssssssssttcbbb..'],
+      2: ['.bKKsssKKKstcccbbbb.', '..aKKsKKKWstcccbbb..', '...oWsssoWstttcbbb..'],
+      3: ['.btssssssssstccbbbb.', '..atKsssKKstcccbbb..', '...KKsKKssssttcbbb..']
     };
     const torso = [
       '..hooooh..',
@@ -351,7 +351,7 @@
       '.dggggggdd'
     ];
     SL.chars.baru = SL.hero({
-      key: SL.key('baru'), head, headX: -10, eyeRow: 10, faces, torso, torsoX: -6, puff: 2.8,
+      key: SL.key('baru'), head, headX: -10, eyeRow: 9, faces, torso, torsoX: -6, puff: 2.8,
       arm: ['hgd', 'hgd', 'pcb', 'rro'], fist: P.fist('p', 'c', 'b', 1), leg: ['hgd', 'hgd', 'ggd', 'ggd'],
       boots: P.boots('h', 'g', 'd', 'K'),
       dim: { W: 'h', h: 'g', g: 'd', p: 'c', c: 'b', b: 'a', s: 't', t: 'u', y: 'o', o: 'r' },
@@ -363,16 +363,16 @@
     });
   }
 
-  /* === art/neon.js === 看板吹きのネオン（ガラス細工・ネオン管職人、元気な目④） */
+  /* === art/neon.js === 看板吹きのネオン（ガラス細工・縁付きゴーグルと段差髪束・元気な目④） */
   {
     const head = [
       '......bcppppb.......',
       '....bbcpppppccbb....',
       '...bcpppcccppcccb...',
-      '..bcpccjjjjjjcccbb..',
-      '.bcpcjjxxxxWWjjccbb.',
-      '.bcpcjxxjjxxjjjccbb.',
-      '.bcpcjjjjjjjjjccbcb.',
+      '..bcpccggggggcccbb..',
+      '.bcpcgxWWxxWWggccbb.',
+      '.bcpcgxxxggxxxggcbb.',
+      '.bcpcggddddddggcbcb.',
       '.bcppccppccppccbcbb.',
       '.bcpcbccppcbccbccbb.',
       '.bc.tctcttbccpcbccb.',
@@ -416,15 +416,15 @@
     });
   }
 
-  /* === art/hane.js === 補充屋のハネ（ウサギ獣人・長いウサギ耳・角型電動バイク乗り、目①） */
+  /* === art/hane.js === 補充屋のハネ（ウサギ獣人・しなやかな長耳・角型電動バイク乗り、目①） */
   {
     const head = [
-      '...pc........pc.....',
-      '..pspc......pspc....',
-      '..pspc......pspc....',
-      '..pspc......pspc....',
-      '..pspc......pspc....',
-      '..pspc.llll.pspc....',
+      '....pc.........pc...',
+      '...pspc.......pspc..',
+      '..pspc........pspc..',
+      '..pspc.......pspc...',
+      '..pspc.......pspc...',
+      '..pspc.llll..pspc...',
       '..pcplllllllmpcb....',
       '.bmmlWWlllllmmmbb...',
       '.mmmmmmmmmmmmmmmb...',
@@ -470,30 +470,30 @@
     });
   }
 
-  /* === art/penta.js === 製氷番のペンタ（ペンギン獣人・冷蔵防寒パーカー） */
+  /* === art/penta.js === 製氷番のペンタ（ペンギン獣人・白ボア付き防寒フード＋目とくちばしの分離） */
   {
     const head = [
-      '......bbbbbbb.......',
-      '....bbcccccccbb.....',
-      '...bcccccccccccbb...',
-      '..bccyyyyyyyccccbb..',
-      '..bcyybbbbbcyyccbb..',
-      '.bccbbbbbbbbbcccbb..',
-      '.bcbbWWWWWbbbbccbb..',
-      '.bcbbWWWWWWWbbccbb..',
-      '.bcbWWWWWWWWWbccbb..',
-      '.bcbKKWWWKKKWbccbb..',
-      '.bcbKWcWWKWWWbccbb..',
-      '.bcyyWWWWWyywbccbb..',
-      '.boyyoWWWWWWWbccbb..',
-      '..boWWWWWWWWwwccb...',
-      '...wWWWWWWWWwwcb....',
-      '....vwwwwwwwvv......'
+      '......llllllj.......',
+      '....lljjjjjjjii.....',
+      '...ljjWWWWWWjjii....',
+      '..ljjWWbbbbWWjjii...',
+      '..ljWbbccccbbWjii...',
+      '.ljWbbccccccbbWjii..',
+      '.ljWbWWWWWbbbbWjii..',
+      '.ljWbWWWWWWWbbWjii..',
+      '.ljWbWWWWWWWWbWjii..',
+      '.ljWKKWWWKKKWbWjii..',
+      '.ljWKWbWWKWbWbWjii..',
+      '.ljWjbWWWjjbWwWjii..',
+      '.oyyWWWWWWWWwwWjii..',
+      '..ooWWWWWWWWwwvii...',
+      '...vwwwwwwwwwvvi....',
+      '....vvvvvvvvvvi.....'
     ];
     const faces = {
-      1: ['.bcbWWWWWWWWwbccbb..', '.bcbKKWWWKKKWbccbb..', '.bcyyWWWWWyywbccbb..'],
-      2: ['.bcbKKWWWKKKWbccbb..', '.bcbKKcWWKKWWbccbb..', '.bcyyWWWWWyywbccbb..'],
-      3: ['.bcbWWWWWWWWwbccbb..', '.bcbwKWWWKKKWbccbb..', '.bcyyKKWKKyywbccbb..']
+      1: ['.ljWWWWWWWWWWbWjii..', '.ljWKKWWWKKKWbWjii..', '.ljWWWWWWWWWWwWjii..'],
+      2: ['.ljWKKWWWKKKWbWjii..', '.ljWKKbWWKKbWbWjii..', '.ljWjbWWWjjbWwWjii..'],
+      3: ['.ljWWWWWWWWWWbWjii..', '.ljWwKWWWKKKWbWjii..', '.ljWKKWWWKKWWwWjii..']
     };
     const torso = [
       '..rrrrrr..',
@@ -564,30 +564,31 @@
       boots: P.boots('o', 'r', 'q', 'K'),
       dim: { W: 'p', p: 'c', c: 'b', b: 'a', s: 't', t: 'u', y: 'o', o: 'r', r: 'q', j: 'i' },
       back(q) {
-        /* 銀白の後ろ髪と風を切る飛行マフラー */
+        /* 銀白の後ろ髪 */
         const t = Math.max(0.25, q.tail);
         q.px(q.cloth([q.x + 15.5, q.y + 13], 0.55 - t * 0.45, 7 + t * 4, 2.8, 2.2, 'Wpcb', 'b', q.lag * 2, 0.35 + t * 0.4));
       },
       over(q) {
+        /* 風を切る飛行マフラー */
         const t = Math.max(0.25, q.tail);
         q.px(q.cloth([q.nx + 3.8, q.top + 1.5], 0.35 - t * 0.45, 10 + t * 5, 2.4, 3.4, 'WWoW', 'r', q.lag * 2.2, 0.42 + t * 0.45));
       }
     });
   }
 
-  /* === art/ame.js === 飴細工のアメ（菓子職人・背の高い白コック帽＋フル幅の可愛い顔、目①） */
+  /* === art/ame.js === 飴細工のアメ（菓子職人・ひだ入り白コック帽＋束感ミント髪、目①） */
   {
     const head = [
       '....WWWWWWWWw.......',
-      '...WWWWWWWWWWw......',
-      '...WWwWWWWWWWw......',
-      '...WWWWWWWWWWw......',
-      '...WWwWWWWWWww......',
+      '...WWwWWWWwWWw......',
+      '...WWwWWWWwWWw......',
+      '...WWwWWWWwWWw......',
+      '...wwwWWWWwwww......',
       '....rrrrrrrrrq......',
       '....rrmmmmrrrq......',
       '..bbcppppccccbbbb...',
-      '.bcppppccccbccbcbb..',
-      '.bcppccbccppcbccbcb.',
+      '.bcpppccbccppcbcbb..',
+      '.bcpccbccppcbccbcb..',
       '.bcpcbccppcbccbccbb.',
       '.cb.tcpcttbccpcbccb.',
       '.bcKKttKKKtbcpccbcb.',
@@ -628,29 +629,29 @@
     });
   }
 
-  /* === art/hotaru.js === 提灯屋のホタル（和紙行灯の精霊・幅広竹ひご笠と内灯） */
+  /* === art/hotaru.js === 提灯屋のホタル（和紙行灯の精霊・竹ひご筋入りの発光笠と内灯） */
   {
     const head = [
       '.........nyn..........',
       '.......nnylyyn........',
-      '.....nnyllWlloon......',
-      '....nyllWWWWWllon.....',
-      '...nyolWWWWWWWloyn....',
-      '..nyollWWWWWWWlloyn...',
-      '.nyoollWWWWWWWllooyn..',
-      '.nnnnnnnnnnnnnnnnnnn..',
+      '.....nnynWWnyoon......',
+      '....nyllnWWnlloon.....',
+      '...nyolWWnnWWloyn.....',
+      '..nyonlWWnnWWlnoyn....',
+      '.nyoolnWWnnWWnlooyn...',
+      '.nnnnnooyyyyoonnnnn...',
       '...aabbcccccccbbbaa...',
-      '...abcccccccccccbaa...',
+      '...abccbbcccbbccbaa...',
       '...abcccccccccccbaa...',
       '...abKKKccKKKKccbaa...',
-      '...abKxKccKxxKccbaa...',
-      '...abKKKccKKKKccbaa...',
+      '...abKxlccKlxxccbaa...',
+      '...abKKyccKKyyccbaa...',
       '....abcccccccccbaa....',
       '.....abbbbbbbbbaa.....'
     ];
     const faces = {
       1: ['...abcccccccccccbaa...', '...abKKKccKKKKccbaa...', '....abcccccccccbaa....'],
-      2: ['...abKKccccKKKccbaa...', '...abKxKccKxxKccbaa...', '...abKKKccKKKKccbaa...'],
+      2: ['...abKKccccKKKccbaa...', '...abKxlccKlxxccbaa...', '...abKKyccKKyyccbaa...'],
       3: ['...abcccccccccccbaa...', '...abcKccccKKcccbaa...', '...abKKccccKKcccbaa...']
     };
     const torso = [
@@ -679,31 +680,31 @@
     });
   }
 
-  /* === art/garo.js === 砂止め巡回のガロ（太陽畑保線員・高脚スクランブラー乗り・精悍な目②） */
+  /* === art/garo.js === 砂止め巡回のガロ（太陽畑保線員・顔出し砂漠頭巾＋精悍な目②） */
   {
     const head = [
       '.....WWWWWWWWWw......',
       '...WWWWWWWWWWWWwv....',
       '..WWwWWWWWWWWWWwwv...',
-      '..WWwWWWWWWWWWWwwv...',
+      '..WWryyryyryyrywwv...',
       '..Wwwyyyyyyyyywwwv...',
       '..WwyjjWWyyjjWWyWv...',
       '..WwyjjjjyyjjjjyWv...',
       '..Wwwyyyyyyyyywwwv...',
-      '..bcppttttbttccwwv...',
-      '..bcppccccbccbcwwv...',
-      '..KtssssKKstbccwwv...',
-      '..aKKsKKKWstbcwwwv...',
-      '...jWssjjWsttccwv....',
-      '...ssssssssttwwv.....',
-      '...WWWWWWWWWWWwv.....',
-      '....wwwwwwwwwvv......',
-      '.....vvvvvvvv........'
+      '..bcppppccccbcwwwv...',
+      '..bcppccbccbcbwwwv...',
+      '..bttttbttcbacwwwv...',
+      '..KtssssKKstbcwwwv...',
+      '..aKKsKKKWstbcwwv....',
+      '...jWssjjWsttcwwv....',
+      '...ssssssssttuwv.....',
+      '....tsssssttuwwv.....',
+      '.....wwwwwwwvvv......'
     ];
     const faces = {
-      1: ['..tsssssssstbccwwv...', '..aKKsKKKssttcwwwv...', '...ssssssssttccwv....'],
-      2: ['..KKsssKKKstbccwwv...', '..aKKsKKKWstbcwwwv...', '...jWssjjWsttccwv....'],
-      3: ['..tsssssssstbccwwv...', '..tKssssKKstbcwwwv...', '...KKsKKsssttccwv....']
+      1: ['..tsssssssstbcwwwv...', '..aKKsKKKssttcwwv....', '...ssssssssttcwwv....'],
+      2: ['..KKsssKKKstbcwwwv...', '..aKKsKKKWstbcwwv....', '...jWssjjWsttcwwv....'],
+      3: ['..tsssssssstbcwwwv...', '..tKssssKKstbcwwv....', '...KKsKKsssttcwwv....']
     };
     const torso = [
       '..WWvvWW..',
@@ -718,7 +719,7 @@
       '.bbqqqqbbb'
     ];
     SL.chars.garo = SL.hero({
-      key: SL.key('garo'), head, headX: -11, eyeRow: 10, faces, torso, torsoX: -6, puff: 2.6, mount: SL.bikes.scram,
+      key: SL.key('garo'), head, headX: -11, eyeRow: 11, faces, torso, torsoX: -6, puff: 2.6, mount: SL.bikes.scram,
       arm: ['rrq', 'rrq', 'WWw', 'pcb'], fist: P.fist('p', 'c', 'b'), leg: ['pcb', 'pcb', 'ccb', 'bba'],
       boots: P.boots('p', 'c', 'b', 'a'),
       dim: { W: 'w', w: 'v', s: 't', t: 'u', p: 'c', c: 'b', b: 'a', r: 'q', y: 'c', j: 'a' },
@@ -728,22 +729,22 @@
         q.px(q.cloth([q.x + 16.5, q.y + 12], 0.85 - t * 0.7, 9 + t * 4, 3.6, 4.4, 'WWwvw', 'v', q.lag * 2, 0.3 + t * 0.45));
       },
       over(q) {
-        /* 鞍の後ろへかかる砂漠ポンチョの裾（gonzo / shigi 同様に乗り物へ馴染ませる） */
+        /* 鞍の後ろへかかる砂漠ポンチョの裾 */
         const t = Math.max(0, q.tail);
         q.px(q.cloth([q.nx + 4.5, q.top + 3.5], 0.95 - t * 0.65, 11 + t * 4, 4.8, 6.2, 'rryrqrq', 'y', q.lag * 2, 0.25 * q.amp + t * 0.5));
       }
     });
   }
 
-  /* === art/mori.js === 苗床番のモリ（温室ドーム植物技師・幅広日よけ帽と葉マント、目①） */
+  /* === art/mori.js === 苗床番のモリ（温室ドーム植物技師・編み目付き日よけ帽と葉マント、目①） */
   {
     const head = [
       '........ll..l..........',
       '......lljjllj..........',
       '.....ljjjjjjjj.........',
-      '...lljjjjjjjjjii.......',
-      '..lWWjjjjjjjjjiii......',
-      '.lljjjjjjjjjjjjiii.....',
+      '...lljWWljjjjjii.......',
+      '..ljWWjljjljjjiii......',
+      '.lljljjjljjjljjiii.....',
       '.jiiiiiiiiiiiiiiiiia...',
       '..iiijjjjjjjjjjjiii....',
       '...bbcppppccccbbbb.....',
@@ -780,38 +781,37 @@
       boots: P.boots('y', 'n', 'a', 'a'),
       dim: { W: 'w', w: 'i', p: 'c', c: 'b', b: 'a', s: 't', t: 'u', l: 'j', j: 'i', y: 'n' },
       back(q) {
-        /* 葉模様の肩ケープと後ろ髪（空洞リング廃止・自然な布シルエットへ） */
+        /* 葉模様の肩ケープ */
         const t = Math.max(0, q.tail);
         q.px(q.cloth([q.nx + 4.5, q.top + 2], 1.32 - t * 0.95, 11 + t * 2, 4.6, 6.2, 'ljjlji', 'y', q.lag * 2, 0.25 + t * 0.4));
       }
     });
   }
 
-  /* === art/sera.js === 窯番のセラ（青磁・染付の陶磁器人形・青磁ボブ髪と金継ぎ冠） */
+  /* === art/sera.js === 窯番のセラ（瑠璃染付のボブ髪＋白磁の素顔＋青磁の瞳＋金継ぎ簪） */
   {
     const head = [
       '.......yoy..........',
-      '.....bcyyycb........',
+      '.....llyoyll........',
       '....bcppppccbb......',
-      '...bcpWWWWWccbb.....',
-      '..bcpWWccccWWcbb....',
-      '..bcWWcWWWWcWWcbb...',
-      '.bcWWWWWccWWWWccbb..',
-      '.bcpWWWWWWWWWpccbb..',
-      '.bcjWWWWWWWWWjccbb..',
-      '.bcjWWcWWWWcWjccbb..',
-      '.bcyWWWWWWWWWyccbb..',
-      '.bcKKKWWKKKKWcccbb..',
-      '..booWWKKooWWccbb...',
-      '..vyyWWvKyyWWvcbb...',
-      '...WWWWWWWWwwvbb....',
-      '...vWWWWWWwwvib.....',
-      '....vvwwwwvvib......'
+      '...bcpppcccppccbb...',
+      '..bcppccbccppcccbb..',
+      '..cppcbccppcbccbcbb.',
+      '.bcppcbccppcbccbcbb.',
+      '.bcpcbccppcbccbccbb.',
+      '.bccbccppccbccbccbb.',
+      '.bcpbcppcbbcppbccbb.',
+      '.cb.wWcwWWwcbcpcbcb.',
+      '.bcKKwwKKKwwbcpcbcb.',
+      '..bKWwwKWWwwbcpcbb..',
+      '...jWwwjjWwwvbccba..',
+      '...wWWWWWWWwvbcbb...',
+      '....vwwwwwvv.bb.....'
     ];
     const faces = {
-      1: ['.bcWWWWWWWWWWcccbb..', '..bKKKWWKKKKWccbb...', '..vWWWWWWWWWWvcbb...'],
-      2: ['.bcKKWWWWWKKWcccbb..', '..bKoWWKKooWWccbb...', '..vKyWWvKyyWWvcbb...'],
-      3: ['.bcWWWWWWWWWWcccbb..', '..bWKWWWWKKWWccbb...', '..vKKWWvKKWWWvcbb...']
+      1: ['.bcwwwwwWWwwbcpcbcb.', '..bKKwwKKKwwbcpcbb..', '...wWWWWWWWwvbccba..'],
+      2: ['.bcKKwwKKKwwbcpcbcb.', '..bKKwwKKWwwbcpcbb..', '...jWwwjjWwwvbccba..'],
+      3: ['.bcwwwwwWWwwbcpcbcb.', '..bwKwwwKKwwbcpcbb..', '...KKwwwKKwwvbccba..']
     };
     const torso = [
       '..llWWll..',
@@ -839,7 +839,7 @@
     });
   }
 
-  /* === art/kagari.js === 映写技師のカガリ（涼しい目③＋金片目ルーペ・フィルム帯） */
+  /* === art/kagari.js === 映写技師のカガリ（涼しい目③＋銀ガラス入り真鍮片目ルーペ・フィルム帯） */
   {
     const head = [
       '.......bccccb.......',
@@ -851,18 +851,18 @@
       '.bcpcbccppcbccbccbb.',
       '.bccbccppccbccbccbb.',
       '.bcpbcbbcbccbccbcb..',
-      '.bc.tttttnyyynpcbb..',
-      '.bctsssssnyyynpcbb..',
-      '..aKKKsssnyWyntcbb..',
-      '...rWssstnyyyntcbb..',
-      '...sssssstnnstbcbb..',
+      '.bc.tttttnnyynpcbb..',
+      '.bctsssssnyhWnpcbb..',
+      '..aKKWsssnyWhntcbb..',
+      '...rWssstnyhhntcbb..',
+      '...sssssstnnntbcbb..',
       '...sssssssstttcbb...',
       '....tsssssttu.bb....'
     ];
     const faces = {
-      1: ['.bctsssssnyyynpcbb..', '..aKKKsssnyWyntcbb..', '...sssssstnnstbcbb..'],
-      2: ['.bcKKssssnyyynpcbb..', '..aKKKsssnyWyntcbb..', '...rWssstnyyyntcbb..'],
-      3: ['.bctsssssnyyynpcbb..', '..atKssssnyyyntcbb..', '...KKsssttnnstbcbb..']
+      1: ['.bctsssssnyhWnpcbb..', '..aKKKsssnyWhntcbb..', '...sssssstnyhntcbb..'],
+      2: ['.bcKKssssnyhWnpcbb..', '..aKKWsssnyWhntcbb..', '...rWssstnyhhntcbb..'],
+      3: ['.bctsssssnyhWnpcbb..', '..atKssssnyhhntcbb..', '...KKssstnyhhntcbb..']
     };
     const torso = [
       '..WWrrWW..',
@@ -889,31 +889,30 @@
     });
   }
 
-  /* === art/shio.js === 潮目測りのシオ（深海潜水溶接士・幅広銅潜水兜＋精悍な目②） */
+  /* === art/shio.js === 潮目測りのシオ（銅の潜水帽＋跳ね上げ溶接ゴーグル＋潮焼け顔と精悍な目②） */
   {
     const head = [
-      '......nooyyyon.......',
-      '....nnooyyyyyonn.....',
-      '...nooyyWWWWWyyon....',
-      '..nooyWWWWWWWWWyon...',
-      '..noyWWbbbbbbbWWyon..',
-      '..noyWbbbbbbbbbWyon..',
-      '..noybccccbccbcbyon..',
-      '..noybccccbccbcbyon..',
-      '..noybcbbcbcbcbbyon..',
-      '..noyttttbttccbbbon..',
-      '..noKtssssKKstccbon..',
-      '..noaKKsKKKWstccbon..',
-      '...nojWssjjWsttcbon..',
-      '...nossssssssttyon...',
-      '...nnooyyyyyyyonn....',
-      '....nnnnnnnnnnnn.....',
-      '.....nnooyyoonn......'
+      '.....nooyyyon.......',
+      '...nnooyyyyyonn.....',
+      '..noyyWyyyyyyyon....',
+      '..nooyyyyyyyyoon....',
+      '.nojjWWjjjjWWjjon...',
+      '.nojjlljjjjlljjon...',
+      '.nnoooooooooooonn...',
+      '..bbccccbccbcbbb....',
+      '.bccccbccbccbcbbb...',
+      '.bcbcbbcbcbcbcbba...',
+      '..bttttbttcbabcbb...',
+      '..KtssssKKstbcbbb...',
+      '..aKKsKKKWstbcbb....',
+      '...jWssjjWsttcbb....',
+      '...ssssssssttub.....',
+      '....tsssssttu.......'
     ];
     const faces = {
-      1: ['..notsssssssstccbon..', '..noaKKsKKKssttcbon..', '...nossssssssttcbon..'],
-      2: ['..noKKsssKKKstccbon..', '..noaKKsKKKWstccbon..', '...nojWssjjWsttcbon..'],
-      3: ['..notsssssssstccbon..', '..notKssssKKstccbon..', '...noKKsKKsssttcbon..']
+      1: ['..tsssssssstbcbbb...', '..aKKsKKKssttcbb....', '...ssssssssttcbb....'],
+      2: ['..KKsssKKKstbcbbb...', '..aKKsKKKWstbcbb....', '...jWssjjWsttcbb....'],
+      3: ['..tsssssssstbcbbb...', '..tKssssKKstbcbb....', '...KKsKKsssttcbb....']
     };
     const torso = [
       '..nooyon..',
@@ -928,7 +927,7 @@
       '.iijjjjjii'
     ];
     SL.chars.shio = SL.hero({
-      key: SL.key('shio'), head, headX: -11, eyeRow: 10, faces, torso, torsoX: -6, puff: 2.6,
+      key: SL.key('shio'), head, headX: -10, eyeRow: 11, faces, torso, torsoX: -6, puff: 2.6,
       arm: ['lji', 'lji', 'rri', 'oon'], fist: P.fist('y', 'o', 'n', 1), leg: ['lji', 'lji', 'jji', 'oon'],
       boots: P.boots('y', 'o', 'n', 'K'),
       dim: { W: 'l', l: 'j', j: 'i', c: 'b', b: 'a', s: 't', t: 'u', y: 'o', o: 'n', r: 'n' },
@@ -940,31 +939,30 @@
     });
   }
 
-  /* === art/reiji.js === 環状試走のレイジ（白×真紅ヘルメットで青バイクと高コントラスト・精悍な目②） */
+  /* === art/reiji.js === 環状試走のレイジ（白×真紅オープンジェット兜＋跳ね上げバイザー＋精悍な目②） */
   {
     const head = [
       '.....vWWWWWWv.......',
       '...vWWWrWWrrWWv.....',
       '..vWWWrWWWWrrWWv....',
       '.vWWWWWWWWWWrrWWv...',
-      '.vWWWwwwwwwwwrWWv...',
       '.vWbbbbbbbbbbwWWv...',
-      '.vWbbjjjjjjjbbWWv...',
-      '.vWbjjWWWWjjjbWWv...',
-      '.vWbttttbttcbbWWv...',
-      '.vWKtssssKKstbWWv...',
-      '.vWaKKsKKKWstbWWv...',
-      '..vwjWssjjWstbwv....',
-      '..vwsssssssstwwv....',
-      '...vWWWWWWWWWwv.....',
-      '....vwwwwwwwvv......',
-      '....qrrrrrrrrq......',
-      '.....qqrrrrqq.......'
+      '.vWbjWWjjjjWWbwWv...',
+      '.vWbbbbbbbbbbbwWv...',
+      '..vWWbcpppccbwWWv...',
+      '..vWbcppccbcbwWWv...',
+      '..vWbcbbcbcbcwWWv...',
+      '..vWttttbttcbwWWv...',
+      '..vKtssssKKstwWWv...',
+      '..vaKKsKKKWstwWWv...',
+      '...jWssjjWsttwwv....',
+      '...ssssssssttuwv....',
+      '....tsssssttu.v.....'
     ];
     const faces = {
-      1: ['.vWtsssssssstbWWv...', '.vWaKKsKKKssttWWv...', '..vwsssssssstbwv....'],
-      2: ['.vWKKsssKKKstbWWv...', '.vWaKKsKKKWstbWWv...', '..vwjWssjjWstbwv....'],
-      3: ['.vWtsssssssstbWWv...', '.vWtKssssKKstbWWv...', '..vwKKsKKssstbwv....']
+      1: ['..vtsssssssstwWWv...', '..vaKKsKKKsstwWWv...', '...ssssssssttwwv....'],
+      2: ['..vKKsssKKKstwWWv...', '..vaKKsKKKWstwWWv...', '...jWssjjWsttwwv....'],
+      3: ['..vtsssssssstwWWv...', '..vtKssssKKstwWWv...', '...KKsKKsssttwwv....']
     };
     const torso = [
       '..rrrrrr..',
@@ -979,7 +977,7 @@
       '.aabccccba'
     ];
     SL.chars.reiji = SL.hero({
-      key: SL.key('reiji'), head, headX: -10, eyeRow: 9, faces, torso, torsoX: -6, puff: 2.6, mount: SL.bikes.cafe,
+      key: SL.key('reiji'), head, headX: -10, eyeRow: 11, faces, torso, torsoX: -6, puff: 2.6, mount: SL.bikes.cafe,
       arm: ['WWw', 'pcb', 'WWw', 'ccb'], fist: P.fist('W', 'w', 'v'), leg: ['pcb', 'cba', 'wwv', 'bba'],
       boots: P.boots('p', 'c', 'b', 'a'),
       dim: { W: 'w', w: 'v', p: 'c', c: 'b', b: 'a', s: 't', t: 'u', r: 'q', y: 'v', j: 'b' },
@@ -995,31 +993,30 @@
     });
   }
 
-  /* === art/tsuki.js === 月面測量のツキ（幅広船外宇宙兜＋金バイザー＋涼しい目③） */
+  /* === art/tsuki.js === 月面測量のツキ（跳ね上げ金箔バイザー付きオープン宇宙兜＋涼しい目③） */
   {
     const head = [
-      '......WWWWWWWw.......',
-      '....WWyyyyyyyyWWw....',
-      '...WWyWWllllWWyWWw...',
-      '..WWyWbbbbbbbbWyWWv..',
-      '..WWybcpppppccbyWWv..',
-      '..WWybcppccpcbbyWWv..',
-      '..WWybcpccpcbcbWWv...',
-      '..WWybccbcbbcbcWWv...',
-      '..WWybttttttttcWWv...',
-      '..WWytsssssssstWWv...',
-      '..WWyaKKsKKKsstWWv...',
-      '..WWy.pWssppWstWWv...',
-      '..WWy.sssssssstWWv...',
-      '..WWy..tsssssttyWv...',
-      '...WWyyyyyyyyyyWWv...',
-      '....WWwwwwwwwwWWv....',
-      '.....iiiiiiiiiii.....'
+      '.....WWWWWWWw.......',
+      '...WWWWWWWWWWww.....',
+      '..WWwWWWWWWWWwwv....',
+      '..WylyyyyyyyylWv....',
+      '.WyllllWWlllllyWv...',
+      '.Wnyyyyyyyyyyyynv...',
+      '.WvbcpppppcccbvWv...',
+      '.WvbcppccppccbvWv...',
+      '.WvbcpcbccpcbcvWv...',
+      '.WvbccbcbbcbcbvWv...',
+      '.Wv.tttttttbcbvWv...',
+      '.WvtsssssssstbvWv...',
+      '..vaKKsKKKsstbvWv...',
+      '...pWssppWsttbvv....',
+      '...ssssssssttuv.....',
+      '....tsssssttu.......'
     ];
     const faces = {
-      1: ['..WWytsssssssstWWv...', '..WWyaKKsKKKsstWWv...', '..WWy.sssssssstWWv...'],
-      2: ['..WWyKKsssKKKstWWv...', '..WWyaKKsKKKWstWWv...', '..WWy.pWssppWstWWv...'],
-      3: ['..WWytsssssssstWWv...', '..WWytKssssKKstWWv...', '..WWy.KKsKKssstWWv...']
+      1: ['.WvtsssssssstbvWv...', '..vaKKsKKKsstbvWv...', '...ssssssssttbvv....'],
+      2: ['.WvKKsssKKKstbvWv...', '..vaKKsKKKWstbvWv...', '...pWssppWsttbvv....'],
+      3: ['.WvtsssssssstbvWv...', '..vtKssssKKstbvWv...', '...KKsKKsssttbvv....']
     };
     const torso = [
       '..iiyyii..',
@@ -1034,30 +1031,30 @@
       '.vwwwwwwvv'
     ];
     SL.chars.tsuki = SL.hero({
-      key: SL.key('tsuki'), head, headX: -11, eyeRow: 9, faces, torso, torsoX: -6, puff: 2.6,
+      key: SL.key('tsuki'), head, headX: -10, eyeRow: 11, faces, torso, torsoX: -6, puff: 2.6,
       arm: ['WWw', 'WWw', 'yyn', 'WWw'], fist: P.fist('W', 'w', 'v'), leg: ['WWw', 'WWw', 'wwv', 'iia'],
       boots: P.boots('y', 'n', 'i', 'K'),
       dim: { W: 'w', w: 'v', p: 'c', c: 'b', b: 'a', s: 't', t: 'u', l: 'y', y: 'n', i: 'a' },
       back(q) {
-        /* 丸みのある船外生命維持パック（q.pipe で太い黒輪郭過多を解消） */
+        /* 丸みのある船外生命維持パック（q.pipe） */
         const P1 = [[q.nx + 6.5, q.top + 1.2, 2.4], [q.nx + 6.5, q.top + 7.5, 2.4]];
         q.px(q.pipe(P1, u => u < 0.22 ? ['l', 'y', 'n'] : ['W', 'w', 'v']));
       }
     });
   }
 
-  /* === art/miri.js === 製図番のミリ（白紙区画の製図アンドロイド・輝く金コンパス光輪、目①） */
+  /* === art/miri.js === 製図番のミリ（白紙区画の製図アンドロイド・銀髪束感と輝く金コンパス光輪、目①） */
   {
     const head = [
       '......WWWWWWWw......',
       '....WWWWWwWWWWww....',
-      '...WWwWWWWWWWWwWWv..',
+      '...WWwWWWWwWWWwWWv..',
       '..WWwWWWwWWWWwWWWv..',
       '..WylyyyyyyyyylWWv..',
-      '..WWwWWWWWWWWwWWWv..',
+      '..WWwWWwWWWWwWWwWv..',
       '..WwWWwWWWWwWWwWWv..',
       '..WwWWwWWWWwWWwWWv..',
-      '..WwWWtWWWWtWWwWWv..',
+      '..WvWWtWWWWtWWvWWv..',
       '..WwKKttKKKttWwWWv..',
       '...wKxssKxxttWwWWv..',
       '...wjWssjjWttWwWWv..',

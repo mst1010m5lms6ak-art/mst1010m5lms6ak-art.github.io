@@ -156,6 +156,8 @@
   const curve = (l, k) => { const C = R.curve; let i = 1; while (i < C.length - 1 && l > C[i][0]) i++; const a = C[i - 1], b = C[i], u = max(0, Math.log(max(1, l) / a[0]) / Math.log(b[0] / a[0])); return a[k] * pow(b[k] / a[k], u); };
   R.foe = (id, l, kind) => { const F = D.foes[id], cb = kind ? 2 : 0, A = R.unit(l) * curve(l, 2 + cb), Hu = R.unit(l) * curve(l, 1 + cb), U = R.unit(l), w = F.w, n = R.nref(l), hpk = kind === 'boss' ? 14 * n + 15 * n * n : kind === 'gate' ? 9 * n + 9 * n * n : 0.9 + 0.75 * n + 0.38 * n * n, ak = kind === 'boss' ? 1.7 : kind === 'gate' ? 1.5 : 1.15; return { hp: Hu * w.hp * hpk, atk: A * w.atk * ak, int: A * w.atk * ak, def: U * 0.6 * w.def, res: U * 0.6 * w.res, spd: F.spd, avd: 0.02, crt: 0.05, crd: 0.5, g: kind ? F.g : F.g * 1.15 }; };
   R.groupSize = l => { const n = R.nref(l); return 1 + n * 0.46; };
+  /* 群れの代わりに主が出る割合。平均すると、敵をおよそ90体倒すごとに一度になる */
+  R.bossRate = l => R.groupSize(l) / 90;
 
   /* ---- 稼ぎ ---- */
   R.moneyOf = i => 3 + i * 0.503; /* 地域は36。最後の地域で前の版の最後と同じ額になる */

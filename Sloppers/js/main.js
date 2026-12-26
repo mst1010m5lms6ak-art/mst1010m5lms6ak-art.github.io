@@ -27,7 +27,7 @@
     /* 記録。まとめて書き、閉じる時はすぐ書く */
     let dirty = 0; app.save = now => { if (now) { dirty = 0; SL.store.save(app.S); } else dirty = Math.max(dirty, 1); };
     app.changed = light => { app.ver++; if (!light) W.rebuild(); app.save(); if (ui) { ui.money(); marks(); } };
-    app.party = L => { S.party.splice(0, S.party.length, ...L); W.rebuild(); app.ver++; app.save(); };
+    /* 編成は決まった時だけ呼ぶ。同じ並びなら何もしない */ app.party = L => { if (!L.length || L.join() === S.party.join()) return false; S.party.splice(0, S.party.length, ...L); W.regroup(); app.ver++; app.save(1); return true; };
     app.go = id => { W.go(id); app.ver++; app.save(1); };
     app.replace = async q => { off = true; await SL.store.save(q); location.reload(); }; app.wipe = async () => { off = true; await SL.store.wipe(); location.reload(); };
     let off = false;

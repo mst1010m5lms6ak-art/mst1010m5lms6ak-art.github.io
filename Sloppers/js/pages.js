@@ -12,33 +12,37 @@
     const ready = id => R.canBreak(S(), id) || (S().party.includes(id) && R.left(id, H(id)) >= 14 * H(id).bd.n && R.canAny(S(), id)); G.ready = ready;
 
     /* ==== 冒険者 ==== 上半分は現在の編成の立ち姿（表示専用）、下半分で編成と選択を行う */
-    const card = (id, fn) => { const b = btn('hc', () => fn(id), I.face(id, 2), rar(D.heroes[id].r)); b.nm = el('span', 'nm', D.heroes[id].n); b.lv = el('span', 'lv'); b.append(b.nm, b.lv, el('span', 'mk', I.icon('mark', 2))); return b; };
+    const card = (id, fn) => { const b = btn('hc', () => fn(id), I.face(id, 2), rar(D.heroes[id].r)); b.nm = el('span', 'nm', D.heroes[id].n); b.lv = el('span', 'lv'); b.no = el('span', 'no'); b.append(b.nm, b.lv, b.no, el('span', 'mk', I.icon('mark', 2))); return b; };
     const sorted = () => { const s = S(), rest = Object.keys(s.heroes).filter(i => !s.party.includes(i)).sort((a, b) => D.heroes[b].r - D.heroes[a].r || H(b).l - H(a).l || D.HERO.indexOf(a) - D.HERO.indexOf(b)); return s.party.concat(rest); };
-    const stage = (map, ...k) => el('div', 'stage', I.scene(map, 300, 230, 2), ...k), tall = () => window.innerHeight > 700, homeOf = id => (D.lands.find(l => l.kake.includes(id)) || D.lands[0]).id;
+    /* 上半分の舞台。後ろの絵は起動の時に一枚だけ作った物を、どの画面でも使い回す */
+    const stage = (...k) => el('div', 'stage', ...k), tall = () => window.innerHeight > 700;
     ui.reg('hero', () => {
-      const pw = el('b', ''), seat = el('small', ''), sub = el('small', ''), grid = el('div', 'heroes'), yet = el('div', 'heroes yet'), scr = sc(grid, yet);
-      const top = el('div', 'stage'), cast = el('div', 'stage'), band = el('div', 'topband', el('span', '', 'パーティ戦力 ', pw), seat); top.append(cast, band);
-      let edit = false, order = null, sig = '', live = [];
-      const go = plate('編成', () => { edit = !edit; order = edit ? sorted() : null; p.sync(); }), best = plate('おまかせ', () => { app.party(bestParty()); ui.say('戦力と役割バランスで自動編成しました'); p.sync(); }); go.style.width = '76px'; best.style.width = '86px';
+      const pw = el('b', ''), seat = el('small', ''), was = el('small', 'df', ''), grid = el('div', 'heroes'), yet = el('div', 'heroes yet'), scr = sc(grid, yet);
+      const top = el('div', 'stage'), cast = el('div', 'stage'), band = el('div', 'topband', el('span', '', '戦力 ', pw, ' ', was), seat); top.append(cast, band);
+      /* draft: 編成の下書き。決定するまで戦いには何も起きない。よそへ移ると捨てる */
+      let draft = null, order = null, sig = '', live = [];
+      const now = () => draft || S().party;
+      const go = plate('編成する', () => { draft = S().party.slice(); order = sorted(); p.sync(); }, 'red'), stop = plate('やめる', () => { draft = order = null; p.sync(); }), best = plate('おまかせ', () => { draft = bestParty(); p.sync(); }), ok = plate('決定', () => { const L = draft; draft = order = null; if (app.party(L)) ui.say('編成を決定しました'); p.sync(); }, 'red');
       const quit = () => { for (const q of live) q.quit(); live = []; sig = ''; cast.replaceChildren(); };
-      /* 今の編成を、今いる土地に並べて立たせる（表示専用・操作不可） */
-      const line = () => { const P = S().party, m = S().land, s = m + P.join(); if (s === sig) return; quit(); sig = s; const n = P.length, r = n > 5 ? 2 : 1, a = Math.ceil(n / r); cast.append(I.scene(m, 300, 230, 2)); P.forEach((id, i) => { const row = Math.floor(i / a), c = row ? n - a : a, x = (i % a + 0.5) / c * 84 + 8 + (r > 1 ? (row ? 3 : -3) : 0), im = I.living(id, 64, 56, 2), d = el('div', 'st', im); d.style.left = x + '%'; if (r > 1) d.style.height = '56px'; d.style.bottom = r > 1 ? (row ? 38 : 108) + 'px' : 56 + 'px'; live.push(im); cast.append(d); }); };
-      const press = id => { if (!edit) { ui.push(detail(id)); return; } const s = S(), P = s.party.slice(), i = P.indexOf(id); if (i >= 0) { if (P.length < 2) { ui.say('最低1人は編成が必要です', 1); return; } P.splice(i, 1); } else { if (P.length >= R.seats(s)) { const nx = R.nextSeat(s), cl = R.bossCleared(s); ui.say(nx ? '編成枠の上限です（あと' + (nx - cl) + '地域のボス撃破で枠+1）' : '編成枠の上限です', 1); return; } P.push(id); } app.party(P); p.sync(); };
-      const p = { title: '冒険者', top, root: pg(el('div', 'strip', el('div', 'gr', sub), best, go), scr), scr, sync() { const s = S(); line(); text(pw, T.num(R.partyPow(s))); const nx = R.nextSeat(s), cl = R.bossCleared(s); text(seat, '編成 ' + s.party.length + ' / ' + R.seats(s) + (nx ? '（ボス' + cl + '/' + nx + 'で枠+1）' : '')); text(sub, edit ? '編成する冒険者を選択' : '冒険者を選んで詳細・強化'); best.hidden = !edit; text(go.firstChild, edit ? '完了' : '編成'); keyed(grid, order && order.length === Object.keys(s.heroes).length ? order : sorted(), q => q, id => card(id, press), (b, id) => { const i = s.party.indexOf(id); cls(b, 'in', i >= 0); text(b.lv, 'Lv' + H(id).l); cls(b, 'has', !edit && ready(id)); }); yet.hidden = edit; if (!edit) keyed(yet, D.HERO.filter(q => !s.heroes[q]), q => q, id => el('div', 'hc un', I.body(id, 24, 20, 2, 1), rar(D.heroes[id].r), el('span', 'nm', '？？？'))); }, live() { p.sync(); }, step(ms) { for (const q of live) q.step(ms); }, leave() { edit = false; order = null; quit(); } };
+      /* 選んでいる顔ぶれを並べて立たせる（表示専用・操作不可） */
+      const line = () => { const P = now(), s = P.join(); if (s === sig) return; quit(); sig = s; const n = P.length, r = n > 5 ? 2 : 1, a = Math.ceil(n / r); P.forEach((id, i) => { const row = Math.floor(i / a), c = row ? n - a : a, x = (i % a + 0.5) / c * 84 + 8 + (r > 1 ? (row ? 3 : -3) : 0), im = I.living(id, 64, 56, 2), d = el('div', 'st', im); d.style.left = x + '%'; if (r > 1) d.style.height = '56px'; d.style.bottom = r > 1 ? (row ? 38 : 108) + 'px' : 56 + 'px'; live.push(im); cast.append(d); }); };
+      const press = id => { if (!draft) { ui.push(detail(id)); return; } const s = S(), i = draft.indexOf(id); if (i >= 0) draft.splice(i, 1); else { if (draft.length >= R.seats(s)) { const nx = R.nextSeat(s), cl = R.bossCleared(s); ui.say(nx ? '編成枠の上限です（あと' + (nx - cl) + '地域のボス撃破で枠+1）' : '編成枠の上限です', 1); return; } draft.push(id); } p.sync(); };
+      const p = { title: () => draft ? '編成' : '冒険者', top, root: pg(scr, el('div', 'foot', go, stop, best, ok)), scr, sync() { const s = S(), P = now(); line(); ui.name(p.title()); const v = R.partyPow(s, P), v0 = R.partyPow(s); text(pw, T.num(v)); was.hidden = !draft || !P.length || Math.abs(v / v0 - 1) < 0.001; if (!was.hidden) diff(was, v0, v); const nx = R.nextSeat(s), cl = R.bossCleared(s); text(seat, P.length + ' / ' + R.seats(s) + '人' + (nx ? '（ボス' + cl + '/' + nx + '地域で枠+1）' : '')); go.hidden = !!draft; stop.hidden = best.hidden = ok.hidden = !draft; ok.disabled = !P.length;
+        keyed(grid, order && order.length === Object.keys(s.heroes).length ? order : sorted(), q => q, id => card(id, press), (b, id) => { const i = P.indexOf(id); cls(b, 'in', i >= 0); text(b.no, i >= 0 ? i + 1 : ''); b.no.hidden = i < 0; text(b.lv, 'Lv' + H(id).l); cls(b, 'has', !draft && ready(id)); }); yet.hidden = !!draft; if (!draft) keyed(yet, D.HERO.filter(q => !s.heroes[q]), q => q, id => el('div', 'hc un', I.body(id, 24, 20, 2, 1), rar(D.heroes[id].r), el('span', 'nm', '？？？'))); }, live() { p.sync(); }, step(ms) { for (const q of live) q.step(ms); }, leave() { draft = order = null; quit(); }, edit() { if (!draft) go.click(); } };
       return p;
     });
     function bestParty() { const s = S(), n = R.seats(s), L = Object.keys(s.heroes).map(id => [id, R.stat(s, id).pow]).sort((a, b) => b[1] - a[1]).map(q => q[0]), out = L.slice(0, n), isH = i => D.heroes[i].role === 'heal' || D.heroes[i].s.some(k => k[2].some(e => e.k === 'heal' || e.k === 'regen')), isD = i => D.heroes[i].role === 'def' || D.heroes[i].s.some(k => k[2].some(e => e.k === 'taunt')); if (n >= 3) for (const fn of [isH, isD]) { if (out.some(fn)) continue; const c = L.find(fn); if (!c) continue; for (let i = out.length - 1; i >= 0; i--) { if (!isH(out[i]) && !isD(out[i])) { out.splice(i, 1); break; } } if (out.length < n) out.push(c); } const W = { def: 0, atk: 1, all: 2, mag: 3, heal: 4 }; return out.sort((a, b) => (W[D.heroes[a].role] ?? 9) - (W[D.heroes[b].role] ?? 9)); }
 
     /* ---- 冒険者の詳細 ---- 上半分は出会える土地に立つ姿と要約（表示専用）、下半分はタブと育成操作 */
     let lastTab = 'stat';
-    function figure(id) { const X = D.heroes[id], k = tall() ? 3 : 2, im = I.living(id, 64, 56, k), pw = el('b', 'pw', ''), lv = el('b', ''), cap = el('small', ''), xp = bar('gold'), st = el('div', 'st one', im), e = stage(homeOf(id), st, el('div', 'card', el('div', 'nm', rar(X.r), X.n), el('small', '', T.role[X.role] + '・' + T.dmgType[X.t]), el('div', 'l', el('span', '', '戦力'), pw), el('div', 'l', el('span', '', 'Lv'), el('span', '', lv, ' ', cap)), xp)); return { e, step: im.step, quit: im.quit, sync() { const h = H(id), o = R.stat(S(), id); text(pw, T.num(o.pow)); text(lv, h.l); text(cap, '/ ' + R.cap(X.r, h.b)); xp.set(h.x / R.need(h.l)); } }; }
+    function figure(id) { const X = D.heroes[id], k = tall() ? 3 : 2, im = I.living(id, 64, 56, k), pw = el('b', 'pw', ''), lv = el('b', ''), cap = el('small', ''), xp = bar('gold'), st = el('div', 'st one', im), e = stage(st, el('div', 'card', el('div', 'nm', rar(X.r), X.n), el('small', '', T.role[X.role] + '・' + T.dmgType[X.t]), el('div', 'l', el('span', '', '戦力'), pw), el('div', 'l', el('span', '', 'Lv'), el('span', '', lv, ' ', cap)), xp)); return { e, step: im.step, quit: im.quit, sync() { const h = H(id), o = R.stat(S(), id); text(pw, T.num(o.pow)); text(lv, h.l); text(cap, '/ ' + R.cap(X.r, h.b)); xp.set(h.x / R.need(h.l)); } }; }
     function detail(id0) {
       let id = id0, tab = lastTab, view = null, fig = null; const top = el('div', 'stage'), box = el('div', 'pg in');
       const move = d => { const L = sorted(), i = (L.indexOf(id) + d + L.length) % L.length; id = L[i]; look(); build(); ui.sync(); };
       const sg = seg([['stat', '能力'], ['skill', '技'], ['board', '盤'], ['limit', '突破']], tab, k => { tab = lastTab = k; build(); p.sync(); }), a = plate('', () => move(-1)), b = plate('', () => move(1)); a.firstChild.append(I.icon('prev', 2)); b.firstChild.append(I.icon('prev', 2)); b.firstChild.style.transform = 'scaleX(-1)'; a.style.width = b.style.width = '40px'; a.setAttribute('aria-label', '前の冒険者'); b.setAttribute('aria-label', '次の冒険者');
       const marks = {}; for (const k of ['board', 'limit']) { marks[k] = el('span', 'mk', I.icon('mark', 2)); sg.of[k].append(marks[k]); }
       const V = { stat: vStat, skill: vSkill, board: vBoard, limit: vLimit }, look = () => { if (fig) fig.quit(); fig = figure(id); top.replaceChildren(fig.e); }, build = () => { view = V[tab](id, () => p.sync()); box.replaceChildren(view.root); };
-      const p = { title: () => D.heroes[id].full, top, root: pg(el('div', 'strip', a, sg, b), box), enter() { look(); build(); }, leave() { if (fig) fig.quit(); fig = view = null; box.replaceChildren(); top.replaceChildren(); }, resize() { if (view && view.resize) view.resize(); }, sync() { cls(sg.of.board, 'has', R.canAny(S(), id) && R.left(id, H(id)) >= H(id).bd.n * 14); cls(sg.of.limit, 'has', R.canBreak(S(), id)); if (fig) fig.sync(); if (view) view.sync(); }, live() { if (fig) fig.sync(); if (view) view.sync(1); }, step(ms) { if (fig) fig.step(ms); } }; return p;
+      const p = { title: () => D.heroes[id].full, top, root: pg(box, el('div', 'tabs', a, sg, b)), reset() { lastTab = 'stat'; }, enter() { look(); build(); }, leave() { if (fig) fig.quit(); fig = view = null; box.replaceChildren(); top.replaceChildren(); }, resize() { if (view && view.resize) view.resize(); }, sync() { cls(sg.of.board, 'has', R.canAny(S(), id) && R.left(id, H(id)) >= H(id).bd.n * 14); cls(sg.of.limit, 'has', R.canBreak(S(), id)); if (fig) fig.sync(); if (view) view.sync(); }, live() { if (fig) fig.sync(); if (view) view.sync(1); }, step(ms) { if (fig) fig.step(ms); } }; return p;
     }
     function vStat(id) {
       const X = D.heroes[id], tb = table(D.STATS.map(k => [k, D.STAT[k]]).concat([['arm', '武器']])), eq = {}, E = el('div', 'eq3', Object.keys(D.SLOT).map(k => { const i = el('span', 'it no'), n = el('span', 'nm'), l = el('span', 'sm'); const b = btn('eqb', () => ui.push(choose(id, k)), i, n, l); eq[k] = [i, n, l]; return b; }));
@@ -77,9 +81,9 @@
     const cell = (it, fn) => { const o = el('span', 'own'), l = el('span', 'lk', I.icon('lock', 1)), b = btn('gc q' + it.r, () => fn(it.id), SL.itemPic(it), el('span', 'lv', 'Lv' + T.num(it.l)), o, l); b.o = o; b.k = l; b.setAttribute('aria-label', D.RAR[it.r] + ' ' + R.itemName(it)); return b; };
     ui.reg('gear', () => {
       let sl = 'w', ver = '', cur = 0, seenAt = ''; const grid = el('div', 'gears'), none = note('まだ装備を持っていません。敵を倒すとドロップします。'), peek = el('div', 'tpeek');
-      const autoBtn = plate('おまかせ装備', () => { const n = R.auto(S(), S().party); if (n) { app.changed(); SL.snd.play('clang', 0.5); } app.seen('gear'); ver = ''; ui.say(n ? n + 'か所の装備を更新しました' : '現在の装備が最適です'); p.sync(); }), junkBtn = plate('一括分解', () => junk(() => { ver = ''; ui.sync(); }));
-      const scr = sc(el('div', 'bar2', autoBtn, junkBtn), none, grid), sg = seg(Object.entries(D.SLOT), sl, k => { sl = k; ver = ''; cur = 0; p.y = 0; scr.scrollTop = 0; p.sync(); });
-      const sort = plate('並び替え', () => { ui.win('並び替え', null, Object.keys(SORT).map(k => [SORT[k], () => { S().opt.sort = k; ver = ''; app.save(); p.sync(); }, S().opt.sort === k ? 'on' : 'navy'])); }); sort.style.width = '74px'; sort.style.padding = '0 2px';
+      const autoBtn = plate('おまかせ', () => { const n = R.auto(S(), S().party); if (n) { app.changed(); SL.snd.play('clang', 0.5); } app.seen('gear'); ver = ''; ui.say(n ? n + 'か所の装備を更新しました' : '現在の装備が最適です'); p.sync(); }), junkBtn = plate('一括分解', () => junk(() => { ver = ''; ui.sync(); }));
+      const sort = plate('', () => { const K = Object.keys(SORT); S().opt.sort = K[(K.indexOf(S().opt.sort) + 1) % K.length]; ver = ''; app.save(); p.sync(); }), scr = sc(el('div', 'bar2', sort, autoBtn, junkBtn), none, grid), sg = seg(Object.entries(D.SLOT), sl, k => { sl = k; ver = ''; cur = 0; p.y = 0; scr.scrollTop = 0; p.sync(); });
+
       const br = plate('分解', () => { const it = S().items[cur]; if (!it) return; ui.win('装備を分解', [note2(D.RAR[it.r] + '「' + R.itemName(it) + '」を分解して端材を' + R.scrapOf(it) + '個獲得します。元には戻せません。')], [['やめる', null], ['分解する', () => { R.breakItems(S(), [it.id]); app.changed(1); SL.snd.play('clang', 0.6); cur = 0; ver = ''; p.sync(); }, 'red']]); });
       const lk = plate('ロック', () => { const it = S().items[cur]; if (!it) return; it.k = it.k ? 0 : 1; app.save(); ver = ''; p.sync(); });
       const eq = plate('装備する', () => { if (S().items[cur]) ui.push(wearer(cur)); }, 'red');
@@ -91,7 +95,7 @@
         const L = D.lands.find(l => l.id === it.g), pic = el('div', 'gc q' + it.r, SL.itemPic(it));
         peek.replaceChildren(el('div', 'pt', pic, el('div', 'gr', el('div', 'nm', rar(it.r), R.itemName(it)), el('div', 'sm', D.typeName(it.t) + '　Lv' + T.num(it.l) + '　' + L.n + '産'), el('div', 'sm', o ? D.heroes[o].n + 'が装備中' : 'だれも装備していない'))), el('div', 'pb', el('div', 'tb', lines(it).map(([n, v]) => el('div', '', el('span', '', n), el('span', '', v))), it.a.map(a => el('div', 'af', el('span', '', D.STAT[a[0]]), el('span', '', '+' + a[1] + '%'))))));
       };
-      const p = { title: () => '装備 ' + Object.keys(S().items).length + ' / ' + R.BAG, top: peek, root: pg(el('div', 'strip', sg, sort), scr, el('div', 'foot', br, lk, eq)), scr, enter() { ver = ''; app.seen('gear'); }, sync() { const s = S(), v = sl + s.nid + '/' + Object.keys(s.items).length + s.opt.sort + app.ver + '/' + cur; if (v !== ver) { ver = v; const L = Object.values(s.items).filter(i => D.slotOf(i.t) === sl).sort(by[s.opt.sort] || by.pow), own = {}; if (!s.items[cur]) { cur = L.length ? L[0].id : 0; ver = ''; } for (const h in s.heroes) for (const k in s.heroes[h].eq) if (s.heroes[h].eq[k]) own[s.heroes[h].eq[k]] = h; none.hidden = !!L.length; keyed(grid, L, i => i.id, i => cell(i, d => { cur = d; ver = ''; p.sync(); }), (b, i) => { const h = own[i.id]; b.o.hidden = !h; if (h) text(b.o, D.heroes[h].n); b.k.hidden = !i.k; cls(b, 'on', i.id === cur); }); } look(); }, live() { ui.sync(); } }; return p;
+      const p = { title: () => '装備 ' + Object.keys(S().items).length + ' / ' + R.BAG, top: peek, root: pg(scr, el('div', 'foot', br, lk, eq), el('div', 'tabs', sg)), scr, enter() { ver = ''; app.seen('gear'); }, reset() { sl = 'w'; sg.set(sl); cur = 0; ver = ''; p.y = 0; }, sync() { const s = S(); text(sort.firstChild, SORT[s.opt.sort] || SORT.pow); const v = sl + s.nid + '/' + Object.keys(s.items).length + s.opt.sort + app.ver + '/' + cur; if (v !== ver) { ver = v; const L = Object.values(s.items).filter(i => D.slotOf(i.t) === sl).sort(by[s.opt.sort] || by.pow), own = {}; if (!s.items[cur]) { cur = L.length ? L[0].id : 0; ver = ''; } for (const h in s.heroes) for (const k in s.heroes[h].eq) if (s.heroes[h].eq[k]) own[s.heroes[h].eq[k]] = h; none.hidden = !!L.length; keyed(grid, L, i => i.id, i => cell(i, d => { cur = d; ver = ''; p.sync(); }), (b, i) => { const h = own[i.id]; b.o.hidden = !h; if (h) text(b.o, D.heroes[h].n); b.k.hidden = !i.k; cls(b, 'on', i.id === cur); }); } look(); }, live() { ui.sync(); } }; return p;
     });
     function junk(then) {
       let lim = 1; const out = el('p', 'note', ''), ids = () => { const s = S(); return Object.values(s.items).filter(i => i.r <= lim && !i.k && !R.ownerOf(s, i.id)).map(i => i.id); }, up = () => { const L = ids(); let n = 0; for (const i of L) n += R.scrapOf(S().items[i]); text(out, L.length ? L.length + '個を分解 → 端材 +' + T.num(n) : '対象の装備がありません。'); }; out.style.color = '#2b2a33';
@@ -113,59 +117,58 @@
     }
 
     /* ==== 行き先 ==== 上半分に世界地図と選んだ地域の詳細（表示専用）、下半分で36地域を選択・出撃 */
-    const CLS = f => D.foes[f].weak.map(c => D.CLASS[c]).join('・'), WD = SL.world, posOf = id => { const a = WD.AT[id]; return 'ABCDEF'[a[0]] + (a[1] + 1); };
+    const CLS = f => D.foes[f].weak.map(c => D.CLASS[c]).join('・'), WD = SL.world;
     ui.reg('place', () => {
-      const cv = I.sheet(8, 8), pinB = el('span', 'pick'), here = el('span', 'here', I.icon('place', 2)), map = el('div', 'world', cv, pinB, here);
+      const cv = I.sheet(8, 8), here = el('span', 'here', I.icon('place', 2)), map = el('div', 'world', cv, here);
       const tCode = el('span', 'tagc', ''), tName = el('h2', ''), tClr = el('span', 'tagb', '撃破済'), tLv = el('span', 'sm', ''), tPow = el('b', ''), tBoss = el('small', ''), tNote = el('p', 'tp-note', ''), tKake = el('div', 'tp-kake'), tFoes = el('div', 'fos');
       const top = el('div', 'tplace', el('div', 'tp-top', map, el('div', 'tp-meta', el('div', 'tp-head', tCode, tName, tClr), el('div', 'tp-pow', tLv, tPow), tBoss, tNote, tKake)), el('div', 'tp-bot', tFoes));
-      const mine = el('b', ''), clrStat = el('small', ''), listBox = el('div', ''), scr = sc(listBox);
-      const fitBtn = plate('適正地域', () => { sel = R.fitLand(S()).id; p.sync(); scrollSel(); }); fitBtn.style.width = '84px';
+      const mine = el('b', ''), clrStat = el('small', ''), listBox = el('div', 'lands'), scr = sc(listBox);
+      const fitBtn = plate('適正地域', () => { sel = R.fitLand(S()).id; p.sync(); scrollSel(); }), turn = d => { const b = plate('', () => { sel = D.lands[(D.land[sel].i + d + D.lands.length) % D.lands.length].id; p.sync(); scrollSel(); }, 'navy nar'); b.firstChild.append(I.icon('prev', 2)); if (d > 0) b.firstChild.style.transform = 'scaleX(-1)'; b.setAttribute('aria-label', d > 0 ? '次の地域' : '前の地域'); return b; };
       const go = plate('', () => { app.go(sel); ui.say(D.land[sel].n + 'へ向かいます'); p.sync(); }, 'red');
       let sel = '', sz = '', sig = '';
       const scrollSel = () => { const b = listBox.$k && listBox.$k.get(sel); if (b) b.scrollIntoView({ block: 'nearest' }); };
       const draw = () => {
         const w = top.clientWidth, h = top.clientHeight, dp = window.devicePixelRatio || 1; if (!w || !h) return;
-        const q = Math.max(120, Math.floor(Math.min(w * 0.47, h * 0.56) / 6) * 6), cl = R.bossCleared(S()), k = q + '/' + dp + '/' + R.fitLand(S()).i + '/' + cl;
-        if (k === sz) return; sz = k; map.style.width = map.style.height = q + 'px'; map.style.setProperty('--c', q / 6 + 'px');
+        const q = Math.max(120, Math.floor(Math.min(w * 0.55, h - (h > 330 ? 172 : 118)) / 6) * 6), cl = R.bossCleared(S()), k = q + '/' + dp + '/' + R.fitLand(S()).i + '/' + cl + '/' + sel;
+        if (k === sz) return; sz = k; map.style.width = map.style.height = q + 'px';
         const N = Math.round(q * dp);
         I.world(s => {
           if (sz !== k) return; cv.width = cv.height = N; cv.style.width = cv.style.height = q + 'px';
-          const x = cv.getContext('2d'), c = N / 6; x.imageSmoothingEnabled = N < 576 * 1.5; x.imageSmoothingQuality = 'high'; x.drawImage(s, 0, 0, N, N);
+          const x = cv.getContext('2d'); x.imageSmoothingEnabled = N < 576 * 1.5; x.imageSmoothingQuality = 'high'; x.drawImage(s, 0, 0, N, N);
           const pw = R.partyPow(S()), st = S();
-          for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) {
-            const lid = WD.GRID[j * 6 + i], x0 = Math.round(i * c), y0 = Math.round(j * c), x1 = Math.round((i + 1) * c), y1 = Math.round((j + 1) * c);
-            if (pw < R.reqPow(D.land[lid].lv) * 0.8) { x.fillStyle = 'rgba(16,15,22,.5)'; x.fillRect(x0, y0, x1 - x0, y1 - y0); }
-            if (st.area[lid] && st.area[lid].b > 0) { const d = Math.max(3, Math.round(dp * 2.5)); x.fillStyle = '#0f0e13'; x.fillRect(x1 - d - 3, y0 + 2, d + 2, d + 2); x.fillStyle = '#f0c452'; x.fillRect(x1 - d - 2, y0 + 3, d, d); }
-          }
-          x.fillStyle = 'rgba(15,14,19,.7)'; const t = Math.max(1, Math.round(dp)); for (let i = 1; i < 6; i++) { x.fillRect(Math.round(i * c), 0, t, N); x.fillRect(0, Math.round(i * c), N, t); }
+          /* 土地の形どおりに、まだ早い所を暗くし、選んだ所の縁を明るく取る。倒した主の印はまん中に置く */
+          const G_ = 288, own = WD.edge()[0], m = I.sheet(G_, G_), y = m.getContext('2d'), im = y.createImageData(G_, G_), low = WD.ORDER.map(q => pw < R.reqPow(D.land[q].lv) * 0.8), me = WD.ORDER.indexOf(sel), at_ = (i, j) => own[Math.min(1151, j * 4) * 576 + Math.min(575, i * 2)];
+          for (let j = 0; j < G_; j++) for (let i = 0; i < G_; i++) { const o = at_(i, j), e = i < G_ - 1 && at_(i + 1, j) !== o || j < G_ - 1 && at_(i, j + 1) !== o, w2 = o === me && (e || i > 1 && at_(i - 1, j) !== o || j > 1 && at_(i, j - 1) !== o || at_(Math.min(G_ - 1, i + 2), j) !== o || at_(i, Math.min(G_ - 1, j + 2)) !== o || at_(Math.max(0, i - 2), j) !== o || at_(i, Math.max(0, j - 2)) !== o), k = (j * G_ + i) * 4; const v = w2 ? [250, 240, 214, 255] : e ? [15, 14, 19, 170] : low[o] ? [16, 15, 22, 128] : [0, 0, 0, 0]; for (let q = 0; q < 4; q++) im.data[k + q] = v[q]; }
+          y.putImageData(im, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(m, 0, 0, N, N);
+          for (const l of D.lands) if (st.area[l.id] && st.area[l.id].b > 0) { const p = WD.mid(l.id), d = Math.max(3, Math.round(dp * 2.5)), X = Math.round(p[0] / 576 * N), Y = Math.round(p[1] / 1152 * N); x.fillStyle = '#0f0e13'; x.fillRect(X - 1, Y - 1, d + 2, d + 2); x.fillStyle = '#f0c452'; x.fillRect(X, Y, d, d); }
         });
       };
-      const at = (e, id) => { const a = WD.AT[id]; e.hidden = !a; if (a) { e.style.setProperty('--i', a[0]); e.style.setProperty('--j', a[1]); } };
+      const at = (e, id) => { const a = D.land[id] && WD.mid(id); e.hidden = !a; if (a) { e.style.left = a[0] / 5.76 + '%'; e.style.top = a[1] / 11.52 + '%'; } };
       const fillTop = id => {
         const l = D.land[id], s = S(), pw = R.partyPow(s), q = R.reqPow(l.lv), a = s.area[id] || { k: 0, b: 0 };
-        text(tCode, posOf(id)); text(tName, l.n); tClr.hidden = !(a.b > 0); text(tLv, '適正Lv ' + l.lv); text(tPow, '推奨 ' + T.num(q)); cls(tPow, 'up', pw >= q); cls(tPow, 'dn', pw < q * 0.8);
-        text(tBoss, pw < q * 0.8 ? 'ボス出現には推奨の8割が必要' : a.k < 90 ? 'ボス出現まであと' + (90 - a.k) + '体' : 'ボスが出現する頃合いです');
+        text(tCode, l.i + 1); text(tName, l.n); tClr.hidden = !(a.b > 0); text(tLv, '適正Lv ' + l.lv); text(tPow, '推奨 ' + T.num(q)); cls(tPow, 'up', pw >= q); cls(tPow, 'dn', pw < q * 0.8);
+        text(tBoss, pw < q * 0.8 ? 'ボス出現には推奨の8割が必要' : 'ボスがときどき現れます');
         if (sig !== id) {
           sig = id; text(tNote, l.note);
           tKake.replaceChildren(...l.kake.map(h => el('div', 'kh', I.face(h, 2), el('span', '', D.heroes[h].n))));
-          tFoes.replaceChildren(...l.foes.concat(l.boss).map(f => el('div', 'fo' + (f === l.boss ? ' bo' : ''), I.body(f, 68, 62, 1, 0, 1), el('div', 'nm', D.foes[f].n), el('div', 'sm', CLS(f)))));
+          tFoes.replaceChildren(...l.foes.concat(l.boss).map(f => el('div', 'fo' + (f === l.boss ? ' bo' : ''), I.body(f, 84, 88, 1, 0, 1), el('div', 'nm', D.foes[f].n), el('div', 'sm', CLS(f)))));
         }
       };
       const p = {
-        title: '行き先', top, root: pg(el('div', 'strip', el('div', 'gr', el('div', '', '戦力 ', mine), clrStat), fitBtn), scr, el('div', 'foot', go)), scr,
+        title: '行き先', top, root: pg(el('div', 'rate', el('span', 'gr', '戦力 ', mine), clrStat), scr, el('div', 'foot', turn(-1), fitBtn, turn(1), go)), scr, reset() { sel = ''; p.y = 0; },
         enter() { if (!sel || !D.land[sel]) sel = S().land; app.seen('place'); setTimeout(scrollSel, 0); }, resize() { sz = ''; },
         sync() {
           const s = S(), pw = R.partyPow(s), nb = WD.neighbours(app.W.land), cl = R.bossCleared(s), nx = R.nextSeat(s);
           if (!sel || !D.land[sel]) sel = s.land;
-          draw(); at(pinB, sel); at(here, app.W.land); fillTop(sel);
+          draw(); at(here, app.W.land); fillTop(sel);
           text(mine, T.num(pw)); text(clrStat, 'ボス撃破 ' + cl + '/' + D.lands.length + (nx ? '（' + nx + 'で枠+1）' : ''));
           keyed(listBox, D.lands, l => l.id, l => {
-            const sb = el('div', 'sb'), df = el('span', 'dif'), tg = el('span', 'tagb', '撃破'), b = btn('row', () => { sel = l.id; p.sync(); }, el('span', 'tagc', posOf(l.id)), el('div', 'gr', el('div', 'nm', l.n, tg), sb), df);
+            const sb = el('span', 'sb'), df = el('span', 'dif'), tg = el('span', 'tagb', '撃破'), b = btn('ld', () => { sel = l.id; p.sync(); }, el('span', 'a', el('span', 'tagc', l.i + 1), el('span', 'nm', l.n)), el('span', 'a', sb, tg, df));
             b.sb = sb; b.df = df; b.tg = tg; return b;
           }, (b, l) => {
             const q = R.reqPow(l.lv), a = s.area[l.id], isCur = app.W.land === l.id, isNb = nb.includes(l.id);
             cls(b, 'on', l.id === sel); b.tg.hidden = !(a && a.b > 0);
-            text(b.sb, 'Lv' + l.lv + (isCur ? '・現在地' : isNb ? '・隣接（徒歩）' : ''));
+            text(b.sb, isCur ? '現在地' : isNb ? '隣' : 'Lv' + l.lv); cls(b.sb, 'hot', isCur || isNb);
             text(b.df, T.num(q)); cls(b.df, 'up', pw >= q); cls(b.df, 'dn', pw < q * 0.8);
           });
           const on = s.land === sel; go.disabled = on;
@@ -178,40 +181,45 @@
 
     /* ==== 戦いの情報 ==== 上半分の戦いを見ながら、次のボスまでの道のり、全員の具合、量の計測、拾った物を読む */
     ui.reg('', () => {
-      let m = 'd'; const goalT = el('span', 'gr', ''), goalN = el('b', ''), goal = bar('gold'), rate = el('small', ''), clock = el('span', 'gr sm', ''), rows = el('div', 'mems'), got = el('div', 'gears last'), nogot = el('p', 'sm', 'まだ何も拾っていません。'), sg = seg([['d', '与ダメージ'], ['t', '被ダメージ'], ['h', '回復']], m, k => { m = k; p.live(); }), scr = sc(el('div', 'mh', clock, sg), rows, hd('最近の獲得品'), got, nogot); let n = -1;
-      const make = u => { const nm = el('span', 'nm', D.heroes[u.id].n), hp = el('span', 'hp', ''), hb = bar('grn'), ct = u.sk.map(() => { const f = el('i', ''), s = el('span', '', ''), c = el('span', 'ct', f, s); c.f = f; c.s = s; return c; }), v = el('b', ''), vb = bar(''), r = btn('mem', () => { ui.root('hero'); ui.push(detail(u.id)); }, I.face(u.id, 2), el('div', 'mi', el('div', 'a', nm, hp), hb, el('div', 'cts', ct)), el('div', 'mv', v, vb)); Object.assign(r, { hp, hb, ct, v, vb }); return r; };
-      const p = { title: () => D.land[app.W.land].n, root: pg(el('div', 'strip go2', el('div', 'gr', el('div', 'l', goalT, goalN), goal, rate)), scr), scr, sync() { p.live(); }, live() {
+      let m = 'd', n = -1; const st = el('span', 'gr', ''), rk = el('b', ''), rm = el('b', ''), rs = el('b', ''), rate = el('div', 'rate', st, el('span', 'q', '討伐 ', rk), el('span', 'q', I.icon('money', 1), rm), el('span', 'q', I.icon('stone', 1), rs), el('small', '', '/分')), grid = el('div', 'ten'), got = el('div', 'loot'), sg = seg([['d', '与ダメージ'], ['t', '被ダメージ'], ['h', '回復']], m, k => { m = k; p.live(); });
+      const make = q => {
+        if (!q.u) return q.no ? el('div', 'mc lk', I.icon('lock', 2), el('small', '', 'ボス'), el('small', '', q.no)) : btn('mc em', () => { ui.root('hero'); const t = ui.top(); if (t.edit) t.edit(); }, I.icon('plus', 2), el('small', '', '空き'));
+        const u = q.u, hb = bar('grn'), ct = u.sk.map(() => { const f = el('i', ''), c = el('span', 'ct', f); c.f = f; return c; }), v = el('b', ''), vb = bar('blue'), r = btn('mc', () => { ui.root('hero'); ui.push(detail(u.id)); }, el('span', 'fc', I.face(u.id, 2)), hb, el('span', 'cts', ct), v, vb); r.setAttribute('aria-label', D.heroes[u.id].n); return Object.assign(r, { hb, ct, v, vb });
+      };
+      const p = { title: () => D.land[app.W.land].n, root: pg(rate, grid, got, el('div', 'tabs', sg)), sync() { p.live(); }, live() {
         const s = S(), W = app.W, k = app.gain, mn = Math.max(0.5, (W.t - k.t) / 60); ui.name(p.title());
-        const l = D.land[W.land], a = s.area[W.land] || { k: 0, b: 0 };
-        if (W.boss && W.boss.hp > 0) { text(goalT, D.foes[W.boss.id].n + 'と交戦中'); text(goalN, ''); goal.set(1); }
-        else if (W.dest) { text(goalT, D.land[W.dest].n + 'へ移動中'); text(goalN, ''); goal.set(0); }
-        else if (R.partyPow(s) < R.reqPow(l.lv) * 0.8) { text(goalT, 'ボス出現には推奨戦力の8割が必要'); text(goalN, Math.floor(R.partyPow(s) / R.reqPow(l.lv) * 100) + '%'); goal.set(R.partyPow(s) / R.reqPow(l.lv) / 0.8); }
-        else { text(goalT, a.k < 90 ? 'ボス出現まで' : 'ボスが近くにいます'); text(goalN, a.k < 90 ? 'あと' + (90 - a.k) + '体' : ''); goal.set(a.k / 90); }
-        text(rate, '1分あたり　討伐 ' + (k.kills / mn).toFixed(1) + '　所持金 ' + T.num(k.money / mn) + '　石 ' + (k.stone / mn).toFixed(1));
-        const t = Math.max(1, W.ft || 0); let all = 0, mx = 1; for (const u of W.party) { const q = u.m ? u.m[m] : 0; all += q; mx = Math.max(mx, q); } text(clock, (W.fight ? '戦闘 ' : '前回 ') + Math.floor(W.ft || 0) + '秒');
-        keyed(rows, W.party, u => u.id, make, (r, u) => { const q = u.m ? u.m[m] : 0; text(r.hp, u.hp > 0 ? T.num(u.hp) : '戦闘不能'); r.hb.set(u.hp / u.mhp); cls(r.hb, 'red', u.hp < u.mhp * 0.35); cls(r, 'ko', u.hp <= 0); u.sk.forEach((c, i) => { const on = c.cd <= 0; text(r.ct[i].s, on ? '可' : Math.ceil(c.cd)); cls(r.ct[i], 'on', on); const v = 'scaleX(' + Math.max(0, Math.min(1, 1 - c.cd / c.ct)).toFixed(2) + ')'; if (r.ct[i].v !== v) r.ct[i].f.style.transform = r.ct[i].v = v; }); text(r.v, m === 'd' ? T.num(q / t) + '/秒' : T.num(q)); r.vb.set(q / mx); cls(r.vb, 'red', m === 't'); cls(r.vb, 'grn', m === 'h'); });
-        if (n !== k.n) { n = k.n; nogot.hidden = !!k.L.length; got.replaceChildren(...k.L.map(e => e.it ? el('div', 'gc q' + e.it.r, SL.itemPic(e.it), el('span', 'lv', e.keep ? D.RAR[e.it.r] : '分解')) : el('div', 'gc kk', I.face(e.id, 2), el('span', 'lv', e.ex ? '専用武器' : '欠片+' + e.v)))); }
+        text(st, W.wipe > 0 ? '全滅。立て直し中' : W.boss && W.boss.hp > 0 ? 'ボスと交戦中' : W.dest ? D.land[W.dest].n + 'へ' : W.fight ? '戦闘 ' + Math.floor(W.ft || 0) + '秒' : W.scene === 'room' ? '建物を探索中' : '探索中');
+        text(rk, (k.kills / mn).toFixed(1)); text(rm, T.num(k.money / mn)); text(rs, (k.stone / mn).toFixed(1));
+        const old = W.past && (W.ft || 0) < 3, t = old ? W.past.t : Math.max(1, W.ft || 0), of = u => { const q = old && u.mp || u.m; return q ? q[m] : 0; }, seats = R.seats(s), cl = R.bossCleared(s); let mx = 1; for (const u of W.party) mx = Math.max(mx, of(u));
+        const L = []; for (let i = 0; i < 10; i++) { const u = W.party[i]; if (u) L.push({ k: u.id + u.sk.length, u }); else if (i < seats) L.push({ k: 'e' + i }); else { const need = D.SEATS[i - 4]; L.push({ k: 'l' + i + '/' + cl, no: cl + '/' + need }); } }
+        keyed(grid, L, q => q.k, make, (r, q) => { const u = q.u; if (!u) return; const a = of(u); r.hb.set(u.hp / u.mhp); cls(r.hb, 'red', u.hp < u.mhp * 0.35); cls(r, 'ko', u.hp <= 0); u.sk.forEach((c, i) => { const f = r.ct[i]; cls(f, 'on', c.cd <= 0); const v = 'scaleX(' + Math.max(0, Math.min(1, 1 - c.cd / c.ct)).toFixed(2) + ')'; if (f.v !== v) f.f.style.transform = f.v = v; }); text(r.v, u.hp <= 0 ? '戦闘不能' : m === 'd' ? T.num(a / t) + '/秒' : T.num(a)); r.vb.set(a / mx); cls(r.vb, 'red', m === 't'); cls(r.vb, 'grn', m === 'h'); });
+        if (n !== k.n) { n = k.n; got.replaceChildren(...(k.L.length ? k.L.slice(0, 8).map(e => e.it ? el('span', 'gc q' + e.it.r + (e.keep ? '' : ' off'), SL.itemPic(e.it)) : el('span', 'gc kk' + (e.ex ? ' q6' : ''), I.face(e.id, 1), el('span', 'lv', e.ex ? '専用' : '+' + e.v))) : [el('small', '', '拾った物がここに並びます')])); }
       } }; return p;
     });
 
     /* ==== 召喚 ==== 上半分は戦闘／扉演出、下半分のみで操作 */
     ui.reg('call', () => {
-      const sure = el('p', 'note', ''), b1 = plate('', () => pull(1), 'navy'), b10 = plate('', () => pull(10), 'red'), set = (b, a, c) => { b.firstChild.replaceChildren(a, el('small', '', '　石 ' + c)); b.style.minHeight = '54px'; }; set(b1, '1回召喚', D.DRAW); set(b10, '10連召喚', D.DRAW * 10);
-      const rates = el('div', 'rates', D.rar.map((q, r) => el('div', '', I.door(r), rar(r), el('div', '', q.rate + '%'))));
-      const p = { title: '召喚', root: pg(sc(rates, el('div', 'fld', sure), el('div', 'set', b1, b10), el('div', 'set', plate('提供割合', () => ui.push(who())), plate('交換所', () => ui.push(shop()))), el('p', 'sm', '所持済みの冒険者は欠片×10に変換されます。'))), sync() { const s = S(); text(sure, 'あと' + (D.SURE - s.sure) + '回以内にUR以上が確定'); b1.disabled = s.stone < D.DRAW; b10.disabled = s.stone < D.DRAW * 10; }, live() { p.sync(); } }; for (const s of p.root.querySelectorAll('.set > .b')) s.style.flex = '1'; return p;
+      const box = el('div', 'pg in'); let k = 'draw', V = {}; const sg = seg([['draw', '召喚'], ['shop', '交換所'], ['kake', '欠片'], ['who', '提供割合']], k, q => { k = q; build(); ui.sync(); });
+      const make = { draw, shop, kake, who }, build = () => { const v = V[k] || (V[k] = make[k]()); box.replaceChildren(v.root); };
+      const p = { title: () => V[k] ? V[k].title : '召喚', root: pg(box, el('div', 'tabs', sg)), enter() { build(); }, sync() { if (V[k]) V[k].sync(); }, live() { p.sync(); }, reset() { k = 'draw'; V = {}; sg.set(k); } }; return p;
     });
+    function draw() {
+      const sure = el('span', '', ''), sb = bar('gold'), b1 = plate('', () => pull(1), 'navy'), b10 = plate('', () => pull(10), 'red'), set = (b, a, c) => { b.firstChild.replaceChildren(a, el('small', '', I.icon('stone', 1), ' ' + c)); b.classList.add('tall'); }; set(b1, '1回召喚', D.DRAW); set(b10, '10連召喚', D.DRAW * 10);
+      const rates = el('div', 'rates', D.rar.map((q, r) => el('div', '', I.door(r), rar(r), el('div', '', q.rate + '%'))));
+      return { title: '召喚', root: pg(sc(rates, el('div', 'box sure', sure, sb), el('p', 'sm', '所持済みの冒険者は欠片×10に変換されます。')), el('div', 'foot', b1, b10)), sync() { const s = S(); text(sure, 'あと' + (D.SURE - s.sure) + '回以内にUR以上が確定'); sb.set(s.sure / D.SURE); b1.disabled = s.stone < D.DRAW; b10.disabled = s.stone < D.DRAW * 10; } };
+    }
     function who() { return { title: '提供割合', root: pg(sc(D.RAR.map((n, r) => r).reverse().map(r => { const L = D.HERO.filter(h => D.heroes[h].r === r), pct = +(D.rar[r].rate / L.length).toFixed(3); return el('div', 'row', rar(r), el('div', 'gr', L.map(h => D.heroes[h].full).join('、')), el('span', 'dif', '各 ' + pct + '%')); }), el('p', 'sm', 'UR以上が49回続けて出なければ、50回目はUR以上が確定します。その内訳はUR 66.7%、LR 26.7%、MR 6.7%です。'))), sync() {} }; }
     let busy = false;
     function pull(n) {
       if (busy) return; const L = R.draw(S(), n); if (!L) { ui.say('召喚石が不足しています', 1); return; } app.save(1); app.ver++; busy = true;
       const cells = L.map(q => { const X = D.heroes[q.id], c = el('div', 'hc wait' + (q.fresh ? ' in' : ''), I.face(q.id, 2), rar(q.r), el('span', 'nm', X.n), el('span', q.fresh ? 'tag new' : 'tag', q.fresh ? '新規' : '欠片+10')); return c; }), got = el('div', 'got g' + n, cells), all = plate('一括スキップ', () => app.door.skip()), more = plate(n === 1 ? 'もう1回' : 'もう10連', () => { ui.back(); pull(n); }, 'red'), end = plate('閉じる', () => ui.back()); more.hidden = end.hidden = true;
-      const p = { once: 1, title: '召喚結果', root: pg(sc(got), el('div', 'foot', all, end, more)), sync() { more.disabled = S().stone < D.DRAW * n; }, leave() { if (busy) app.door.skip(); app.door.stop(); busy = false; } }; ui.push(p);
+      const p = { title: '召喚結果', root: pg(sc(got), el('div', 'foot', all, end, more)), sync() { more.disabled = S().stone < D.DRAW * n; }, leave() { if (busy) app.door.skip(); app.door.stop(); busy = false; } }; ui.push(p);
       app.door.play(L, i => { const c = cells[i]; if (!c.classList.contains('wait')) return; c.classList.remove('wait'); if (c.animate) c.animate([{ transform: 'translate3d(0,10px,0)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' }); }, () => { busy = false; all.hidden = true; more.hidden = end.hidden = false; p.sync(); });
     }
     function shop() {
       const price = (n, c, buy) => { const b = plate('', buy, 'cream'); b.style.width = '104px'; b.firstChild.replaceChildren(I.icon('money', 2), ' ' + T.num(c)); b.firstChild.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:5px'; b.c = c; return b; }, bs = [];
       const rows = D.shop.map(q => { const b = price(q.q, q.c, () => { const s = S(); if (s.money < q.c) return; s.money -= q.c; s[q.g] += q.q; app.save(); SL.snd.play('item', 0.6); ui.money(); p.sync(); }); bs.push(b); return el('div', 'row', I.icon(q.g, 3), el('div', 'gr', el('div', 'nm', q.n + ' ×' + q.q)), b); });
-      const p = { title: '交換所', root: pg(sc(rows, btn('row', () => ui.push(kake()), I.icon('kake', 3), el('div', 'gr', el('div', 'nm', '冒険者の欠片'))))), sync() { for (const b of bs) b.disabled = S().money < b.c; }, live() { p.sync(); } }; return p;
+      const p = { title: '交換所', root: pg(sc(rows)), sync() { for (const b of bs) b.disabled = S().money < b.c; }, live() { p.sync(); } }; return p;
     }
     function kake() {
       const box = el('div', ''), scr = sc(box), p = { title: '冒険者の欠片', root: pg(scr), scr, sync() { const s = S(); keyed(box, sorted(), q => q, id => { const c = D.kakePrice[D.heroes[id].r], sb = el('div', 'sb'), B = [1, 10].map(n => { const b = plate('', () => { const s = S(); if (s.money < c * n) return; s.money -= c * n; R.giveKake(s, id, n); app.save(); SL.snd.play('item', 0.6); ui.money(); p.sync(); }, 'cream k2'); b.firstChild.replaceChildren('×' + n, el('br'), el('small', '', T.num(c * n))); b.firstChild.style.lineHeight = '16px'; b.c = c * n; return b; }), e = el('div', 'row', I.face(id, 2), el('div', 'gr', el('div', 'nm', rar(D.heroes[id].r), D.heroes[id].n), sb), B); e.B = B; e.s = sb; return e; }, (e, id) => { const h = H(id), r = D.heroes[id].r, full = h.b >= D.rar[r].step; text(e.s, full ? '済 ' + T.num(h.k) : T.num(h.k) + ' / ' + T.num(R.kakeNeed(r, h.b))); for (const b of e.B) b.disabled = s.money < b.c; }); }, live() { p.sync(); } }; return p;
@@ -219,18 +227,22 @@
 
     /* ==== その他 ==== 下半分のみで操作完結 */
     ui.reg('more', () => {
-      const tb = table([['play', 'プレイ時間'], ['away', '放置時間'], ['kills', '総討伐数'], ['boss', 'ボス討伐数'], ['areas', 'ボス撃破地域'], ['best', '最大ダメージ'], ['brk', 'BREAK回数'], ['draws', '総召喚回数'], ['items', '獲得装備数'], ['broke', '分解装備数'], ['ex', '専用武器入手'], ['wipe', '全滅回数']]), c = {}, tile = (k, n, pic) => btn('tile', () => ui.push(dex(k)), el('span', 'pc', pic), el('span', 'nm', n), c[k] = el('small', '')), ln = (i, n, d, f) => btn('row go big', () => ui.push(f()), I.icon(i, 2), el('div', 'gr', el('div', 'nm', n), el('div', 'sb', d)));
-      const p = { title: 'その他', root: pg(sc(hd('図鑑'), el('div', 'tiles', tile('hero', '冒険者', I.icon('hero', 3)), tile('foe', 'モンスター', I.icon('dex', 3)), tile('gear', '装備', I.icon('gear', 3))), hd('戦歴'), el('div', 'box', tb), hd('データと設定'), ln('move', '引き継ぎ', '控えの作成と復元', carry), ln('tune', '設定', '音量、ミニマップ、自動分解', setting))), sync() { const s = S(), q = s.stat; tb.set('play', T.time(q.play)); tb.set('away', T.time(q.away)); for (const i of ['kills', 'boss', 'best', 'brk', 'items', 'broke', 'wipe']) tb.set(i, T.num(q[i])); tb.set('areas', R.bossCleared(s) + ' / ' + D.lands.length); tb.set('draws', T.num(s.draws)); tb.set('ex', T.num(s.ex)); text(c.hero, Object.keys(s.heroes).length + ' / ' + D.HERO.length); text(c.foe, Object.keys(s.foes).filter(f => s.foes[f].k).length + ' / ' + D.FOE.length); text(c.gear, Object.keys(s.gear).length + ' / ' + D.lands.length * 17); }, live() { p.sync(); } }; return p;
+      const c = {}, tile = (k, n, pic, f) => btn('tile', () => ui.push(f()), el('span', 'pc', pic), el('span', 'nm', n), c[k] = el('small', ''));
+      const p = { title: 'その他', root: pg(sc(el('div', 'tiles', tile('hero', '冒険者図鑑', I.icon('hero', 3), () => dex('hero')), tile('foe', 'モンスター図鑑', I.icon('dex', 3), () => dex('foe')), tile('gear', '装備図鑑', I.icon('gear', 3), () => dex('gear')), tile('log', '戦歴', I.icon('note', 3), record), tile('move', '引き継ぎ', I.icon('move', 3), carry), tile('tune', '設定', I.icon('tune', 3), setting)))), sync() { const s = S(); text(c.hero, Object.keys(s.heroes).length + ' / ' + D.HERO.length); text(c.foe, Object.keys(s.foes).filter(f => s.foes[f].k).length + ' / ' + D.FOE.length); text(c.gear, Object.keys(s.gear).length + ' / ' + D.lands.length * 17); text(c.log, '討伐 ' + T.num(s.stat.kills)); text(c.move, '控えと復元'); text(c.tune, '音量など'); }, live() { p.sync(); } }; return p;
     });
+    function record() {
+      const tb = table([['play', 'プレイ時間'], ['away', '放置時間'], ['kills', '総討伐数'], ['boss', 'ボス討伐数'], ['areas', 'ボス撃破地域'], ['best', '最大ダメージ'], ['brk', 'BREAK回数'], ['draws', '総召喚回数'], ['items', '獲得装備数'], ['broke', '分解装備数'], ['ex', '専用武器入手'], ['wipe', '全滅回数']]);
+      const p = { title: '戦歴', root: pg(sc(el('div', 'box', tb))), sync() { const s = S(), q = s.stat; tb.set('play', T.time(q.play)); tb.set('away', T.time(q.away)); for (const i of ['kills', 'boss', 'best', 'brk', 'items', 'broke', 'wipe']) tb.set(i, T.num(q[i])); tb.set('areas', R.bossCleared(s) + ' / ' + D.lands.length); tb.set('draws', T.num(s.draws)); tb.set('ex', T.num(s.ex)); }, live() { p.sync(); } }; return p;
+    }
     function dex(k) {
       const box = el('div', ''), scr = sc(box), sg = seg([['hero', '冒険者'], ['foe', 'モンスター'], ['gear', '装備']], k, q => { k = q; build(); scr.scrollTop = 0; });
       const build = () => { const s = S(); if (k === 'hero') box.replaceChildren(el('p', 'hd', '仲間にした冒険者 ' + Object.keys(s.heroes).length + ' / ' + D.HERO.length), el('div', 'heroes', D.HERO.map(id => { const has = s.heroes[id]; if (!has) { const c = el('div', 'hc un', I.body(id, 24, 20, 2, 1), rar(D.heroes[id].r), el('span', 'nm', '？？？')); return c; } const b = btn('hc', () => ui.push(heroNote(id)), I.face(id, 2), rar(D.heroes[id].r), el('span', 'nm', D.heroes[id].n), el('span', 'lv', has.n + '回')); return b; })));
         else if (k === 'foe') box.replaceChildren(el('p', 'hd', '討伐済みモンスター ' + Object.keys(s.foes).filter(f => s.foes[f].k).length + ' / ' + D.FOE.length), el('div', '', D.FOE.map(f => { const q = s.foes[f]; if (!q || !q.k) return el('div', 'row', I.bust(f, 88, 54, 1, 1), el('div', 'gr', el('div', 'nm', '？？？'), el('div', 'sb', D.lands.filter(l => l.foes.includes(f) || l.boss === f).map(l => l.n)[0] + 'などに出現'))); return btn('row go', () => ui.push(foeNote(f)), I.bust(f, 88, 54, 1), el('div', 'gr', el('div', 'nm', D.foes[f].n), el('div', 'sb', '討伐数 ' + T.num(q.k)))); })));
         else box.replaceChildren(el('p', 'hd', '入手済み装備 ' + Object.keys(s.gear).length + ' / ' + D.lands.length * 17), el('div', '', D.lands.map(l => { const n = D.TYPES.filter(t => s.gear[l.id + t]).length; return btn('row go', () => ui.push(gearNote(l)), SL.itemPic({ t: 'sword', g: l.id }), el('div', 'gr', el('div', 'nm', l.n), el('div', 'sb', n + ' / 17'))); }))); };
-      return { title: '図鑑', root: pg(el('div', 'strip', sg), scr), scr, enter() { build(); }, sync() {} };
+      return { title: '図鑑', root: pg(scr, el('div', 'tabs', sg)), scr, enter() { build(); }, sync() {} };
     }
-    function heroNote(id) { const X = D.heroes[id], im = I.living(id, 64, 56, tall() ? 3 : 2); return { title: X.full, top: stage(homeOf(id), el('div', 'st mid', im), el('div', 'tagline', rar(X.r), T.role[X.role])), root: pg(sc(note(X.story), hd('スキル'), el('div', 'box', X.s.map(s => el('div', '', s[0]))), H(id).ex ? [hd('専用武器'), el('div', 'box', el('b', '', X.x[0]), note(X.x[1]))] : null)), step: im.step, leave: im.quit, sync() {} }; }
-    function foeNote(f) { const X = D.foes[f], q = S().foes[f], Ls = D.lands.filter(l => l.foes.includes(f) || l.boss === f); return { title: X.n, top: stage(Ls[0].id, el('div', 'st mid', I.body(f, 130, 88, 2)), X.boss ? el('div', 'tagline', el('span', 'rar r4', 'ボス')) : null), root: pg(sc(note(X.note), el('div', 'box', el('div', 'tb one', [['討伐数', T.num(q.k)], ['最高討伐Lv', T.num(q.lv || 0)], ['初討伐日時', T.clock(q.t)], ['弱点', CLS(f)], ['耐性', X.hard.map(c => D.CLASS[c]).join('・') || 'なし']].map(([a, b]) => el('div', '', el('span', '', a), el('span', '', b))))), hd('使用スキル'), X.a.map((a, i) => el('div', 'box sk', el('h4', '', a[0]), el('p', '', T.foeSkill(f, i).join('。') + '。'))), hd('出現地域'), note(Ls.map(l => l.n).join('、')))), sync() {} }; }
+    function heroNote(id) { const X = D.heroes[id], im = I.living(id, 64, 56, tall() ? 3 : 2); return { title: X.full, top: stage(el('div', 'st mid', im), el('div', 'tagline', rar(X.r), T.role[X.role])), root: pg(sc(note(X.story), hd('スキル'), el('div', 'box', X.s.map(s => el('div', '', s[0]))), H(id).ex ? [hd('専用武器'), el('div', 'box', el('b', '', X.x[0]), note(X.x[1]))] : null)), step: im.step, leave: im.quit, sync() {} }; }
+    function foeNote(f) { const X = D.foes[f], q = S().foes[f], Ls = D.lands.filter(l => l.foes.includes(f) || l.boss === f); return { title: X.n, top: stage(el('div', 'st mid', I.body(f, 130, 88, 2)), X.boss ? el('div', 'tagline', el('span', 'rar r4', 'ボス')) : null), root: pg(sc(note(X.note), el('div', 'box', el('div', 'tb one', [['討伐数', T.num(q.k)], ['最高討伐Lv', T.num(q.lv || 0)], ['初討伐日時', T.clock(q.t)], ['弱点', CLS(f)], ['耐性', X.hard.map(c => D.CLASS[c]).join('・') || 'なし']].map(([a, b]) => el('div', '', el('span', '', a), el('span', '', b))))), hd('使用スキル'), X.a.map((a, i) => el('div', 'box sk', el('h4', '', a[0]), el('p', '', T.foeSkill(f, i).join('。') + '。'))), hd('出現地域'), note(Ls.map(l => l.n).join('、')))), sync() {} }; }
     function gearNote(l) { return { title: l.n + 'の装備', root: pg(sc(D.TYPES.map(t => { const r = S().gear[l.id + t]; return el('div', 'row', r ? SL.itemPic({ t, g: l.id }) : el('span', 'it none'), el('div', 'gr', el('div', 'nm', r ? D.names[l.id][D.TYPES.indexOf(t)] : '？？？'), el('div', 'sb', D.typeName(t))), r ? rar(r - 1) : null); }))), sync() {} }; }
     function carry() {
       const inp = (l, o) => { const i = el('input', ''); Object.assign(i, o); i.setAttribute('aria-label', l); return i; }, P1 = inp('出力用の合言葉', { type: 'text', placeholder: '合言葉（6文字以上）', maxLength: 64, autocomplete: 'off', spellcheck: false }), P2 = inp('復元用の合言葉', { type: 'text', placeholder: '出力時の合言葉を入力', maxLength: 64, autocomplete: 'off', spellcheck: false }), F = inp('引き継ぎファイル', { type: 'file' });

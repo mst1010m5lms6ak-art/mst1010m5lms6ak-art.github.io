@@ -19,7 +19,7 @@
   T.sec = sec;
   T.time = ms => { const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? d + '日' + (h % 24) + '時間' : h ? h + '時間' + (m % 60) + '分' : m + '分'; };
   const pc = v => Math.round(v * 100) + '%';
-  T.role = { tank: 'タンク', melee: '前衛', range: '後衛', heal: 'ヒーラー' };
+  T.role = { def: '防御型', atk: '攻撃型', mag: '魔法型', all: '万能型', heal: '回復型' };
   T.dmgType = { p: '物理', m: '魔法' };
   const RATE = new Set(['avd', 'crt', 'crd', 'dmg', 'cut', 'brk', 'heal', 'skl', 'nrm', 'weak', 'bbrk', 'ail', 'ls', 'cdr', 'luck']);
   T.isRate = k => RATE.has(k);

@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
   const inW = typeof importScripts === 'function';
-  const ART = 'palette forge hero arms bike tori heroes robo'.split(' ');
+  const ART = 'palette forge hero arms bike tori heroes heroes2 robo'.split(' ');
   if (inW) importScripts(...ART.map(a => '../art/' + a + '.js'), 'mats.js', 'world.js', 'build.js', 'props.js', 'props2.js', 'land.js', 'fxs.js');
   const SL = G.SL, pool = {}; SL.ART = ART;
   const paper = (k, w, h) => { const f = pool[k] || (pool[k] = new SL.Forge(w, h)); f.clear(); return f; };

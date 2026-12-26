@@ -55,5 +55,81 @@
       return set(q, { spin: u((c - G0[0]) / (G0[1] - G0[0])) * PI * 2 * 1.5, go: run, gait: 2, wide: plant * (1 - run), sink: k === 'kick' ? Math.min(sk, 1) : sk, nx: far ? wind * 1.5 - peck : wind * 4 - peck * 3.4 - run * 2, ny: (far ? peck * 1.5 : peck * 2.6 - wind * 2 + run * 1.6) - sk * 0.7, fan: Math.max(run * 0.6, peck), hy: (q.p.hy || 0) + Math.max(-1, Math.min(1, (sag(o) - sag(s)) * 0.5)) });
     });
   };
-  SL.birds = { tori };
+  /* 実験用の飛ぶ鳥「潮風鳥」（大翼の海鳥）。地上から約14〜16点浮いて羽ばたく。
+     打ち下ろしは翼を広く張って遅め（60%）、引き上げは手首を畳んで速め（40%）。翼の押し下げと逆位相で体が上下する */
+  const KS = SL.key('skyb');
+  const SKYH = ['.....WWWw....', '....WWWWww...', '...WwwWWwwv..', '..yWKwWWwwv..', 'lyyyWWwwwvv..', '.nynnwwwvv...', '...nnvvv.....'];
+  /* 羽ばたき位相 u(0..1) → [y振り幅(-1下..+1上), 張り(0.58畳み..1.05全開), 体の浮き沈み] */
+  const flap = u => {
+    u = ((u % 1) + 1) % 1;
+    if (u < 0.6) { const v = u / 0.6, e = v * v * (3 - 2 * v); return [1 - 2 * e, 0.94 + S(v * PI) * 0.12, -1.2 + e * 2.8]; }
+    const v = (u - 0.6) / 0.4, e = v * v * (3 - 2 * v); return [-1 + 2 * e, 0.58 + 0.36 * e * e, 1.6 - e * 2.8];
+  };
+  function wing(f, sx, sy, amp, spread, far) {
+    const M = far ? 'skFar' : 'skFea', sign = far ? -1 : 1;
+    /* 翼の付け根 → 手首（前縁の湾曲） → 翼端。打ち下ろしでも地面 y=-4 以上に留め、幅広い帆の形を保つ */
+    const wx = sx + (far ? -8.5 : 9.5) * spread;
+    const wy = Math.min(-10, sy - amp * (far ? 7.5 : 8.5) - (1 - spread) * 3.5);
+    const tx = wx + (far ? -10.5 : 13.5) * spread;
+    const ty = Math.min(-5.5, wy - amp * (far ? 4.5 : 5.8) + (amp < 0 ? 1.8 : -1.5));
+    /* 幅広の翼面（内翼＋外翼） */
+    const bx = sx + (far ? -3 : 4), by = sy + 3.5;
+    const mx = wx + (far ? 1.5 : -1.5), my = Math.min(-6, wy + (spread > 0.8 ? 5.2 : 3.2));
+    f.shape([[sx, sy - 1.5], [wx, wy - 1.5], [tx, ty], [mx, my], [bx, by]], { mat: M, form: 'sphere', sep: 9, bias: far ? -0.35 : -0.1, max: 5.8 });
+    /* 前縁の骨格と初列風切羽（打ち下ろしで後縁へ扇状に開く） */
+    f.tube([[sx, sy - 0.8, far ? 2.6 : 3.2], [wx, wy - 0.8, far ? 2.2 : 2.6], [tx, ty, 1.0]], { mat: M, sep: 9, self: 0, bias: far ? -0.25 : 0.05, max: 6.0 });
+    const fan = spread > 0.8 ? 1 : 0.45;
+    for (let i = 0; i < 4; i++) {
+      const u = (i + 1) / 4, fx0 = sx + (wx - sx) * (0.4 + u * 0.6), fy0 = sy + (wy - sy) * (0.4 + u * 0.6);
+      const fx1 = fx0 + sign * (4.5 + i * 2.4) * spread, fy1 = Math.min(-4.5, fy0 + (3.8 + i * 0.9 - amp * 2.2) * fan);
+      f.tube([[fx0, fy0, 1.9 - i * 0.15], [fx1, fy1, 0.8]], { mat: M, sep: 1.4, self: 0, bias: far ? -0.4 : -0.15, max: 5.4 });
+    }
+  }
+  const sky = {
+    seat: 16, air: 1, home: 'leap', lean: -0.08, grip: [-6.4, -29.2], far: [-11.2, -30.2], rise: w => R(w * 0.4),
+    draw(f, spin, w, rev, o) {
+      o = o || { lag: 0, tail: 0 };
+      const s = Object.assign({ ph: 0, sink: 0, nx: 0, ny: 0, fan: 0 }, o.p);
+      const [amp, spr, lift] = flap(s.ph), up = R(lift + w * 0.45 - s.sink), wave = S(o.lag - 0.6);
+      f.push().move(0, -up).turn(w * 0.01 - amp * 0.02, 4, -22);
+      /* 奥の翼 */
+      wing(f, -2, -25, amp, spr, 1);
+      /* たたんだ足（空中なので下へ垂らすだけ。地面 y=0 には着けない） */
+      for (const [lx, ly] of [[4, -15], [-2, -14]]) f.tube([[lx, ly, 1.3], [lx + 4, ly + 4, 0.9]], { mat: 'skBeak', sep: 9, self: 0 });
+      /* 尾羽の舵（打ち下ろしで開き、引き上げで締まる） */
+      const tf = 0.6 + (amp < 0 ? 0.5 : 0) + s.fan * 0.5;
+      for (const dy of [-2.2, 0, 2.2]) f.tube([[13, -22, 2.2], [25 + o.tail * 3, -21 + dy * tf + wave, 0.85]], { mat: 'skFea', sep: 1.4, bias: -0.2, max: 5.2 });
+      /* 流線型の胴（白〜銀灰の胸とスレート青の背） */
+      f.shape([[-13, -22], [-9, -28], [2, -30], [14, -26], [16, -20], [6, -15], [-7, -16]], { mat: 'skBody', form: 'sphere', sep: 9, bias: -0.15, max: 6.2 });
+      f.shape([[-9, -27], [3, -30], [15, -26], [12, -22], [-2, -23]], { mat: 'skFea', form: 'sphere', sep: 9, bias: -0.2, max: 5.6 });
+      /* 鞍（朱色の革ハーネス） */
+      f.shape([[-5, -29], [5, -31], [11, -28], [10, -23], [-2, -24]], { mat: 'skRed', form: 'sphere', sep: 9, bias: -0.1, max: 5 });
+      /* 首と安定した頭（体は上下しても頭は水平を保つ） */
+      const hx = -23 - o.tail * 4 + s.nx, hy = -34 - up * 0.35 + s.ny;
+      f.tube([[-9, -22, 4.8], [-15, -26, 3.6], [hx + 5, hy + 4, 2.5]], { mat: 'skBody', sep: 9, self: 0, max: 6.2 });
+      f.stamp(SKYH, hx - 4, hy - 2, KS, { rim: 1 });
+      /* 手綱 */
+      f.line([[hx + 2, hy + 4], [-13, -28], [-6, -25]], { mat: 'skBeak', lvl: 2 });
+      /* 手前の翼（胴の横下から力強く羽ばたく） */
+      wing(f, 1, -22, amp, spr, 0);
+      f.pop();
+    }
+  };
+  sky.sink = p => (p.sink || 0) - flap(p.ph || 0)[2];
+  sky.hand = p => sky.sink(p) * 0.9;
+  sky.motion = (L, a) => {
+    const n = L.length, u = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); }, set = (q, o) => ({ d: q.d, p: Object.assign({}, q.p, o) });
+    if (a === 'idle') return L.map((q, i) => set(q, { ph: i / n, y: 0 }));
+    if (a === 'walk') return L.map((q, i) => set(q, { ph: i / n, y: 0, nx: -2, ny: 1, lean: q.p.lean - 0.04 }));
+    if (a === 'run') return L.map((q, i) => set(q, { ph: (i * 2) / n, y: 0, nx: -5, ny: 2, fan: 0.6, lean: q.p.lean - 0.08 }));
+    if (a === 'back') return L.map((q, i) => set(q, { ph: (i * 1.5) / n, y: 0, sink: -2, fan: 0.8 }));
+    const k = a.replace('attack_', ''), A = a !== k && SL.arms[k], H = A ? (A.hit ? A.hit[0] : 460) : 0; let t = 0;
+    return L.map((q, i) => {
+      const c = t + 1; t += q.d;
+      if (!A) return set(q, { ph: (i / n) * 1.5, sink: 2, nx: 4, ny: 2, fan: 0.7 });
+      const wind = u((c - H + 260) / 140) * (1 - u((c - H + 40) / 50)), strike = u((c - H + 40) / 50) * (1 - u((c - H - 150) / 220));
+      return set(q, { ph: (c / 520) % 1, sink: strike * 2 - wind * 1.5, nx: wind * 2 - strike * 4, ny: strike * 2 - wind, fan: strike });
+    });
+  };
+  SL.birds = { tori, sky };
 })(typeof window !== 'undefined' ? window : globalThis);

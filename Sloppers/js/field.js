@@ -18,12 +18,14 @@
 
     /* ---- 体 ---- */
     const eff = u => { if (!u.dirty) return u.e; const b = u.s, e = u.e; for (const k in b) e[k] = b[k]; const M = { atk: 0, def: 0, int: 0, res: 0, spd: 0 }; for (const q of u.buf) { const v = q.v * q.n; if (M[q.s] !== undefined) M[q.s] += v; else e[q.s] = (e[q.s] || 0) + v; } for (const k in M) e[k] *= max(0.2, 1 + M[k]); const a = u.ail; if (a.burn) e.def *= 0.9; if (a.curse) { e.atk *= 0.85; e.int *= 0.85; } if (a.para) e.spd *= 0.65; e.crt = min(0.9, e.crt); e.avd = min(0.6, e.avd); e.cut = min(0.8, max(-1, e.cut || 0)); u.dirty = false; return e; };
-    const base = (id, side, s) => ({ u: uid++, id, side, x: 0, y: 0, px: 0, py: 0, f: 1, st: 'idle', an: 'idle', at: 0, sp: 1, hp: s.hp, mhp: s.hp, bar: 0, barT: 0, s, e: {}, dirty: true, buf: [], ail: {}, tgt: null, think: rnd() * 0.3, act: null, cdN: rnd() * 0.5, sk: [], taunt: 0, tauntBy: null, stay: 0, hurtT: 0, born: W.t, regen: [], pcd: {}, evT: [], vx: 0, vy: 0, g: 0, gm: 0, brk: 0, wait: 0, slot: 0, hits: 0, m: { d: 0, t: 0, h: 0 } });
+    const base = (id, side, s) => ({ u: uid++, id, side, x: 0, y: 0, px: 0, py: 0, f: 1, st: 'idle', an: 'idle', at: 0, sp: 1, hp: s.hp, mhp: s.hp, bar: 0, barT: 0, s, e: {}, dirty: true, buf: [], ail: {}, tgt: null, think: rnd() * 0.3, act: null, cdN: rnd() * 0.5, sk: [], taunt: 0, tauntBy: null, stay: 0, hurtT: 0, born: W.t, regen: [], pcd: {}, evT: [], vx: 0, vy: 0, g: 0, gm: 0, brk: 0, wait: 0, slot: 0, hits: 0, stall: 0, m: { d: 0, t: 0, h: 0 } });
     function mkHero(id, i) {
       const h = S.heroes[id], H = D.heroes[id], s = R.stat(S, id, null, W.aura), u = base(id, 0, s); u.hero = id; u.H = H; u.idx = i; u.arm = s.arm; u.cls = ARMS[u.arm].c; u.far = ARMS[u.arm].far; u.pm = R.pasMul(h); u.xm = R.exMul(h);
       u.sk = [0, 1, 2].map(k => { const q = R.skill(id, k, h); q.cd = q.ct * [0.3, 0.45, 0.6][k]; q.sup = !q.fx.some(e => e.k === 'hit'); q.ready = 0; return q; });
       u.pas = H.p.filter(p => p[1] !== 'always').map((p, n) => ({ n: p[0], on: p[1], fx: p[2].map(e => Object.assign({}, e, e.p ? { p: e.p * u.pm } : e.v && e.k !== 'cool' ? { v: e.v * u.pm } : {})), o: p[3] || {}, key: 'p' + n }));
       if (h.ex) u.pas.push({ n: H.x[0], on: H.x[2], fx: H.x[3].map(e => Object.assign({}, e, e.p ? { p: e.p * u.xm } : e.v ? { v: e.v * u.xm } : e.c ? { c: min(1, e.c * u.xm) } : {})), o: H.x[4] || {}, key: 'x', ex: 1 });
+      const allFx = u.sk.flatMap(q => q.fx).concat(u.pas.flatMap(p => p.fx));
+      u.kit = { taunt: allFx.some(e => e.k === 'taunt'), heal: allFx.some(e => e.k === 'heal' || e.k === 'regen' || e.k === 'rise'), cure: allFx.some(e => e.k === 'cure'), bar: allFx.some(e => e.k === 'bar'), strip: allFx.some(e => e.k === 'strip'), brk: allFx.some(e => (e.b || 0) >= 1.5 || e.k === 'gauge'), xa: allFx.some(e => e.xa || e.xk), xh: allFx.some(e => e.xh) };
       u.pas.forEach(p => { if (p.on === 'every') u.evT.push({ p, t: p.o.v * (0.4 + rnd() * 0.4) }); }); return u;
     }
     function mkFoe(id, lv, kind, x, y) {
@@ -141,33 +143,42 @@
     const guess = (u, p) => { const e = u.e, st = u.foe ? (u.F.t === 'm' ? e.int : e.atk) : ((ARMS[u.arm].t || u.H.t) === 'm' ? e.int : u.H.w.def > 1.5 ? max(e.def, e.atk) : e.atk); return (st || 1) * p * 0.6; };
     const pend = f => { let t = 0; for (const p of W.party) if (p.act && !p.act.done && p.tgt === f && p.hp > 0) t += p.act.pow || 0; return t; };
     function useful(u, q, F) {
-      const P = W.party, up = P.filter(p => p.hp > 0), tot = foePow(F), est = max(1, (W.dps || 0)), left = tot / est, boss = F.some(f => f.kind); let sc = 0, low = 1, miss = 0; for (const p of up) { const r = min(1, (p.hp + p.bar * 0.7) / p.mhp); miss += 1 - r; low = min(low, r); } miss /= up.length;
+      const P = W.party, up = P.filter(p => p.hp > 0), tot = foePow(F), est = max(1, (W.dps || 0)), left = tot / est, boss = F.some(f => f.kind), warn = F.some(f => f.act && !f.act.done && f.act.zone); let sc = 0, low = 1, miss = 0, ill = 0; for (const p of up) { const r = min(1, (p.hp + p.bar * 0.7) / p.mhp); miss += 1 - r; low = min(low, r); if (Object.keys(p.ail).length || p.buf.some(b => b.neg)) ill++; } miss /= up.length;
       /* 同じ効果を別の仲間が出しかけているなら、重ねない */
       const dup = k => up.some(p => p !== u && p.act && !p.act.done && p.act.q && p.act.q.fx.some(e => e.k === k && e.to !== 'self'));
+      const tgt = u.tgt;
       for (const e of q.fx) switch (e.k) {
         case 'rise': if (up.length < P.length) sc = max(sc, 130); break;
-        case 'heal': if (dup('heal') && low > 0.35) break; if (e.to === 'low') { const line = left < 2.5 && !boss ? 0.4 : 0.72; if (low < line) sc = max(sc, low < 0.4 ? 120 : 90); } else if (e.to === 'team') { if (miss > (left < 3 && !boss ? 0.45 : 0.28) || low < 0.36) sc = max(sc, 100); } break;
+        case 'cure': if (ill && !dup('cure') && (ill >= 2 || boss || up.some(p => stopped(p) || p.ail.seal || p.ail.curse))) sc = max(sc, 105); break;
+        case 'heal': if (dup('heal') && low > 0.35) break; if (e.to === 'low') { const line = left < 2.5 && !boss ? 0.4 : 0.72; if (low < line) sc = max(sc, low < 0.4 ? 120 : 90); } else if (e.to === 'team') { if (miss > (left < 3 && !boss ? 0.45 : 0.28) || low < 0.36) sc = max(sc, 100); } else if (e.to === 'self' && u.hp < u.mhp * 0.65) sc = max(sc, 78); break;
         case 'regen': if (miss > 0.15 && left > 3) sc = max(sc, 74); break;
-        case 'bar': if (dup('bar')) break; if (left > 3 && (e.to === 'self' ? u.hp < u.mhp * 0.85 || boss : up.some(p => p.bar < p.mhp * 0.05 && p.hp < p.mhp * 0.9) || F.some(f => f.act && f.act.zone && f.kind))) sc = max(sc, 66); break;
+        case 'bar': if (dup('bar') && !warn) break; if (warn && e.to === 'team') sc = max(sc, 96); else if (left > 3 && (e.to === 'self' ? u.hp < u.mhp * 0.85 || boss : up.some(p => p.bar < p.mhp * 0.05 && p.hp < p.mhp * 0.9))) sc = max(sc, 66); break;
+        case 'taunt': if (u.taunt <= 1.2 && F.some(f => f.tgt && f.tgt !== u && f.tgt.H && f.tgt.H.role !== 'def' && !(f.tgt.kit && f.tgt.kit.taunt))) sc = max(sc, 76); break;
+        case 'stay': if (u.stay <= 0.5 && (u.hp < u.mhp * 0.55 || boss && u.hp < u.mhp * 0.75)) sc = max(sc, 88); break;
+        case 'strip': if (tgt && (tgt.bar > 0 || tgt.buf.some(b => !b.neg))) sc = max(sc, 82); break;
         case 'up': if (left > 5 && !u.buf.some(b => b.k === 's' + q.i + u.id + e.s + '+' && b.t > 1.5)) { const burst = up.filter(p => p.sk[2] && p.sk[2].cd < 4).length; sc = max(sc, q.sup ? 56 + (boss ? 6 : 0) + burst * 2 : 0); } break;
         case 'cool': if (q.sup && left > 4) { let w = 0; for (const p of up) for (const k of p.sk) w += min(e.v, max(0, k.cd)); if (w > e.v * up.length * 1.4) sc = max(sc, 58); } break;
+        case 'down': if (q.sup && tgt && left > 3 && !tgt.buf.some(b => b.k === 's' + q.i + u.id + e.s + '-' && b.t > 2)) sc = max(sc, 54 + (boss ? 10 : 0)); break;
+        case 'ail': if (q.sup && tgt && left > 2.5 && !tgt.ail[e.a]) sc = max(sc, 56 + (STOP[e.a] && tgt.act && tgt.act.zone ? 24 : 0)); break;
+        case 'gauge': if (q.sup && tgt && tgt.gm && tgt.brk <= 0) sc = max(sc, 62); break;
         case 'hit': {
-          const tgt = u.tgt; if (!tgt) break; const n = inArea(u, e, tgt).length; if (!n) break; const big = e.p * (e.n || 1), need = tgt.hp - pend(tgt);
+          if (!tgt) break; const n = inArea(u, e, tgt).length; if (!n) break; const big = e.p * (e.n || 1), need = tgt.hp - pend(tgt);
           /* 温存。倒れる寸前の相手や、すぐ終わる戦いに大技を使わない */
           if (q.i > 0 && !tgt.kind && n < 2 && need < guess(u, 1.2)) break; if (n < 2 && e.a && !tgt.kind && q.i > 0 && F.length > 2 && q.ready < 3) break;
           if (q.i === 2) { if (tgt.kind && tgt.gm && tgt.brk <= 0 && tgt.g < tgt.gm * 0.36 && q.ready < 6) break; if (!tgt.kind && left < 2.2) break; if (!tgt.kind && F.length < 2 && tgt.hp < guess(u, big) * 0.5) break; if (e.a && !boss && n < min(3, F.length) && q.ready < 4) break; if (tgt.ail.sleep && F.length > 1) break; }
           if (q.i === 1 && tgt.kind && tgt.brk <= 0 && tgt.g < tgt.gm * 0.12 && !(e.b > 1) && q.ready < 3) break;
-          sc = max(sc, 30 + q.i * 8 + min(10, big) + n * 2 + (tgt.brk > 0 ? 16 : 0) + (tgt.brk <= 0 && tgt.gm && e.b > 1 ? 5 : 0)); break; }
+          const na = Object.keys(tgt.ail).length, bon = (e.xa && na ? 8 : 0) + (e.xk ? min(14, na * 5) : 0) + (e.xh && tgt.hp < tgt.mhp * 0.4 ? 12 : 0) + (e.xb && tgt.brk > 0 ? 10 : 0);
+          sc = max(sc, 30 + q.i * 8 + min(10, big) + n * 2 + bon + (tgt.brk > 0 ? 16 : 0) + (tgt.brk <= 0 && tgt.gm && e.b > 1 ? 7 : 0)); break; }
       }
       return sc;
     }
     function pickFoe(u, F) {
-      let b = null, bs = -1e9; const cls = u.cls; for (const f of F) { let s = -hyp(f.x - u.x, (f.y - u.y) * 1.3) / 70; if (cls && f.F.weak.includes(cls)) s += 0.9; if (cls && f.F.hard.includes(cls)) s -= 0.6; s += (1 - f.hp / f.mhp) * 1.6; if (f.brk > 0) s += 1.4; if (f === u.tgt) s += 0.7; if (W.focus === f) s += 1.2; if (u.H.role === 'tank' && f.tgt && f.tgt.H && f.tgt.H.role !== 'tank') s += 1.1; if (f.kind) s += 0.3;
+      let b = null, bs = -1e9; const cls = u.cls, kit = u.kit || {}, guard = u.H.role === 'def' || kit.taunt; for (const f of F) { let s = -hyp(f.x - u.x, (f.y - u.y) * 1.3) / 70; if (cls && f.F.weak.includes(cls)) s += 0.9; if (cls && f.F.hard.includes(cls)) s -= 0.6; s += (1 - f.hp / f.mhp) * (kit.xh && f.hp < f.mhp * 0.4 ? 2.4 : 1.6); if (f.brk > 0) s += 1.4; if (f === u.tgt) s += 0.7; if (W.focus === f) s += 1.2; if (guard && f.tgt && f.tgt.H && f.tgt.H.role !== 'def' && !(f.tgt.kit && f.tgt.kit.taunt)) s += 1.1; if (kit.xa && Object.keys(f.ail).length) s += 0.85; if (kit.brk && f.gm && f.brk <= 0) s += 0.65; if (kit.strip && (f.bar > 0 || f.buf.some(q => !q.neg))) s += 0.95; if (f.kind) s += 0.3;
         /* もう倒れる相手には重ねない。回復役と、技の構えに入った敵を先に狙う */
         if (F.length > 1 && !f.kind && f !== u.tgt && f.hp < pend(f)) s -= 3; if (f.F.a.some(a => a[2].some(e => e.k === 'heal' && e.to === 'low'))) s += 0.9; if (f.act && f.act.zone && f.gm && f.g < f.gm * 0.4) s += 0.6; if (!u.far && !los(u.x, u.y, f.x, f.y)) s -= 1.2; if (s > bs) { bs = s; b = f; } } return b;
     }
-    /* 敵の狙い。近い相手を基本に、素早い敵は後衛と弱った相手へ回り込む */
-    function pickHero(u) { const L = alive(W.party); if (!L.length) return null; const sly = u.F.spd > 105 || u.kind; let b = null, bs = -1e9; for (const p of L) { let on_ = 0; for (const f of W.foes) if (f !== u && f.tgt === p && !f.dead) on_++; const s = -hyp(p.x - u.x, p.y - u.y) / (sly ? 95 : 60) + (p.H.role === 'tank' ? (sly ? 0.3 : 1.1) : 0) + (sly && p.H.role === 'heal' ? 0.8 : 0) + (1 - p.hp / p.mhp) * (sly ? 1.5 : 0.6) + rnd() * 0.7 + (p === u.tgt ? 0.8 : 0) + (p.far && !sly ? -0.5 : 0) - max(0, on_ - 2) * 0.5; if (s > bs) { bs = s; b = p; } } return b; }
+    /* 敵の狙い。近い相手を基本に、防御型や挑発持ちに引き寄せられ、素早い敵は回復持ちや弱った相手へ回り込む */
+    function pickHero(u) { const L = alive(W.party); if (!L.length) return null; const sly = u.F.spd > 105 || u.kind; let b = null, bs = -1e9; for (const p of L) { let on_ = 0; for (const f of W.foes) if (f !== u && f.tgt === p && !f.dead) on_++; const isDef = p.H.role === 'def' || (p.kit && p.kit.taunt), isHeal = p.H.role === 'heal' || (p.kit && p.kit.heal); const s = -hyp(p.x - u.x, p.y - u.y) / (sly ? 95 : 60) + (p.taunt > 0 ? 1.8 : 0) + (isDef ? (sly ? 0.35 : 1.1) : 0) + (sly && isHeal ? 0.8 : 0) + (1 - p.hp / p.mhp) * (sly ? 1.5 : 0.6) + rnd() * 0.7 + (p === u.tgt ? 0.8 : 0) + (p.far && !sly ? -0.5 : 0) - max(0, on_ - 2) * 0.5; if (s > bs) { bs = s; b = p; } } return b; }
     /* 敵が技を使う値打ち。誰にも当たらない所では撃たず、治す必要が無ければ治さない */
     function worth(u, q) { const F = foesUp(), P = alive(W.party); let s = 0; for (const e of q.fx) { if (e.k === 'hit') { if (!u.tgt) continue; const n = inArea(u, e, u.tgt).length; if (!n) return 0; if (e.a && !u.kind && n < 2 && P.length > 3 && q.ready < 3) continue; s = max(s, 2 + n); } else if (e.k === 'heal') { let l = 1; if (e.to === 'low') for (const f of F) l = min(l, f.hp / f.mhp); else l = u.hp / u.mhp; if (l < 0.75) s = max(s, 6); } else if (e.k === 'up' || e.k === 'bar') { if (u.hp > u.mhp * 0.15) s = max(s, 3); } else s = max(s, 3); } if (u.kind && q.i === 2 && u.hp > u.mhp * 0.85) s = 0; return s; }
 
@@ -188,10 +199,12 @@
 
     /* ---- 動く ---- */
     function step(u, tx, ty, v, stop) { const dx = tx - u.x, dy = ty - u.y, d = hyp(dx, dy); if (d <= (stop || 1.5)) { u.mv = 0; return true; } const k = min(d, v * DT) / d; u.x += dx * k; u.y += dy * k; if (abs(dx) > 2) u.f = dx > 0 ? 1 : -1; u.mv = v; return false; }
-    /* 見通せるならまっすぐ、間に水や崖や建物があるなら回り道をする */
+    /* 見通せるならまっすぐ、間に水や崖や建物があるなら回り道をする。経路が取れず引っ掛かった時は横へ滑って抜ける */
     function go(u, tx, ty, v, stop) {
-      if (!W.map || hyp(tx - u.x, ty - u.y) < 12) return step(u, tx, ty, v, stop); if (!u.rt || u.rt.t < W.t) { const r = u.rt = { t: W.t + 0.35 + rnd() * 0.15, f: null }; if (!los(u.x, u.y, tx, ty)) { const [gx, gy] = snapTo(tx, ty), cx = floor((u.x + gx) / 2 / TW), cy = floor((u.y + gy) / 2 / TH), hw = min(30, floor(abs(u.x - gx) / TW / 2) + 14), hh = min(50, floor(abs(u.y - gy) / TH / 2) + 22); r.f = flow(gx, gy, cx - hw, cy - hh, hw * 2, hh * 2); r.t += 0.4; } }
-      const f = u.rt.f; if (f) { const p = ahead(f, u.x, u.y, 6); if (p) { step(u, p[0], p[1], v, 1); return false; } } return step(u, tx, ty, v, stop);
+      if (!W.map || hyp(tx - u.x, ty - u.y) < 12) return step(u, tx, ty, v, stop); if (!u.rt || u.rt.t < W.t || u.stall > 0.45 && u.rt.t > W.t + 0.1) { const r = u.rt = { t: W.t + 0.35 + rnd() * 0.15, f: null }; if (!los(u.x, u.y, tx, ty)) { const [gx, gy] = snapTo(tx, ty), cx = floor((u.x + gx) / 2 / TW), cy = floor((u.y + gy) / 2 / TH), hw = min(34, floor(abs(u.x - gx) / TW / 2) + 16), hh = min(56, floor(abs(u.y - gy) / TH / 2) + 24); r.f = flow(gx, gy, cx - hw, cy - hh, hw * 2, hh * 2); r.t += 0.35; } }
+      const f = u.rt.f; if (f) { const p = ahead(f, u.x, u.y, 6); if (p) { step(u, p[0], p[1], v, 1); return false; } }
+      if (u.stall > 0.35 && !los(u.x, u.y, tx, ty)) { const dx = tx - u.x, dy = ty - u.y, l = hyp(dx, dy) || 1, sg = (u.u & 1) ? 1 : -1; for (const k of [sg, -sg]) { const sx = u.x - dy / l * 24 * k, sy = u.y + dx / l * 18 * k; if (okB(sx, sy)) return step(u, sx, sy, v, 1); } }
+      return step(u, tx, ty, v, stop);
     }
     function apart(L, r) { for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.hp <= 0 || b.hp <= 0) continue; const dx = b.x - a.x, dy = (b.y - a.y) * 1.6, d = hyp(dx, dy); if (d < r && d > 0.01) { const k = (r - d) / d * 0.16; if (!a.act) { a.x -= dx * k; a.y -= dy * k / 1.6; } if (!b.act) { b.x += dx * k; b.y += dy * k / 1.6; } } else if (d <= 0.01) b.x += 1; } }
     const near = (u, t) => { const b = blowOf(u, u.foe ? 'attack' : reachOf(u)) || [500, 24]; return (u.foe ? abs(b[1]) * 0.86 + 4 : fist(u) ? abs(b[1]) + BODY[t.id][0] - 2 : abs(b[1]) + BODY[t.id][0] * 0.72); };
@@ -199,8 +212,8 @@
     const fist = u => u.arm === 'bare' || u.arm === 'punch' || u.arm === 'kick', OY = [0, -12, 13, -4, 24, 10, -22, -16, 7, 21], OYF = [6, -10, 17, 3, 25, 12, -20, -14, 9, 21];
     /* 範囲の外へ出る。いちばん近い、歩いて行ける所を選ぶ */
     function dodge(u) {
-      let z = null; for (const f of W.foes) if (f.act && !f.act.done && f.act.zone && !f.dead && inZone(f.act.zone, u.x, u.y, 6)) { z = f.act.zone; break; } if (!z) { u.esc = null; return false; } if (u.H.role === 'tank' && u.hp > u.mhp * 0.45) return false;
-      if (!u.esc || u.esc.z !== z) { let b = null, bd = 1e9; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; for (const r of [24, 44, 68, 96]) { const x = u.x + Math.cos(a) * r, y = u.y + Math.sin(a) * r * 0.75; if (r >= bd || inZone(z, x, y, 8) || !los(u.x, u.y, x, y)) continue; bd = r; b = { x, y, z }; } } u.esc = b || { z, no: 1 }; } if (u.esc.no) return false; step(u, u.esc.x, u.esc.y, 128, 2); return true;
+      let z = null; for (const f of W.foes) if (f.act && !f.act.done && f.act.zone && !f.dead && inZone(f.act.zone, u.x, u.y, 6)) { z = f.act.zone; break; } if (!z) { u.esc = null; return false; } if ((u.H.role === 'def' || u.kit && u.kit.taunt) && u.hp > u.mhp * 0.5 && (u.taunt > 0 || u.bar > 0)) return false;
+      if (!u.esc || u.esc.z !== z) { let b = null, bd = 1e9; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; for (const r of [24, 44, 68, 96]) { const x = u.x + Math.cos(a) * r, y = u.y + Math.sin(a) * r * 0.75; if (r >= bd || inZone(z, x, y, 8) || !los(u.x, u.y, x, y)) continue; bd = r; b = { x, y, z }; } } u.esc = b || { z, no: 1 }; } if (u.esc.no || u.stall > 0.45) return false; return !step(u, u.esc.x, u.esc.y, 128, 2);
     }
 
     function acting(u, foe_) { const a = u.act; a.t += DT; if (a.pre && a.t >= a.pre) { a.pre = 0; u.an = a.a; u.at = 0; u.sp = a.sp; } if (!a.done && a.t >= a.hit) { a.done = 1; land(u); } if (u.act && a.t >= a.end) { u.act = null; u.an = 'idle'; u.at = 0; u.cdN = foe_ ? (u.kind ? 0.7 : 1.15) * 100 / eff(u).spd + rnd() * 0.3 : 0.05; } }
@@ -209,26 +222,29 @@
       u.think -= DT; if (u.think <= 0 || !u.tgt || u.tgt.hp <= 0) { u.think = 0.35 + rnd() * 0.2; u.tgt = pickFoe(u, F); }
       const t = u.tgt; if (!t) return; const rng = u.far || near(u, t), dx = u.x - t.x, dy = u.y - t.y, d = hyp(dx, dy), see = !u.far || sight(u.x, u.y, t.x, t.y);
       /* 技を選ぶ。間に合う治療以外は、よける方を先にする */
-      let b = null, bs = 0; if (!u.ail.seal && u.cdN <= 0.1) for (const q of u.sk) { if (q.cd > 0) continue; const inr = q.sup || (u.far ? d < u.far + 26 && see : d < rng + 16) || q.fx.some(e => e.a === 'all' && d < e.r); if (!inr) continue; const s = useful(u, q, F); if (s > bs) { bs = s; b = q; } }
+      let b = null, bs = 0; if (!u.ail.seal && u.cdN <= 0.1) for (const q of u.sk) { if (q.cd > 0) continue; const inr = q.sup || (u.far ? d < u.far + 26 && see : d < rng + 18) || q.fx.some(e => e.a === 'all' && d < e.r); if (!inr) continue; const s = useful(u, q, F); if (s > bs) { bs = s; b = q; } }
       if (bs < 100 && dodge(u)) return; if (b) return begin(u, b, F);
       const sp = 108 * min(1.35, max(0.8, eff(u).spd / 100));
       if (u.far) {
-        /* 後衛は狙われたら下がり、見通せない時は見える所まで回る */
+        /* 遠距離武器持ちは狙われたら下がり、見通せない時は見える所まで回る */
         let th = null, td = 1e9; for (const f of F) { if (f.tgt !== u && f !== t) continue; const q = hyp(f.x - u.x, f.y - u.y); if (q < td) { td = q; th = f; } }
-        if (!see) go(u, t.x, t.y, sp, 20); else if (d > u.far) go(u, t.x + dx / d * u.far * 0.92, t.y + dy / d * u.far * 0.5, sp, 4);
-        else if (th && td < 48 && u.cdN > 0.05 && (u.flee || 0) < 1.4) { u.flee = (u.flee || 0) + DT; const ax = u.x - th.x, ay = u.y - th.y, l = hyp(ax, ay) || 1; let x = u.x + ax / l * 30, y = u.y + ay / l * 20; if (!los(u.x, u.y, x, y)) { x = u.x - ay / l * 30; y = u.y + ax / l * 20; } step(u, x, y, sp * 0.85, 2); }
+        if (!see && d > 16) go(u, t.x, t.y, sp, 14); else if (d > u.far) go(u, t.x + dx / d * u.far * 0.92, t.y + dy / d * u.far * 0.5, sp, 4);
+        else if (th && td < 48 && u.cdN > 0.05 && (u.flee || 0) < 1.4 && u.stall < 0.3) { u.flee = (u.flee || 0) + DT; const ax = u.x - th.x, ay = u.y - th.y, l = hyp(ax, ay) || 1; let x = u.x + ax / l * 30, y = u.y + ay / l * 20; if (!los(u.x, u.y, x, y)) { x = u.x - ay / l * 30; y = u.y + ax / l * 20; } step(u, x, y, sp * 0.85, 2); }
         else { u.flee = max(0, (u.flee || 0) - DT * 0.5); u.mv = 0; u.f = dx > 0 ? -1 : 1; if (u.cdN <= 0) begin(u, null, F); } }
-      else { const sl = u.slot; let side = sl > 2 && sl % 2 ? (dx >= 0 ? (u.sd || -1) : (u.sd || 1)) : dx >= 0 ? 1 : -1; if (sl > 2 && sl % 2) u.sd = side; else u.sd = 0; let oy = (fist(u) ? OYF : OY)[sl % 10], tx = t.x + side * rng, ty = t.y + oy; if (!okB(tx, ty)) { if (okB(tx, t.y)) ty = t.y; else if (okB(t.x - side * rng, ty)) { side = -side; tx = t.x + side * rng; } else [tx, ty] = snapTo(tx, ty); } if (abs(u.x - tx) > 7 || abs(u.y - ty) > 6) go(u, tx, ty, sp, 2); else { u.mv = 0; u.f = -side; if (u.cdN <= 0) begin(u, null, F); } }
+      else { const sl = u.slot; let side = sl > 2 && sl % 2 ? (dx >= 0 ? (u.sd || -1) : (u.sd || 1)) : dx >= 0 ? 1 : -1; if (sl > 2 && sl % 2) u.sd = side; else u.sd = 0; let oy = (fist(u) ? OYF : OY)[sl % 10], tx = t.x + side * rng, ty = t.y + oy; if (!okB(tx, ty)) { if (okB(tx, t.y)) ty = t.y; else if (okB(t.x - side * rng, ty)) { side = -side; tx = t.x + side * rng; } else [tx, ty] = snapTo(tx, ty); }
+        const closeOk = d <= rng + 16 && abs(dy) < 22 && (u.stall > 0.3 || abs(u.x - tx) <= 9 && abs(u.y - ty) <= 10);
+        if (!closeOk && (abs(u.x - tx) > 7 || abs(u.y - ty) > 6)) go(u, tx, ty, sp, 2); else { u.mv = 0; u.f = dx > 0 ? -1 : 1; if (u.cdN <= 0) begin(u, null, F); } }
     }
     function foe(u, P) {
       if (u.act) return acting(u, 1); eff(u);
       u.tauntT = (u.tauntT || 0) - DT; if (!u.tgt || u.tgt.hp <= 0 || (u.tauntT <= 0 && (u.think -= DT) <= 0)) { u.think = 1.6 + rnd() * 1.6; u.tgt = pickHero(u); } const t = u.tgt; if (!t) return;
-      const dx = u.x - t.x, d = hyp(dx, u.y - t.y), rng = u.far || near(u, t); let side = dx >= 0 ? 1 : -1; u.f = -side;
+      const dx = u.x - t.x, dy = u.y - t.y, d = hyp(dx, dy), rng = u.far || near(u, t); let side = dx >= 0 ? 1 : -1; u.f = -side;
       if (u.cdN <= 0 && !u.ail.seal) for (let i = u.sk.length - 1; i >= 0; i--) { const q = u.sk[i]; if (q.cd <= 0 && (q.sup || d < rng + 34 || q.fx.some(e => e.a === 'all' || e.a === 'line' && d < e.r)) && worth(u, q)) return begin(u, q); }
-      const sp = 68 * eff(u).spd / 100; if (u.far) { if (d > u.far || !sight(u.x, u.y, t.x, t.y)) go(u, t.x, t.y, sp, 10); else { u.mv = 0; if (u.cdN <= 0) begin(u, null); } u.f = -side; return; }
+      const sp = 68 * eff(u).spd / 100; if (u.far) { if (d > u.far || !sight(u.x, u.y, t.x, t.y) && d > 16) go(u, t.x, t.y, sp, 10); else { u.mv = 0; if (u.cdN <= 0) begin(u, null); } u.f = -side; return; }
       /* 同じ相手に寄る敵は、左右と上下に散って囲む */
       let n = 0; for (const f of W.foes) { if (f === u) break; if (f.tgt === t && !f.dead) n++; } if (n % 2) side = -side; let tx = t.x + side * rng, ty = t.y + [0, 0, 12, -12, 20][n % 5]; if (!okB(tx, ty)) { if (okB(t.x - side * rng, ty)) { side = -side; tx = t.x + side * rng; } else [tx, ty] = snapTo(tx, ty); }
-      if (abs(u.x - tx) > 9 || abs(u.y - ty) > 9) { go(u, tx, ty, sp, 3); u.f = u.x > t.x ? -1 : 1; } else { u.mv = 0; u.f = -side; if (u.cdN <= 0) begin(u, null); }
+      const closeOk = d <= rng + 18 && abs(dy) < 24 && u.stall > 0.35;
+      if (!closeOk && (abs(u.x - tx) > 9 || abs(u.y - ty) > 9)) { go(u, tx, ty, sp, 3); u.f = u.x > t.x ? -1 : 1; } else { u.mv = 0; u.f = -side; if (u.cdN <= 0) begin(u, null); }
     }
     function tick(u) {
       if (u.hp <= 0) return; let ch = 0; for (const b of u.buf) { b.t -= DT; if (b.t <= 0) ch = 1; } if (ch) { u.buf = u.buf.filter(b => b.t > 0); u.dirty = true; }
@@ -277,7 +293,7 @@
       /* 建物の中。部屋ごとに一戦し、奥の出口から外へ戻る */
       if (W.camp) return; const L = r.camps; if (W.stop < L.length) { const c = L[W.stop]; W.stop++; aim(c[0], c[1], 'camp'); const [x, y] = snapTo(c[0], c[1]); spawn(D.land[W.land].foes, D.land[W.land].lv, x, y, R.groupSize(D.land[W.land].lv) * 1.1); return; }
       if (!W.goal || W.goal.kind !== 'out') { aim(r.exit[0], r.exit[1], 'out'); return; }
-      if (reached(18)) { const b = W.back; fade(() => { W.scene = 'field'; W.innT = W.t + 80; enter('w', b.x, b.y); on('leave', {}); }); }
+      if (reached(20) || hyp(W.goal.x - W.gd.x, W.goal.y - W.gd.y) < 22 && alive(W.party).some(u => hyp(W.goal.x - u.x, W.goal.y - u.y) < 26)) { const b = W.back; fade(() => { W.scene = 'field'; W.innT = W.t + 80; enter('w', b.x, b.y); on('leave', {}); }); }
     }
     const strongOk = lv => R.partyPow(S) >= R.reqPow(lv) * 0.8;
     function spawn(ids, lv, x, y, size) { const n = max(1, R.many(size * (W.scene === 'field' && S.party.length < 3 ? 0.55 + S.party.length * 0.15 : 1))); W.camp = { x, y }; W.boss = null; for (let i = 0; i < n; i++) { const a = i / n * 6.28 + rnd(), r = n > 1 ? 26 + rnd() * 20 : 0; let q = [x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 0.7]; if (!okB(q[0], q[1]) || !los(x, y, q[0], q[1])) q = snapTo(x + (rnd() - 0.5) * 24, y + (rnd() - 0.5) * 16); W.foes.push(mkFoe(R.pick(ids), lv, '', q[0], q[1])); } }
@@ -295,15 +311,23 @@
     const back = d => { let p = W.gd; for (const q of W.trail) { const l = hyp(q.x - p.x, q.y - p.y); if (l >= d) { const k = l ? d / l : 0; return { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k }; } d -= l; p = q; } return p; };
     function walk() {
       const L = alive(W.party);
-      const T = W.drop && !W.fight ? W.drop : null, g = W.gd, trav = W.dest ? 1.5 : W.scene === 'field' ? 1 : 1.2, lag = hyp(g.x - W.cx, g.y - W.cy); let nx = 0;
-      if (lag < 52 + L.length * 3) { if (T) nx = los(g.x, g.y, T.x, T.y) ? [T.x, T.y] : null; else if (W.flow) nx = ahead(W.flow, g.x, g.y, 9); if (T && !nx) W.drop = null; if (nx) { const dx = nx[0] - g.x, dy = nx[1] - g.y, d = hyp(dx, dy); if (d > 0.5) { const k = min(d, 96 * trav * DT) / d; g.x += dx * k; g.y += dy * k; const l = W.trail[0]; if (hyp(l.x - g.x, l.y - g.y) > 5) { W.trail.unshift({ x: g.x, y: g.y }); if (W.trail.length > 40) W.trail.pop(); } } } }
+      const T = W.drop && !W.fight ? W.drop : null, g = W.gd, trav = W.dest ? 1.5 : W.scene === 'field' ? 1 : 1.2, lag = hyp(g.x - W.cx, g.y - W.cy), lagLim = 52 + L.length * 3; let nx = 0;
+      /* 遅れた仲間が角で引っ掛かって先頭が止まり続けないようにする */
+      if (lag >= lagLim) { W.lagT = (W.lagT || 0) + DT; if (W.lagT > 1.4) { const [gx, gy] = snapTo(g.x, g.y); for (const u of L) if (hyp(u.x - gx, u.y - gy) > 68) { u.x = u.px = gx; u.y = u.py = gy; u.rt = null; u.late = 0; } W.lagT = 0; } } else W.lagT = 0;
+      if (lag < lagLim) { if (T) nx = los(g.x, g.y, T.x, T.y) ? [T.x, T.y] : null; else if (W.flow) nx = ahead(W.flow, g.x, g.y, 9); if (T && !nx) W.drop = null; if (nx) { const dx = nx[0] - g.x, dy = nx[1] - g.y, d = hyp(dx, dy); if (d > 0.5) { const k = min(d, 96 * trav * DT) / d; g.x += dx * k; g.y += dy * k; const l = W.trail[0]; if (hyp(l.x - g.x, l.y - g.y) > 5) { W.trail.unshift({ x: g.x, y: g.y }); if (W.trail.length > 40) W.trail.pop(); } } } }
       L.forEach((u, i) => {
         if (u.act) { u.act.t += DT; if (u.act.t < u.act.end) return; u.act = null; u.an = 'idle'; u.at = 0; }
         const row = (i + 1) >> 1, k = row * 17, p = i ? back(k) : g, q = back(k + 14), n = back(max(0, k - 10)); let dx = n.x - q.x, dy = n.y - q.y; const l = hyp(dx, dy) || 1; dx /= l; dy /= l; let tx = p.x, ty = p.y; if (i && l > 2) { const s = i % 2 ? 11 : -11, ax = p.x - dy * s, ay = p.y + dx * s * 0.8; if (okB(ax, ay)) { tx = ax; ty = ay; } } else if (i && l <= 2) { const s = SPOT[i % 10], ax = p.x + s[0], ay = p.y + s[1]; if (okB(ax, ay)) { tx = ax; ty = ay; } }
-        const ex = hyp(tx - u.x, ty - u.y); go(u, tx, ty, min(190, (72 + max(0, ex - 14) * 1.8) * trav), 3); u.late = ex > 130 ? (u.late || 0) + DT : 0; if (u.late > 2.5) { u.x = u.px = p.x; u.y = u.py = p.y; u.late = 0; } });
+        const ex = hyp(tx - u.x, ty - u.y); go(u, tx, ty, min(190, (72 + max(0, ex - 14) * 1.8) * trav), 3); u.late = ex > 120 || ex > 64 && u.stall > 0.8 ? (u.late || 0) + DT : 0; if (u.late > 1.8) { const [sx, sy] = snapTo(p.x, p.y); u.x = u.px = sx; u.y = u.py = sy; u.rt = null; u.late = 0; } });
       if (W.drop && hyp(W.drop.x - W.cx, W.drop.y - W.cy) < 34) { const g2 = W.drop; W.drop = null; W.trail = [{ x: g.x, y: g.y }]; const r = R.giveEx(S, g2.id); on('ex', { id: g2.id, r }); rebuild(); }
-      /* 進めていないなら、目的地を選び直す */
-      W.stuck += DT; if (W.stuck > 3) { if (hyp(W.cx - W.lastX, W.cy - W.lastY) < 14 && !W.fade) { W.jam = (W.jam || 0) + 1; W.gd = { x: W.cx, y: W.cy }; [W.gd.x, W.gd.y] = snapTo(W.cx, W.cy); W.trail = [{ x: W.gd.x, y: W.gd.y }]; if (W.scene === 'field' && !W.camp) W.goal = null; else if (W.goal) aim(W.goal.x, W.goal.y, W.goal.kind, { door: W.goal.door }); on('jam', { n: W.jam }); } W.stuck = 0; W.lastX = W.cx; W.lastY = W.cy; }
+      /* 進めていないなら、詰まりの原因に応じて確実に目的地と状態を立て直す */
+      W.stuck += DT; if (W.stuck > 2.4) { if (hyp(W.cx - W.lastX, W.cy - W.lastY) < 14 && !W.fade) { W.jam = (W.jam || 0) + 1; const [sx, sy] = snapTo(W.cx, W.cy); W.gd = { x: sx, y: sy }; W.trail = [{ x: sx, y: sy }]; for (const u of L) if (hyp(u.x - sx, u.y - sy) > 72) { u.x = u.px = sx; u.y = u.py = sy; u.rt = null; }
+        if (W.scene === 'field' && W.camp && !W.foes.some(f => !f.dead && hyp(f.x - W.cx, f.y - W.cy) < 260)) { W.camp = null; W.foes = []; W.boss = null; }
+        if (W.scene === 'field' && W.dest && W.jam >= 3) { const to = W.dest; W.dest = null; W.jam = 0; fade(() => travel(to)); }
+        else if (W.scene === 'field' && W.goal && W.goal.kind === 'door' && W.jam >= 2) { W.goal = null; W.innT = W.t + 60; }
+        else if (W.scene === 'field' && !W.dest && (!W.camp || W.jam >= 2)) { W.goal = null; }
+        else if (W.goal) aim(W.goal.x, W.goal.y, W.goal.kind, { door: W.goal.door });
+        on('jam', { n: W.jam }); } else W.jam = 0; W.stuck = 0; W.lastX = W.cx; W.lastY = W.cy; }
     }
     /* 通れない升に入ったら、横か縦だけを戻してすべらせる */
     function collide(u) {
@@ -332,7 +356,7 @@
           W.dps = W.dps * 0.99 + (W.dealt || 0) / DT * 0.01; W.dealt = 0; for (const p of W.party) { p.dps = (p.dps || 0) * 0.99 + (p.dd || 0) / DT * 0.01; p.dd = 0; }
         }
       }
-      apart(W.party, W.party.length > 6 ? 22 : W.party.length > 4 ? 19 : 17); apart(W.foes, 36); for (const u of W.party) collide(u); for (const u of W.foes) collide(u);
+      apart(W.party, W.party.length > 6 ? 22 : W.party.length > 4 ? 19 : 17); apart(W.foes, 36); for (const u of W.party) { collide(u); u.stall = u.mv > 3 && hyp(u.x - u.px, u.y - u.py) < 0.35 ? (u.stall || 0) + DT : 0; } for (const u of W.foes) { collide(u); u.stall = u.mv > 3 && hyp(u.x - u.px, u.y - u.py) < 0.35 ? (u.stall || 0) + DT : 0; }
       for (const u of W.party) if (!u.act && u.hp > 0 && u.an !== 'hurt') { const a = u.mv > 3 ? 'run' : 'idle'; if (a !== u.an) { u.an = a; u.at = 0; } u.sp = a === 'run' ? min(1.6, max(0.8, u.mv / 84)) : 1; }
       for (const u of W.foes) if (!u.act && u.hp > 0 && u.an !== 'hurt') { const a = u.mv > 3 && SL.chars && SL.chars[u.id] && SL.chars[u.id].anims.walk ? 'walk' : 'idle'; if (a !== u.an) { u.an = a; u.at = 0; } u.sp = 1; }
       if (W.kpm.length && W.kpm[0] < W.t - 120) W.kpm.shift();

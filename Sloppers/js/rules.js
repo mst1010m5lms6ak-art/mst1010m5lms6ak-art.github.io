@@ -15,7 +15,7 @@
   R.many = m => { const n = floor(m); return n + (rnd() < m - n ? 1 : 0); };
 
   /* 新しい記録 */
-  R.fresh = () => ({ v: 1, t: Date.now(), born: Date.now(), land: 'sougen', heroes: { rolf: R.newHero() }, party: ['rolf'], items: {}, nid: 1, money: 0, stone: 30, scrap: 0, draws: 0, sure: 0, foes: {}, area: {}, gear: {}, ex: 0, stat: { kills: 0, boss: 0, play: 0, wipe: 0, brk: 0, best: 0, items: 0, broke: 0, away: 0 }, opt: { bgm: 0.35, se: 0.45, dis: -1, sort: 'pow', map: 1 }, done: {} });
+  R.fresh = () => ({ v: 1, t: Date.now(), born: Date.now(), land: 'sougen', heroes: { rolf: R.newHero() }, party: ['rolf'], items: {}, nid: 1, money: 0, stone: 100, scrap: 0, draws: 0, sure: 0, foes: {}, area: {}, gear: {}, ex: 0, stat: { kills: 0, boss: 0, play: 0, wipe: 0, brk: 0, best: 0, items: 0, broke: 0, away: 0 }, opt: { bgm: 0.35, se: 0.45, dis: -1, sort: 'pow', map: 1 }, done: {} });
   R.newHero = () => ({ l: 1, x: 0, b: 0, k: 0, ex: 0, s: [0, 0, 0], n: 1, bd: { n: 1, f: [0], c: {} }, bs: {}, bm: [{}, {}, {}], eq: { w: 0, a: 0, c: 0 } });
 
   /* 段数とレベル上限 */
@@ -58,7 +58,7 @@
   const boardCache = {};
   /* 盤の中身。冒険者と枚数で決まる。[種類, 中身, 値, 点, 端材] 種類: s小 m中 b大 */
   R.board = (id, n) => {
-    const key = id + n; if (boardCache[key]) return boardCache[key]; const hi = D.HERO.indexOf(id) + 1, H = D.heroes[id], main = H.t === 'm' ? 'int' : H.role === 'tank' && H.w.def > 1.5 ? 'def' : 'atk', bag = [main, main, main, 'hp', 'hp', 'hp', 'def', 'def', 'res', 'res', 'spd', main === 'int' ? 'atk' : 'int'];
+    const key = id + n; if (boardCache[key]) return boardCache[key]; const hi = D.HERO.indexOf(id) + 1, H = D.heroes[id], main = H.t === 'm' ? 'int' : H.w.def > 1.5 ? 'def' : 'atk', bag = [main, main, main, 'hp', 'hp', 'hp', 'def', 'def', 'res', 'res', 'spd', main === 'int' ? 'atk' : 'int'];
     const flip = floor(hs(hi, n, 1) * 2), used = [];
     const L = HEX.map((p, i) => {
       if (!i) return ['o', '', 0, 0, 0]; const [, , r, d, k] = p, big = r === 4 && k === 0 && d % 2 === flip, mid = r === 4 && k === 0 && d % 2 !== flip || r === 2 && k === 0 || r === 3 && k === 1 && d % 2 === flip;
@@ -135,7 +135,8 @@
     for (const k of ['dmg', 'cut', 'brk', 'heal', 'skl', 'nrm', 'weak', 'bbrk', 'ail', 'ls', 'cdr', 'luck', 'vsail', 'solo']) o[k] = P[k] || 0;
     o.cut = min(0.75, o.cut); o.cdr = min(0.5, o.cdr); o.ls = min(0.5, o.ls);
     const main = H.t === 'm' ? o.int : H.w.def > 1.5 ? o.def * 1.3 + o.atk * 0.3 : o.atk;
-    const off = main / 20 * (1 + o.crt * o.crd) * pow(o.spd / 100, 0.8) * (1 + o.dmg + o.skl * 0.6 + o.nrm * 0.25 + o.weak * 0.4 + o.bbrk * 0.25 + o.brk * 0.12 + (H.role === 'heal' ? o.heal * 0.7 : o.heal * 0.03) + o.vsail * 0.4 + o.ail * 0.15 + o.cdr * 0.8 + o.ls * 1.2);
+    const hasHeal = H.role === 'heal' || H.s.some(s => s[2].some(e => e.k === 'heal' || e.k === 'regen'));
+    const off = main / 20 * (1 + o.crt * o.crd) * pow(o.spd / 100, 0.8) * (1 + o.dmg + o.skl * 0.6 + o.nrm * 0.25 + o.weak * 0.4 + o.bbrk * 0.25 + o.brk * 0.12 + (hasHeal ? o.heal * 0.7 : o.heal * 0.03) + o.vsail * 0.4 + o.ail * 0.15 + o.cdr * 0.8 + o.ls * 1.2);
     const dur = (o.hp / 110 * 0.5 + (o.def + o.res) / 24 * 0.5) / (1 - o.cut) / (1 - o.avd * 0.8);
     o.pow = 100 * Math.sqrt(off * dur) * (h.ex ? 1.12 + 0.02 * h.ex : 1) * (1 + 0.004 * (R.skillLv(h.s[0]) + R.skillLv(h.s[1]) + R.skillLv(h.s[2]) - 3)); return o;
   };

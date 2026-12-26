@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Sloppers</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; worker-src 'self'; connect-src 'self'; manifest-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sloppers">
+<meta name="theme-color" content="#17161b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+<div id="view"><canvas id="cv"></canvas></div>
+<main id="desk">
+<header id="head"><button id="back" type="button" aria-label="戻る" hidden></button><span id="slot"></span><h1 id="title"></h1><div id="res"></div></header>
+<div id="body"></div>
+<nav id="nav"></nav>
+<div id="veil" hidden></div>
+<div id="say" role="status" hidden></div>
+</main>
+</div>
+<div id="safe"></div>
+<div id="boot"><p class="logo">Sloppers</p><div id="bootbar"></div><p id="bootmsg">風車番が羽根を回している</p></div>
+<noscript>JavaScriptを切っていると動かない。</noscript>
+<script src="art/palette.js"></script><script src="art/forge.js"></script><script src="art/hero.js"></script><script src="art/arms.js"></script><script src="art/bike.js"></script><script src="art/tori.js"></script><script src="art/heroes.js"></script><script src="art/foes.js"></script><script src="art/bosses.js"></script>
+<script src="js/mats.js"></script><script src="js/props.js"></script><script src="js/land.js"></script><script src="js/data.js"></script><script src="js/rules.js"></script><script src="js/field.js"></script><script src="js/text.js"></script><script src="js/fxs.js"></script><script src="js/gfx.js"></script><script src="js/show.js"></script><script src="js/audio.js"></script><script src="js/store.js"></script><script src="js/icons.js"></script><script src="js/ui.js"></script><script src="js/pages.js"></script><script src="js/door.js"></script><script src="js/main.js"></script>
+</body>
+</html>

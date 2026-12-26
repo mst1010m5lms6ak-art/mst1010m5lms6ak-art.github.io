@@ -15,7 +15,7 @@
   SL.repic = (i, it) => { const p = I.itemPos(it), s = p[0] + 'px ' + p[1] + 'px'; if (i.$p !== s) { i.$p = s; i.style.backgroundPosition = s; } };
   const bar = SL.bar = c => { const f = el('i', ''), b = el('span', 'bar ' + (c || ''), f); b.set = v => { v = Math.max(0, Math.min(1, v || 0)); const s = 'scaleX(' + v.toFixed(3) + ')'; if (b.$v !== s) { b.$v = s; f.style.transform = s; } }; return b; };
   /* 切り替えの並び */
-  SL.seg = (L, now, fn) => { const o = {}, r = el('div', 'seg', L.map(([k, n]) => o[k] = btn('b navy', () => { if (r.now !== k) { set(k); fn(k); } }, el('span', 'bt', n)))); const set = k => { r.now = k; for (const q in o) { const on = q === String(k); cls(o[q], 'red', on); cls(o[q], 'navy', !on); o[q].setAttribute('aria-pressed', on); } }; r.set = set; r.of = o; set(now); return r; };
+  SL.seg = (L, now, fn) => { const o = {}, r = el('div', 'seg', L.map(([k, n]) => o[k] = btn('b navy', () => { if (r.now !== k) { set(k); fn(k); } }, el('span', 'bt', n)))); const set = k => { r.now = k; for (const q in o) { const on = q === String(k); cls(o[q], 'on', on); o[q].setAttribute('aria-pressed', on); } }; r.set = set; r.of = o; set(now); return r; };
   /* 並びの差し替え。同じ物は作り直さず、位置だけ直す。巻いた位置が動かない */
   SL.keyed = (box, L, key, make, up) => { const old = box.$k || (box.$k = new Map()), nw = new Map(); let at = box.firstChild; for (const q of L) { const k = key(q); let e = old.get(k); if (e) old.delete(k); else e = make(q); nw.set(k, e); if (up) up(e, q); if (e !== at) box.insertBefore(e, at); else at = at.nextSibling; } for (const e of old.values()) e.remove(); box.$k = nw; };
 
@@ -40,7 +40,7 @@
     };
     const sync = () => { const p = ui.on; if (!p) return; const deep = stacks[cur].length > 1; back.hidden = !deep; slot.hidden = deep; if (!deep && slot.firstChild !== icons[cur]) slot.replaceChildren(icons[cur]); text(title, typeof p.title === 'function' ? p.title() : p.title); if (p.sync) p.sync(); };
     ui.sync = sync; ui.reg = (k, make) => { tabs[k] = make; };
-    ui.tab = k => { if (!stacks[k]) stacks[k] = [tabs[k]()]; const same = cur === k; for (const q in nb) { cls(nb[q], 'red', q === k); cls(nb[q], 'navy', q !== k); } if (same && stacks[k].length > 1) { const gone = stacks[k].splice(1); show(stacks[k][0], -1); gone.forEach(p => p.root.remove()); return; } cur = k; show(top(), 0); if (tabs[k].on) tabs[k].on(); };
+    ui.tab = k => { if (!stacks[k]) stacks[k] = [tabs[k]()]; const same = cur === k; for (const q in nb) { cls(nb[q], 'on', q === k); } if (same && stacks[k].length > 1) { const gone = stacks[k].splice(1); show(stacks[k][0], -1); gone.forEach(p => p.root.remove()); return; } cur = k; show(top(), 0); if (tabs[k].on) tabs[k].on(); };
     ui.push = p => { stacks[cur].push(p); show(p, 1); };
     ui.back = () => { const s = stacks[cur]; if (win) { shut(); return; } if (s.length < 2) return; const p = s.pop(); show(top(), -1); p.root.remove(); };
     ui.cur = () => cur;

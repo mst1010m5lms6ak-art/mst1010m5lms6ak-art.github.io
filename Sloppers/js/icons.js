@@ -33,6 +33,7 @@
     call: '..KKKKKKKKKK...|.KnnnnnnnnnnK..|.KnKKKKKKKKnK..|.KnKPppKYYKnK..|.KnKpppKYWKnK..|.KnKpppKYWKnK..|.KnKppyKYWKnK..|.KnKpppKYWKnK..|.KnKpppKYWKnK..|.KnKpppKYWKnK..|.KnKqqqKYYKnK..|KKKKKKKKKKKKKK.|KggGgggGgggGgK.',
     more: '..KKKKKKKKKK...|.KrRKWWWWWWWK..|.KrrKWggggwWK..|.KrrKWWWWWWWK..|.KrrKWgggWWWK..|.KrrKWWWWWWWK..|.KrrKWggggwWK..|.KrrKWWWWWWWK..|.KrrKWggWWWWK..|.KrrKWWWWWWWK..|.KrrKwwwwwwwK..|..KKKKKKKKKKK..|...............',
     back: '......KK..|.....KWK..|....KWWK..|...KWWK...|..KWWKKKKK|.KWWWWWWWK|KWWWWWWWWK|.KWWWWWWWK|..KWWKKKKK|...KWWK...|....KWWK..|.....KWK..|......KK..',
+    prev: '.....KK|....KbK|...KbbK|..KbbbK|.KbbbbK|KbbbbbK|.KbbbbK|..KbbbK|...KbbK|....KbK|.....KK',
     money: '..KKKKK..|.KYYYYyK.|KYyyyyyfK|KYyKKKyfK|KYyK.KyfK|KYyKKKyfK|KyyyyyyfK|.KyffffK.|..KKKKK..', stone: '...KKK...|..KcWcK..|.KcWcccK.|KcWccBBdK|KccccBBdK|KcccBBddK|.KcBBddK.|..KBddK..|...KKK...',
     scrap: '......KK.|..KK.KPpK|.KGgKPpnK|.KggKpnK.|..KKPpnK.|.KPpnKKK.|KPpnKGgK.|KpnK.KggK|.KK...KK.', kake: '....KKK..|...KeWeK.|..KeWeeK.|.KeWeeeK.|.KeeefeK.|KeeeffK..|KeeffK...|.KffK....|..KK.....',
     lock: '..KKKKK..|.KgGGGgK.|.KGKKKGK.|.KGK.KGK.|KKKKKKKKK|KYYyyyyfK|KYyyKyyfK|KyyyKyyfK|KKKKKKKKK', mark: '.KKKKK.|KRRRrrK|KRWrrrK|KRrrrrK|KrrrrrK|KrrrrrK|.KKKKK.',

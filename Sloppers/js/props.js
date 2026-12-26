@@ -43,7 +43,9 @@
   };
   const post = (f, x, y, h, r, mat, o) => f.tube([[x, y, r], [x, y - h, r]], Object.assign({ mat }, o));
   const tuft = (f, x, y, mat, n, h) => { for (let i = 0; i < n; i++) { const a = (i / (n - 1 || 1) - 0.5) * 1.7; f.line([[x + a * 2, y], [x + a * h * 0.5, y - h * 0.6], [x + a * h * 0.95, y - h * (1 - Math.abs(a) * 0.3)]], { mat, lvl: 3 + (i % 3) }); } };
-  const def = (k, w, h, r, draw, o) => { P[k] = Object.assign({ w, h, ox: w / 2, oy: h - 5, r, draw, n: 1 }, o); };
+  /* 四角い物の奥行き(点)。画面の中央から外れるほど、横の面が見える。丸い物には付けない */
+  const DEEP = { cottage: 15, minka: 18, torii: 4, denA: 18, denB: 18, vend: 7, stall: 11, cakeHouse: 15, factory: 20, boiler: 6, cabin: 16, ruinS: 6, obelisk: 5, mauso: 16, graveA: 4, graveB: 4, wallBit: 6, lander: 7, pillarH: 9, bus: 12, wreckCar: 9, roadSign: 2, teaHouse: 16, well: 6, crate: 6, toro: 3, chest: 6, hay: 6 };
+  const def = (k, w, h, r, draw, o) => { P[k] = Object.assign({ w, h, ox: w / 2, oy: h - 5, r, draw, n: 1, deep: DEEP[k] || 0 }, o); };
 
   /* ---- 草原の王国 ---- */
   def('oakTree', 66, 78, 7, f => tree(f, 33, 72, 46, [[-15, -34, 15, 12, 9, -0.5], [15, -33, 15, 12, 9, -0.7], [0, -30, 18, 11, 9, -0.6], [-10, -46, 15, 13], [11, -47, 15, 13, 9, -0.2], [0, -56, 14, 11, 9, 0.3]], 'oak'), { sway: 1.2 });

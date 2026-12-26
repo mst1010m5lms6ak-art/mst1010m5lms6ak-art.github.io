@@ -19,7 +19,8 @@ if(uPass==1){if(r>1.)discard;o=vec4(1);return;}
 if(md==2){float f=max(0.,1.-abs(r-1.+vE.z)/vE.z);f=floor(f*4.+bay(dp))/4.*vC.a;o=vec4(vC.rgb*f,f*vE.y);return;}
 if(md==3){float f=max(0.,1.-r);f=floor(f*f*7.+bay(dp))/7.*vC.a;o=vec4(vC.rgb*f,f*vE.y);return;}
 if(md==4){float f=pow(max(0.,1.-abs(q.y)),vE.z)*smoothstep(1.,.7,abs(q.x));f=floor(f*6.+bay(dp))/6.*vC.a;o=vec4(vC.rgb*f,f*vE.y);return;}
-if(md==5){vec4 c=texelFetch(uLab,ivec2(vU.xy+A*vR.zw*uU),0);c*=vE.x;if(c.a<.02)discard;o=c;return;}discard;}`;
+if(md==5){vec4 c=texelFetch(uLab,ivec2(vU.xy+A*vR.zw*uU),0);c*=vE.x;if(c.a<.02)discard;o=c;return;}
+if(md==7){o=vec4(texelFetch(uLab,ivec2(vU.xy+A*vR.zw),0).rgb,1);return;}discard;}`;
   const VQ = H0 + `layout(location=0) in vec2 a;uniform vec4 uRect;uniform vec2 uView;out vec2 vL;void main(){vL=a*uRect.zw;vec2 s=(uRect.xy+vL)/uView*2.-1.;gl_Position=vec4(s.x,-s.y,0,1);}`;
   const SHA = `float shade(vec2 d){vec2 q=vec2(d.x,uView.y-d.y)/uView,e=1.3/uView;return (texture(uSh,q).r*2.+texture(uSh,q+vec2(e.x,0)).r+texture(uSh,q-vec2(e.x,0)).r+texture(uSh,q+vec2(0,e.y)).r+texture(uSh,q-vec2(0,e.y)).r)/6.;}`;
   /* 地面。uCv は [曲がり始めの高さ, 丸みの半径]。そこより奥は丸太の背のように沈み、地平線で終わる */
@@ -59,7 +60,7 @@ void main(){vec2 d=floor(vL);float x=d.x+.5-uView.x*.5,yy=d.y+.5-uFy,R=uG.x,R2=u
   const FD = H0 + `uniform sampler2D uS;uniform vec2 uOut;uniform int uGl;out vec4 o;void main(){vec2 v=gl_FragCoord.xy/uOut,e=.25/uOut;vec4 a=texture(uS,v+vec2(-e.x,-e.y)),b=texture(uS,v+vec2(e.x,-e.y)),c=texture(uS,v+vec2(-e.x,e.y)),d=texture(uS,v+e);if(uGl==1)o=vec4((a.rgb*a.a+b.rgb*b.a+c.rgb*c.a+d.rgb*d.a)*.25,1);else o=(a+b+c+d)*.25;}`;
   const FB = H0 + `uniform sampler2D uS;uniform vec2 uOut,uDir;out vec4 o;void main(){vec2 v=gl_FragCoord.xy/uOut,e=uDir/uOut;o=texture(uS,v)*.227+(texture(uS,v+e*1.38)+texture(uS,v-e*1.38))*.316+(texture(uS,v+e*3.23)+texture(uS,v-e*3.23))*.0705;}`;
   const FC = H0 + `uniform sampler2D uS,uB,uGw,uL,uN;uniform vec2 uRes,uView,uCam;uniform vec3 uAmb,uFog,uSun,uGr;uniform vec4 uP,uQ;uniform float uTime,uU;out vec4 o;
-void main(){vec2 v=gl_FragCoord.xy/uRes;vec4 s=texelFetch(uS,ivec2(gl_FragCoord.xy),0),b=texture(uB,v);float t=1.-v.y;float f=smoothstep(uP.x,0.,t)*.95+smoothstep(uP.y,1.,t)*.85;vec3 c=mix(s.rgb,b.rgb,f);float e=mix(s.a,b.a,f);
+void main(){vec2 v=gl_FragCoord.xy/uRes;vec4 s=texelFetch(uS,ivec2(gl_FragCoord.xy),0),b=texture(uB,v);float t=1.-v.y;float f=smoothstep(uP.x,0.,t)*.95+smoothstep(uP.y,1.,t)*.85;f=min(1.,f+smoothstep(.33,.47,abs(v.x-.5))*smoothstep(.72,.9,t)*.75);vec3 c=mix(s.rgb,b.rgb,f);float e=mix(s.a,b.a,f);
 vec2 d=floor(vec2(v.x,t)*uView),w=d+uCam;vec3 li=texture(uL,v).rgb*2.2;li/=1.+max(0.,max(li.r,max(li.g,li.b))-.55)*1.25;vec3 L=uAmb+li*clamp(1.4-dot(uAmb,vec3(.34)),.3,1.);if(uP.w>0.){float n=texture(uN,(w+vec2(-uTime*9.,uTime*3.))*vec2(.0016,.0026)).r;L*=1.-uP.w*smoothstep(.5,.62,n);}
 L*=1.-uQ.w*(1.-smoothstep(.0,.5,texture(uL,v).a*0.));c*=mix(L,vec3(1),e);vec3 gw=texture(uGw,v).rgb*uQ.y;gw/=1.+max(0.,max(gw.r,max(gw.g,gw.b))-.22)*2.4;c+=gw*(1.-.55*dot(c,vec3(.3,.59,.11)));
 if(uP.z>0.){float n=texture(uN,(w+vec2(uTime*6.,uTime*1.4))*vec2(.0035,.0075)).r*.6+texture(uN,(w-vec2(uTime*4.,0))*vec2(.009,.019)).r*.4;c=mix(c,uFog,clamp(uP.z*(.25+1.5*max(0.,n-.35))*mix(1.35,.5,t),0.,.8));}
@@ -68,7 +69,7 @@ float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,uQ.z);c=mix(c*uGr,c,.35+.65*g);v
 
   SL.Gfx = function (cv) {
     const gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power', preserveDrawingBuffer: false }); if (!gl) return null;
-    const P = {}, PAGE = 1024, LAY = SL.PAGES || 14, LW = 1024, LH = 1024; let atl, palT, labT, noiT, vao, vbo, quad, rt = {}, lost = false;
+    const P = {}, PAGE = 1024, LAY = SL.PAGES || 20, LW = 1024, LH = 1024; let atl, palT, labT, noiT, vao, vbo, quad, rt = {}, lost = false;
     const g = { gl, k: 1, u: 1, W: 0, H: 0, VW: 0, VH: 0, time: 0, frames: {}, chunks: {}, walls: {}, onlost: null };
     const mk = (vs, fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(h)); } gl.linkProgram(p); const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
     const tex = (w, h, d, f, lin, rep) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, f === 'r' ? gl.R8 : gl.RGBA8, w, h, 0, f === 'r' ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, d); const q = lin ? gl.LINEAR : gl.NEAREST, r = rep ? gl.REPEAT : gl.CLAMP_TO_EDGE; for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, q], [gl.TEXTURE_MAG_FILTER, q], [gl.TEXTURE_WRAP_S, r], [gl.TEXTURE_WRAP_T, r]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; };
@@ -85,7 +86,7 @@ float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,uQ.z);c=mix(c*uGr,c,.35+.65*g);v
     /* ---- 札。端末の書体で文字を書いて絵にする ---- */
     const lc = document.createElement('canvas'), lx = lc.getContext('2d', { willReadFrequently: true }); /* 読み戻しが速い形。false にすると札を作るたびに一コマ止まる */ let slots = [], labs = {}, tick = 0; lc.width = 512; lc.height = 64;
     const FONT = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",sans-serif';
-    const resetLabs = () => { labs = {}; slots = []; const hh = 18 * g.u; for (let y = 0; y + hh <= LH; y += hh) for (let x = 0; x + 256 <= LW; x += 256) slots.push({ x, y, t: -1, k: '' }); };
+    const resetLabs = () => { labs = {}; slots = []; const hh = 18 * g.u; for (let y = 0; y + hh <= LH - 64; y += hh) for (let x = 0; x + 256 <= LW; x += 256) slots.push({ x, y, t: -1, k: '' }); };
     const STY = { sign: ['#1d3f73', '#f6f1e2', '#f6f1e2'], red: ['#a8261f', '#fff6e6', '#f6e3c8'], cream: ['#f0e6cc', '#2b2a33', '#6d5a3c'], dark: ['#23222b', '#efe6d2', '#8d7c5c'] };
     g.label = (text, sty, size) => {
       const key = sty + size + text, o = labs[key]; if (o) { o.s.t = ++tick; return o; } if (!slots.length) resetLabs(); const u = g.u, fs = (size || 9) * u; lx.font = '700 ' + fs + 'px ' + FONT; const st = STY[sty], pad = st ? 5 * u : 2 * u, mw = 256 - pad * 2, tw = Math.ceil(lx.measureText(text).width), w = Math.min(256, Math.max(8, Math.min(tw, mw) + pad * 2)), h = Math.min(18 * u, Math.ceil(fs * 1.25) + (st ? 5 * u : 3 * u));
@@ -94,6 +95,10 @@ float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,uQ.z);c=mix(c*uGr,c,.35+.65*g);v
       else { lx.lineJoin = 'round'; lx.lineWidth = 2.2 * u; lx.strokeStyle = '#15131c'; lx.strokeText(text, w / 2, h / 2 + u * 0.4, mw); lx.fillStyle = sty === 'gold' ? '#ffd772' : sty === 'pale' ? '#cfd6d8' : '#fffaf0'; lx.fillText(text, w / 2, h / 2 + u * 0.4, mw); }
       bind(1, labT); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texSubImage2D(gl.TEXTURE_2D, 0, s.x, s.y, gl.RGBA, gl.UNSIGNED_BYTE, lx.getImageData(0, 0, w, h)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); return labs[key] = { x: s.x, y: s.y, w: w / u, h: h / u, s };
     };
+
+    /* 小さな地図。札の紙のいちばん下の64行を空けてあり、一点を一画素のまま載せる */
+    g.mapPut = (d, w, h) => { bind(1, labT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, LH - 64, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d); };
+    g.mapDraw = (x, y, w, h) => push(B.ov, snap(x), snap(y), w, h, 0, LH - 64, 0, 14, 0, 0, 0, 0, 1, 0, 0, 0);
 
     /* ---- まとめ描き ---- */
     const batch = n => ({ a: new Float32Array(n * 16), n: 0, cap: n }), B = { sh: batch(700), far: batch(160), spr: batch(1500), add: batch(700), li: batch(200), ov: batch(1400) }; g.B = B;

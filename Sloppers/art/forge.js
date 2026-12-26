@@ -184,8 +184,8 @@
     /* 手打ちの点図。key: 文字→[素材,段]。整数位置へ吸着。
        rim: 下の絵との境に輪郭色を置く / flip: 左右反転 / skew: 行ごとの横ずれ */
     stamp(rows, x, y, key, o) {
-      o = o || {}; const p = this.pt(x, y), X = Math.round(p[0]), Y = Math.round(p[1]), n = rows.length, L = [];
-      rows.forEach((r, j) => { const s = o.skew ? Math.round(o.skew * (n - 1 - j)) : 0; for (let i = 0; i < r.length; i++) { const k = key[r[o.flip ? r.length - 1 - i : i]]; if (k) L.push([X + i + s, Y + j, k]); } });
+      o = o || {}; const p = this.pt(x, y), X = Math.round(p[0]), Y = Math.round(p[1]), n = rows.length, L = [], m = this.m, mir = m[0] * m[3] - m[1] * m[2] < 0; /* 鏡に映した座標では点図も裏返す */
+      rows.forEach((r, j) => { const s = o.skew ? Math.round(o.skew * (n - 1 - j)) : 0; for (let i = 0; i < r.length; i++) { const k = key[r[o.flip ? r.length - 1 - i : i]]; if (k) L.push([mir ? X - 1 - i - s : X + i + s, Y + j, k]); } });
       this.dots(L, o.rim);
     }
     /* 点の束。rim を付けると、束の外周のうち既に絵がある所だけを暗くする。1=輪郭色 2=その場の素材のいちばん暗い段 */
@@ -243,6 +243,9 @@
     for (let q = 0; q < n; q++) { const t = q * dt; while (i < K.length - 1 && t >= K[i].t) i++; const a = K[i - 1], b = K[i], u = clamp((t - a.t) / (b.t - a.t), 0, 1), w = b.e(u), p = {}; for (const k in b.p) p[k] = a.p[k] === undefined ? b.p[k] : step.includes(k) ? (u < 0.5 ? a.p[k] : b.p[k]) : lerp(a.p[k], b.p[k], w); out.push({ d: dt, p }); }
     return out;
   };
+  /* 歩きのコマ。fn(進み 0〜1, 角度, g)。g は足の置き場 [x, y] を返す。前半は地面に着いたまま後ろへ流れ、後半は上げて前へ戻す */
+  const foot = (x, y, u, s, l) => { u -= Math.floor(u); if (u < 0.5) return [x + s * (1 - 4 * u), y]; const k = (u - 0.5) * 2; return [x + s * (2 * k * k * (3 - 2 * k) - 1), y - l * Math.sin(Math.PI * k)]; };
+  SL.gait = (n, ms, fn) => Array.from({ length: n }, (_, i) => ({ d: ms, p: fn(i / n, i / n * Math.PI * 2, foot) }));
   /* 遅れてついてくる量。体の動きをばねで追わせ、差を p.d1（髪・外套の中ほど）と p.d2・p.u2（裾の横と縦）に書き込む。
      体が右へ走れば布は左へ残り、止まれば行き過ぎてから戻る */
   SL.trail = function (L) {

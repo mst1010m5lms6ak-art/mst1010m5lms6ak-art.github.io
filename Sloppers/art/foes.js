@@ -87,7 +87,9 @@ const WART = [['.WeW.', 'eddcb', 'edccb', '.cbba', '..aa.'], ['.ed.', 'edcb', 'd
     { t: 0, p: { eye: 3 } }, { t: 66, e: 'o', p: { x: -8, y: 2, tilt: -0.24, open: 0.6, tongue: 0.4, hy: -1, sx: 0.94, sy: 1.05, nf: [-5, 0], ff: [36, -5], eye: 3 } }, { t: 170, e: 'o', p: { x: -12, y: 3, tilt: -0.1, open: 0.3 } },
     { t: 300, e: 'io', p: { x: -11, y: 5, tilt: 0.14, open: 0, tongue: 0, hy: 2, sx: 1.06, sy: 0.92, puff: 0.5, nf: [-9, 3], ff: [36, -1] } }, { t: 440, e: 'io', p: { x: -6, y: 0, tilt: 0.04, hy: 0, sx: 1, sy: 1, puff: 0 } }, { t: 600, e: 'io', p: home(3) }
   ], 30, ST);
-  SL.chars = SL.chars || {}; SL.chars.tsurisen = { w: 114, h: 96, ox: OX, oy: OY, z: ZM, draw, base, anims: { idle, attack, hurt } };
+  /* 移動: 着いた足は後ろへ流れ、上げた足は前へ戻る。step は一巡りで進む点の数 */
+  const walk = SL.gait(12, 50, (u, t, g) => ({ y: 1 + S(t * 2) * 1.2, hy: S(t * 2 - 0.7) * 1.2, hx: S(t) * 1, tilt: 0.1 + S(t) * 0.035, puff: Math.max(0, S(t * 2)) * 0.5, lag: t, nf: g(-9, 3, u, 7, 5), ff: g(36, -1, u + 0.5, 7, 5), hf: g(-33, 1, u + 0.55, 7, 5) }));
+  SL.chars = SL.chars || {}; SL.chars.tsurisen = { w: 114, h: 96, ox: OX, oy: OY, z: ZM, draw, base, step: 24.1, anims: { idle, walk, attack, hurt } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* === art/inoshishi.js === */
@@ -169,7 +171,9 @@ const WART = [['.WeW.', 'eddcb', 'edccb', '.cbba', '..aa.'], ['.ed.', 'edcb', 'd
     { t: 0, p: { eye: 2 } }, { t: 66, e: 'o', p: { x: -8, y: 1, hx: -4, hy: -3, tilt: -0.3, pitch: -0.08, open: 0.9, nf: [5, -5], ff: [28, -8], ear: 0.5, bris: 1 } }, { t: 180, e: 'o', p: { x: -12, tilt: -0.14, hy: 0, pitch: 0 , nf: [2, 0], ff: [26, -5]} },
     { t: 320, e: 'io', p: { x: -11, y: 4, hx: -2, hy: 4, tilt: 0.16, open: 0.1, nf: [-2, 0], eye: 1, ear: -0.3 } }, { t: 460, e: 'io', p: { x: -5, y: 0, hx: 1, hy: 0, tilt: -0.04, eye: 0 } }, { t: 600, e: 'io', p: home(3) }
   ], 30, ST);
-  SL.chars = SL.chars || {}; SL.chars.inoshishi = { w: 121, h: 78, ox: OX, oy: OY, z: ZM, draw, base, anims: { idle, attack, hurt } };
+  /* 移動: 着いた足は後ろへ流れ、上げた足は前へ戻る。step は一巡りで進む点の数 */
+  const walk = SL.gait(12, 55, (u, t, g) => ({ y: S(t * 2) * 1.6, hy: 2 + S(t * 2 - 0.8) * 1.6, hx: 1 + S(t * 2) * 0.8, tilt: 0.08 + S(t * 2 - 1) * 0.04, lag: t, ear: S(t * 2 - 1.4) * 0.16, bris: 0.2, nf: g(1, 0, u, 9, 7), bf: g(-11, -5, u + 0.06, 9, 6), ff: g(26, -5, u + 0.5, 9, 7), hf: g(-30, 0, u + 0.56, 9, 6) }));
+  SL.chars = SL.chars || {}; SL.chars.inoshishi = { w: 121, h: 78, ox: OX, oy: OY, z: ZM, draw, base, step: 26.6, anims: { idle, walk, attack, hurt } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* === art/kasa.js === */
@@ -262,7 +266,9 @@ const WART = [['.WeW.', 'eddcb', 'edccb', '.cbba', '..aa.'], ['.ed.', 'edcb', 'd
     { t: 0, p: { eye: 2 } }, { t: 66, e: 'o', p: { x: -8, tilt: -0.34, hx: -5, hy: 1, sq: -1.6, open: 0.9, nh: [-40, -36], fh: [30, -36], nf: [-7, -3] } }, { t: 180, e: 'o', p: { x: -12, tilt: -0.2, hx: -3, sq: 0, nf: [-10, 0] } },
     { t: 320, e: 'io', p: { x: -11, y: 5, tilt: 0.08, hx: 0, hy: 0, sq: 1.8, open: 0, eye: 1, nh: [-34, -11], fh: [32, -9] } }, { t: 460, e: 'io', p: { x: -5, y: 0, tilt: -0.12, sq: -0.6, eye: 0 } }, { t: 600, e: 'io', p: home(3) }
   ], 30, ST);
-  SL.chars = SL.chars || {}; SL.chars.kasa = { w: 106, h: 114, ox: OX, oy: OY, z: ZM, draw, base, anims: { idle, attack, hurt } };
+  /* 移動: 着いた足は後ろへ流れ、上げた足は前へ戻る。step は一巡りで進む点の数 */
+  const walk = SL.gait(12, 47, (u, t, g) => ({ y: -Math.abs(S(t)) * 2.4 + 1, hy: S(t * 2 - 0.8) * 0.9, hx: S(t) * 1, tilt: -0.04 + S(t) * 0.07, sq: S(t * 2) * 0.7, lag: t, nf: g(-10, 0, u, 6.5, 6), ff: g(12, -3, u + 0.5, 6.5, 6), nh: [-37 - S(t) * 5, -31 + C(t) * 2], fh: [33 + S(t) * 4, -16 - C(t) * 2] }));
+  SL.chars = SL.chars || {}; SL.chars.kasa = { w: 106, h: 114, ox: OX, oy: OY, z: ZM, draw, base, step: 22.4, anims: { idle, walk, attack, hurt } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* === art/kama.js === */
@@ -349,7 +355,9 @@ const WART = [['.WeW.', 'eddcb', 'edccb', '.cbba', '..aa.'], ['.ed.', 'edcb', 'd
     { t: 0, p: { eye: 2 } }, { t: 66, e: 'o', p: { x: -8, tilt: -0.24, lid: 10, open: 0.6, nh: [-41, -32], fh: [41, -46], ff: [18, -11] } }, { t: 190, e: 'i', p: { x: -12, tilt: -0.1, lid: 1, ff: [19, -4] } },
     { t: 320, e: 'io', p: { x: -11, y: 4, tilt: 0.1, lid: 0, open: 0, eye: 1, nh: [-33, -11], fh: [46, -14] } }, { t: 460, e: 'io', p: { x: -5, y: 0, tilt: -0.03, lid: 2, eye: 0 } }, { t: 600, e: 'io', p: home(6.283) }
   ], 30, ST);
-  SL.chars = SL.chars || {}; SL.chars.kama = { w: 137, h: 91, ox: OX, oy: OY, z: ZM, draw, base, anims: { idle, attack, hurt } };
+  /* 移動: 着いた足は後ろへ流れ、上げた足は前へ戻る。step は一巡りで進む点の数 */
+  const walk = SL.gait(12, 43, (u, t, g) => ({ y: S(t * 3) * 0.9, tilt: S(t) * 0.045, lid: Math.max(0, S(t * 3)) * 2.4, lag: t, nf: g(-21, 0, u, 6, 5), mf: g(-1, -6, u + 0.36, 6, 4), ff: g(19, -4, u + 0.68, 6, 5), nh: [-39 + S(t) * 3, -17 + S(t - 0.6) * 2], fh: [46 + S(t) * 3, -19 + S(t - 1) * 2] }));
+  SL.chars = SL.chars || {}; SL.chars.kama = { w: 137, h: 91, ox: OX, oy: OY, z: ZM, draw, base, step: 20.6, anims: { idle, walk, attack, hurt } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* === art/akari.js === */
@@ -414,7 +422,9 @@ const WART = [['.WeW.', 'eddcb', 'edccb', '.cbba', '..aa.'], ['.ed.', 'edcb', 'd
     { t: 0, p: { eye: 2 } }, { t: 66, e: 'o', p: { x: -8, hx: -4, hy: 1, tilt: -0.2, open: 1, ear: -5, la: 0.5, nf: [-5, -4] } }, { t: 180, e: 'o', p: { x: -13, tilt: -0.12, la: -0.3, nf: [-7, 0] } }, { t: 320, e: 'io', p: { x: -12, y: 5, hx: 0, hy: 0, tilt: 0.08, open: 0.1, ear: 3, la: 0.2, eye: 1 } },
     { t: 460, e: 'io', p: { x: -6, y: 0, tilt: -0.03, ear: -1.5, la: -0.1, eye: 0 } }, { t: 600, e: 'io', p: home(3) }
   ], 30, ST);
-  SL.chars = SL.chars || {}; SL.chars.akari = { w: 137, h: 102, ox: OX, oy: OY, draw, base, anims: { idle, attack, hurt } };
+  /* 移動: 着いた足は後ろへ流れ、上げた足は前へ戻る。step は一巡りで進む点の数 */
+  const walk = SL.gait(12, 54, (u, t, g) => ({ y: -Math.abs(S(t)) * 2 + 1, hy: S(t * 2 - 0.8) * 0.9, hx: 1.4, ear: S(t * 2 - 1.2) * 2.4, tilt: 0.05 + S(t) * 0.05, lag: t, lx: 9 + S(t) * 2.4, ly: -13 + S(t * 2) * 1.4, la: S(t - 0.7) * 0.16, nf: g(-7, 0, u, 6.5, 6), ff: g(11, -2, u + 0.5, 6.5, 6) }));
+  SL.chars = SL.chars || {}; SL.chars.akari = { w: 137, h: 102, ox: OX, oy: OY, draw, base, step: 26, anims: { idle, walk, attack, hurt } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* === art/sokosarai.js === */
@@ -470,7 +480,9 @@ const WART = [['.WeW.', 'eddcb', 'edccb', '.cbba', '..aa.'], ['.ed.', 'edcb', 'd
     { t: 0, p: { eye: 2 } }, { t: 66, e: 'o', p: { x: -5, hx: -3, tilt: -0.18, rock: -0.12, nh: [-38, -23], grab: 1.5, ff: [12, -6] } }, { t: 190, e: 'o', p: { x: -11, tilt: -0.1, rock: -0.06 } }, { t: 330, e: 'io', p: { x: -11, y: 4, hx: 1, tilt: 0.1, rock: 0.05, nh: [-28, -6], eye: 1, ff: [11, -3] } },
     { t: 480, e: 'io', p: { x: -5, y: 0, rock: -0.03, tilt: -0.03, eye: 0 } }, { t: 640, e: 'io', p: home(3) }
   ], 30, ST);
-  SL.chars = SL.chars || {}; SL.chars.sokosarai = { w: 151, h: 91, ox: OX, oy: OY, draw, base, anims: { idle, attack, hurt } };
+  /* 移動: 着いた足は後ろへ流れ、上げた足は前へ戻る。step は一巡りで進む点の数 */
+  const walk = SL.gait(12, 46, (u, t, g) => ({ y: -Math.abs(S(t)) * 1.8 + 1, tilt: S(t) * 0.07, lag: t, nh: [-29 - S(t) * 3, -9 + S(t * 2) * 1.4], grab: 0.9 + S(t) * 0.12, nf: g(-9, 0, u, 5.5, 5), ff: g(11, -3, u + 0.5, 5.5, 5) }));
+  SL.chars = SL.chars || {}; SL.chars.sokosarai = { w: 151, h: 91, ox: OX, oy: OY, draw, base, step: 22, anims: { idle, walk, attack, hurt } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* === art/karakaburi.js === */
@@ -535,7 +547,9 @@ const WART = [['.WeW.', 'eddcb', 'edccb', '.cbba', '..aa.'], ['.ed.', 'edcb', 'd
     { t: 0, p: { eye: 2 } }, { t: 66, e: 'o', p: { x: -8, hx: -4, tilt: -0.22, open: 0.9, wing: 1, roll: -0.13, cap: 6, capr: -0.24, nf: [-7, -4] } }, { t: 180, e: 'i', p: { x: -13, hx: -2, tilt: -0.1, open: 0.3, wing: 0.3, roll: -0.05, cap: 0, capr: 0.1, nf: [-9, 1] } },
     { t: 320, e: 'io', p: { x: -12, y: 4, hx: 0, hy: 6, tilt: 0.1, open: 0, wing: 0, roll: 0.05, capr: 0, eye: 1 } }, { t: 480, e: 'io', p: { x: -5, y: 0, hy: -1, wing: 0.5, eye: 0 } }, { t: 620, e: 'io', p: home(3) }
   ], 30, ST);
-  SL.chars = SL.chars || {}; SL.chars.karakaburi = { w: 131, h: 108, ox: OX, oy: OY, draw, base, anims: { idle, attack, hurt } };
+  /* 移動: 着いた足は後ろへ流れ、上げた足は前へ戻る。step は一巡りで進む点の数 */
+  const walk = SL.gait(12, 50, (u, t, g) => ({ y: -Math.abs(S(t)) * 2 + 1, hy: S(t * 2 - 0.8) * 1.2, hx: 1, tilt: 0.05 + S(t) * 0.09, wing: 0.35 + S(t * 2) * 0.35, cap: Math.max(0, S(t * 2 - 0.6)) * 1.2, capr: S(t - 0.5) * 0.05, lag: t, nf: g(-9, 1, u, 6, 6), ff: g(11, -2, u + 0.5, 6, 6) }));
+  SL.chars = SL.chars || {}; SL.chars.karakaburi = { w: 131, h: 108, ox: OX, oy: OY, draw, base, step: 24, anims: { idle, walk, attack, hurt } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* === art/michi.js === */
@@ -588,6 +602,8 @@ const WART = [['.WeW.', 'eddcb', 'edccb', '.cbba', '..aa.'], ['.ed.', 'edcb', 'd
   const hurt = SL.keys(base, [
     { t: 0, p: { eye: 2 } }, { t: 66, e: 'o', p: { x: -3, tilt: -0.2, open: 0.9, nh: [-39, -36], fh: [25, -43], amp: 4 } }, { t: 200, e: 'i', p: { x: -9, tilt: 0.03, nh: [-36, -24], fh: [26, -34] } }, { t: 290, e: 'o', p: { x: -10, tilt: -0.07, open: 0, amp: 2.4 } }, { t: 390, e: 'i', p: { tilt: 0.03, nh: [-31, -12], fh: [27, -20], eye: 1, amp: 1.8 } }, { t: 520, e: 'io', p: { x: -4, tilt: 0, eye: 0 } }, { t: 660, e: 'io', p: home(3) }
   ], 30, ST);
-  SL.chars = SL.chars || {}; SL.chars.michi = { w: 149, h: 92, ox: OX, oy: OY, draw, base, anims: { idle, attack, hurt } };
+  /* 移動: 着いた足は後ろへ流れ、上げた足は前へ戻る。step は一巡りで進む点の数 */
+  const walk = SL.gait(12, 63, (u, t, g) => ({ jy: -Math.abs(S(t)) * 2, tilt: S(t) * 0.13, lag: t, nh: [-30 - S(t) * 3, -22 + C(t) * 3], fh: [28 - S(t) * 3, -30 - C(t) * 3], na: 0.25 + S(t) * 0.2, fa: 0.1 - S(t) * 0.16 }));
+  SL.chars = SL.chars || {}; SL.chars.michi = { w: 149, h: 92, ox: OX, oy: OY, draw, base, step: 30, anims: { idle, walk, attack, hurt } };
 })(typeof window !== 'undefined' ? window : globalThis);
 

@@ -15,7 +15,7 @@
   R.many = m => { const n = floor(m); return n + (rnd() < m - n ? 1 : 0); };
 
   /* 新しい記録 */
-  R.fresh = () => ({ v: 1, t: Date.now(), born: Date.now(), land: 'sougen', heroes: { rolf: R.newHero() }, party: ['rolf'], items: {}, nid: 1, money: 0, stone: 30, scrap: 0, tower: { top: 0, fail: 0, pw: 0, back: 'sougen' }, draws: 0, sure: 0, foes: {}, area: {}, gear: {}, ex: 0, stat: { kills: 0, boss: 0, play: 0, wipe: 0, brk: 0, best: 0, items: 0, broke: 0, away: 0 }, opt: { bgm: 0.35, se: 0.45, dis: 1, sort: 'pow' }, done: {} });
+  R.fresh = () => ({ v: 1, t: Date.now(), born: Date.now(), land: 'sougen', heroes: { rolf: R.newHero() }, party: ['rolf'], items: {}, nid: 1, money: 0, stone: 30, scrap: 0, tower: { top: 0, fail: 0, pw: 0, back: 'sougen' }, draws: 0, sure: 0, foes: {}, area: {}, gear: {}, ex: 0, stat: { kills: 0, boss: 0, play: 0, wipe: 0, brk: 0, best: 0, items: 0, broke: 0, away: 0 }, opt: { bgm: 0.35, se: 0.45, dis: -1, sort: 'pow', map: 1, dps: 1 }, done: {} });
   R.newHero = () => ({ l: 1, x: 0, b: 0, k: 0, ex: 0, s: [0, 0, 0], n: 1, bd: { n: 1, f: [0], c: {} }, bs: {}, bm: [{}, {}, {}], eq: { w: 0, a: 0, c: 0 } });
 
   /* 段数とレベル上限 */
@@ -126,7 +126,7 @@
   R.stat = (S, id, swap, aura) => {
     const H = D.heroes[id], h = S.heroes[id], w = H.w, m = R.lvG(h.l) * R.lb(H.r, h.b), bs = h.bs, P = {}, F = { hp: 110 * w.hp * m, atk: 20 * w.atk * m, def: 12 * w.def * m, int: 20 * w.int * m, res: 12 * w.res * m };
     for (const k in bs) P[k] = bs[k] / 100;
-    let arm = H.arm; for (const sl of ['w', 'a', 'c']) { const it = swap && swap[sl] !== undefined ? swap[sl] : S.items[h.eq[sl]]; if (!it) continue; if (sl === 'w') arm = it.t; const s = R.itemStats(it); for (const k in s) if (s[k]) F[k] += s[k]; for (const a of it.a) P[a[0]] = (P[a[0]] || 0) + a[1] / 100; }
+    let arm = 'bare'; for (const sl of ['w', 'a', 'c']) { const it = swap && swap[sl] !== undefined ? swap[sl] : S.items[h.eq[sl]]; if (!it) continue; if (sl === 'w') arm = it.t; const s = R.itemStats(it); for (const k in s) if (s[k]) F[k] += s[k]; for (const a of it.a) P[a[0]] = (P[a[0]] || 0) + a[1] / 100; }
     const pm = R.pasMul(h); for (const p of H.p) if (p[1] === 'always') for (const e of p[2]) if (!e.to) P[e.s] = (P[e.s] || 0) + e.v * pm;
     if (h.ex) { const u = 0.2 + 0.04 * (h.ex - 1); P.hp = (P.hp || 0) + u; P.atk = (P.atk || 0) + u; P.int = (P.int || 0) + u; P.def = (P.def || 0) + u; P.res = (P.res || 0) + u; }
     if (aura) for (const k in aura) P[k] = (P[k] || 0) + aura[k];

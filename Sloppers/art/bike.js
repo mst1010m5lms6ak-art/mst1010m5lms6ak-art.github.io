@@ -35,28 +35,80 @@
       map(['.lln................................', '.WlnK...............................', '.WllnK.........bbbbbb...............', '..llnK.......bbaaaaaabb.............', '..WlnK.......KnnnnnnnnKKnlll........', '..WllnK.....KnlWWllllnnnnWllln......', '...llnK....KnllnnnnnnnnnnnnnnnnK....', '...WllnK..KnllnnnnmmmmmmnnnnnnnnryyK', '...nllllnnlllnnmmKgKKg.KmmmmmmnnroK.', '....nnnnnnnnnmmKghWhgK.....KKKmmK...', '.....mmmmmmmmKghhhhhhg..............', '......KKKKKKKgWhggghgg..............', '.........gghhhhhKghgg...............', '........ghhWWWWhhhhhhhhhhhhWWhg.....', '.........gggggghhhhhhhhhhhhhhhg.....', '..............KKKKKKgggggggggK......'], -13, -20),
       flag('fork', rod(-13, -19, FX - 1, -8, 'h', 'g')), flag('wing', map(['...lWll.', '.lllnnnn', 'nnn...mm'], -22, -18)), map(['.lWln.', 'lhhhln', 'hyyWhn', 'hyWWhm', '.hhhm.'], -18, -23), map(['........bba', '.....hhWabb', 'hhhhWg.....'], -14, -23)]
   };
-  /* 角型折りたたみ電動ミニバイク（黄色い箱型ボディ・シアン蓄電帯・小径車輪） */
+  /* 角型折りたたみ電動ミニバイク（黄色いフロントカウル・蓄電シアン帯・後部保冷ボックス・小径車輪） */
   const compact = {
-    pal: K2, fx: -13, rx: 11, seat: 7, lean: -0.04, grip: [-4.8, -18.2], far: [-11.4, -19],
-    parts: spin => [wheel(11, -7.0, spin, 'y', 4.4, 5.6), wheel(-13, -5.6, spin, 'y', 4.4, 5.6),
-      map(['..lWlllllllllllllllllllllyy..', '.lWyyyyyyyyyyyyyyyyyyyyyynrK.', '.lyyyyyyyyyyyyyyyyyyyyyyynrrK', '.lyyKxxxxxxxxxxxxxxxxxxKynrrK', '.lyyKxxxxxxxxxxxxxxxxxxKynnnK', '.lyyyyyyyyyyyyyyyyyyyyyyynnnK', '.nyybbbbbbbbbbbbbbbbbbbbynnnK', '.nnnbgggggKbbbbbKgggggbbnnnnK', '..KKbgggggKbbbbbKgggggbbKKKK.', '.....KKKKKK.....KKKKKK.......'], -12, -18),
-      flag('fork', rod(-11, -17, -14, -6, 'h', 'g')), flag('wing', map(['.lyyl.', 'yy..nn'], -17, -13)),
-      map(['.hhh.', 'hllWg', 'hllgg', '.ggg.'], -15, -19), map(['.......bba', '....hhWabb', 'hhhWg.....'], -13, -21)]
+    pal: K2, fx: -15, rx: 13, seat: 8, lean: -0.05, grip: [-5.2, -19.2], far: [-12.0, -20.0],
+    parts: spin => [wheel(13, -7.8, spin, 'y', 5.0, 6.4), wheel(-15, -6.4, spin, 'y', 5.0, 6.4),
+      flag('box', map([
+        '..lWlllllllll...',
+        '.lWyyyyyyyyyn...',
+        '.lyWWWWWWWWyn...',
+        '.lyWxxWWxxWyn...',
+        '.lyWWWWWWWWyn...',
+        '.lyyyyyyyyyyn...',
+        '.nyyyyyyyyynn...',
+        '..ggghggghgg....'
+      ], 7, -27)),
+      map([
+        '..lWll...............................',
+        '.lWyyyn..............................',
+        '.lyyyyn..........bbbbbb..............',
+        '..lyyyn........bbaaaaaabb............',
+        '..lyyyn.......KyyyyyyyyyyKlllyy......',
+        '..lyyyn......KyyllWWlllllyyyyyyn.....',
+        '...lyyyn....KyyKxxxxxxxxxKyyyyyynr...',
+        '...lyyyyn..KyyyKxxxxxxxxxKyyyyyynrr..',
+        '....lyyyynnnyyyKbbbbbbbbbKyyyyynnrr..',
+        '.....nyyyyyyynnKghWWhgK..Knnnnnn.....',
+        '......nnnnnnnnKgghhhhhg..............',
+        '.......ggggggghWhggghgg..............',
+        '.........ghhWWWhhhhhhhhhhhhhWWhg.....',
+        '..........gggghhhhhhhhhhhhhhhgg......'
+      ], -14, -20),
+      flag('fork', rod(-12, -19, -16, -7, 'h', 'g')), flag('wing', map(['..lWyl.', '.lyyynn', 'yy...nn'], -20, -15)),
+      map(['.lWln.', 'lhhhln', 'hllWhn', 'hlWWhn', '.hhhn.'], -17, -22), map(['........bba', '.....hhWabb', 'hhhhWg.....'], -14, -22)]
   };
-  /* 高脚オフロード・スクランブラー（大径車輪・高い前泥よけ・露出フレーム・アップマフラー） */
+  /* 高脚オフロード・スクランブラー（大径車輪・高い前泥よけ・露出エンジン＆パイプフレーム・アップマフラー） */
   const scram = {
-    pal: K2, fx: -18, rx: 14, seat: 11, lean: -0.08, grip: [-5.6, -22.2], far: [-12.6, -23],
-    parts: spin => [wheel(14, -10.0, spin, null, 6.2, 8.2), wheel(-18, -8.2, spin, null, 6.2, 8.2),
-      map(['.....looll...........................', '...looooooomm....bbbbbb..............', '..looolyyyyoom.bbaaaaaabb............', '..mooooooooooombaaaaaaaaaab..oooo....', '...mmmmmmmmmmmbKKggggggKKmmooooooorr.', '......KgggggK..ghWWWhhhhgKmmmmmmmmrrK', '.....KghWhggK..gghhhhhhhhgggggggKK...', '.....KgghhggK...KggWWWWWhhhhhhhhg....', '......KggggK.....KKggggghhhhhhhgK....', '.......KKKK........KKKKKgggggggK.....'], -13, -23),
-      flag('fork', rod(-12, -23, -19, -8, 'W', 'g')), flag('wing', map(['..llooo.', 'loooooom', 'mm......'], -24, -20)),
-      map(['.bbb.', 'byWWb', 'byyWb', '.ggg.'], -18, -24), map(['........bba', '.....hhWabb', 'hhh.hWg....', '.gWWg......'], -14, -26)]
+    pal: K2, fx: -18, rx: 14, seat: 10, lean: -0.08, grip: [-5.6, -21.2], far: [-12.6, -22.2],
+    parts: spin => [wheel(14, -9.8, spin, null, 6.2, 8.0), wheel(-18, -8.0, spin, null, 6.2, 8.0),
+      map([
+        '.....looll................................',
+        '...lllooooomm......bbbbbb.................',
+        '..loWlooyyyoom...bbaaaaaabb......oooo.....',
+        '..looooooooooom.bbaaaaaaaaaab..lloooooor..',
+        '..mooooooooooom.KaaaaaaaaaaaKloooooooooorr',
+        '...mmmmmmmmmmgghhKaaaaaaaaaKmooommmmmmmmrr',
+        '.....hWhghWhhgWhhgKgggggggKhghWhhmmmmmm...',
+        '....hWhghWhhghWhhghhWWWhhhhghWhghg........',
+        '....ggggggggggggggghhhhhhhhhggggg.........',
+        '.....hWhghWhhghWhhghhWWWhhhhhhWWWhg.......',
+        '.....ggggggggggggggghhhhhhhhhhhhhhgg......',
+        '......hhWWWhhhgggghhhWWWhhhhhhhhhgg.......',
+        '.......ggggggggggggggggggggggggggg........'
+      ], -13, -22),
+      flag('fork', rod(-12, -22, -19, -8, 'W', 'g')), flag('wing', map(['..llooo.', '.looooom', 'oo....mm'], -24, -19)),
+      map(['.hhh.', 'hyWWg', 'hyyWg', '.ggg.'], -18, -23), map(['........bba', '.....hhWabb', 'hhh.hWg....', '.gWWg......'], -14, -25)]
   };
-  /* 流線形カウル・カフェレーサー（砲弾型前カウル・銀の帯・低ハンドル・丸尾） */
+  /* 流線形カウル・カフェレーサー（砲弾型前カウル・大径ヘッドライト・銀レーシング帯・丸尾） */
   const cafe = {
-    pal: K2, fx: -17, rx: 15, seat: 9, lean: -0.18, grip: [-6.6, -19.2], far: [-13.6, -20.2],
+    pal: K2, fx: -17, rx: 15, seat: 9, lean: -0.16, grip: [-6.4, -19.6], far: [-13.4, -20.6],
     parts: spin => [wheel(15, -9.2, spin, 'h', 5.8, 7.6), wheel(-17, -7.6, spin, 'h', 5.8, 7.6),
-      map(['.....jjjjjjj...............................', '...jjjjjjjjjjj.............................', '..jjWWhhhhhhWWjj........bbbbbb.............', '.jWWhhhhhhhhhhWWjj...bbbaaaaaabb....jjjj...', '.jhhjjjjjjjjjjjjjjjbbbaaaaaaaaaaabbjjjjjjj.', 'lWjjjjjjjjjjjjjiiiiKKaaaaaaaaaaaKKjjWWhhjjr', 'yljjiiiiiiiiiiiiigghhhKKaaaaaKKhggiiWWhhjjr', '.giiiiiiiiiiiiiigghWhhgKgggggKghWhggiiiiiiK', '..KKgggggggggggKKggggggKgggggKggggggKKKKKK.', '.....ghhWWWhhhhhhhhhhhhhhhhhWWWWhhg........', '......ggghhhhhhhhhhhhhhhhhhhhhhhggK........', '.........KKKKggggggggggggggggKKKK..........'], -21, -21),
-      flag('fork', rod(-14, -19, -18, -8, 'h', 'g')), flag('wing', map(['..jjj.', 'jiiiij'], -21, -17)),
+      map([
+        '......hWWjjjj...............................',
+        '....hWWjjjjjjjj.............................',
+        '...hWjjWWhhhhhWWjj........bbbbbb............',
+        '..lWjjWWhhhhhhhWWjj....bbbaaaaaabb....jjjj..',
+        '.lWWjjjjjjjjjjjjjjjj..bbaaaaaaaaaabbjjWWhhjr',
+        '.lyWjjjjWWhhhhhhWWjjiKaaaaaaaaaaaaKjjjWWhhjr',
+        '..yyjjjjjjjjjjjjjjiiighhWWhgKaaaaKghjjjjjjrr',
+        '..ggiiiiiiiiiiiiiiiighWhhhhgKggggKghhiiiiii.',
+        '....ggggggggggggggggghhhhhhhKggggKghhgggg...',
+        '.....ghhWWWhhhhhhhhhhhhhhhhhhhhhhWWWWhhg....',
+        '......ggghhhhhhhhhhhhhhhhhhhhhhhhhhhhgg.....',
+        '.........ggggggggggggggggggggggggggg........'
+      ], -21, -21),
+      flag('fork', rod(-14, -19, -18, -8, 'W', 'g')), flag('wing', map(['..jjW.', '.jjjjj', 'ji..ii'], -22, -17)),
       map(['....bba', '..hhWab', 'hhWg...'], -15, -22)]
   };
   /* 描く。w は前輪の浮き（加速すると持ち上がる）、b は機関の震え */

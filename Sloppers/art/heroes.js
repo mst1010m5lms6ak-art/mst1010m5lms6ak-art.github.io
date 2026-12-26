@@ -27,32 +27,12 @@
     2: ['.bcKKttKKKtbcpccbcb.', '..bKKsstKKWtbcpcbb..', '...jWsstjjWttbccba..'],
     3: ['.bcssttssstbcpccbcb.', '..bsKsstsKKtbcpcbb..', '...KsssKKssttbccba..']
   };
-  /* 立ち姿 17段 */
-  const stand = [
-    '.....jWWjjji........',
-    '....rjjWWjjiqrWw....',
-    '...wprjjiiirrqWWw...',
-    '...wprriirrqraWWWw..',
-    '...wprryyrrqraWWWw..',
-    '...iprrryqrrqawWww..',
-    '....yyyyayyyyaWWwq..',
-    '...uprrpyqrrqayyyqr.',
-    '....prrryqrrrqasstrq',
-    '....prrryqrqrraststq',
-    '....prrpyqrqrrqaarrq',
-    '....yyyy.qyyyyyyyyyy',
-    '.....jji..ijjj......',
-    '.....iji..iijj......',
-    '.....bcb..bccb......',
-    '....bccb..bcpb......',
-    '...bcccb.bcccpb.....'
-  ];
-  /* 動くときの胴。襟巻き、上着、帯、前の垂れ */
+  /* 胴。襟巻き、上着、帯、前の垂れ */
   const torso = ['..jWWjjji.', '.rjjWWjjiq', '.rprjjiiqr', '.rpriirrqr', '.rpryyrrqr', '.rprrryqrq', '.yyyyayyya', '.rrpyqrrqr', '.prryqrqrq', '.yyyy.yyyy'];
   SL.chars = SL.chars || {};
   SL.chars.sen = SL.hero({
     skirt: { len: 5, flare: 0.8, s: 'rrpyqrrqrq', hem: 'y' },
-    key: SL.key('sen'), head, headX: -10, sink: 12, faces, eyeRow: 10, stand, torso, torsoX: -6, puff: 2.2,
+    key: SL.key('sen'), head, headX: -10, faces, eyeRow: 10, torso, torsoX: -6, puff: 2.2,
     arm: ['WWw', 'WWw', 'Www', 'yyb'], fist: ['sst', 'sst', '.tu'], leg: ['jji', 'jji', 'ccb', 'ccb'],
     boots: [['..bccb', '.bccpb', 'bcccpb'], ['...bcb', '..bccb', '.bccb.', 'bccb..'], ['..bccb', '.bccb.', 'bccb..', '.bb...'], ['.bb.', 'bpcb', 'bccc', 'bccc', 'bcbb', '.bb.']],
     dim: { W: 'w', w: 'i', s: 't', t: 'u', p: 'c', c: 'b', b: 'a', y: 'c', r: 'q', j: 'i' },
@@ -93,40 +73,15 @@
     2: ['..KKsssKKKstbccbbb..', '..aKKsKKKWstbcbbb...', '...jWssjjWsttcbb....'],
     3: ['..tsssssssstbccbbb..', '..tKssssKKstbcbbb...', '...KKsKKsssttcbb....']
   };
-  const stand = [
-    '.....dhWhhgdd.......',
-    '....ggdyydghKWhg....',
-    '...gghgyygWhKhWWhg..',
-    '...gdgWWWhhgKhhhhgd.',
-    '...gddhWWhhgKghhggd.',
-    '...gddhWhhggdKhWgd..',
-    '....ddhhhggdgKhhgd..',
-    '...gdnyyynnudKhWhg..',
-    '...ddhgWhgddgKWhgd..',
-    '....hWWgdhhhggdgd...',
-    '....hWhgdhhhgdd.....',
-    '.....ddd.gddd.......',
-    '.....hWg..hWhg......',
-    '.....ghg..ghhg......',
-    '.....dgd..dggd......',
-    '....hWhg..hWhg......',
-    '...hWhhg.hWhhhg.....'
-  ];
-  const torso = ['..dhWhhgd.', '.WgdyydghW', '.hhgyygWhh', '.hgWWWhhgd', '.ghWWhhgdg', '.dhWhhggdd', '.nyyyynnud', '.hgWhgdhgd', '.hWgdhhggd', '..dd..ddd.'];
-  /* 立ち姿の外套。右の背中だけに見せる */
-  const cape = [
-    '............iij.....', '............ijjji...', '.............jjjij..', '.............ijjijj.', '.............iijjij.', '.............jijjij.', '.............jijjijj', '.............jijjijj', '.............jjijijj',
-    '............ijjijjij', '...........ijijjijij', '..........jijjijjjij', '..........jijjijijjj', '...........jjijjijj.', '............ij.jj...'
-  ];
+  const torso = ['..dhWhhgd.', '.WgdyydghW', '.hhgyygWhh', '.hgWWWhhgd', '.ghWWhhgdg', '.dhWhhggdd', '.nyyyynnud', '.hgWhgdhgd', '.hWgdhhggd', '.dddgdddd.'];
   SL.chars = SL.chars || {};
   SL.chars.rolf = SL.hero({
-    key: SL.key('rolf', { W: ['kIron', 7], h: ['kIron', 5], g: ['kIron', 3], d: ['kIron', 1] }), head, headX: -10, sink: 13, faces, eyeRow: 10, stand, torso, torsoX: -6, puff: 2.7,
+    key: SL.key('rolf', { W: ['kIron', 7], h: ['kIron', 5], g: ['kIron', 3], d: ['kIron', 1] }), head, headX: -10, faces, eyeRow: 10, torso, torsoX: -6, puff: 2.7,
     arm: ['WWg', 'Whg', 'hgd', 'Whg'], fist: ['Whg', 'hhg', '.gd'], leg: ['hgd', 'Whg', 'hgd', 'Whg'],
     boots: [['..hWhg', '.hWhhg', 'hWhhhg'], ['...Whg', '..hWhg', '.hWhg.', 'hWhg..'], ['..hWhg', '.hWhg.', 'hWhg..', '.gg...'], ['.hh.', 'hWhg', 'hWhh', 'hhhg', 'hhgg', '.gg.']],
     dim: { W: 'h', h: 'g', g: 'd', y: 'n', n: 'u', s: 't', t: 'u' },
     back(q) {
       const t = Math.max(0, q.tail);
-      if (q.st) { const L = []; cape.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] !== '.') for (const o of x > 9 ? [0, 1] : [0]) L.push([x - 10 + (o ? R(S(q.lag - 0.6 - y * 0.24) * q.amp * y * 0.07) : 0), q.top + y, r[x]]); }); q.px(L); return; }
       q.px(q.cloth([q.nx + 3.5, q.top + 1], 1.3 - t * 1.02, 13 + t * 2, 7, 10 - t * 1.5, 'jijjijji', null, q.lag * 2, 0.4 + t * 0.5));
     }
   });
@@ -159,37 +114,18 @@
     2: ['...bcKKttKKKtbctsssst...', '....bKKsstKKWtbtsstb....', '.....jWsstjjWWttuubb....'],
     3: ['...bcssttssstbctsssst...', '....bsKsstsKKtbtsstb....', '.....KsssKKsstttuubb....']
   };
-  const stand = [
-    '.....wWWtWWw........',
-    '....wWWsWWwwKWWw....',
-    '...wWjWWWwjwKWWWw...',
-    '...wKWjWWjwwKWWWWw..',
-    '...wKWWjjwwwKWWWww..',
-    '...sKoyyyooonKWWww..',
-    '....KnoyoonnKjjii...',
-    '....jjijjjijiKsst...',
-    '....jjijjjijjiKtu...',
-    '....jijjjijjjiiK....',
-    '....jijjijjjijii....',
-    '....WwWWiWWWWWWw....',
-    '.....ss..ssst.......',
-    '.....st..ssst.......',
-    '.....wW..wWWw.......',
-    '....wWWw.WWWww......',
-    '...ooyoo.oyyooo.....'
-  ];
   const torso = ['..WWtWWww.', '.WWWsWWwwi', '.WjWWWwjwi', '.WWjWWjwwi', '.WWWjjwwwi', '.oyyyoooon', '.noyoonnnn', '.jjijjjijj', '.jijjijjij', '.WWwW.WWWw'];
   SL.chars = SL.chars || {};
   SL.chars.ito = SL.hero({
     skirt: { len: 5, flare: 0.7, s: 'jjijjjijji', hem: 'W' },
-    key: SL.key('ito'), head, headX: -12, standX: -10, sink: 9, faces, eyeRow: 10, stand, torso, torsoX: -6, puff: 2.3,
+    key: SL.key('ito'), head, headX: -12, faces, eyeRow: 10, torso, torsoX: -6, puff: 2.3,
     arm: ['WWw', 'WWw', 'WWw', 'jji'], fist: ['sst', 'sst', '.tu'], leg: ['jji', 'sst', 'sst', 'sst'],
     boots: [['..wWWw', '.wWWWw', 'oyyooo'], ['...wWw', '..wWWo', '.wWWo.', 'yyoo..'], ['..wWWo', '.wWWo.', 'yyoo..', '.oo...'], ['.oo.', 'oyWw', 'oyWW', 'oyWW', 'oyww', '.oo.']],
     dim: { W: 'w', w: 'i', s: 't', t: 'u', y: 'o', o: 'n', j: 'i', p: 'c', c: 'b' },
     back(q) {
       const t = Math.max(0, q.tail);
       /* 帯の結び目から下がる二本の端。動くと後ろへ流れる */
-      if (q.st) { const L = [], s = q.lag > 1.6 && q.lag < 3.8 ? 1 : 0; ['.yo.', 'yoon', '.oyn', '.o.o', '.y.n', '.o..'].forEach((r, y) => { for (let x = 0; x < 4; x++) if (r[x] !== '.') L.push([6 + x + (y > 3 ? s : 0), q.top + 5 + y, r[x]]); }); q.px(L); } else for (const d of [0, 1]) q.px(q.cloth([q.nx * 0.6 + 6, q.hip - 2.5 + d], 1.05 - t * 0.95 - d * 0.35, 7 + t * 3 - d * 2, 1.6, 2.2, 'yo', 'n', q.lag * 2 + d, 0.35 + t * 0.4));
+      for (const d of [0, 1]) q.px(q.cloth([q.nx * 0.6 + 6, q.hip - 2.5 + d], 1.05 - t * 0.95 - d * 0.35, 7 + t * 3 - d * 2, 1.6, 2.2, 'yo', 'n', q.lag * 2 + d, 0.35 + t * 0.4));
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -224,30 +160,11 @@
     2: ['....KKsssKKKstvwWvwWwv..', '....aKKsKKKWstvWwvwWwv..', '.....jWssjjWsttvWwvWv...'],
     3: ['....tsssssssstvwWvwWwv..', '....tKssssKKstvWwvwWwv..', '.....KKsKKsssttvWwvWv...']
   };
-  const stand = [
-    '....bccarraccbb.....',
-    '...bcccarracccccb...',
-    '..bcpcbarraabcacpb..',
-    '..bcacpbqrabcbacccb.',
-    '..bcacpbqrabcbabccb.',
-    '..abacpbqrabcbabcbb.',
-    '...bacpbqrabcbaabcb.',
-    '...tavvWWvvvvvaappp.',
-    '....bcpbqabccbaast..',
-    '....bcpbaabccbbatu..',
-    '...bccpbqabccbcba...',
-    '...bcppbqabccbcba...',
-    '...bcpba.abccbbcba..',
-    '..bccpba.abcccbcba..',
-    '..pppppp.ppppppppp..',
-    '....vva...vvva......',
-    '...vwwv..vwwwv......'
-  ];
   const torso = ['..barrabb.', '.ccarraccb', '.cparrabcb', '.cpbqrabcb', '.cpbqrabca', '.cpbqrabca', '.vvWWvvvvv', '.cpbqabccb', '.cpbqabcba', '.pppp.pppp'];
   SL.chars = SL.chars || {};
   SL.chars.baz = SL.hero({
     skirt: { len: 8, flare: 1.4, s: 'cpbqabccba', hem: 'p' },
-    key: SL.key('baz'), head, headX: -12, standX: -10, sink: 11, faces, eyeRow: 13, stand, torso, torsoX: -6, puff: 2.4,
+    key: SL.key('baz'), head, headX: -12, faces, eyeRow: 13, torso, torsoX: -6, puff: 2.4,
     arm: ['pcb', 'ccb', 'ccb', 'ppc'], fist: ['sst', 'sst', '.tu'], leg: ['cba', 'cba', 'vva', 'wva'],
     boots: [['..wvva', '.wvvva', 'wwwvva'], ['...wva', '..wvva', '.wvva.', 'wvva..'], ['..wvva', '.wvva.', 'wvva..', '.vv...'], ['.vv.', 'wwva', 'wvvv', 'wvvv', 'wvva', '.vv.']],
     dim: { W: 'w', w: 'v', v: 'a', s: 't', t: 'u', p: 'c', c: 'b', b: 'a', r: 'q' },
@@ -291,7 +208,7 @@
   const torso = ['..pyyyypp.', '.jyypppyji', '.jjyypyjii', '.jjjWWjjii', '.WjjjWjjiw', '.jWjjWjiwi', '.jjWjWjwii', '.vvvyyvvvv', '.jjijjijii', '..ii..iii.'];
   SL.chars = SL.chars || {};
   SL.chars.mike = SL.hero({
-    key: SL.key('mike'), head, headX: -10, sink: 12, faces, eyeRow: 12, torso, torsoX: -6, puff: 2.3, mount: SL.bikes.cub,
+    key: SL.key('mike'), head, headX: -10, faces, eyeRow: 12, torso, torsoX: -6, puff: 2.3, mount: SL.bikes.cub,
     arm: ['jji', 'WWw', 'jji', 'jji'], fist: ['ppc', 'pcb', '.bb'], leg: ['wwv', 'wwv', 'wwv', 'ccb'],
     boots: [['..pccb', '.pcccb', 'pccccb'], ['...pcb', '..pccb', '.pccb.', 'pccb..'], ['..pccb', '.pccb.', 'pccb..', '.bb...'], ['.bb.', 'pccb', 'pccc', 'pccc', 'pcbb', '.bb.']],
     dim: { W: 'w', w: 'v', s: 't', t: 'u', p: 'c', c: 'b', b: 'a', j: 'i', y: 'c' },
@@ -336,7 +253,7 @@
   const torso = ['..WWstWWw.', '.WWystyWwv', '.WWystyWwv', '.WWysuyWwv', '.WWyWWyWwv', '.WwyvWyWwv', '.WwyWvyWwv', '.WwynnyWwv', '.WWw.WWWwv', '.WWw..WWwv'];
   SL.chars = SL.chars || {};
   SL.chars.gonzo = SL.hero({
-    key: SL.key('gonzo'), head, headX: -14, sink: 12, faces, eyeRow: 10, torso, torsoX: -6, puff: 2.6, mount: SL.bikes.cruiser,
+    key: SL.key('gonzo'), head, headX: -14, faces, eyeRow: 10, torso, torsoX: -6, puff: 2.6, mount: SL.bikes.cruiser,
     arm: ['WWw', 'WWw', 'WWw', 'yyn'], fist: ['sst', 'sst', '.tu'], leg: ['ccb', 'cba', 'cba', 'cba'],
     boots: [['..wvva', '.wvvva', 'wvvvva'], ['...wva', '..wvva', '.wvva.', 'wvva..'], ['..wvva', '.wvva.', 'wvva..', '.vv...'], ['.vv.', 'wvva', 'wvvv', 'wvvv', 'wvva', '.vv.']],
     dim: { W: 'w', w: 'v', v: 'a', s: 't', t: 'u', p: 'c', c: 'b', b: 'a', y: 'n' },
@@ -379,11 +296,10 @@
     2: ['..aKKsKKKsstbcbbccbb..', '..aKKssKKWstbcbcbbab..', '...cWssccWsttbccbab...'],
     3: ['..asssssssstbcbbccbb..', '..asKssssKKtbcbcbbab..', '...KKssKKsstubccbab...']
   };
-  const stand = ['.....tjWstWjj.......', '....tijjWsWjjsss....', '...ttijjjstjjKWsst..', '...ttijjjjtjjKssst..', '...ttijjjjjjiKssst..', '...tuijjjjjjiKsstt..', '....uiijjjjiiKsstu..', '....uyyyWWyynKWwwv..', '.....nnyyyynnKssst..', '.....wWWwwWWwvsstu..', '.....wWWwwWWwwv.....', '....wWWwv.wWWwv.....', '....wWwwv.wWWwwv....', '....wwwvv.wwwwvv....', '.....sst...ssst.....', '....ssstu..sssstu...', '...WsWstu.WsWsstu...'];
-  const torso = ['..jWsWjj..', '.jjWstWjji', '.ijjstjjji', '.ijjjtjjji', '.ijjjjjjii', '.ijjjjjjii', '.yyyWWyynn', '.nyyyyynnn', '.wWWwwWWwv', '.wWW..WWwv'];
+  const torso = ['..jWsWjj..', '.jjWstWjji', '.ijjstjjji', '.ijjjtjjji', '.ijjjjjjii', '.ijjjjjjii', '.yyyWWyynn', '.nyyyyynnn', '.wWWwwWWwv', '.wWWwwWWwv'];
   SL.chars = SL.chars || {};
   SL.chars.doga = SL.hero({
-    key: SL.key('doga'), head, headX: -10, sink: 12, faces, eyeRow: 11, stand, torso, torsoX: -6, puff: 2.5,
+    key: SL.key('doga'), head, headX: -10, faces, eyeRow: 11, torso, torsoX: -6, puff: 2.5,
     arm: ['Wst', 'sst', 'stu', 'Wwv'], farArm: ['ttu', 'tuu', 'tuu', 'vvv'], fist: ['.ss.', 'ssst', 'sstt', '.tu.'], leg: ['Wwv', 'Wwv', 'wwv', 'sst'],
     boots: [['..sstu', '.ssstu', 'WsWstu'], ['...stu', '..sstu', '.WstW.', 'Wst...'], ['..sstu', '.sstu.', 'WsWu..', '.tu...'], ['.ss.', 'Wsst', 'ssst', 'Wsst', 'sstu', '.tu.']],
     dim: { W: 'w', w: 'v', s: 't', t: 'u', y: 'n' },
@@ -423,29 +339,10 @@
     2: ['.hKKhhhhKKKhgcbhKhg.', '.hKKKhhKKKKhgcbghgg.', '.ghrohhhroohgcbbgg..'],
     3: ['.hhhhhhhhhhhgcbhKhg.', '.hKKhhhhhKKhgcbghgg.', '.ghhKKhKKhhhgcbbgg..']
   };
-  const stand = [
-    '.....gghhhhgg.......',
-    '...nyyyyyyyynnn.....',
-    '..hhcppppcccbbhhg...',
-    '.hWhcppcccccbbhWhg..',
-    '.hhgcpnyyyncbbhhgg..',
-    '.ghgcpnrorncbbghgd..',
-    '..ggccnoxoncbbggd...',
-    '..pcccnrorncbapcb...',
-    '..pcccbnnnbbbapcb...',
-    '..pcbbcccccbbapcb...',
-    '..yynnyyyyynnnyyn...',
-    '..hhg.ggddggd.hhg...',
-    '..hg.hhgdghhg.ghg...',
-    '.....ghg..ghg.......',
-    '....yyyn.nyyyn......',
-    '...pcccb.pccccb.....',
-    '..pccccb.pcccccb....'
-  ];
-  const torso = ['..gghhgg..', '.nyyyyyynn', '.cppccccbb', '.cpnyyncbb', '.cpnronncb', '.ccnxoncbb', '.nyyyyyynn', '.gghhgggd.', '.dgghhggd.', '..gg..gg..'];
+  const torso = ['..gghhgg..', '.nyyyyyynn', '.cppccccbb', '.cpnyyncbb', '.cpnronncb', '.ccnxoncbb', '.nyyyyyynn', '.gghhgggd.', '.dgghhggd.', '.dggggggd.'];
   SL.chars = SL.chars || {};
   SL.chars.natt = SL.hero({
-    key: SL.key('natt'), head, headX: -10, standX: -10, sink: 13, faces, shade: [12, 4], eyeRow: 10, stand, torso, torsoX: -6, puff: 2.8,
+    key: SL.key('natt'), head, headX: -10, faces, eyeRow: 10, torso, torsoX: -6, puff: 2.8,
     arm: ['Whg', 'hgd', 'pcb', 'yyn'], fist: ['Whg', 'hhg', '.gd'], leg: ['hhg', 'hgd', 'hhg', 'yyn'],
     boots: [['..pccb', '.pcccb', 'pccccb'], ['...pcb', '..pccb', '.pccb.', 'pccb..'], ['..pccb', '.pccb.', 'pccb..', '.bb...'], ['.pp.', 'pccb', 'pccc', 'pccc', 'pcbb', '.bb.']],
     dim: { W: 'h', h: 'g', g: 'd', p: 'c', c: 'b', b: 'a', y: 'n', l: 'y' },
@@ -484,12 +381,11 @@
     2: ['..KKsssKKKstbccbcb..', '..aKKsKKKWstbcbbcb..', '...jWssjjWsttcbbb...'],
     3: ['..tsssssssstbccbcb..', '..tKssssKKstbcbbcb..', '...KKsKKsssttcbbb...']
   };
-  const stand = ['.....ijWWjii........', '....ijoyyojjijjj....', '...ijoooooonijjjj...', '...ijoooooonijjjji..', '...ijoooooonijjjji..', '...iioooyooonijjji..', '...toooooooonKssst..', '...toonnnooonKssst..', '...uoonoonoonKssst..', '....oonnnooonKstst..', '....nooooooonKWWww..', '....noooooooonwWww..', '....nnooooonnn.ww...', '.....iji..ijji......', '.....noo..nooo......', '...nnooy..nooyo.....', '...noooo.nooooyo....'];
-  const torso = ['..ijWWjii.', '.ijoyyojji', '.ijoooonjj', '.iooooonjj', '.oooyooonj', '.oonnnooon', '.oonoonoon', '.oonnnooon', '.nooooooon', '.nnooo.onn'];
+  const torso = ['..ijWWjii.', '.ijoyyojji', '.ijoooonjj', '.iooooonjj', '.oooyooonj', '.oonnnooon', '.oonoonoon', '.oonnnooon', '.nooooooon', '.nnooooonn'];
   SL.chars = SL.chars || {};
   SL.chars.orga = SL.hero({
     skirt: { len: 5, flare: 0.3, s: 'nooooooonii', hem: 'n' },
-    key: SL.key('orga'), head, headX: -10, faces, eyeRow: 10, stand, torso, torsoX: -6, sink: 10, puff: 2.4,
+    key: SL.key('orga'), head, headX: -10, faces, eyeRow: 10, torso, torsoX: -6, puff: 2.4,
     arm: ['jji', 'jji', 'sst', 'sst'], fist: ['WWw', 'WWw', '.ww'], leg: ['jji', 'jji', 'yon', 'oon'],
     boots: [['..ooon', '.oyoon', 'oooyon'], ['...oyn', '..ooon', '.ooon.', 'ooon..'], ['..ooon', '.ooon.', 'ooon..', '.nn...'], ['.nn.', 'oyon', 'oooo', 'oooo', 'oonn', '.nn.']],
     dim: { W: 'w', w: 'n', s: 't', t: 'u', y: 'o', o: 'n', j: 'i', p: 'c', c: 'b', b: 'a' },
@@ -528,29 +424,10 @@
     2: ['.KKcccccKKKccbccbbb.', '..KKKcKKKWWcccccbbb.', '..jWWcsjjWWccccbbb..'],
     3: ['.bcccccccccccbccbbb.', '..cKcccccKKcccccbbb.', '..KKcscKKcccccccbb..']
   };
-  const stand = [
-    '.....rrrrrrq........',
-    '....irrrrrqqjjj.....',
-    '...ijjqrrqjijjjj....',
-    '...ijjsqqsjijjjji...',
-    '...ijjsssstjijjji...',
-    '...cijsssstjiKcpc...',
-    '...bijsssstjiKcpcb..',
-    '...bijsssstjiKccbb..',
-    '....yyyyyyyyyKccbb..',
-    '....iijjjjjiiKcpcb..',
-    '....ijjjijjjiiccb...',
-    '....ijjjiijjji......',
-    '.....jji..jjii......',
-    '.....ccb..ccbb......',
-    '.....cpb..cpcb......',
-    '....cpcb..cpccb.....',
-    '...cpccb.cpcccb.....'
-  ];
-  const torso = ['..rrrrrq..', '.irrrrqqij', '.ijqrrqjij', '.ijsqqsjii', '.ijssstjii', '.ijssstjii', '.yyyyyyyyy', '.ijjjjjjii', '.ijjijjjii', '..jj..jji.'];
+  const torso = ['..rrrrrq..', '.irrrrqqij', '.ijqrrqjij', '.ijsqqsjii', '.ijssstjii', '.ijssstjii', '.yyyyyyyyy', '.ijjjjjjii', '.ijjijjjii', '.iijjjjjii'];
   SL.chars = SL.chars || {};
   SL.chars.toto = SL.hero({
-    key: SL.key('toto'), head, headX: -10, faces, eyeRow: 9, stand, torso, torsoX: -6, sink: 10, puff: 2.3,
+    key: SL.key('toto'), head, headX: -10, faces, eyeRow: 9, torso, torsoX: -6, puff: 2.3,
     arm: ['jji', 'jji', 'pcb', 'pcb'], fist: ['pcc', 'ccb', '.ba'], leg: ['jji', 'jji', 'pcb', 'pcb'],
     boots: [['..cccb', '.cpccb', 'cccpcb'], ['...cpb', '..cccb', '.cccb.', 'cccb..'], ['..cccb', '.cccb.', 'cccb..', '.bb...'], ['.bb.', 'cpcb', 'cccc', 'cccc', 'ccbb', '.bb.']],
     dim: { W: 'w', w: 'u', s: 't', t: 'u', p: 'c', c: 'b', b: 'a', j: 'i', r: 'q', y: 't' },
@@ -559,7 +436,7 @@
       const t = Math.max(0, q.tail), P = []; let X = q.nx + 4, Y = q.hip + 0.5; for (let i = 0; i < 8; i++) { P.push([X, Y, [3, 3, 2.8, 2.5, 2.2, 1.8, 1.4, 0.8][i]]); const g = [0.8, 0.6, 0.3, 0.05, -0.2, -0.5, -0.8, -0.9][i] + S(q.lag - i * 0.6) * q.amp * 0.12 - t * 0.5; X += C(g) * 2.2; Y = Math.min(-2.2, Y + S(g) * 2.2); }
       q.px(q.pipe(P, () => ['p', 'c', 'b']));
       /* 襟巻きの端 */
-      if (!q.st) q.px(q.cloth([q.nx + 3, q.top + 1], 0.9 - t * 0.9, 6 + t * 5, 2.6, 3.4, 'rrq', 'y', q.lag * 2, 0.3 + t * 0.4));
+      q.px(q.cloth([q.nx + 3, q.top + 1], 0.9 - t * 0.9, 6 + t * 5, 2.6, 3.4, 'rrq', 'y', q.lag * 2, 0.3 + t * 0.4));
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -594,36 +471,17 @@
     2: ['..KKssssssKKssttu...', '..KxKKsKKKxKssttu...', '..KKKsKsKKKKsttu....'],
     3: ['..KKKsssKKKKssttu...', '..KKKssKKKKKssttu...', '..uKKsKsKKKusttu....']
   };
-  const stand = [
-    '.....WWyWWcb........',
-    '....bcWyWcbbccb.....',
-    '...bccWyrcbbcccb....',
-    '...bpccrrcbacpccb...',
-    '...bpccrrcbacpccb...',
-    '...bpccyrcbacpccb...',
-    '...apccrrcbaacpcb...',
-    '....pccyqcbaabccb...',
-    '....pcccccbbaWWtt...',
-    '....pccbccbbbKsst...',
-    '....pccbbccbbKstu...',
-    '...pccb.bcccbb......',
-    '...ccb..abccbb......',
-    '...cb.a.aabccb......',
-    '.....aab..aab.......',
-    '....abbc..abbc......',
-    '...abbbc.abbbbc.....'
-  ];
   const torso = ['..WWyWWb..', '.bcWyWcbbb', '.pccrrcbab', '.pccrrcbab', '.pccyrcbab', '.pccrrcbab', '.pccyqcbab', '.pcccccbbb', '.pccbccbbb', '.ccb.bccb.'];
   SL.chars = SL.chars || {};
   SL.chars.karo = SL.hero({
     skirt: { len: 6, flare: 0.6, s: 'pccb..bcccb', hem: 'b' },
-    key: SL.key('karo'), head, headX: -10, faces, eyeRow: 11, stand, torso, torsoX: -6, sink: 9, puff: 2.2,
+    key: SL.key('karo'), head, headX: -10, faces, eyeRow: 11, torso, torsoX: -6, puff: 2.2,
     arm: ['pcb', 'pcb', 'pcb', 'WWt'], fist: ['sst', 'sst', '.tu'], leg: ['cba', 'cba', 'bba', 'bba'],
     boots: [['..bbba', '.bcbba', 'bbbcba'], ['...bca', '..bbba', '.bbba.', 'bbba..'], ['..bbba', '.bbba.', 'bbba..', '.aa...'], ['.aa.', 'bcba', 'bbbb', 'bbbb', 'bbaa', '.aa.']],
     dim: { W: 't', s: 't', t: 'u', p: 'c', c: 'b', b: 'a', r: 'q', y: 'n' },
     back(q) {
       /* 燕尾。二つに割れて、膝の裏まで下がる */
-      const t = Math.max(0, q.tail); if (q.st) return; for (const d of [1, 0]) q.px(q.cloth([q.nx * 0.5 + 3.4 + d * 1.6, q.hip - 1], 1.36 - t * 0.95 - d * 0.22, 8 + t * 3, 4, 3.4, d ? 'bba' : 'cbb', 'c', q.lag * 2 - d * 0.6, 0.26 + t * 0.4));
+      const t = Math.max(0, q.tail); for (const d of [1, 0]) q.px(q.cloth([q.nx * 0.5 + 3.4 + d * 1.6, q.hip - 1], 1.36 - t * 0.95 - d * 0.22, 8 + t * 3, 4, 3.4, d ? 'bba' : 'cbb', 'c', q.lag * 2 - d * 0.6, 0.26 + t * 0.4));
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -655,12 +513,11 @@
     2: ['.wvKKttKKKtvWwWvWwv.', '..vKKsstKKWtvWwWwv..', '...jWsstjjWWttwWwv..'],
     3: ['.wvssttssstvWwWvWwv.', '..vsKsstsKKtvWwWwv..', '...KsssKKsssttwWwv..']
   };
-  const stand = ['.....ssstsst........', '....yyyyyyyyn.......', '...tylylylyynsss....', '...tryyyyynrqssst...', '...trrryrrrqKssst...', '...urrrrrrqqKsstt...', '....arrrrrqqKyyyn...', '....yylyyyynKssst...', '....ryyynrrqKsst....', '...rrrynrrrqKyyn....', '...rrrynrrrqqsst....', '...rrrynrrrrqqtt....', '..rrrrynrrrrqq......', '..rrrqynqrrrrqq.....', '..yyyy..yyyyynn.....', '....sst..sstt.......', '...ynyn..ynyyn......'];
   const torso = ['..ssstss..', '.yyyyyyyn.', '.ylylylyyn', '.ryyyyynrq', '.rrryrrrqq', '.arrrrqqaa', '.yylyyyynn', '.rryynrrqq', '.rrrynrrqq', '.rrrynrrqq'];
   SL.chars = SL.chars || {};
   SL.chars.amane = SL.hero({
     skirt: { len: 9, flare: 1.7, s: 'rrrynrrrqrq', hem: 'y' },
-    key: SL.key('amane'), head, headX: -10, faces, eyeRow: 10, stand, torso, torsoX: -6, sink: 11, puff: 2.3,
+    key: SL.key('amane'), head, headX: -10, faces, eyeRow: 10, torso, torsoX: -6, puff: 2.3,
     arm: ['sst', 'sst', 'yyn', 'sst'], fist: ['sst', 'sst', '.tu'], leg: ['rrq', 'sst', 'sst', 'sst'],
     boots: [['...sst', '..ssst', '.ynyyn'], ['...sst', '..ssst', '.ynyn.', 'yny...'], ['..ssst', '.ssst.', 'ynyn..', '.nn...'], ['.nn.', 'ysst', 'nsss', 'ysss', 'nstt', '.nn.']],
     dim: { W: 'w', w: 'v', s: 't', t: 'u', y: 'n', l: 'y', r: 'q', q: 'a' },
@@ -702,30 +559,11 @@
     2: ['.gKKttKKKtghhghghg..', '..gKKsstKKWtghhghg..', '...jWsstjjWttghhgg..'],
     3: ['.gssttssstghhghghg..', '..gsKsstsKKtghhghg..', '...KsssKKssttghhgg..']
   };
-  const stand = [
-    '.....WWyysstyyWw......',
-    '...yWWWrysstyrWWwy....',
-    '..yWWWWrryyyrrWWWwy...',
-    '..yWWwWrrlyrrqWWwWwy..',
-    '.yWWwWWwrlyrqWWWwWwy..',
-    '.yWWwWWwrlyrqWWwWWwvy.',
-    '.yWwWWwvrlyrqWWwWWwvy.',
-    '.nyyyyynrlyrqnyyyyynn.',
-    '..WwWWwsrlyrqsWWwWwv..',
-    '..WwWwvwrlyrqwWWwWwv..',
-    '..yyyynwrlyrqwnyyyyn..',
-    '...rrqWwrlyrqWwrrrq...',
-    '...rrqWwrlyrqWwrrqq...',
-    '...rqWWwrlyrqWWwrrq...',
-    '...rqWWwryyrqWWwwrq...',
-    '..yyyyyyyyyyyyyyyyyn..',
-    '...nn.nyyn.nyyyn.nn...'
-  ];
   const torso = ['.WyysstyWw', 'WWrysstrWw', 'WWrlyyrqWw', 'WWrrlyrqWw', 'wWwrlyrqwv', 'wWwrlyrqwv', '.yyrlyrqyn', '.Wwrlyrqwv', '.Wwrlyrqwv', '.yyyyyyyn.'];
   SL.chars = SL.chars || {};
   SL.chars.miko = SL.hero({
     skirt: { len: 9, flare: 1.7, s: 'rqWwrlyqWwrq', hem: 'y' },
-    key: SL.key('miko'), head, headX: -10, standX: -11, sink: 11, faces, shade: [16, 5], eyeRow: 13, stand, torso, torsoX: -6, puff: 3.1,
+    key: SL.key('miko'), head, headX: -10, faces, eyeRow: 13, torso, torsoX: -6, puff: 3.1,
     arm: ['WWw', 'WWw', 'Wwv', 'yyn'], fist: ['sst', 'sst', '.tu'], leg: ['Wwv', 'Wwv', 'wwv', 'wwv'],
     boots: [['..yyyn', '.yyyyn', 'yyyynn'], ['...yyn', '..yyyn', '.yyyn.', 'yyyn..'], ['..yyyn', '.yyyn.', 'yyyn..', '.nn...'], ['.yy.', 'yyyn', 'yyyn', 'yyyn', 'yynn', '.nn.']],
     dim: { W: 'w', w: 'v', s: 't', t: 'u', y: 'n', l: 'y', r: 'q' },
@@ -772,7 +610,7 @@
   const torso = ['..yyWWyyo.', '.yyooyyyoo', '.mmmmmmmmm', '.lmlmlmlmm', '.yyyyyyooo', '.oooooooob', '.yyyyyyyoo', '.mmmmmmmmm', '.yy.yy.yo.', '..bb..bb..'];
   SL.chars = SL.chars || {};
   SL.chars.shigi = SL.hero({
-    key: SL.key('shigi'), head, headX: -12, sink: 11, faces, eyeRow: 10, torso, torsoX: -6, puff: 2.8, mount: SL.birds.tori,
+    key: SL.key('shigi'), head, headX: -12, faces, eyeRow: 10, torso, torsoX: -6, puff: 2.8, mount: SL.birds.tori,
     arm: ['yyo', 'lmm', 'yyo', 'Www'], fist: ['sst', 'sst', '.tu'], leg: ['Wwg', 'wwg', 'wwg', 'ccb'],
     boots: [['..ccba', '.cccba', 'ccccba'], ['...cba', '..ccba', '.ccba.', 'ccba..'], ['..ccba', '.ccba.', 'ccba..', '.bb...'], ['.cc.', 'ccba', 'cccb', 'cccb', 'ccba', '.bb.']],
     dim: { W: 'w', w: 'g', s: 't', t: 'u', y: 'o', o: 'b', l: 'm', m: 'g', c: 'b', b: 'a' },

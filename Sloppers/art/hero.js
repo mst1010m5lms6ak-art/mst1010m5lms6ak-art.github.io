@@ -2,7 +2,7 @@
    寸法は輪郭こみで高さ34（笠や角・光輪のぶんは上へはみ出してよい）・頭15段・胴8段(腰-10)・脚6段・靴3段（約2.1頭身）。左向き。原点は両足のあいだの地面 y=0。
    立ち姿と動作中で高さを完全統一（top=-17）。腕骨[4.1,3.9]=8.0px、脚骨[3.4,3.2]=6.6px（股-9.5→足首-3.0=6.5px）。
    肘はポール誘導IKで必ず背中・下側へ曲がり、距離4.5px未満は胸前圧縮。手前の腕の肩上部は選択的色トレスで胴体へ自然に繋ぐ。
-   立ち姿は手打ち stand があれば優先し、省略時は共通骨組みで自然な直立立ち姿を自動描画する。新規追加用プリセット SL.heroPresets を同梱。 */
+   全35冒険者の立ち姿・移動・攻撃を新骨格へ完全統一（旧手打ち stand は廃止）。新規追加用プリセット SL.heroPresets を同梱。 */
 (function (G) {
   'use strict';
   const SL = G.SL, S = Math.sin, C = Math.cos, R = Math.round, PI = Math.PI;
@@ -125,9 +125,6 @@
     const dim = r => r.map(s => s.replace(/./g, c => look.dim[c] || c));
     const D3 = c => c.split('').map(q => look.dim[q] || q);
     const sk = look.skirt;
-    /* 立ち姿の奥の腕。shade: [上から何段, 左から何列] を一段暗くする */
-    let standRows = look.stand ? look.stand.slice() : null;
-    if (standRows && look.shade) standRows = standRows.map((r, i) => i < look.shade[0] ? dim([r.slice(0, look.shade[1])])[0] + r.slice(look.shade[1]) : r);
     const farBoots = look.boots.map(dim), farFist = dim(dim(look.fist));
     const farArm = look.farArm ? look.farArm.map(c => c.split('')) : look.arm.map(c => D3(D3(c).join('')));
     const farLeg = look.leg.map(D3), showArm = look.arm.map(D3), showFist = dim(look.fist);
@@ -174,16 +171,15 @@
       const M = look.mount, wh = M ? Math.max(p.rear || 0, Math.min(4, Math.max(0, p.tail) * 4.6)) : 0;
       if (M) { p.lean = clamp(p.lean * 0.7 + M.lean, -0.45, 0.45); p.st = 0; p.y *= 0.6; }
 
-      /* 立ち姿と動作中で高さを完全統一（top=-17, hip=-10） */
-      const useHandStand = p.st && standRows && !p.autoStand;
-      const isAutoStand = p.st && (!standRows || p.autoStand);
+      /* 立ち姿と動作中で高さを完全統一（top=-17, hip=-10）。全冒険者を新骨格で描画 */
+      const isStand = !!p.st && !M;
       const top = R(-17 + p.y) - (M ? M.seat + M.rise(wh) - (M.sink ? M.sink(p) : 0) : 0);
       const hip = top + 7, nx = R(p.lean * 6);
       const hd = [nx + look.headX + R(p.hx), top - look.head.length + R(p.hy)];
 
-      if (isAutoStand) {
-        p.sf = 0; p.nh = [0.3, 6.7]; p.fh = [1.4, 6.6]; p.nb = 0.22; p.fb = 0.1;
-        p.nf = [2.2, 0]; p.ff = [-2.2, 0]; p.nt = 0; p.ft = 0; p.wp = 0; p.sw = 0;
+      if (isStand) {
+        p.sf = 0; p.nh = [0.5, 6.6]; p.fh = [-1.1, 6.2]; p.nb = 0.28; p.fb = 0.22;
+        p.nf = [2.4, 0]; p.ff = [-2.4, 0]; p.nt = 0; p.ft = 0; p.wp = 0; p.sw = 0;
       }
 
       /* 自然な下げ肩（top+3.4）＋腕を高く上げる時だけ肩甲骨が最大0.8px連動上昇。手前肩は0.4px内側へソケット接続 */
@@ -232,7 +228,7 @@
       if (M && p.hf > 0) farA = holdMount(sF, farA, M.far, p.hf, [0.7, 0.7]);
       const gF = grip(farA.e, farA.w);
 
-      const Q = { f, x: hd[0], y: hd[1], nx, top, hip, lag: p.lag, amp: p.amp, tail: p.tail, st: useHandStand ? 1 : 0, px: (L, rim) => px(f, L, rim), pipe, cloth };
+      const Q = { f, x: hd[0], y: hd[1], nx, top, hip, lag: p.lag, amp: p.amp, tail: p.tail, st: isStand ? 1 : 0, px: (L, rim) => px(f, L, rim), pipe, cloth };
       part('後ろの布', () => look.back(Q));
       if (look.halo) part('後ろの布', () => look.halo(Q));
       if (look.over) part('手前の布', () => look.over(Q));
@@ -240,76 +236,67 @@
       if (E) E.forEach((r, i) => { H[look.eyeRow + i] = r; });
       part('頭', () => put(f, H, hd[0], hd[1], { rim: 2 }));
 
-      if (useHandStand) {
-        part('胴', () => {
-          const s = p.y > 0.5 ? standRows.filter((_, i) => i !== look.sink) : standRows;
-          put(f, s, look.standX === undefined ? look.headX : look.standX, top);
-        });
-      } else {
-        const fist = (g, far) => put(f, far ? (p.sf || bowed || twoGrip ? showFist : farFist) : look.fist, g[0] - 1, g[1] - 1, { rim: 2 });
-        const drawArm = (s, Ainfo, far) => {
-          const x = half(Ainfo.w[0]), y = half(Ainfo.w[1]);
-          const bent = Ainfo.b > 0.08 && Ainfo.hEff >= 0.7;
-          const m = bent ? [half(Ainfo.e[0]), half(Ainfo.e[1])] : [(s[0] + x) / 2, (s[1] + y) / 2];
-          const pal = far ? (p.sf || bowed || twoGrip ? showArm : farArm) : arm3;
-          const dots = pipe([[s[0], s[1], puffR], [m[0], m[1], 1.28], [x, y, 1.15]], pick(pal));
-          /* 曲げた内肘に1pxの暗い切れ目（腕素材の最暗段＝黒ではなく色トレス）を入れる */
-          if (bent && Ainfo.hEff >= 1.15) {
-            const ix = R(m[0] - Ainfo.perp[0] * 1.15 - 0.5), iy = R(m[1] - Ainfo.perp[1] * 1.15 - 0.5);
-            const midPal = pal[Math.min(pal.length - 1, 1)];
-            dots.push([ix, iy, look.dim[midPal[2]] || midPal[2]]);
-          }
-          const mapped = dots.map(q => { const pt = f.pt(q[0], q[1]); return [R(pt[0]), R(pt[1]), K[q[2]]]; }).filter(q => q[2]);
-          if (far) f.dots(mapped, 1); else dotsSelectiveArm(f, mapped, f.pt(s[0], s[1]), puffR);
-        };
-        const drawLeg = (q, hx, k, t, far) => {
-          const an = [q[0] + [0, 1.2, 0.6, 2.0][t], q[1] - [3, 4.0, 3.4, 2.2][t]];
-          const [kn, en] = jointKnee([hx, hip + 0.5], an, LEG, k);
-          px(f, pipe([[hx, hip + 0.4, 1.9], [kn[0], kn[1], 1.55], [en[0], en[1], 1.35]], pick(far ? farLeg : leg3)).filter(d => d[1] < 0));
-          const B = (far ? farBoots : look.boots)[t];
-          /* キック靴(t===3)はかかと下端(row4-5)をすね下端と一直線に揃え、つま先(row0-1)を上へ反らせる */
-          put(f, B, R(en[0] - (t === 3 ? 2.6 : 3.6)), R(en[1] - (t === 3 ? 3.8 : t ? 0.6 : 0)));
-        };
-
-        if (M) part('乗り物', () => M.draw(f, p.spin || 0, wh, p.rev || 0, { go: Math.max(1 - p.hn, p.run || 0), lag: p.lag, tail: Math.max(0, p.tail), p }));
-        const sit = (hx, kx, far) => {
-          const kn = [kx, hip + 2.2], an = [kx + 1.5, hip + 6.4];
-          px(f, pipe([[hx, hip + 0.5, 2.1], [kn[0], kn[1], 1.75], [an[0], an[1], 1.45]], pick(far ? farLeg : leg3)));
-          put(f, (far ? farBoots : look.boots)[0], R(an[0] - 3.6), R(an[1]));
-        };
-
-        const up = nearA.w[1] < sN[1] - 1.5 && !(p.sw && p.aa < -0.9);
-        if (!isAutoStand) {
-          part('奥の腕', () => { drawArm(sF, farA, 1); if (!twoGrip) fist(gF, 1); });
-          if (twoGrip) part(up ? '上げた奥拳' : '奥の握り拳', () => fist(gF, 1));
+      const fist = (g, far) => put(f, far ? (p.sf || bowed || twoGrip ? showFist : farFist) : look.fist, g[0] - 1, g[1] - 1, { rim: 2 });
+      const drawArm = (s, Ainfo, far) => {
+        const x = half(Ainfo.w[0]), y = half(Ainfo.w[1]);
+        const bent = Ainfo.b > 0.08 && Ainfo.hEff >= 0.7;
+        const m = bent ? [half(Ainfo.e[0]), half(Ainfo.e[1])] : [(s[0] + x) / 2, (s[1] + y) / 2];
+        const pal = far ? (p.sf || bowed || twoGrip ? showArm : farArm) : arm3;
+        const dots = pipe([[s[0], s[1], puffR], [m[0], m[1], 1.28], [x, y, 1.15]], pick(pal));
+        /* 曲げた内肘に1pxの暗い切れ目（腕素材の最暗段＝黒ではなく色トレス）を入れる */
+        if (bent && Ainfo.hEff >= 1.15) {
+          const ix = R(m[0] - Ainfo.perp[0] * 1.15 - 0.5), iy = R(m[1] - Ainfo.perp[1] * 1.15 - 0.5);
+          const midPal = pal[Math.min(pal.length - 1, 1)];
+          dots.push([ix, iy, look.dim[midPal[2]] || midPal[2]]);
         }
-        part('奥の脚', () => M ? sit(-2.4, -8.2, 1) : drawLeg(p.ff, -1.9, p.fk, p.ft, 1));
-        part(p.nt === 3 ? '蹴る脚' : '手前の脚', () => M ? sit(2.2, -4.6, 0) : drawLeg(p.nf, p.nt === 3 ? -2.2 : 1.9, p.nk, p.nt, 0));
-        part('胴', () => {
-          const T = sk ? look.torso.slice(0, 7) : look.torso, n = T.length;
-          if (sk) {
-            if (isAutoStand) {
-              const fl = sk.flare * 0.75, foldStr = sk.len >= 7 ? smoothFold(sk.s) : sk.s;
-              hem(f, hip, t => [mix(-5.2, -5.2 - fl, t), mix(4.2, 4.2 + fl, t)], foldStr, 0, sk.hem);
-            } else {
-              const at = q => q[0] * 0.72, a = p.nt === 3 ? -2 : Math.min(at(p.nf), at(p.ff)), b = p.nt === 3 ? 2 : Math.max(at(p.nf), at(p.ff));
-              const t1 = Math.max(0, p.tail), sway = S(p.lag - 1) * p.amp * 0.4;
-              const l = Math.min(-5 - sk.flare, a - 2.4), r = Math.max(4 + sk.flare, b + 2.4) + t1 * 2.2;
-              hem(f, hip, t => { const e = t < 0 ? 0 : Math.pow(t, 0.8); return [mix(-5, l, e) + sway * t, mix(4, r, e) + sway * t]; }, sk.s, t1 * 2.4, sk.hem);
-            }
+        const mapped = dots.map(q => { const pt = f.pt(q[0], q[1]); return [R(pt[0]), R(pt[1]), K[q[2]]]; }).filter(q => q[2]);
+        if (far) f.dots(mapped, 1); else dotsSelectiveArm(f, mapped, f.pt(s[0], s[1]), puffR);
+      };
+      const drawLeg = (q, hx, k, t, far) => {
+        const an = [q[0] + [0, 1.2, 0.6, 2.0][t], q[1] - [3, 4.0, 3.4, 2.2][t]];
+        const [kn, en] = jointKnee([hx, hip + 0.5], an, LEG, k);
+        px(f, pipe([[hx, hip + 0.4, 1.9], [kn[0], kn[1], 1.55], [en[0], en[1], 1.35]], pick(far ? farLeg : leg3)).filter(d => d[1] < 0));
+        const B = (far ? farBoots : look.boots)[t];
+        /* キック靴(t===3)はかかと下端(row4-5)をすね下端と一直線に揃え、つま先(row0-1)を上へ反らせる */
+        put(f, B, R(en[0] - (t === 3 ? 2.6 : 3.6)), R(en[1] - (t === 3 ? 3.8 : t ? 0.6 : 0)));
+      };
+
+      if (M) part('乗り物', () => M.draw(f, p.spin || 0, wh, p.rev || 0, { go: Math.max(1 - p.hn, p.run || 0), lag: p.lag, tail: Math.max(0, p.tail), p }));
+      const sit = (hx, kx, far) => {
+        const kn = [kx, hip + 2.2], an = [kx + 1.5, hip + 6.4];
+        px(f, pipe([[hx, hip + 0.5, 2.1], [kn[0], kn[1], 1.75], [an[0], an[1], 1.45]], pick(far ? farLeg : leg3)));
+        put(f, (far ? farBoots : look.boots)[0], R(an[0] - 3.6), R(an[1]));
+      };
+
+      const up = nearA.w[1] < sN[1] - 1.5 && !(p.sw && p.aa < -0.9);
+      part('奥の腕', () => { drawArm(sF, farA, 1); if (!twoGrip) fist(gF, 1); });
+      if (twoGrip) part(up ? '上げた奥拳' : '奥の握り拳', () => fist(gF, 1));
+      part('奥の脚', () => M ? sit(-2.4, -8.2, 1) : drawLeg(p.ff, -1.9, p.fk, p.ft, 1));
+      part(p.nt === 3 ? '蹴る脚' : '手前の脚', () => M ? sit(2.2, -4.6, 0) : drawLeg(p.nf, p.nt === 3 ? -2.2 : 1.9, p.nk, p.nt, 0));
+      part('胴', () => {
+        const T = sk ? look.torso.slice(0, 7) : look.torso, n = T.length;
+        if (sk) {
+          if (isStand) {
+            const fl = sk.flare * 0.88, foldStr = sk.len >= 7 ? smoothFold(sk.s) : sk.s;
+            hem(f, hip, t => [mix(-5.2, -5.2 - fl, t), mix(4.2, 4.2 + fl, t)], foldStr, 0, sk.hem);
+          } else {
+            const at = q => q[0] * 0.72, a = p.nt === 3 ? -2 : Math.min(at(p.nf), at(p.ff)), b = p.nt === 3 ? 2 : Math.max(at(p.nf), at(p.ff));
+            const t1 = Math.max(0, p.tail), sway = S(p.lag - 1) * p.amp * 0.4;
+            const l = Math.min(-5 - sk.flare, a - 2.4), r = Math.max(4 + sk.flare, b + 2.4) + t1 * 2.2;
+            hem(f, hip, t => { const e = t < 0 ? 0 : Math.pow(t, 0.8); return [mix(-5, l, e) + sway * t, mix(4, r, e) + sway * t]; }, sk.s, t1 * 2.4, sk.hem);
           }
-          T.forEach((r, j) => {
-            const s = R(nx * Math.max(0, 1 - j / 7));
-            put(f, [r], s + look.torsoX, top + j, { rim: (!sk && j === n - 1) || j === 0 ? 1 : 0 });
-          });
-        });
-        part(up ? '上げた腕' : '手前の腕', () => drawArm(sN, nearA, 0));
-        part(up ? '上げた拳' : '手前の拳', () => fist(gN, 0));
-        if (p.wp && A.draw) {
-          const g = bowed ? gF : gN;
-          part(bowed ? '弓' : up ? '上げた武器' : '低い武器', () => A.draw(f, { x: g[0], y: g[1], a: wa, pull: p.pull, ar: p.ar, hand: gN }));
-          if (A.over) part('低い武器', () => A.over(f, { x: g[0], y: g[1], pull: p.pull, ar: p.ar, hand: gN }));
         }
+        T.forEach((r, j) => {
+          const s = R(nx * Math.max(0, 1 - j / 7));
+          put(f, [r], s + look.torsoX, top + j, { rim: (!sk && j === n - 1) || j === 0 ? 1 : 0 });
+        });
+      });
+      part(up ? '上げた腕' : '手前の腕', () => drawArm(sN, nearA, 0));
+      part(up ? '上げた拳' : '手前の拳', () => fist(gN, 0));
+      if (p.wp && A.draw) {
+        const g = bowed ? gF : gN;
+        part(bowed ? '弓' : up ? '上げた武器' : '低い武器', () => A.draw(f, { x: g[0], y: g[1], a: wa, pull: p.pull, ar: p.ar, hand: gN }));
+        if (A.over) part('低い武器', () => A.over(f, { x: g[0], y: g[1], pull: p.pull, ar: p.ar, hand: gN }));
       }
       part.go(); f.pop();
     }

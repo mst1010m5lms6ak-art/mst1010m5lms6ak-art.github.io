@@ -1,0 +1,285 @@
+/* ドット絵の仕組み。
+   文字で書いた部品を重ね、面の向きから明暗を決めて1枚の絵にする。
+   絵そのもの（設計図）は chara.js、体の組み立ては pose.js、関節は bone.js にある。
+   Dot.draw（歩きの1コマ）は pose.js が入れる。
+
+   明暗の決まり:
+     1. 部品ごとに球か筒とみなし、1ドットずつ面の向きを出す
+     2. 左上の手前から来る光で、明るさ(0〜1くらい)を出す
+     3. 設計図の大文字・影の文字で、束やしわの分だけ明るさを足し引きする
+     4. 重なった所の下と横を暗くする
+     5. 明るさを5段に切り分ける。中間をぼかさない
+     6. 手足と胴の境目は、黒い線ではなく「下の部品を1段暗く」で見せる。肩と股の付け根には境目を付けず、胴とつなげる。
+        ほぼ黒の線は、体の外側の輪郭だけ。内側にも引くと、部品をはめた人形に見える */
+var Dot = (function () {
+  'use strict';
+
+  var W = 32, H = 48;      // 1コマの大きさ
+  var FOOT = 45;           // 足の裏が乗る行。全コマ共通
+
+  /* 光の来る向き（左・上・手前）。左右反転しても光は常に左上 */
+  var LIGHT = (function (v) { var l = Math.hypot(v[0], v[1], v[2]); return v.map(function (a) { return a / l; }); })([-0.52, -0.62, 0.62]);
+
+  /* 段の切れ目。明るさがこの値を超えたら次の段になる */
+  var CUT = [0.12, 0.44, 0.84, 1.03];
+
+  /* 文字 → [材質, 印]。印は 1:出っ張り 0:ふつう -1:くぼみ 'line':線 */
+  var LETTERS = {};
+  [['hair', 'Hhij'], ['skin', 'Sstu'], ['main', 'Aabc'], ['sub', 'Ddef'],
+   ['pants', 'Ppkq'], ['leather', 'Llmn'], ['metal', 'Ggox'], ['blade', 'VvzZ']].forEach(function (m) {
+    LETTERS[m[1][0]] = [m[0], 1]; LETTERS[m[1][1]] = [m[0], 0];
+    LETTERS[m[1][2]] = [m[0], -1]; LETTERS[m[1][3]] = [m[0], 'line'];
+  });
+  LETTERS.E = ['eye', 'E']; LETTERS.y = ['eye', 'y']; LETTERS.Y = ['eye', 'Y']; LETTERS.I = ['eye', 'I']; LETTERS.w = ['eye', 'w'];
+  LETTERS.T = ['thread', 0];                             // 弓の弦。1ドットの線なので、輪郭を付けない
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  function hsb(h, s, b) {
+    h = ((h % 360) + 360) % 360; s = clamp(s, 0, 1); b = clamp(b, 0, 1);
+    function f(n) { var k = (n + h / 60) % 6; return b - b * s * Math.max(0, Math.min(k, 4 - k, 1)); }
+    // 真っ黒と真っ白は使わない（下限24、上限246）
+    return [f(5), f(3), f(1)].map(function (v) { return clamp(Math.round(v * 255), 24, 246); });
+  }
+
+  /* 色相を目標へ近い回りで、最大 step 度だけ寄せる */
+  function lean(h, target, step) {
+    var d = ((target - h + 540) % 360) - 180;
+    return h + clamp(d, -step, step);
+  }
+
+  /* 基本色1つから6段を作る。0:線 1:深い影 2:影 3:基本 4:明るい 5:光 */
+  function ramp(c) {
+    var h = c[0], s = c[1] / 100, b = c[2] / 100;
+    return [
+      hsb(lean(h, 265, 30), s * 0.7 + 0.14, b * 0.13 + 0.075),
+      hsb(lean(h, 265, 26), s * 0.95 + 0.17, b * 0.36 + 0.02),
+      hsb(lean(h, 265, 14), s + 0.11, b * 0.65),
+      hsb(h, s, b),
+      hsb(lean(h, 52, 10), s * 0.80, b + (1 - b) * 0.40),
+      hsb(lean(h, 52, 16), s * 0.42, b + (1 - b) * 0.80)
+    ];
+  }
+
+  function palette(colors) {
+    var p = {}, k, sk = colors.skin;
+    for (k in colors) p[k] = ramp(colors[k]);
+    if (!p.blade) p.blade = ramp([212, 12, 74]);
+    p.thread = ramp([44, 18, 88]);
+    // 肌の影だけは青へ寄せず、赤みへ寄せる。青へ寄せると顔色が悪く見える
+    p.skin[1] = hsb(sk[0] - 14, sk[1] / 100 + 0.26, sk[2] / 100 * 0.60);
+    p.skin[2] = hsb(sk[0] - 7, sk[1] / 100 + 0.14, sk[2] / 100 * 0.83);
+    var ey = colors.eye;                                    // 瞳は上から 濃い → 中 → 明るい。一番下が明るいと、小さくても瞳の色が読める
+    p.eye = { E: hsb(lean(ey[0], 265, 20), 0.55, 0.13), Y: hsb(lean(ey[0], 265, 8), ey[1] / 100 * 1.2 + 0.14, 0.40), y: hsb(ey[0], ey[1] / 100 + 0.12, 0.62), I: hsb(lean(ey[0], 180, 8), ey[1] / 100 * 0.72, 0.90), w: [246, 246, 244] };
+    return p;
+  }
+
+  /* 書き間違いを言葉で返す。無ければ空の配列 */
+  function check(part) {
+    var out = [];
+    part.rows.forEach(function (r, y) {
+      r.split('').forEach(function (ch, x) {
+        if (ch !== '.' && !LETTERS[ch]) out.push((y + 1) + '行' + (x + 1) + '文字目の「' + ch + '」は使えない文字');
+      });
+    });
+    return out;
+  }
+
+  /* ===== 面の向き =====
+     x,y はコマの中の位置、a,b は同じ行でつながっている左端と右端、
+     t は部品の上端からの割合(0〜1)。返すのは [右向き, 下向き] */
+  function tube(x, a, b) { return ((x + 0.5) - (a + b + 1) / 2) / ((b - a + 1) / 2 + 0.35); }
+  var SHAPES = {
+    // 頭。1つの大きな球。下半分は落ち込みを弱める
+    head: function (x, y, a, b, t, cx) {
+      var u = (x + 0.5 - cx) / 8.4, v = (y + 0.5 - 17) / 8.6;
+      if (y > 21 && b - a < 6 || y > 24 && b - a < 11) return [tube(x, a, b) * 0.85, 0];   // 肩へ垂れた束や結んだ先は筒
+      return [u, v > 0 ? v * 0.55 : v];
+    },
+    face: function (x, y, a, b, t, cx) { var u = (x + 0.5 - cx) / 6.2; return [u * Math.abs(u) * 0.72, (y - 19) / 10]; },
+    // 胴。胸は上を向き、腰から裾へ向かって下を向く
+    body: function (x, y, a, b, t) { return [tube(x, a, b) * 0.92, t < 0.12 ? -0.62 : t < 0.42 ? -0.22 : 0.10 + t * 0.12]; },
+    limb: function (x, y, a, b, t) { return [tube(x, a, b), t < 0.16 ? -0.55 : 0.16 * t]; },
+    // 帽子。上は細い筒、つばは上を向いた円盤
+    hat: function (x, y, a, b, t) { return b - a > 13 ? [tube(x, a, b) * 0.22 + (t - 0.86) * 1.4, -0.45] : [tube(x, a, b), -0.25]; },
+    ball: function (x, y, a, b, t) { return [tube(x, a, b) * 0.9, (t - 0.45) * 1.5]; },
+    flat: function (x, y, a, b, t) { return [0.25, 0.10]; }
+  };
+
+  /* ox,oy はコマの左と上に足した余白。余白が無ければ 32×48 のまま */
+  function newBuf(o) {
+    var w = o.w || W, h = o.h || H, n = w * h;
+    return { w: w, h: h, ox: o.ox || 0, oy: o.oy || 0, foot: FOOT + (o.oy || 0),
+      mat: new Array(n).fill(null), mark: new Array(n).fill(0), id: new Int16Array(n),
+      grp: new Array(n).fill(null), nx: new Float32Array(n), ny: new Float32Array(n), cast: new Float32Array(n), dim: new Float32Array(n), seam: new Int32Array(n).fill(-1), count: 0 };
+  }
+
+  var JOIN = 2.8;          // 肩や股の付け根から、この長さ（ドット）までは、境目も影も付けず、胴の丸みとつなげる
+
+  /* 部品を1枚重ねる。部品は rows（文字の設計図）か、dots（[x, y, 文字, 右向き, 下向き, 付け根からの長さ] の一覧。関節で動く腕など）。
+     o.dx,o.dy ずらす / o.flip 左右反転 / o.dim 奥の手足を暗く / o.shape 丸みの種類 / o.join 付け根を胴とつなげる /
+     o.fx,o.fy 1ドットに満たないずれ。位置は変えず、丸みの影だけを先に動かす /
+     o.cast 'down' 下に影 'all' 横にも影 / whole 敵の左向き（人は左右を描き分けるので使わない） */
+  function stamp(buf, part, o, whole) {
+    var on = {}, list = [], id = ++buf.count, w = buf.w;
+    var flip = !!o.flip !== !!whole, cx = whole ? W - (o.cx || 16) : (o.cx || 16);
+    function dot(x, y, ch, n, root) {
+      var px = x + buf.ox, py = y + buf.oy, L = LETTERS[ch];
+      if (!L || px < 0 || px >= w || py < 0 || py > buf.foot) return;
+      var i = py * w + px; if (on[i]) return;
+      var m = part.mat || L[0], near = o.join && root < JOIN;
+      if (near && buf.mat[i] === m) { var k = root / JOIN; n = [buf.nx[i] + (n[0] - buf.nx[i]) * k, buf.ny[i] + (n[1] - buf.ny[i]) * k]; }      // 肩の丸みを、胴の丸みから少しずつ腕の丸みへ変える
+      on[i] = 1; list.push([i, m, L[1], n[0], n[1], near]);
+    }
+    if (part.dots) {
+      part.dots.forEach(function (d) {
+        var x = d[0] + (o.dx || 0);
+        dot(flip ? W - 1 - x : x, d[1] + (o.dy || 0), d[2], [flip ? -d[3] : d[3], d[4]], d[5]);
+      });
+    } else {
+      var rows = part.rows, shape = SHAPES[part.shape || o.shape || 'body'];
+      rows.forEach(function (r, y) {
+        for (var x = 0; x < r.length; x++) {
+          if (!LETTERS[r[x]]) continue;
+          var a = x, b = x;                          // 同じ行でつながっている端
+          while (a > 0 && LETTERS[r[a - 1]]) a--;
+          while (b < r.length - 1 && LETTERS[r[b + 1]]) b++;
+          var l = part.x + (o.dx || 0), px = l + x, pa = l + a, pb = l + b, py = part.y + y;
+          if (o.shear) { var k = o.shear(y); px += k; pa += k; pb += k; }     // 前傾。行ごとに横へずらす
+          if (flip) { px = W - 1 - px; var q = pa; pa = W - 1 - pb; pb = W - 1 - q; }
+          var fx = o.fx || 0;
+          dot(px, py + (o.dy || 0), r[x], shape(px - fx, py - (o.fy || 0), pa, pb, rows.length > 1 ? clamp((y - (o.fy || 0)) / (rows.length - 1), 0, 1) : 0, cx + (o.sx || 0) * (whole ? -1 : 1)));
+        }
+      });
+    }
+    if (o.cast && part.cast !== false) {
+      var add = {};
+      list.forEach(function (p) {
+        if (p[5]) return;
+        function hit(i, v) { if (!on[i] && buf.mat[i] && !(o.grp && buf.grp[i] === o.grp)) add[i] = Math.max(add[i] || 0, v); }
+        hit(p[0] + w, 0.40);
+        if (!on[p[0] + w]) hit(p[0] + 2 * w, 0.20);
+        if (o.cast === 'all') { hit(p[0] + 1, 0.42); hit(p[0] - 1, 0.24); }   // 光の反対側ほど濃い
+      });
+      for (var k in add) buf.cast[k] = Math.max(buf.cast[k], add[k]);
+    }
+    /* 境目。同じ材質が重なる所だけ、下の部品を、上の部品より1段暗くする（色が違えば、それだけで分かれて見える）。
+       どのドットの下かを覚えておき、段が決まった後で tones() が暗くする */
+    if (o.edge) list.forEach(function (p) {
+      if (p[5]) return;
+      function seam(i) { if (!on[i] && buf.mat[i] === p[1] && buf.grp[i] !== o.grp) buf.seam[i] = p[0]; }
+      seam(p[0] + w); if (o.edge === 'all') { seam(p[0] + 1); seam(p[0] - 1); }
+    });
+    list.forEach(function (p) {
+      var i = p[0]; buf.grp[i] = o.grp || null; buf.seam[i] = -1;
+      buf.mat[i] = p[1]; buf.mark[i] = p[2]; buf.nx[i] = p[3]; buf.ny[i] = p[4];
+      buf.id[i] = id; buf.cast[i] = 0; buf.dim[i] = o.dim || 0;
+    });
+  }
+
+  function normalOf(buf, i) {
+    var x = buf.nx[i], y = buf.ny[i], l = Math.hypot(x, y);
+    if (l > 0.96) { x *= 0.96 / l; y *= 0.96 / l; }
+    return [x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))];
+  }
+
+  /* 1ドットの明るさを段にする */
+  function toneOf(buf, i, stage) {
+    var m = buf.mat[i], k = buf.mark[i];
+    if (k === 'line') return 0;
+    if (stage < 3) return 3;
+    var n = normalOf(buf, i), v = n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2];
+    if (m === 'thread') return 3;
+    if (m === 'skin') v = 0.64 + (v - 0.62) * 0.78;       // 顔は濁らせない
+    v -= clamp((i % buf.w - buf.ox - 15.5) / 15.5, -1, 1) * 0.07 + buf.dim[i];   // 体全体でも奥側を少し暗く
+    if (stage >= 4) {
+      if (k === 1) v += 0.28;
+      if (k === -1) v -= 0.36;
+      // くぼみのすぐ右は光を受ける面。暗い線の隣が明るくなり、束やひだが浮き出る
+      if (k === 0 && i % buf.w && buf.id[i - 1] === buf.id[i] && buf.mark[i - 1] === -1) v += 0.20;
+    }
+    if (stage >= 5) v -= buf.cast[i];
+    // 照り返し: 影側の一番端は、地面からの光で1段戻す
+    if (n[0] > 0.80 && v < CUT[0] && !buf.dim[i]) return 2;
+    return v > CUT[3] ? 5 : v > CUT[2] ? 4 : v > CUT[1] ? 3 : v > CUT[0] ? 2 : 1;
+  }
+
+  /* 段の一覧を作り、1ドットだけ浮いた段を、まわりの段へ合わせる。色の塊が大きくなり、縮めても形が読める */
+  function tones(buf, stage) {
+    var T = new Int8Array(buf.w * buf.h).fill(-1), out, w = buf.w, i;
+    for (i = 0; i < T.length; i++) { var m = buf.mat[i]; if (m && m !== 'eye') T[i] = toneOf(buf, i, stage); }
+    out = T.slice(); if (stage < 4) return out;
+    for (i = 0; i < T.length; i++) {
+      if (T[i] < 1 || buf.mat[i] === 'metal' || buf.mat[i] === 'blade') continue;
+      var near = [i - 1, i + 1, i - w, i + w].filter(function (j) { return buf.mat[j] === buf.mat[i] && T[j] > 0; }), n = {}, best = -1;
+      if (near.length < 2 || near.some(function (j) { return T[j] === T[i]; })) continue;
+      near.forEach(function (j) { n[T[j]] = (n[T[j]] || 0) + 1; if (best < 0 || n[T[j]] > n[best]) best = T[j]; });
+      out[i] = best;
+    }
+    /* 境目。上の部品が一番暗い時は、上の部品の縁を1段明るくして分ける */
+    if (stage >= 5) for (i = 0; i < T.length; i++) {
+      var j = buf.seam[i]; if (j < 0 || out[i] < 1 || out[j] < 1) continue;
+      if (out[j] === 1) out[j] = 2;
+      out[i] = Math.min(out[i], out[j] - 1);
+    }
+    return out;
+  }
+
+  function put(img, i, c) {
+    img.data[i * 4] = c[0]; img.data[i * 4 + 1] = c[1]; img.data[i * 4 + 2] = c[2]; img.data[i * 4 + 3] = 255;
+  }
+
+  /* 外側の1ドットに輪郭を付ける。色は隣の材質の「線」の色。
+     光の当たる上と左は少し明るく、影側はほぼ黒。足の裏の下には付けない */
+  function outline(buf, pal, img, nrm) {
+    var w = buf.w;
+    function solid(i) { return !!buf.mat[i] && buf.mat[i] !== 'thread'; }
+    for (var y = 0; y <= buf.foot; y++) for (var x = 0; x < w; x++) {
+      var i = y * w + x, from = -1, lit = 0;
+      if (buf.mat[i]) continue;
+      if (y > 0 && solid(i - w)) from = i - w;
+      else if (x > 0 && solid(i - 1)) from = i - 1;
+      else if (x < w - 1 && solid(i + 1)) { from = i + 1; lit = 0.30; }
+      else if (y < buf.h - 1 && solid(i + w)) { from = i + w; lit = 0.45; }
+      if (from < 0) continue;
+      /* 腕と胴、脚と脚の間の1ドットのすき間。外の輪郭と同じ黒で埋めると部品の縁取りに見えるので、深い影の色にする */
+      if (x > 0 && x < w - 1 && solid(i - 1) && solid(i + 1) && buf.grp[i - 1] !== buf.grp[i + 1]) lit = 0.8;
+      var m = buf.mat[from]; if (!pal[m] || m === 'eye') m = 'skin';
+      var a = pal[m][0], b = pal[m][1];
+      put(img, i, a.map(function (v, k) { return Math.round(v + (b[k] - v) * lit); }));
+      putNormal(nrm, i, normalOf(buf, from));
+    }
+  }
+  function putNormal(nrm, i, n) { put(nrm, i, [n[0] * 127 + 128, n[1] * 127 + 128, n[2] * 127 + 128]); }
+
+  /* 重ねる部品の一覧 [[部品, 重ね方], ...] から絵を作る。o.w,h,ox,oy で余白、o.flip で全体を左向き（敵だけ） */
+  function render(list, colors, o) {
+    var stage = o.stage || 6, buf = newBuf(o), pal = palette(colors);
+    list.forEach(function (p) { stamp(buf, p[0], p[1], o.flip); });
+    var cv = document.createElement('canvas'), nc = document.createElement('canvas');
+    cv.width = nc.width = buf.w; cv.height = nc.height = buf.h;
+    var T = tones(buf, stage), g = cv.getContext('2d'), img = g.createImageData(buf.w, buf.h), nrm = g.createImageData(buf.w, buf.h);
+    for (var i = 0; i < buf.w * buf.h; i++) {
+      var m = buf.mat[i]; if (!m) continue;
+      putNormal(nrm, i, normalOf(buf, i));
+      if (stage === 1) put(img, i, [122, 128, 140]);
+      else if (m === 'eye') put(img, i, pal.eye[buf.mark[i]]);
+      else put(img, i, pal[m][T[i]]);
+    }
+    if (stage >= 6) outline(buf, pal, img, nrm);
+    g.putImageData(img, 0, 0); nc.getContext('2d').putImageData(nrm, 0, 0);
+    cv.normal = nc;
+    return cv;
+  }
+
+  function countColors(cv) {
+    var d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, s = {}, n = 0;
+    for (var i = 0; i < d.length; i += 4) if (d[i + 3]) {
+      var k = d[i] + ',' + d[i + 1] + ',' + d[i + 2]; if (!s[k]) { s[k] = 1; n++; }
+    }
+    return n;
+  }
+
+  return { W: W, H: H, FOOT: FOOT, LETTERS: LETTERS, BASE: null,
+    draw: null, render: render, ramp: ramp, palette: palette, check: check, countColors: countColors };
+})();

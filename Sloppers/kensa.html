@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>検査 - 野原の散歩</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#23302c;color:#e8e4d6;font:15px/1.7 "Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif}
+canvas{image-rendering:pixelated;display:block}
+main{max-width:1040px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 60px)}
+a{color:#e3c27c;display:inline-block;padding:10px 0}
+h1{font-size:22px;font-weight:600;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;padding:10px 0}
+button{font:inherit;color:#b9c0b1;background:none;border:0;border-bottom:2px solid transparent;padding:8px 4px;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{color:#fff;border-color:#d9a441}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid #d9a441;outline-offset:2px}
+h2{font-size:18px;font-weight:600;margin:36px 0 4px}
+p{margin:0 0 12px;color:#b9c0b1;max-width:44em}
+[hidden]{display:none!important}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.steps figure{margin:0}
+.steps canvas{background:#6f7d6a;width:100%;max-width:192px}
+figcaption{padding-top:6px;font-size:14px}
+.play{display:flex;flex-wrap:wrap;gap:16px}
+.play figure{margin:0;flex:0 1 384px;min-width:0}
+.play canvas{background:#6f7d6a;width:100%}
+#pinfo{color:#b9c0b1;font-variant-numeric:tabular-nums}
+.sheet{overflow-x:auto}
+.sheet canvas{background:#6f7d6a}
+.edit{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:20px}
+select,textarea{font:inherit;color:inherit;background:#1a2421;border:1px solid #4a5b52;border-radius:0;padding:8px}
+textarea{width:100%;height:430px;font:14px/1.15 Consolas,Menlo,monospace;letter-spacing:.18em;white-space:pre;resize:vertical}
+#view canvas{background:#6f7d6a;width:288px}
+#wrong{color:#f0b9a0}
+#stamps{color:#b9c0b1;font-variant-numeric:tabular-nums}
+#msg{min-height:1.7em;margin:6px 0;color:#f0b9a0}
+#colors{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:12px}
+#colors label{display:flex;align-items:center;gap:8px;font-size:14px}
+#colors input{width:44px;height:32px;padding:0;border:0;background:none}
+@media(max-width:720px){.edit{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <a href="index.html">散歩へ戻る</a>
+  <h1>絵の検査</h1>
+  <div id="wrong" role="alert"></div>
+  <div class="bar" id="who"></div>
+  <h2>動きを見る</h2>
+  <p>動きは8つです。待機・歩く・走る・パンチ・キックは全員が素手で、同じ動きを使います（高架の保線員だけは、全部の動きをバイクに乗ったまま行います）。武器は攻撃の3つの間だけ、溜めの途中でぱっと出て、戻る途中でぱっと消えます。利き手は人ごとに決まっています（谷の郵便屋だけ左利き）。「利き手を逆にして見る」を押すと、選んだ人の反対の利き手を確かめられます。左右の絵の反転ではなく、武器の手だけが替わります。</p>
+  <div class="bar" id="moves"></div>
+  <div class="play">
+    <figure><canvas id="playL"></canvas><figcaption>左向き</figcaption></figure>
+    <figure><canvas id="playR"></canvas><figcaption>右向き</figcaption></figure>
+  </div>
+  <div class="bar">
+    <button id="pdoll" aria-pressed="false">素体で見る</button>
+    <button id="phand" aria-pressed="false">利き手を逆にして見る</button>
+    <button id="pslow" aria-pressed="false">ゆっくり</button>
+    <button id="pspot" aria-pressed="false">効果を付ける場所を見る</button>
+    <button id="pstop" aria-pressed="false">止める</button>
+    <button id="pback">1コマ戻す</button>
+    <button id="pnext">1コマ送る</button>
+    <span id="pinfo"></span>
+  </div>
+  <div class="sheet"><canvas id="frames"></canvas></div>
+  <h2>向きと目</h2>
+  <p>近い目は横2×縦4ドット、奥の目は横1×縦3ドットです。上の段はまつげ、中の段は濃い瞳と白目、下の段は明るい瞳で、白目は後ろ側にだけ置きます。左右は別々に描いています。</p>
+  <div class="sheet"><canvas id="eyes"></canvas></div>
+
+  <h2>影絵くらべ</h2>
+  <p>黒く塗りつぶしても、誰が何をしているか分かるかを見ます。分からない時は、色や線を足す前に姿勢を直します。</p>
+  <div class="sheet"><canvas id="shadow"></canvas></div>
+
+  <h2>色見本</h2>
+  <p>左ほど影、右ほど光です。影は青や紫へ、光は黄色へ少しずらしています。</p>
+  <div class="sheet"><canvas id="ramps"></canvas></div>
+
+  <h2>描く順番</h2>
+  <div class="steps" id="steps"></div>
+
+  <h2>関節と持ち方の検査</h2>
+  <p>ひじとひざの曲がる向き、手首と前腕の角度、手が届くか、重心が足の上にあるかを、起動するたびに全部のコマで計算しています。</p>
+  <p id="joint" role="status"></p>
+  <h2>同じ絵が作れたかの検査</h2>
+  <p>全員の全部のコマを描いて、人ごとに8文字の印を出します。1ドットでも違うと印が変わります。手引きに載せた印と同じなら、同じ絵です。</p>
+  <div class="bar"><button id="stamp">印を計算する</button></div>
+  <div id="stamps" role="status"></div>
+  <h2>設計図を書き換える</h2>
+  <p>1文字が1ドットです。書き換えると上の絵にもすぐ出ます。保存はされないので、残す時は、その人のファイル（js/chara.js、js/chara-kishi.js、js/chara-yubin.js、js/chara-bike.js）に書き写してください。</p>
+  <div class="bar">
+    <label>向き <select id="dir"><option value="right">右</option><option value="left">左</option></select></label>
+    <label>部品 <select id="part"></select></label>
+  </div>
+  <div class="edit">
+    <div><textarea id="rows" spellcheck="false" aria-label="部品の設計図"></textarea><div id="msg" role="status"></div></div>
+    <div><div id="view"></div><div id="colors"></div></div>
+  </div>
+</main>
+<script src="js/dot.js"></script>
+<script src="js/bone.js"></script>
+<script src="js/eye.js"></script>
+<script src="js/chara.js"></script>
+<script src="js/sotai.js"></script>
+<script src="js/pose.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/battle-chara.js"></script>
+<script src="js/chara-kishi.js"></script>
+<script src="js/chara-yubin.js"></script>
+<script src="js/chara-bike.js"></script>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  var now = 0, drawnOnce = false;
+
+  var STEPS = ['1. 影絵で見分けがつく形', '2. 基本の色だけで塗る', '3. 部品ごとの丸みを付ける', '4. 髪の束と服のひだ', '5. 重なった所の影', '6. 輪郭を付けて完成'];
+  var PARTS = { hat: '帽子', hair: '髪', beard: 'ひげ', body: '服', turned: '服（体をひねった時）', behind: '後ろの物' };
+  var MATS = { hair: '髪', skin: '肌', main: '服', sub: '差し色', pants: 'ズボン', leather: '革', metal: '金具', eye: '瞳' };
+
+  function big(src, z) {
+    var c = document.createElement('canvas'); c.width = src.width * z; c.height = src.height * z;
+    var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, c.width, c.height); return c;
+  }
+  function drawAll() {
+    var ch = CHARAS[now];
+    $('steps').textContent = '';
+    STEPS.forEach(function (s, i) {
+      var f = document.createElement('figure'), t = document.createElement('figcaption');
+      f.appendChild(big(cut(Dot.draw(ch, 'right', 'stand', { stage: i + 1 }), 31, 22, 34, 49), 6)); t.textContent = s; f.appendChild(t); $('steps').appendChild(f);
+    });
+    drawEyes(); drawShadow(); drawRamps(); drawn = {}; drawFrames(); view();
+  }
+  function view() {
+    var d = $('dir').value;
+    $('view').textContent = '';
+    $('view').appendChild(big(cut(Dot.draw(CHARAS[now], d, 'stand'), 30, 21, 36, 50), 8));
+  }
+  function cut(src, x, y, w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, -x, -y); return c; }
+  function label(g, s, x, y) { g.fillStyle = '#e8e4d6'; g.font = '13px "Yu Gothic UI","Hiragino Sans",sans-serif'; g.fillText(s, x, y); }
+
+  /* ===== 向きと目 ===== */
+  function drawEyes() {
+    var ch = CHARAS[now], c = $('eyes'), g = c.getContext('2d'), Z = 8, W = 24, H = 20, side = 56, top = 24;
+    var cols = [['開く', 0], ['半分閉じる', 1], ['閉じる', 2], ['狙う', 4]], rows = [['左', 'left'], ['右', 'right']];
+    c.width = side + cols.length * W * Z; c.height = top + rows.length * H * Z; g.imageSmoothingEnabled = false;
+    g.fillStyle = '#23302c'; g.fillRect(0, 0, c.width, top); g.fillRect(0, 0, side, c.height);
+    rows.forEach(function (r, y) {
+      var f = Motion.get(ch, 'stand', r[1]).frames[0]; label(g, r[0], 0, top + y * H * Z + H * Z / 2);
+      cols.forEach(function (q, x) {
+        var p = {}, k, o = {}; for (k in f.p) p[k] = f.p[k]; p.lid = q[1]; for (k in f) o[k] = f[k]; o.p = p;
+        g.drawImage(Pose.render(ch, o), 36, 28, W, H, side + x * W * Z, top + y * H * Z, W * Z, H * Z);
+        if (!y) label(g, q[0], side + x * W * Z + 4, 17);
+      });
+    });
+  }
+  /* ===== 影絵くらべ。全員 × 決めの姿勢 ===== */
+  function drawShadow() {
+    var list = [['stand', 0, '待機'], ['walk', 0, '歩く'], ['run', 0.17, '走る'], ['punch', 0.3, 'パンチ'], ['kick', 0.36, 'キック'], ['attack', 'hit', '攻撃'], ['crit', 'smash', 'クリティカル攻撃'], ['leap', 'off', 'ジャンプ攻撃']];
+    var c = $('shadow'), g = c.getContext('2d'), Z = 2, W = SZ.w * Z, H = (SZ.h + 4) * Z; c.width = W * list.length; c.height = 24 + H * CHARAS.length; g.imageSmoothingEnabled = false;
+    g.fillStyle = '#23302c'; g.fillRect(0, 0, c.width, 24);
+    list.forEach(function (q, x) {
+      label(g, q[2], x * W + 8, 17);
+      CHARAS.forEach(function (ch, y) {
+        var k = Motion.get(ch, q[0], 'right'), t = typeof q[1] === 'string' ? (k.marks[q[1]] === undefined ? k.marks.shoot - 0.04 : k.marks[q[1]]) + (q[1] === 'off' ? 0.2 : 0.03) : q[1], f = k.frames[Motion.at(k, t)], b = {}, m; for (m in f) b[m] = f[m];
+        var s = Pose.render(ch, b, { stage: 1 }), h = s.getContext('2d'); h.globalCompositeOperation = 'source-in'; h.fillStyle = '#16201d'; h.fillRect(0, 0, s.width, s.height);
+        g.drawImage(s, x * W, 24 + y * H - Math.round(f.air || 0) * Z * 0.5, W, SZ.h * Z);
+      });
+    });
+  }
+  function drawRamps() {
+    var ch = CHARAS[now], c = $('ramps'), g = c.getContext('2d'), keys = Object.keys(MATS), S = 40, n = Dot.ramp(ch.colors.main).length;
+    c.width = 80 + n * S; c.height = keys.length * 30; g.fillStyle = '#23302c'; g.fillRect(0, 0, c.width, c.height);
+    keys.forEach(function (k, y) { label(g, MATS[k], 0, y * 30 + 19); Dot.ramp(ch.colors[k]).forEach(function (v, x) { g.fillStyle = 'rgb(' + v.map(Math.round).join(',') + ')'; g.fillRect(80 + x * S, y * 30, S, 28); }); });
+  }
+
+  /* ===== 動きを見る ===== */
+  var dolls = {};
+  function shown() { var c = CHARAS[now], k = now + (P.hand ? 'x' : ''); if (P.hand) c = Motion.otherHand(c); return P.doll ? dolls[k] || (dolls[k] = SOTAI.of(c)) : c; }
+
+  var MOVES = [['stand', '待機'], ['walk', '歩く'], ['run', '走る'], ['punch', 'パンチ'], ['kick', 'キック'], ['attack', '攻撃'], ['crit', 'クリティカル攻撃'], ['leap', 'ジャンプ攻撃']];
+  var P = { name: 'stand', t: 0, go: true, rate: 1, seen: true }, drawn = {}, SZ = Pose.SIZE, UP = 14;
+  function picture(ch, clip, i) { var k = ch.name + clip.key + i; return drawn[k] || (drawn[k] = Pose.render(ch, clip.frames[i])); }
+  function draw2() {
+    var ch = shown(), info = '';
+    [['playL', 'left', -1], ['playR', 'right', 1]].forEach(function (q) {
+      var c = $(q[0]), g = c.getContext('2d'), clip = Motion.get(ch, P.name, q[1]), i = Motion.at(clip, P.t), f = clip.frames[i], v = /run/.test(P.name) ? Motion.speed('run', ch) : /walk/.test(P.name) ? Motion.speed('walk', ch) : 0;
+      c.width = SZ.w; c.height = SZ.h + UP; g.clearRect(0, 0, c.width, c.height);
+      /* 地面の印。体の進む速さで流すので、足がすべっていないか分かる */
+      g.fillStyle = '#5d6b59'; g.fillRect(0, UP + 70, SZ.w, 1);
+      for (var x = -16; x < SZ.w + 16; x += 8) g.fillRect(Math.round(x - q[2] * (v * P.t * 16 % 8)), UP + 71, 3, 1);
+      if (f.air) { g.fillRect(40, UP + 69, 16, 1); }
+      g.drawImage(picture(ch, clip, i), 0, UP - Math.round(f.air || 0));
+      if (P.spot) spots(g, ch, f);
+      info = (i + 1) + ' / ' + clip.frames.length + 'コマ　' + clip.dur.toFixed(2) + '秒　' + (ch.hand === 'L' ? '左利き' : '右利き');
+    });
+    $('pinfo').textContent = info;
+  }
+  /* 効果を付ける場所。武器の先・右手・左手・胸・頭 */
+  function spots(g, ch, f) {
+    var s = Pose.sockets(ch, f);
+    [['tip', '#fff27a'], ['right', '#ff8f7a'], ['left', '#7ac8ff'], ['chest', '#ffffff'], ['head', '#c8a0ff']].forEach(function (q) {
+      if (!s[q[0]]) return; g.fillStyle = q[1]; g.fillRect(Math.round(SZ.w / 2 + s[q[0]][0]), Math.round(UP + 69 - s[q[0]][1]), 2, 2);
+    });
+  }
+  function drawFrames() {
+    var ch = shown(), c = $('frames'), L = [Motion.get(ch, P.name, 'left'), Motion.get(ch, P.name, 'right')], n = L[0].frames.length, g = c.getContext('2d'), Z = 2;
+    c.width = SZ.w * n * Z; c.height = (SZ.h + UP) * 2 * Z; g.imageSmoothingEnabled = false;
+    L.forEach(function (clip, y) { clip.frames.forEach(function (f, i) { g.drawImage(picture(ch, clip, i), i * SZ.w * Z, ((SZ.h + UP) * y + UP - Math.round(f.air || 0)) * Z, SZ.w * Z, SZ.h * Z); }); });
+    draw2();
+  }
+  MOVES.forEach(function (m) { var b = document.createElement('button'); b.textContent = m[1]; b.setAttribute('aria-pressed', m[0] === P.name); b.onclick = function () { P.name = m[0]; P.t = 0; Array.prototype.forEach.call($('moves').children, function (e) { e.setAttribute('aria-pressed', e === b); }); drawFrames(); }; $('moves').appendChild(b); });
+  function halt(v) { P.go = !v; $('pstop').setAttribute('aria-pressed', v); }
+  $('pstop').onclick = function () { halt(P.go); };
+  $('pdoll').onclick = function () { P.doll = !P.doll; this.setAttribute('aria-pressed', P.doll); drawFrames(); };
+  $('phand').onclick = function () { P.hand = !P.hand; this.setAttribute('aria-pressed', P.hand); drawFrames(); };
+  $('pspot').onclick = function () { P.spot = !P.spot; this.setAttribute('aria-pressed', P.spot); draw2(); };
+  $('pslow').onclick = function () { P.rate = P.rate === 1 ? 0.2 : 1; this.setAttribute('aria-pressed', P.rate !== 1); };
+  function shift(n) { halt(true); var c = Motion.get(shown(), P.name, 'left'), i = Motion.at(c, P.t); P.t = c.times[(i + n + c.times.length) % c.times.length] + 1e-5; draw2(); }
+  $('pback').onclick = function () { shift(-1); }; $('pnext').onclick = function () { shift(1); };
+  if (window.IntersectionObserver) new IntersectionObserver(function (e) { P.seen = e[e.length - 1].isIntersecting; }).observe($('playL'));
+
+  /* ===== 検査。画面を止めないよう、合間に少しずつ進める ===== */
+  var tests = [], done = { n: 0, bad: [] };
+  Motion.cases().forEach(function (q) { CHARAS.forEach(function (c) { tests.push([c, q[0], q[1]]); }); });
+  function test() {
+    var end = performance.now() + 5, r;
+    while (tests.length && performance.now() < end) {
+      r = Motion.get(tests[0][0], tests[0][1], tests[0][2], end - performance.now()); if (!r) break;
+      done.n += r.frames.length; r.frames.forEach(function (f, i) { f.K.faults.forEach(function (x) { done.bad.push([r.name, tests[0][0].name, tests[0][2], i, x].join(' ')); }); }); tests.shift();
+    }
+    $('joint').textContent = tests.length ? '検査中です。' + done.n + 'コマまで終わりました。' : CHARAS.length + '人の全' + done.n + 'コマを調べて、無理な所は' + done.bad.length + '件です。' + done.bad.slice(0, 5).join(' / ');
+  }
+  /* 全部のコマの色を順に読み、人ごとに8文字の印（FNV-1a）にする */
+  $('stamp').onclick = function () {
+    var b = this, list = [], out = {}, n = 0; b.disabled = true;
+    CHARAS.forEach(function (c) { out[c.name] = 2166136261; Motion.LIST.forEach(function (m) { ['right', 'left'].forEach(function (d) { list.push([c, m, d, 0]); }); }); });
+    (function go() {
+      var end = performance.now() + 12;
+      while (list.length && performance.now() < end) {
+        var q = list[0], clip = Motion.get(q[0], q[1], q[2]), f = clip.frames[q[3]++]; if (!f) { list.shift(); continue; }
+        var v = Pose.render(q[0], f).getContext('2d').getImageData(0, 0, SZ.w, SZ.h).data, h = out[q[0].name]; n++;
+        for (var i = 0; i < v.length; i++) h = Math.imul(h ^ v[i], 16777619);
+        out[q[0].name] = h;
+      }
+      $('stamps').textContent = list.length ? n + 'コマまで計算しました。' : CHARAS.map(function (c) { return c.name + ' ' + ('0000000' + (out[c.name] >>> 0).toString(16)).slice(-8); }).join(' / ');
+      if (list.length) setTimeout(go, 0); else b.disabled = false;
+    })();
+  };
+  var before = 0;
+  (function loop(t) {
+    var dt = Math.min(0.05, (t - before) / 1000 || 0); before = t;
+    if (P.seen && P.go && drawnOnce) {
+      var c = Motion.get(CHARAS[now], P.name, 'left'); P.t += dt * P.rate; if (P.t > c.dur + (c.loop ? 0 : 0.5)) P.t = c.loop ? P.t % c.dur : 0; draw2();
+    }
+    if (tests.length) test();
+    requestAnimationFrame(loop);
+  })(0);
+  function part() { return CHARAS[now][$('dir').value][$('part').value]; }
+  function fillParts() {
+    var p = CHARAS[now][$('dir').value], old = $('part').value; $('part').textContent = '';
+    for (var k in PARTS) if (p[k] && p[k].rows) $('part').add(new Option(PARTS[k], k));
+    if (p[old]) $('part').value = old;
+    fillRows();
+  }
+  function fillRows() { $('rows').value = part().rows.join('\n'); $('msg').textContent = ''; view(); }
+
+  function toHsb(hex) {
+    var v = [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16) / 255; }), M = Math.max.apply(0, v), m = Math.min.apply(0, v), d = M - m, h = 0;
+    if (d) h = M === v[0] ? ((v[1] - v[2]) / d + 6) % 6 : M === v[1] ? (v[2] - v[0]) / d + 2 : (v[0] - v[1]) / d + 4;
+    return [h * 60, M ? d / M * 100 : 0, M * 100];
+  }
+  function fillColors() {
+    $('colors').textContent = '';
+    Object.keys(MATS).forEach(function (k) {
+      var l = document.createElement('label'), i = document.createElement('input'), c = Dot.ramp(CHARAS[now].colors[k])[3];
+      i.type = 'color'; i.value = '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+      i.oninput = function () { CHARAS[now].colors[k] = toHsb(i.value); drawAll(); };
+      l.appendChild(i); l.appendChild(document.createTextNode(MATS[k])); $('colors').appendChild(l);
+    });
+  }
+  function pick(i) {
+    now = i;
+    Array.prototype.forEach.call($('who').children, function (b, n) { b.setAttribute('aria-pressed', n === i); });
+    drawAll(); fillParts(); fillColors(); drawnOnce = true;
+  }
+
+  CHARAS.forEach(function (c, i) {
+    var b = document.createElement('button'); b.textContent = c.name; b.onclick = function () { pick(i); }; $('who').appendChild(b);
+  });
+  $('dir').onchange = fillParts; $('part').onchange = fillRows;
+  $('rows').oninput = function () {
+    var p = part(), rows = this.value.replace(/\s+$/, '').split('\n'), e = Dot.check({ rows: rows });
+    $('msg').textContent = e.slice(0, 3).join(' / ');
+    if (e.length) return;
+    p.rows = rows; drawAll();
+  };
+  /* 起動した時に、全部の部品の書き間違いを調べる */
+  (function scan(o, path) {
+    for (var k in o) {
+      var v = o[k];
+      if (v && v.rows) Dot.check(v).forEach(function (e) { var d = document.createElement('div'); d.textContent = path + k + ': ' + e; $('wrong').appendChild(d); });
+      else if (v && typeof v === 'object' && ['colors', 'battle', 'body', 'arm', 'armR', 'armL', 'skirt', 'gear', 'sway', 'ride'].indexOf(k) < 0) scan(v, path + (v.name || k) + ' ');
+    }
+  })({ '共通': Dot.BASE, '素体': [SOTAI], 'キャラ': CHARAS }, '');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) halt(true);
+  pick(0);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>野原の散歩</title>
+<meta name="theme-color" content="#1c2a26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="野原の散歩">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#1c2a26;color:#f1ecdd;font:16px/1.5 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#field{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;min-width:48px;min-height:48px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid #ffd27a;outline-offset:-2px}
+.ink{background:rgba(22,32,30,.78);border:2px solid #101715;box-shadow:inset 0 0 0 2px rgba(241,236,221,.16)}
+#times{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 10px);display:flex}
+#times button[aria-pressed=true],#acts button:active{background:#d9a441;color:#1c2018}
+#foot{position:fixed;left:calc(env(safe-area-inset-left) + 10px);right:calc(env(safe-area-inset-right) + 10px);bottom:calc(max(env(safe-area-inset-bottom),6px) + 4px);display:flex;justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none}
+#foot>*{pointer-events:auto}
+#who{display:flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;text-align:left}
+#who canvas{width:52px;height:52px;flex:none}
+canvas.face{image-rendering:pixelated;background:#7c8f73}
+#more{padding:0 16px}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;padding:14px calc(env(safe-area-inset-right) + 14px) calc(max(env(safe-area-inset-bottom),10px) + 8px) calc(env(safe-area-inset-left) + 14px);background:rgba(22,32,30,.94)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+h2{font-size:17px;font-weight:600;margin:0}
+#people .list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#people .list button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;font-size:13px;line-height:1.35}
+#people .list canvas{width:64px;height:64px}
+#people .list button[aria-pressed=true]{background:rgba(217,164,65,.24);box-shadow:inset 0 0 0 2px #d9a441}
+#acts .list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#acts a{display:block;color:#d6dccb;padding:14px 0 6px}
+#mark{position:fixed;left:-24px;top:-12px;width:48px;height:24px;pointer-events:none;border:3px solid #fff3cf;border-radius:50%;opacity:0;will-change:transform,opacity}
+#hint{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 76px);text-align:center;pointer-events:none;text-shadow:0 0 4px #101715,0 1px 2px #101715;transition:opacity .4s}
+#wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#1c2a26;padding:24px;text-align:center}
+#wait .bar{width:180px;height:8px;background:#101715}
+#wait .bar i{display:block;height:100%;width:0;background:#d9a441}
+@media(prefers-reduced-motion:reduce){#hint{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="field" aria-label="野原。触った所へ歩きます"></canvas>
+<div id="mark"></div>
+<p id="hint" hidden>触った所へ歩きます。押したまま動かすと付いて来ます。</p>
+<div id="times" class="ink" role="group" aria-label="時刻" hidden>
+  <button data-t="day" aria-pressed="true">昼</button><button data-t="dusk" aria-pressed="false">夕</button><button data-t="night" aria-pressed="false">夜</button>
+</div>
+<div id="foot" hidden>
+  <button id="who" class="ink" aria-haspopup="dialog"><canvas class="face" width="26" height="26"></canvas><span></span></button>
+  <button id="more" class="ink" aria-haspopup="dialog">動き</button>
+</div>
+<section id="people" class="sheet" role="dialog" aria-label="歩く人を選ぶ" hidden>
+  <div class="top"><h2>歩く人を選ぶ</h2><button data-close>閉じる</button></div><div class="list"></div>
+</section>
+<section id="acts" class="sheet" role="dialog" aria-label="その場で動きを見る" hidden>
+  <div class="top"><h2>その場で動きを見る</h2><button data-close>閉じる</button></div>
+  <div class="list">
+    <button class="ink" data-a="punch">パンチ</button><button class="ink" data-a="kick">キック</button><button class="ink" data-a="attack">攻撃</button>
+    <button class="ink" data-a="crit">クリティカル</button><button class="ink" data-a="leap">ジャンプ攻撃</button><button class="ink" data-a="turn">向きを変える</button>
+  </div>
+  <a href="kensa.html">1コマずつ見る（検査のページ）</a>
+</section>
+<div id="wait"><div id="say">野原を作っています</div><div class="bar"><i></i></div></div>
+<script src="js/dot.js"></script>
+<script src="js/bone.js"></script>
+<script src="js/eye.js"></script>
+<script src="js/chara.js"></script>
+<script src="js/sotai.js"></script>
+<script src="js/pose.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/battle-chara.js"></script>
+<script src="js/chara-kishi.js"></script>
+<script src="js/chara-yubin.js"></script>
+<script src="js/chara-bike.js"></script>
+<script src="js/field.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/walk.js"></script>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function each(q, fn) { Array.prototype.forEach.call(document.querySelectorAll(q), fn); }
+  /* 選んだ人と時刻だけ覚えておく。覚えられない端末でも、そのまま遊べる */
+  var KEY = 'minichara-sanpo', keep = {}; try { keep = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { keep = {}; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { } }
+  var now = Math.max(0, CHARAS.findIndex(function (c) { return c.name === keep.who; })), walk = null, cv = $('field');
+
+  function face(c, ch) { var g = c.getContext('2d'); g.clearRect(0, 0, 26, 26); g.drawImage(Dot.draw(ch, 'right', 'stand'), ch.ride ? -31 : -35, ch.ride ? -25 : -31); }
+  function name() { $('who').querySelector('span').textContent = CHARAS[now].name; face($('who').querySelector('canvas'), CHARAS[now]); }
+  function choose(i) { now = i; keep.who = CHARAS[i].name; save(); walk.swap(CHARAS[i]); name(); }
+  function time(t) { keep.time = t; save(); walk.time(t); each('#times button', function (b) { b.setAttribute('aria-pressed', b.dataset.t === t); }); }
+
+  /* 下から出る一覧。開いている間も野原は動いている */
+  function open(id) { ['people', 'acts'].forEach(function (k) { $(k).hidden = k !== id; }); $('foot').hidden = !!id; }
+  $('who').onclick = function () {
+    var l = $('people').querySelector('.list');
+    if (!l.children.length) CHARAS.forEach(function (ch, i) {
+      var b = document.createElement('button'), c = document.createElement('canvas'), s = document.createElement('span'); c.width = c.height = 26; c.className = 'face'; s.textContent = ch.name; b.append(c, s); l.append(b);
+      b.onclick = function () { choose(i); open(null); }; setTimeout(function () { face(c, ch); }, 0);
+    });
+    Array.prototype.forEach.call(l.children, function (b, i) { b.setAttribute('aria-pressed', i === now); }); open('people');
+  };
+  $('more').onclick = function () { open('acts'); };
+  each('[data-close]', function (b) { b.onclick = function () { open(null); }; });
+  each('[data-a]', function (b) { b.onclick = function () { if (b.dataset.a === 'turn') walk.turn(); else walk.act(b.dataset.a); }; });
+  each('[data-t]', function (b) { b.onclick = function () { time(b.dataset.t); }; });
+  addEventListener('keydown', function (e) { if (e.key === 'Escape') open(null); });
+
+  /* 指。触った所へ行き、押したままなら指の方へ付いて行く */
+  var finger = null, goal = null, age = 9;
+  function send(held) { goal = walk.touch(finger.x, finger.y, held); if (!held) age = goal ? 0 : 9; }
+  cv.addEventListener('pointerdown', function (e) { if (!walk || finger) return; if (!$('people').hidden || !$('acts').hidden) open(null); $('hint').style.opacity = 0; finger = { id: e.pointerId, x: e.clientX, y: e.clientY, t: 0, last: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (x) { } send(false); });
+  cv.addEventListener('pointermove', function (e) { if (finger && e.pointerId === finger.id) { finger.x = e.clientX; finger.y = e.clientY; } });
+  function up(e) { if (finger && e.pointerId === finger.id) { finger = null; walk.release(); } }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  function tick(dt) {
+    if (finger) { finger.t += dt; finger.last += dt; if (finger.t > 0.3 && finger.last > 0.14) { finger.last = 0; send(true); } }
+    age += dt; var m = $('mark'), o = finger && finger.t > 0.3 ? 0 : Math.max(0, 1 - age / 0.9); m.style.opacity = o;
+    if (o && goal) { var p = walk.screen([goal[0], 0, goal[1]]), s = 0.6 + 0.4 * Math.min(1, age * 5); m.style.transform = 'translate(' + p[0].toFixed(1) + 'px,' + p[1].toFixed(1) + 'px) scale(' + s.toFixed(2) + ')'; }
+  }
+
+  function fail(s) { $('wait').hidden = false; $('say').textContent = s; $('wait').querySelector('.bar').hidden = true; }
+  try {
+    var ok = Stage.start(cv, function (k) { $('wait').querySelector('i').style.width = Math.round(k * 100) + '%'; }, function (stage) {
+      walk = Walk.create(stage, CHARAS[now]); walk.each(tick); time(keep.time || 'day'); name(); $('wait').hidden = true; $('times').hidden = $('foot').hidden = $('hint').hidden = false; window.SANPO = { walk: walk, stage: stage };
+    });
+    if (!ok) fail('この端末では野原を表示できません（WebGL2 が必要です）。');
+  } catch (e) { console.error(e); fail('野原を作れませんでした。開き直してください。'); }
+  /* 端末が絵の置き場を取り上げた時は、作り直す */
+  cv.addEventListener('webglcontextlost', function () { fail('表示が止まりました。作り直します。'); setTimeout(function () { location.reload(); }, 600); });
+
+  /* 電波が無くても開けるようにする。直接ダブルクリックで開いた時は要らない */
+  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('オフライン用の保存は使えません', e); });
+})();
+</script>
+</body>
+</html>

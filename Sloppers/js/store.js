@@ -20,10 +20,13 @@
 
   /* 数の範囲を守らせる */
   const num = (v, lo, hi, d) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d === undefined ? lo : d, int = (v, lo, hi, d) => Math.floor(num(v, lo, hi, d)), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  const BIG = 1e30;
+  const BIG = 1e30, OLD_HERO = { tama: 'suzu', toto: 'mika', gama: 'tetsu', mimi: 'touma', baru: 'gou', hane: 'yuzu', penta: 'fuyu', hotaru: 'shion', karo: 'sora' };
   ST.check = raw => {
     raw = obj(raw); const S = R.fresh(), now = Date.now(); S.t = num(raw.t, 0, now, now); S.born = num(raw.born, 0, now, now);
-    const H = obj(raw.heroes); S.heroes = {}; for (const id of D.HERO) { if (!own(H, id)) continue; const q = obj(H[id]), h = R.newHero(), r = D.heroes[id].r; h.b = int(q.b, 0, D.rar[r].step); h.l = int(q.l, 1, R.cap(r, h.b)); h.x = num(q.x, 0, R.need(h.l)); h.k = int(q.k, 0, BIG); h.ex = int(q.ex, 0, 11); h.n = int(q.n, 1, 1e9, 1); h.s = [0, 1, 2].map(i => int((Array.isArray(q.s) ? q.s : [])[i], 0, 1e9));
+    /* 旧版（1.9.1以前）の削除キャラIDは育成状態ごと新IDへ自動移行 */
+    const Hraw = obj(raw.heroes), H = Object.assign({}, Hraw);
+    for (const oldId in OLD_HERO) { const newId = OLD_HERO[oldId]; if (own(Hraw, oldId) && (!own(H, newId) || (+obj(Hraw[oldId]).l || 0) > (+obj(H[newId]).l || 0))) H[newId] = Hraw[oldId]; }
+    S.heroes = {}; for (const id of D.HERO) { if (!own(H, id)) continue; const q = obj(H[id]), h = R.newHero(), r = D.heroes[id].r; h.b = int(q.b, 0, D.rar[r].step); h.l = int(q.l, 1, R.cap(r, h.b)); h.x = num(q.x, 0, R.need(h.l)); h.k = int(q.k, 0, BIG); h.ex = int(q.ex, 0, 11); h.n = int(q.n, 1, 1e9, 1); h.s = [0, 1, 2].map(i => int((Array.isArray(q.s) ? q.s : [])[i], 0, 1e9));
       const bd = obj(q.bd); h.bd.n = int(bd.n, 1, 200, 1); const f = Array.isArray(bd.f) ? bd.f : [], c = obj(bd.c); h.bd.f = [0]; for (const i of f) if (Number.isInteger(i) && i > 0 && i < 61 && !h.bd.f.includes(i)) h.bd.f.push(i);
       const B = R.board(id, h.bd.n); for (const i of h.bd.f) if (B[i][0] === 'b') h.bd.c[i] = c[i] === 1 ? 1 : 0; const lim = h.bd.n * 60; for (const k in obj(q.bs)) if (own(D.STAT, k)) h.bs[k] = num(q.bs[k], 0, lim * (k === 'crd' ? 5 : 1.5)); const bm = Array.isArray(q.bm) ? q.bm : []; for (let i = 0; i < 3; i++) for (const k in obj(bm[i])) if (/^(p|q|b|cr|x|d|v)\d{1,3}$|^ct\d{1,2}%?$/.test(k)) h.bm[i][k] = int(bm[i][k], 0, h.bd.n * 3);
       S.heroes[id] = h; h.eqr = obj(q.eq); }
@@ -31,13 +34,15 @@
     const I = obj(raw.items); let mx = 0, cnt = 0; for (const k of Object.keys(I)) { if (cnt >= 400) break; const q = obj(I[k]), id = int(q.id, 1, 1e12, 0); if (!id || S.items[id] || !D.TYPES.includes(q.t) || !own(D.names, q.g)) continue; const r = int(q.r, 0, 6), a = [], sl = D.slotOf(q.t); for (const e of Array.isArray(q.a) ? q.a : []) { if (!Array.isArray(e) || a.length >= r) continue; const f = own(D.affOf, e[0]) && D.affOf[e[0]]; if (!f || !f[5].includes(sl) || a.some(z => z[0] === e[0])) continue; a.push([e[0], Math.round(num(e[1], 0, f[2] + f[4] * r + 0.1) * 10) / 10]); } S.items[id] = { id, t: q.t, g: q.g, l: int(q.l, 1, 1e6), r, a, k: q.k ? 1 : 0 }; mx = Math.max(mx, id); cnt++; }
     S.nid = Math.max(mx + 1, int(raw.nid, 1, 1e12)); const taken = {}; for (const id in S.heroes) { const h = S.heroes[id], e = h.eqr || {}; for (const sl of ['w', 'a', 'c']) { const i = int(e[sl], 0, 1e12); if (i && S.items[i] && !taken[i] && D.slotOf(S.items[i].t) === sl) { h.eq[sl] = i; taken[i] = 1; } } delete h.eqr; }
     const ar = obj(raw.area); for (const l of D.lands) if (own(ar, l.id)) { const q = obj(ar[l.id]); S.area[l.id] = { k: int(q.k, 0, 1e9), n: int(q.n, 0, 1e15), b: int(q.b, 0, 1e9) }; }
-    /* 旧版（塔あり）からの移行: 塔で解放済みだった編成枠が急に減らないよう、相当分の地域ボス撃破を引き継ぐ */
-    const tw = obj(raw.tower), oldTop = int(tw.top, 0, 1e6);
-    if (oldTop >= 10 && !R.bossCleared(S)) { const rank = [10, 30, 70, 150, 300, 500].filter(f => oldTop >= f).length; const need = rank ? D.SEATS[rank - 1] : 0; for (let i = 0; i < need; i++) { const id = D.lands[i].id; if (!S.area[id]) S.area[id] = { k: 0, n: 0, b: 1 }; else S.area[id].b = Math.max(1, S.area[id].b); } }
-    S.party = []; for (const id of Array.isArray(raw.party) ? raw.party : []) if (S.heroes[id] && own(S.heroes, id) && !S.party.includes(id) && S.party.length < R.seats(S)) S.party.push(id); if (!S.party.length) S.party = [Object.keys(S.heroes)[0]];
+    /* 前の版で開いていた編成枠は減らさない。1.9.1 までは主の初討伐の数、もっと前は塔の階で決まっていた */
+    const tw = obj(raw.tower), oldTop = int(tw.top, 0, 1e6); const won = D.lands.filter(l => S.area[l.id] && S.area[l.id].b > 0).length; S.seat = own(raw, 'seat') ? int(raw.seat, 4, 10, 4) : 4 + Math.max([3, 7, 12, 18, 24, 29].filter(n => won >= n).length, [10, 30, 70, 150, 300, 500].filter(f => oldTop >= f).length);
+    S.party = []; for (const rawId of Array.isArray(raw.party) ? raw.party : []) { const id = OLD_HERO[rawId] || rawId; if (S.heroes[id] && own(S.heroes, id) && !S.party.includes(id) && S.party.length < R.seats(S)) S.party.push(id); } if (!S.party.length) S.party = [Object.keys(S.heroes)[0]];
     S.land = own(D.land, raw.land) ? raw.land : own(D.land, tw.back) ? tw.back : 'sougen'; for (const k of ['money', 'stone', 'scrap']) S[k] = int(raw[k], 0, BIG); for (const k of ['draws', 'ex']) S[k] = int(raw[k], 0, 1e12); S.sure = int(raw.sure, 0, D.SURE);
     const fo = obj(raw.foes); for (const id of D.FOE) if (own(fo, id)) { const q = obj(fo[id]); S.foes[id] = { k: int(q.k, 0, 1e15), t: num(q.t, 0, now, now), lv: int(q.lv, 0, 1e7) }; }
-    const ge = obj(raw.gear); for (const g of Object.keys(D.names)) for (const t of D.TYPES) if (own(ge, g + t)) S.gear[g + t] = int(ge[g + t], 1, 7); const ke = obj(raw.keep); for (const id of D.HERO) if (own(ke, id) && !S.heroes[id]) (S.keep || (S.keep = {}))[id] = int(ke[id], 0, BIG);
+    const ge = obj(raw.gear); for (const g of Object.keys(D.names)) for (const t of D.TYPES) if (own(ge, g + t)) S.gear[g + t] = int(ge[g + t], 1, 7);
+    const keRaw = obj(raw.keep), ke = Object.assign({}, keRaw);
+    for (const oldId in OLD_HERO) { const newId = OLD_HERO[oldId]; if (own(keRaw, oldId)) ke[newId] = int(ke[newId], 0, BIG) + int(keRaw[oldId], 0, BIG); }
+    for (const id of D.HERO) if (own(ke, id) && !S.heroes[id]) (S.keep || (S.keep = {}))[id] = int(ke[id], 0, BIG);
     const st = obj(raw.stat); for (const k in S.stat) S.stat[k] = num(st[k], 0, k === 'best' ? BIG : 1e15); const op = obj(raw.opt); S.opt.bgm = num(op.bgm, 0, 1, 0.35); S.opt.se = num(op.se, 0, 1, 0.45); S.opt.dis = int(op.dis, -1, 6, 1); S.opt.map = int(op.map, 0, 1, 1); if (['pow', 'new', 'rar'].includes(op.sort)) S.opt.sort = op.sort; const dn = obj(raw.done); for (const k of Object.keys(dn).slice(0, 60)) if (/^[a-z0-9]{1,16}$/i.test(k)) S.done[k] = 1; return S;
   };
 

@@ -15,7 +15,7 @@
   R.many = m => { const n = floor(m); return n + (rnd() < m - n ? 1 : 0); };
 
   /* 新しい記録 */
-  R.fresh = () => ({ v: 1, t: Date.now(), born: Date.now(), land: 'sougen', heroes: { rolf: R.newHero() }, party: ['rolf'], items: {}, nid: 1, money: 0, stone: 100, scrap: 0, draws: 0, sure: 0, foes: {}, area: {}, gear: {}, ex: 0, stat: { kills: 0, boss: 0, play: 0, wipe: 0, brk: 0, best: 0, items: 0, broke: 0, away: 0 }, opt: { bgm: 0.35, se: 0.45, dis: -1, sort: 'pow', map: 1 }, done: {} });
+  R.fresh = () => ({ v: 1, t: Date.now(), born: Date.now(), land: 'sougen', seat: 4, heroes: { rolf: R.newHero() }, party: ['rolf'], items: {}, nid: 1, money: 0, stone: 100, scrap: 0, draws: 0, sure: 0, foes: {}, area: {}, gear: {}, ex: 0, stat: { kills: 0, boss: 0, play: 0, wipe: 0, brk: 0, best: 0, items: 0, broke: 0, away: 0 }, opt: { bgm: 0.35, se: 0.45, dis: -1, sort: 'pow', map: 1 }, done: {} });
   R.newHero = () => ({ l: 1, x: 0, b: 0, k: 0, ex: 0, s: [0, 0, 0], n: 1, bd: { n: 1, f: [0], c: {} }, bs: {}, bm: [{}, {}, {}], eq: { w: 0, a: 0, c: 0 } });
 
   /* 段数とレベル上限 */
@@ -141,18 +141,19 @@
     o.pow = 100 * Math.sqrt(off * dur) * (h.ex ? 1.12 + 0.02 * h.ex : 1) * (1 + 0.004 * (R.skillLv(h.s[0]) + R.skillLv(h.s[1]) + R.skillLv(h.s[2]) - 3)); return o;
   };
   R.partyPow = (S, party) => { let t = 0; for (const id of party || S.party) t += R.stat(S, id).pow; return t; };
-  /* 今の戦力にちょうどよい地域と、ボス初討伐数に応じた編成枠 */
-  R.fitLand = S => { const p = R.partyPow(S); let n = 0; for (const l of D.lands) if (p >= R.reqPow(l.lv)) n = l.i; return D.lands[n]; };
-  R.bossCleared = S => D.lands.filter(l => S.area[l.id] && S.area[l.id].b > 0).length;
-  R.seats = S => 4 + D.SEATS.filter(n => R.bossCleared(S) >= n).length;
-  R.nextSeat = S => D.SEATS.find(n => R.bossCleared(S) < n) || 0;
+  R.topLv = S => { let v = 1; for (const id in S.heroes) v = max(v, S.heroes[id].l); return v; };
+  /* 編成枠。いちばん高いLvで決まる。seat は、前の版で開いていた枠を減らさないための控え */
+  R.seats = S => { const v = R.topLv(S); return max(S.seat || 4, 4 + D.SEATS.filter(n => v >= n).length); };
+  R.nextSeat = S => D.SEATS[R.seats(S) - 4] || 0;
 
   /* ---- 敵 ---- */
-  const SEATLV = D.SEATS.map(n => D.lands[n - 1].lv);
-  R.nref = l => l < 4 ? 1.4 : l < 8 ? 2.4 : 4 + SEATLV.filter(v => v <= l).length;
-  R.reqPow = l => 100 * bend(l) * R.nref(l) * 1.06;   /* 適正戦力 */
+  R.nref = l => l < 4 ? 1.4 : l < 8 ? 2.4 : 4 + D.SEATS.filter(v => v <= l).length;
+  R.reqPow = l => 100 * bend(l) * R.nref(l) * 1.06;   /* Lv l の敵と釣り合う戦力 */
+  /* 敵のレベル。編成の戦力と釣り合う所に、いつでも合わせる */
+  R.lvOf = p => { let a = 1, b = R.MAXLV; while (a < b) { const m = (a + b + 1) >> 1; if (R.reqPow(m) <= p) a = m; else b = m - 1; } return a; };
+  R.foeLv = (S, party) => R.lvOf(R.partyPow(S, party));
   /* 敵の体力と攻撃の補正。[レベル, 体力, 攻撃, ボスの体力, ボスの攻撃] 味方の技や会心の伸びに合わせて模擬計算で決めた */
-  R.curve = [[1, 0.77, 1.3, 0.8, 1], [10, 0.78, 1.9, 0.5, 1.1], [30, 0.87, 2, 1.05, 1.1], [80, 0.9, 2.2, 0.75, 0.5], [200, 1.5, 2.4, 1.3, 0.78], [450, 2.2, 2.6, 2.4, 0.9], [900, 3.4, 2.8, 3.6, 1.05], [1600, 5.2, 3, 6.6, 1.15], [2700, 8, 3.2, 14, 0.85], [4200, 14, 3.3, 37, 2.3], [6300, 22, 3.4, 64, 1.25], [9000, 48, 3.5, 160, 3.8]];
+  R.curve = [[1, 0.77, 1.3, 0.8, 1], [10, 0.78, 1.9, 0.6, 1.1], [30, 0.87, 2, 1, 0.85], [80, 0.95, 2.2, 0.8, 0.55], [200, 1.4, 2.4, 1.25, 0.78], [450, 1.75, 2.5, 1.9, 0.68], [900, 2.9, 2.8, 3.4, 0.85], [1600, 3.7, 2.5, 5.4, 0.6], [2700, 5, 3, 7, 0.95], [4200, 10.5, 3.3, 24, 1.9], [6300, 18, 3.4, 48, 1.6], [9000, 31, 3.5, 72, 2]];
   const curve = (l, k) => { const C = R.curve; let i = 1; while (i < C.length - 1 && l > C[i][0]) i++; const a = C[i - 1], b = C[i], u = max(0, Math.log(max(1, l) / a[0]) / Math.log(b[0] / a[0])); return a[k] * pow(b[k] / a[k], u); };
   R.foe = (id, l, kind) => { const F = D.foes[id], cb = kind ? 2 : 0, A = R.unit(l) * curve(l, 2 + cb), Hu = R.unit(l) * curve(l, 1 + cb), U = R.unit(l), w = F.w, n = R.nref(l), hpk = kind === 'boss' ? 14 * n + 15 * n * n : kind === 'gate' ? 9 * n + 9 * n * n : 0.9 + 0.75 * n + 0.38 * n * n, ak = kind === 'boss' ? 1.7 : kind === 'gate' ? 1.5 : 1.15; return { hp: Hu * w.hp * hpk, atk: A * w.atk * ak, int: A * w.atk * ak, def: U * 0.6 * w.def, res: U * 0.6 * w.res, spd: F.spd, avd: 0.02, crt: 0.05, crd: 0.5, g: kind ? F.g : F.g * 1.15 }; };
   R.groupSize = l => { const n = R.nref(l); return 1 + n * 0.46; };
@@ -160,10 +161,11 @@
   R.bossRate = l => R.groupSize(l) / 90;
 
   /* ---- 稼ぎ ---- */
-  R.moneyOf = i => 3 + i * 0.503; /* 地域は36。最後の地域で前の版の最後と同じ額になる */
-  R.tierOf = l => { let i = 0; D.lands.forEach((d, j) => { if (d.lv <= l + 0.5) i = j; }); return i; };
+  R.moneyOf = l => 3 + 17.6 * (pow(max(1, l), 0.27) - 1) / (pow(9600, 0.27) - 1);
   R.dropRate = { stone: 0.13, kake: 0.045, item: 0.07, scrap: 0.12, ex: 1 / 4200 };
   R.gainXp = (S, xp) => { const ups = []; for (const id in S.heroes) { const h = S.heroes[id], cap = R.cap(D.heroes[id].r, h.b); let x = h.x + xp * (S.party.includes(id) ? 1 : 0.5), l = h.l; while (l < cap) { const n = R.need(l); if (x < n) break; x -= n; l++; } if (l >= cap) x = min(x, R.need(l) - 1); if (l > h.l && S.party.includes(id)) ups.push(id); h.x = x; h.l = l; } return ups; };
+  /* 欠片は、どの地域でも全員の中から */
+  R.anyKake = () => pick(D.HERO);
   R.giveKake = (S, id, n) => { const h = S.heroes[id]; if (h) h.k += n; else S.keep = Object.assign(S.keep || {}, { [id]: ((S.keep || {})[id] || 0) + n }); };
   R.giveEx = (S, id) => { const h = S.heroes[id]; if (!h) return 0; if (h.ex >= 11) { h.k += 20; return -1; } h.ex++; S.ex++; return h.ex; };
   R.addHero = (S, id) => { const h = S.heroes[id]; if (h) { h.n++; h.k += 10; return false; } S.heroes[id] = R.newHero(); if (S.keep && S.keep[id]) { S.heroes[id].k = S.keep[id]; delete S.keep[id]; } return true; };
@@ -172,21 +174,20 @@
   R.canBreak = (S, id) => { const h = S.heroes[id], r = D.heroes[id].r; return h.b < D.rar[r].step && h.k >= R.kakeNeed(r, h.b); };
   R.kill = (S, id) => { const f = S.foes[id] || (S.foes[id] = { k: 0, t: Date.now() }); f.k++; S.stat.kills++; };
 
-  /* 離れていた間に手に入る物。一分あたりに倒せる数は、戦力と適正戦力の比から決める */
+  /* 離れていた間に手に入る物。敵は戦力に合わせて強くなるので、一分あたりに倒す数はほぼ一定 */
   R.pace = (S, lv) => { const q = R.partyPow(S) / R.reqPow(lv); return 22 * min(1.5, max(0.02, q < 1 ? pow(q, 2.2) : pow(q, 0.25))); };
-  R.awayLv = S => (D.land[S.land] || D.lands[0]).lv;
   R.away = (S, ms) => {
-    const min_ = ms / 60000; if (!(min_ > 1)) return null; const ld = D.land[S.land] || D.lands[0], lv = ld.lv, tier = ld.i, out = { min: min_, kills: 0, money: 0, stone: 0, scrap: 0, kake: {}, items: [], broke: 0, lv: {}, ex: [] };
+    const min_ = ms / 60000; if (!(min_ > 1)) return null; const ld = D.land[S.land] || D.lands[0], out = { min: min_, kills: 0, money: 0, stone: 0, scrap: 0, kake: {}, items: [], broke: 0, lv: {}, ex: [] };
     const before = {}; for (const id in S.heroes) before[id] = S.heroes[id].l;
-    /* 長い時間は最大24分割し、途中のレベルアップで伸びた戦力を討伐ペースに反映する */
-    const parts = min(24, max(1, Math.ceil(min_ / 10))), dm = min_ / parts; let kills = 0, acc = 0; for (let i = 0; i < parts; i++) { acc += R.pace(S, lv) * dm; const k = floor(acc); acc -= k; if (k > 0) { kills += k; R.gainXp(S, R.xpOf(lv) * k); } }
+    /* 長い時間は最大24分割し、途中のレベルアップで伸びた戦力に、敵のレベルも合わせる */
+    const parts = min(24, max(1, Math.ceil(min_ / 10))), dm = min_ / parts; let kills = 0, acc = 0, gold = 0; const lvs = []; for (let i = 0; i < parts; i++) { const lv = R.foeLv(S); lvs.push(lv); acc += R.pace(S, lv) * dm; const k = floor(acc); acc -= k; if (k > 0) { kills += k; gold += k * R.moneyOf(lv); R.gainXp(S, R.xpOf(lv) * k); } }
     out.kills = kills; if (!kills) return out;
-    out.money = floor(kills * R.moneyOf(tier)); out.stone = R.many(kills * R.dropRate.stone * 1.5); out.scrap = R.many(kills * R.dropRate.scrap * 1.5); S.money += out.money; S.stone += out.stone;
-    const kk = R.many(kills * R.dropRate.kake); for (const id of ld.kake) { const n = floor(kk / 3) + (rnd() < kk % 3 / 3 ? 1 : 0); if (n) { out.kake[id] = n; R.giveKake(S, id, n); } }
+    out.money = floor(gold); out.stone = R.many(kills * R.dropRate.stone * 1.5); out.scrap = R.many(kills * R.dropRate.scrap * 1.5); S.money += out.money; S.stone += out.stone;
+    const kk = R.many(kills * R.dropRate.kake); const nh = D.HERO.length, add = (id, n) => { out.kake[id] = (out.kake[id] || 0) + n; R.giveKake(S, id, n); }; if (kk >= nh) for (const id of D.HERO) add(id, floor(kk / nh)); for (let i = kk % nh; i > 0; i--) add(R.anyKake(), 1);
     let ni = R.many(kills * R.dropRate.item), sum = WR.reduce((a, b) => a + b); const scrap0 = S.scrap;
-    WR.forEach((w, r) => { let n = R.many(ni * w / sum), mk = min(n, r < 2 ? 12 : r < 4 ? 30 : 60); S.stat.items += n - mk; S.stat.broke += n - mk; out.broke += n - mk; S.scrap += (n - mk) * R.scrapOf({ r }); for (let i = 0; i < mk; i++) { const it = R.makeItem(S, ld.id, floor(lv), r); if (R.take(S, it) === 'keep') out.items.push(it); else out.broke++; } });
+    WR.forEach((w, r) => { let n = R.many(ni * w / sum), mk = min(n, r < 2 ? 12 : r < 4 ? 30 : 60); S.stat.items += n - mk; S.stat.broke += n - mk; out.broke += n - mk; S.scrap += (n - mk) * R.scrapOf({ r }); for (let i = 0; i < mk; i++) { const it = R.makeItem(S, ld.id, pick(lvs), r); if (R.take(S, it) === 'keep') out.items.push(it); else out.broke++; } });
     out.scrap += S.scrap - scrap0; S.scrap = scrap0 + out.scrap;
-    const own = ld.kake.filter(i => S.heroes[i]); let ne = own.length ? R.many(kills * R.dropRate.ex) : 0; ne = min(ne, 200); for (let i = 0; i < ne; i++) { const id = pick(own); R.giveEx(S, id); out.ex.push(id); }
+    const own = Object.keys(S.heroes); let ne = own.length ? R.many(kills * R.dropRate.ex) : 0; ne = min(ne, 200); for (let i = 0; i < ne; i++) { const id = pick(own); R.giveEx(S, id); out.ex.push(id); }
     S.stat.kills += kills; S.stat.away += ms; for (const f of ld.foes) { const q = S.foes[f] || (S.foes[f] = { k: 0, t: Date.now() }); q.k += floor(kills / ld.foes.length); }
     out.items = out.items.filter(i => S.items[i.id]); for (const id in S.heroes) if (S.heroes[id].l > before[id]) out.lv[id] = [before[id], S.heroes[id].l]; return out;
   };

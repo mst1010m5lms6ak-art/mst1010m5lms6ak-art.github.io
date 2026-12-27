@@ -58,11 +58,6 @@
   };
   /* 水面。dist は岸からの深さ */
   const WATER = (x, y, o, r, s, dist) => { o.r = r; o.a = 96; const f = vn(x / 10, y / 4.6, s) * 2.6; if (dist < 1.4 + f * 0.3) return 6; if (dist > 5 && dist < 6 + f * 0.4 && h2(x >> 2, y >> 1, s) > 0.4) return 5; const w = S((y + S(x / 17 + f) * 2.2) * 0.62) + vn(x / 26, y / 9, s + 2) * 1.6; return (dist < 10 ? 3.4 : dist < 20 + f * 2 ? 2.7 : 2.2) + (w > 1.86 ? 1.4 : w > 1.6 ? 0.7 : w < -0.5 ? -0.6 : 0); };
-  /* 部屋の壁の面。d は上の縁からの深さ */
-  const FACE = {
-    brick: (x, d, H, o, r, s) => { o.r = r; const j = floor(d / 4), xx = x + (j & 1) * 5, u = ((xx % 10) + 10) % 10; return d > H - 2 ? 1 : d % 4 === 0 || u < 1 ? 1 : 3 + (h2(floor(xx / 10), j, s) > 0.6 ? 1 : 0); },
-    cake: (x, d, H, o, r, s) => { if (d < 3 + (h2(floor(x / 5), 1, s) * 4)) { o.r = R.milk; return d < 1 ? 7 : 4; } if (d === 7 || d === 8) { o.r = R.flR; return 3; } o.r = r; return d > H - 2 ? 1 : 3 + (h2(x >> 1, d >> 1, s) > 0.8 ? -1 : 0); }
-  };
 
   /* 飾り。[行, 文字→[色の並び, 段], 目の細かさ, 出やすさ, 置く面] */
   const FL = (r, p, c) => [['.a.', 'aba', '.a.', '.s.'], { a: [r, 4], b: [R.flY, 3], s: [R.grass, 2] }, c || 22, p, 0];
@@ -87,7 +82,7 @@
 
   Object.assign(R, SL.RB);
   const C = Math.cos, abs = Math.abs, max = Math.max, min = Math.min, WD = SL.world, { TW, TH } = WD;
-  /* 近未来の床と、室内の床 */
+  /* 近未来の床 */
   Object.assign(F, {
     conc: (x, y, o, r, s) => { o.r = r; const i = floor(x / 48), j = floor(y / 20), u = x - i * 48, v = y - j * 20, q = h2(i, j, s), t = vn(x / 34, y / 16, s + 2); if (u < 1 || v < 1) return 2.4; return 4 + (q > 0.75 ? 0.5 : q < 0.2 ? -0.6 : 0) + (u < 2 || v < 2 ? 0.6 : 0) + (t > 0.72 ? -0.8 : 0) + (h2(x >> 1, y, s) > 0.975 ? -1 : 0); },
     deckP: (x, y, o, r, s) => { o.r = r; const j = floor(y / 13), xx = x + (j & 1) * 16, i = floor(xx / 32), u = xx - i * 32, v = y - j * 13, q = h2(i, j, s); if (u < 1 || v < 1) return 1.8; if (u < 2 || v < 2) return 5.4; if (q > 0.9 && u > 8 && u < 24 && v > 4 && v < 9) return v & 1 ? 1.6 : 4; if (q < 0.05 && u > 13 && u < 19 && v > 5 && v < 8) { o.r = R.neon; o.a = 180; return 3; } return 3.8 + (q > 0.7 ? 0.5 : q < 0.3 ? -0.5 : 0); },
@@ -97,15 +92,7 @@
     plankD: (x, y, o, r, s) => { o.r = r; const j = floor(y / 6), v = y - j * 6, xx = x + floor(h2(j, 3, s) * 70), i = floor(xx / 70), u = xx - i * 70, q = h2(i, j, s); if (v < 1) return 1; if (u < 1) return 1.4; if ((u === 3 || u === 67) && (v === 2 || v === 4)) return 1; return 3.8 + (q > 0.66 ? 0.8 : q < 0.3 ? -0.8 : 0) + (v < 2 ? 0.7 : 0) + (h2(floor(xx / 9), y, s) > 0.86 ? -0.7 : 0); },
     wood: (x, y, o, r, s) => F.plankD(x, y, o, r, s)
   });
-  Object.assign(FACE, {
-    panel: (x, d, H, o, r, s) => { o.r = r; const u = ((x % 32) + 32) % 32; if (d > H - 2) return 1; if (d < 2) return 6; if (u < 1 || d === 3) return 1.4; if (d === 6 && u > 5 && u < 27) { o.r = R.cyan; o.a = 180; return 4; } return 3.4 + (u < 3 ? 0.8 : 0) + (d > H - 5 ? -0.8 : 0); },
-    stoneW: (x, d, H, o, r, s) => { o.r = r; const j = floor(d / 8), xx = x + (j & 1) * 9, u = ((xx % 18) + 18) % 18; return d > H - 2 ? 1 : d < 2 ? 5 : d % 8 < 1 || u < 1 ? 1.4 : 3.2 + (h2(floor(xx / 18), j, s) > 0.6 ? 0.9 : 0); },
-    plank: (x, d, H, o, r, s) => { o.r = r; const u = ((x % 9) + 9) % 9, w = ((x % 54) + 54) % 54; if (d > H - 5) return d > H - 2 ? 1 : 2; if (w < 5) return w < 1 ? 5 : w > 3 ? 1.4 : 3; if (d < 3) return 5; return 3.4 + (u < 1 ? -1.4 : 0) + (h2(floor(x / 9), 1, s) - 0.5); },
-    aquaW: (x, d, H, o, r, s) => { const w = ((x % 48) + 48) % 48; if (d < 5 || d > H - 6 || w < 4) { o.r = R.whiteR; return d < 2 || w < 1 ? 6 : d > H - 2 ? 2 : 4; } if (h2(floor(x / 7), floor(d / 5), s) > 0.92 && ((x % 7) + 7) % 7 < 5 && d % 5 > 1) { o.r = R.coral; return 5; } o.r = R.aqua; o.a = 180; return 4 - d / H * 2.4 + (S(x * 0.3 + d * 0.2) > 0.86 ? 1 : 0); }
-  });
   const DECC = {}; const decOf = g => DECC[g.id] || (DECC[g.id] = g.dec.split(' ').filter(k => D[k]).map(k => D[k]));
-  /* 建物の中では、床と壁だけを室内の物に差し替える */
-  const inner = {}; const inside = g => inner[g.id] || (inner[g.id] = Object.assign({}, g, { b: g.inF.join(' '), p: g.inF[0] === 'deckP' ? 'check ' + g.inF[1] : 'deckP ' + (g.inW[1] === 'black' ? 'steel' : g.inW[1]), r: g.inF.join(' '), c: g.inW.join(' ') + ' black', dec: '', L: 'in', wet: 0, seed: g.seed + 500, bA: null }));
   /* 地面の型と色。o は野原の地面で、野山の地域では b と同じ */
   const mats = g => g.bA || (g.bA = [g.b, g.p, g.r, g.c, g.o || g.b].map(q => q.split(' ')));
   /* 街の中を通る土の道の色 */
@@ -113,32 +100,29 @@
 
   /* 水、道、舗装、草地を、升から点へなめらかに起こす。四角い街の中と、曲がった野山を、升ごとに描き分ける */
   const PC = 26, PR = 50, OX = 5, OY = 10; /* 256点の区画に、余白つきで読む升の数 */
-  const K = new Uint8Array(PC * PR), LV = new Uint8Array(PC * PR), RDm = new Uint8Array(PC * PR), SO = new Uint8Array(PC * PR), GI = new Array(PC * PR), lvP = new Uint8Array((N + 64) * (N + 96));
+  const K = new Uint8Array(PC * PR), RDm = new Uint8Array(PC * PR), SO = new Uint8Array(PC * PR);
   /* 種類を見る点を、草の先や水ぎわの形にずらす。[横, 縦](升) */
   const jx = (x, y) => (h2(x >> 1, y >> 1, 7) - 0.5) * 0.3 + (vn(x / 11, y / 7, 9) - 0.5) * 0.8 + (vn(x / 30, y / 22, 15) - 0.5) * 0.9, jy = (x, y) => (h2(x >> 1, floor(y / 16), 8) - 0.5) * 0.7 + (vn(x / 11, y / 7, 10) - 0.5) * 0.9 + (vn(x / 30, y / 22, 16) - 0.5) * 1.5;
+  /* 二点四方に一つずつ先に求めておく値。どれもなめらかに変わるので、見た目は変わらず、手間は四分の一になる。上に四点ぶんの余白を持つ */
+  const HN = N >> 1, HM = HN + 2, JX = new Float32Array(HN * HM), JY = new Float32Array(HN * HM), GV = new Float32Array(HN * HM), EA = new Uint8Array(HN * HM), EB = new Uint8Array(HN * HM), ED = new Float32Array(HN * HM);
   const isW = e => e === 4 || e === 14;
   function chunk(id, cx, cy) {
-    const map = WD.map(id), X0 = cx * N, Y0 = cy * N, out = new Uint8Array(N * N * 4), sur = new Int8Array(N * N), o = { r: null, a: 255 }, C0 = X0 / TW - OX, R0 = Y0 / TH - OY, recs = new Set(), room = id !== 'w', edge = room ? null : WD.edge(), RG = room ? null : WD.ORDER.map(q => WD.REG[q]);
-    for (let j = 0, n = 0; j < PR; j++) for (let i = 0; i < PC; i++, n++) { const gx = max(0, min(map.W - 1, C0 + i)), gy = max(0, min(map.H - 1, R0 + j)), r = map.rec(gx, gy), k = (gy - r.y0) * r.cw + gx - r.x0; K[n] = r.k[k]; LV[n] = r.lv[k]; RDm[n] = r.rd[k]; GI[n] = r; SO[n] = !room && (K[n] === 13 || K[n] === 14 || RDm[n] === 4 || WD.REG[r.land].L === 'wild' && K[n] !== 8) ? 1 : 0; recs.add(r); }
-    const LW = N + 64, LH = N + 96, LX = X0 - 32, LY = Y0 - 64, gOf = r => r.inside ? inside(WD.REG[r.land]) : WD.REG[r.land]; let walls = 0;
-    if (room) for (let y = 0, n = 0; y < LH; y++) for (let x = 0; x < LW; x++, n++) { const l = LV[(floor((y + LY) / TH) - R0) * PC + floor((x + LX) / TW) - C0]; lvP[n] = l; if (l) walls = 1; }
-    const lvAt = (x, y) => lvP[(y - LY) * LW + x - LX], look = (wx, wy) => { const ax = wx / TW - 0.5 - C0 + jx(wx, wy), ay = wy / TH - 0.5 - R0 + jy(wx, wy), i = floor(ax), j = floor(ay), a = ax - i, b = ay - j, c0 = j * PC + i; return [c0, (1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b]; };
+    const r = WD.region(id), X0 = cx * N, Y0 = cy * N, out = new Uint8Array(N * N * 4), sur = new Int8Array(N * N), o = { r: null, a: 255 }, C0 = X0 / TW - OX, R0 = Y0 / TH - OY, ed0 = WD.edgeAt, RG = WD.ORDER.map(q => WD.REG[q]), G0 = WD.REG[id];
+    for (let j = 0, n = 0; j < PR; j++) for (let i = 0; i < PC; i++, n++) { const gx = C0 + i, gy = R0 + j, x = gx - r.x0, y = gy - r.y0, inn = x >= 0 && y >= 0 && x < r.cw && y < r.ch, k = y * r.cw + x; K[n] = inn ? r.k[k] : WD.coast(gx * TW + 8, gy * TH + 4) ? 14 : WD.river(gx * TW + 8, gy * TH + 4) ? 4 : 15; RDm[n] = inn ? r.rd[k] : 4; SO[n] = K[n] === 13 || K[n] === 14 || K[n] === 15 || K[n] === 5 || RDm[n] === 4 || G0.L === 'wild' && K[n] !== 8 ? 1 : 0; }
+    let anyS = 0; for (const e of SO) anyS |= e;
+    if (anyS) for (let j = 0, n = 0; j < HM; j++) for (let i = 0; i < HN; i++, n++) { const wx = X0 + i * 2, wy = Y0 - 4 + j * 2, a = JX[n] = jx(wx, wy), b = JY[n] = jy(wx, wy); if (j < 2) continue; GV[n] = WD.grove(wx, wy); const e = ed0(wx + a * 1.4 * TW, wy + b * 1.4 * TH); EA[n] = e[0]; EB[n] = e[1]; ED[n] = e[2]; }
+    const look = (wx, wy) => { const n = ((wy - Y0 + 4) >> 1) * HN + ((wx - X0) >> 1), ax = wx / TW - 0.5 - C0 + (anyS ? JX[n] : 0), ay = wy / TH - 0.5 - R0 + (anyS ? JY[n] : 0), i = floor(ax), j = floor(ay), a = ax - i, b = ay - j, c0 = j * PC + i; return [c0, (1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b]; };
     const wAt = (wx, wy) => { const q = look(wx, wy); let m = 0; for (let e = 0; e < 4; e++) { const c = q[0] + (e & 1) + (e >> 1) * PC; if (isW(K[c]) && SO[c]) m += q[e + 1]; } return m; };
     for (let py = 0, n = 0; py < N; py++) for (let px = 0; px < N; px++, n++) {
-      const wx = px + X0, wy = py + Y0, ci = (px >> 4) + OX, cj = (py >> 3) + OY; let c = cj * PC + ci, k = K[c], v = 0, col = 0, shade = 1; const rec = GI[c]; o.a = 255; o.r = null;
-      if (room) {
-        const g = gOf(rec), s = g.seed * 100, bA = mats(g), fc = bA[3], fh = 40, lv = walls ? lvAt(wx, wy) : 0; let fd = 0; if (walls) for (let d = 1; d <= fh * 2; d++) if (wy - d - LY >= 0 && lvAt(wx, wy - d) - lv >= Math.ceil(d / fh)) { fd = d; break; }
-        if (lv && !fd) { o.r = R.black; const d = wy + 3 - LY < LH && !lvAt(wx, wy + 3), e = !lvAt(wx - 2, wy) || !lvAt(wx + 2, wy) || (wy - 3 >= LY && !lvAt(wx, wy - 3)); v = d ? 7 : e ? 5 : 1; if (d || e) o.r = R[fc[1]] || R.steel; col = 9; }
-        else if (fd) { const dd = (fd - 1) % fh + 1; v = (FACE[fc[0]] || FACE.brick)(wx, dd, fh, o, R[fc[1]] || R.rockF, s) - (o.a === 180 ? 0 : dd > fh * 0.75 ? 1.1 : dd > fh * 0.45 ? 0.5 : 0); col = 9; }
-        else { const m = k === 1 ? bA[1] : k === 2 || k === 7 ? bA[2] : bA[0]; v = F[m[0]](wx, wy, o, R[m[1]] || R.concF, s + (k === 1 ? 20 : k === 2 ? 40 : 0)); col = k === 1 ? 2 : k === 2 ? 1 : 0; if (lvAt(wx - 2, wy)) v -= 1.4; else if (lvAt(wx - 7, wy)) v -= 0.6; if (wy - 42 >= LY && lvAt(wx, wy - 42)) v -= 0.9; }
-      } else {
+      const wx = px + X0, wy = py + Y0, ci = (px >> 4) + OX, cj = (py >> 3) + OY; let c = cj * PC + ci, k = K[c], v = 0, col = 0, shade = 1; o.a = 255; o.r = null;
+      {
         /* なめらかに描くか、四角く描くか。まわりの四升の重みで決める */
-        const q = look(wx, wy), c0 = q[0]; let mS = 0, mW = 0, mSea = 0, mR = 0, mB = 0, mP = 0, mH = 0, hb = 0, hc = -1; for (let e = 0; e < 4; e++) { const c1 = c0 + (e & 1) + (e >> 1) * PC, z = q[e + 1], t = K[c1]; if (SO[c1]) { mS += z; if (isW(t)) mW += z; if (t === 14) mSea += z; if (t === 10) { mB += z; mR += z; } if (t === 2) mR += z; if (t === 1) mP += z; if (t === 12) mH += z; } else if (z > hb) { hb = z; hc = c1; } }
+        const q = look(wx, wy), c0 = q[0]; let mS = 0, mW = 0, mSea = 0, mR = 0, mB = 0, mP = 0, mH = 0, hb = 0, hc = -1; for (let e = 0; e < 4; e++) { const c1 = c0 + (e & 1) + (e >> 1) * PC, z = q[e + 1], t = K[c1]; if (SO[c1]) { mS += z; if (isW(t)) mW += z; if (t === 14) mSea += z; if (t === 10) { mB += z; mR += z; } if (t === 2 || t === 5) mR += z; if (t === 1) mP += z; if (t === 12) mH += z; } else if (z > hb) { hb = z; hc = c1; } }
         const soft = mS > 0.5 || SO[c] && mS > 0.3;
         if (soft) {
           /* 境。向こうの地域の地面が、大小のかたまりで少しずつ入り込む */
-          const wi = (max(0, min(WD.WH - 1, floor(wy / TH + jy(wx, wy) * 1.4)))) * WD.WW + max(0, min(WD.WW - 1, floor(wx / TW + jx(wx, wy) * 1.4))), ed = edge[2][wi] * 2; let g = RG[edge[0][wi]], gr = g;
-          if (ed < 170) { const f = vn(wx / 58, wy / 38, 81) * 0.5 + vn(wx / 19, wy / 12, 82) * 0.32 + h2(wx >> 1, wy >> 1, 83) * 0.18, g2 = RG[edge[1][wi]]; if (f - 0.5 > ed / 170 * 0.42) g = g2; if (h2(wx >> 1, wy >> 1, 84) * 0.5 + vn(wx / 14, wy / 9, 85) * 0.5 - 0.5 > ed / 90 * 0.4) gr = g2; }
+          const hn = ((py + 4) >> 1) * HN + (px >> 1), ed = ED[hn], far = RG[EB[hn]]; let g = RG[EA[hn]], gr = g;
+          if (ed < 170) { const f = vn(wx / 58, wy / 38, 81) * 0.5 + vn(wx / 19, wy / 12, 82) * 0.32 + h2(wx >> 1, wy >> 1, 83) * 0.18, g2 = far; if (f - 0.5 > ed / 170 * 0.42) g = g2; if (h2(wx >> 1, wy >> 1, 84) * 0.5 + vn(wx / 14, wy / 9, 85) * 0.5 - 0.5 > ed / 90 * 0.4) gr = g2; }
           const wild = g.L === 'wild', s = g.seed * 100, bA = mats(g), lip = R[bA[4][1]] || R.grass;
           if (mW - mB > 0.5 || mB === 0 && mW > 0.5) {
             /* 水。浅い岸から深い所へ、段を作らずに沈める */ const w = mSea > mW * 0.5 ? 'seaBay' : gr.w, r = R[w] || R.river; let up = 0; for (let d = 1; d <= 4; d++) if (wAt(wx, wy - d) <= 0.5) { up = d; break; } col = 3; if (up && up < 3) { o.r = lip; v = up < 2 ? 1.4 : 0.8; } else { v = WATER(wx, wy, o, r, gr.seed * 100, max(up ? 0 : 1, (mW - 0.5) * 34)); if (up) v = max(0, v - 2); if (w === 'iceW') o.a = 210; }
@@ -148,10 +132,10 @@
           else {
             const p = wild && mP > 0.5, m = wild ? p ? bA[1] : bA[0] : bA[4]; v = F[m[0]](wx, wy, o, R[m[1]] || R.grass, s + (p ? 20 : 0)); col = p ? 2 : 0; if (p && mP < 0.58 && m[0] !== 'paddy') v += 0.8;
             /* 道のふちは草がかぶさって影が落ち、水ぎわは明るい。街の舗装との境は土がのぞく */ if (mR > 0.36) v -= 0.9; else if (mR > 0.24) v += 0.7; if (mW > 0.3) v += 0.9; if (mS < 0.72 && hb > 0.2 && m[0] !== 'snow') v -= 0.8;
-            /* 林の下は暗く、葉のすき間から日が落ちる */ const gv = WD.grove(wx, wy); if (gv > 0.55) { const a = min(1, (gv - 0.55) / 0.07), h = vn(wx / 15, wy / 9, 87) + (h2(wx >> 1, wy >> 1, 88) - 0.5) * 0.16; shade = h > 0.68 ? 1.1 : 1 - (o.r[4][0] + o.r[4][1] + o.r[4][2] > 540 ? 0.12 : 0.3) * a; }
+            /* 林の下は暗く、葉のすき間から日が落ちる */ const gv = GV[hn]; if (gv > 0.55) { const a = min(1, (gv - 0.55) / 0.07), h = vn(wx / 15, wy / 9, 87) + (h2(wx >> 1, wy >> 1, 88) - 0.5) * 0.16; shade = h > 0.68 ? 1.1 : 1 - (o.r[4][0] + o.r[4][1] + o.r[4][2] > 540 ? 0.12 : 0.3) * a; }
           }
         } else {
-          if (SO[c] && hc >= 0) { c = hc; k = K[c]; } const g = gOf(GI[c]), s = g.seed * 100, bA = mats(g), fc = bA[3], cu = R[fc[1]] || R.concF, L = K[c - 1], Rr = K[c + 1], U = K[c - PC], Dn = K[c + PC], ux = wx & 15, uy = wy & 7, same = c === cj * PC + ci;
+          if (SO[c] && hc >= 0) { c = hc; k = K[c]; } const g = G0, s = g.seed * 100, bA = mats(g), fc = bA[3], cu = R[fc[1]] || R.concF, L = K[c - 1], Rr = K[c + 1], U = K[c - PC], Dn = K[c + PC], ux = wx & 15, uy = wy & 7, same = c === cj * PC + ci;
           if (k === 4) { /* 四角い池。縁石で囲む */ let up = 0; for (let d = 1; d <= 4; d++) if (K[(((py - d) >> 3) + OY) * PC + ci] !== 4) { up = d; break; } col = 3; if (up) { o.r = cu; v = up < 3 ? 1.6 : 0.8; } else v = WATER(wx, wy, o, R[g.w] || R.river, s, 12 + vn(wx / 30, wy / 14, s) * 14); if (g.w === 'iceW' && !up) o.a = 210; }
           else if (k === 12) { o.r = /sand|moon|rock|snow|ice|white|grid|plate|deck|circuit|frost/.test(g.b) ? cu : R.leafD; const q2 = S(wx * 0.7 + S(wy * 0.6) * 1.3) + S(wy * 0.95); v = 3 + (q2 > 0.7 ? 1.4 : q2 < -0.8 ? -1.2 : 0); if (U !== 12 && uy < 2) v += 1.6; if (Dn !== 12 && uy > 4) v = 1; col = 9; }
           else if (k === 10) { const pl = /plank/.test(g.r); v = pl ? F.plankD(wx, wy, o, R.wood, 3) : F.plate(wx, wy, o, R.steel, 3); if (same && (isW(L) && ux < 4 || isW(Rr) && ux > 11 || isW(U) && uy < 3 || isW(Dn) && uy > 4)) { o.r = R.whiteR; v = isW(L) && ux < 1 || isW(Rr) && ux === 12 || isW(U) && uy < 1 || isW(Dn) && uy === 5 ? 7 : 4; } col = 1; }
@@ -174,30 +158,33 @@
     }
     /* 飾り、建物の影、建物、灯り */
     const lights = [], props = [];
-    for (const r of recs) {
-      const g = gOf(r), s = g.seed * 100; if (!r.inside) {
-        decOf(g).forEach((d, di) => { const [rows, key, cs, p, on] = d, dw = rows[0].length, dh = rows.length; for (let j = floor(Y0 / cs); j <= (Y0 + N) / cs; j++) for (let i = floor(X0 / cs); i <= (X0 + N) / cs; i++) { if (h2(i, j, s + 200 + di) > p * 0.55) continue; const x = floor((i + h2(i, j, s + 220 + di)) * cs) - X0, y = floor((j + h2(i, j, s + 240 + di)) * cs) - Y0; if (x < 0 || y < 0 || x + dw >= N || y + dh >= N) continue; const cc = ((y >> 3) + OY) * PC + (x >> 4) + OX; if (GI[cc] !== r || g.L !== 'wild' && SO[cc]) continue; const m = sur[(y + dh - 1) * N + x + (dw >> 1)], m2 = sur[y * N + x], m3 = sur[y * N + x + dw - 1]; if (m === 9 || m === 3 || m2 !== m || m3 !== m || (on >= 0 && m !== on)) continue; for (let v = 0; v < dh; v++) for (let u = 0; u < dw; u++) { const q = key[rows[v][u]]; if (!q) continue; const t = ((y + v) * N + x + u) * 4, c = q[0][q[1]]; out[t] = c[0]; out[t + 1] = c[1]; out[t + 2] = c[2]; out[t + 3] = q[2] || 255; } } });
+    {
+      const g = G0, s = g.seed * 100; {
+        decOf(g).forEach((d, di) => { const [rows, key, cs, p, on] = d, dw = rows[0].length, dh = rows.length; for (let j = floor(Y0 / cs); j <= (Y0 + N) / cs; j++) for (let i = floor(X0 / cs); i <= (X0 + N) / cs; i++) { if (h2(i, j, s + 200 + di) > p * 0.55) continue; const x = floor((i + h2(i, j, s + 220 + di)) * cs) - X0, y = floor((j + h2(i, j, s + 240 + di)) * cs) - Y0; if (x < 0 || y < 0 || x + dw >= N || y + dh >= N) continue; const cc = ((y >> 3) + OY) * PC + (x >> 4) + OX; if (K[cc] === 15 || K[cc] === 5 || g.L !== 'wild' && SO[cc]) continue; const m = sur[(y + dh - 1) * N + x + (dw >> 1)], m2 = sur[y * N + x], m3 = sur[y * N + x + dw - 1]; if (m === 9 || m === 3 || m2 !== m || m3 !== m || (on >= 0 && m !== on)) continue; for (let v = 0; v < dh; v++) for (let u = 0; u < dw; u++) { const q = key[rows[v][u]]; if (!q) continue; const t = ((y + v) * N + x + u) * 4, c = q[0][q[1]]; out[t] = c[0]; out[t + 1] = c[1]; out[t + 2] = c[2]; out[t + 3] = q[2] || 255; } } });
         const dark = (x, y, a) => { const px = x - X0, py = y - Y0; if (px < 0 || py < 0 || px >= N || py >= N) return; const t = (py * N + px) * 4; if (out[t + 3] === 180) return; out[t] *= a; out[t + 1] *= a * 1.02; out[t + 2] = min(255, out[t + 2] * (a + 0.08)); };
-        const see = r.builds.filter(b => !(b.x > X0 + N + 20 || b.x + b.w + b.sk + 60 < X0 || b.y + 30 < Y0 || b.y - b.f - b.d > Y0 + N));
-        /* 影は全部の建物のぶんを先に落とす。左上からの日で、側面の足もとから右へのび、手前にも細く回る */
-        for (const b of see) { const q = min(40, b.f * 0.42) | 0; for (let y = 0; y < 7; y++) for (let x = (y >> 1); x < b.w + (q >> 1); x++) dark(b.x + x, b.y + y, 0.56 + y * 0.06); for (let h = 0; h < b.d; h++) { const x0 = b.x + b.w + floor(h / b.d * b.sk), y = b.y - 1 - h; if (y < Y0 || y >= Y0 + N) continue; const m = floor(q * min(1, 0.5 + h / 24)); for (let x = 0; x < m; x++) dark(x0 + x, y, x > m - 3 ? 0.76 : 0.58 + x / m * 0.08); } }
+        const see = r.builds.filter(b => !(b.x > X0 + N + 8 || b.x + b.w + 80 < X0 || b.y + 40 < Y0 || b.y - b.d > Y0 + N));
+        /* 足もとの影。左上からの日で右へのび、壁ぎわは四方とも暗い。建物そのものは gfx.js が立てて描く */
+        for (const b of see) { const q = min(56, 12 + b.f * 0.34) | 0; for (let y = 1; y < 9; y++) for (let x = -2; x < b.w + 2; x++) dark(b.x + x, b.y + y - 1, 0.5 + y * 0.055); for (let h = -6; h < b.d; h++) { const y = b.y - 1 - h, m = floor(q * min(1, (h + 6) / 20)); for (let x = 0; x < m; x++) dark(b.x + b.w + x, y, x > m - 3 ? 0.76 : 0.56 + x / m * 0.1); for (let x = 1; x < 4; x++) dark(b.x - x, y, 0.66 + x * 0.08); } }
         for (const b of see) {
-          SL.drawBuild(b, out, X0, Y0, N);
           /* 濡れた路面には、窓明かりがにじむ */
-          if (g.wet) for (let y = 1; y < 30; y++) { const py = b.y + y - Y0; if (py < 0 || py >= N) continue; for (let x = 0; x < b.w; x++) { const px = b.x + x - X0; if (px < 0 || px >= N) continue; const wv = floor(S(y * 1.1) * 2), sy = py - y * 2 + 1; if (sy < 0) continue; const t = (py * N + px) * 4, q2 = (sy * N + max(0, min(N - 1, px + wv))) * 4; if (out[q2 + 3] === 180 && out[t + 3] !== 180 && (y & 1 || h2(b.x + x >> 1, b.y + y, 3) > 0.4)) { const a = 0.55 * (1 - y / 30); out[t] += (out[q2] - out[t]) * a; out[t + 1] += (out[q2 + 1] - out[t + 1]) * a; out[t + 2] += (out[q2 + 2] - out[t + 2]) * a; } } }
-          if (b.door >= 0) lights.push([b.x + b.door, b.y - 10, 46, 0]); if (g.neon || g.night) { const n = Math.max(1, Math.round(b.w / 90)); for (let i = 0; i < n; i++) lights.push([b.x + b.w * (i + 0.5) / n, b.y - 26, 64, 1 + (b.s + i) % 3]); }
+          if (g.wet && SL.STYLE) { const st = SL.STYLE[b.t], q3 = { r: null, a: 255 }; for (let y = 1; y < 34; y++) { const py = b.y + y - Y0; if (py < 0 || py >= N) continue; for (let x = 0; x < b.w; x++) { const px = b.x + x - X0, u = x + floor(S(y * 1.1) * 2); if (px < 0 || px >= N || u < 0 || u >= b.w || y * 2 >= b.f) continue; q3.a = 255; q3.r = null; const kk = st.f(b, u, y * 2, q3); if (q3.a !== 180) continue; const t = (py * N + px) * 4; if (out[t + 3] === 180 || !(y & 1 || h2(b.x + x >> 1, b.y + y, 3) > 0.4)) continue; const a = 0.6 * (1 - y / 34), c2 = q3.r[max(0, min(7, Math.round(kk)))]; for (let e = 0; e < 3; e++) out[t + e] += (c2[e] - out[t + e]) * a; } } }
+          if (b.door >= 0) lights.push([b.x + b.door, b.y + 4, 16, 46, 0]); if (g.neon || g.night) { const n = Math.max(1, Math.round(b.w / 90)); for (let i = 0; i < n; i++) lights.push([b.x + b.w * (i + 0.5) / n, b.y + 3, 30, 64, 1 + (b.s + i) % 3]); }
         }
       }
       for (const p of r.props) if (floor(p[1] / N) === cx && floor(p[2] / N) === cy) props.push(p);
-      for (const q of r.doors) if (floor(q.x / N) === cx && floor(q.y / N) === cy) props.push(['matD', q.x, q.y - 1, 0]);
     }
     return { rgba: out, props, lights: lights.filter(q => floor(q[0] / N) === cx && floor(q[1] / N) === cy) };
   }
   /* 地図の縮小。1升を1点にする。kind の色は、その土地の床の色から取る */
-  function mini(id, k) {
-    const map = WD.map(id), z = k || 1, w = floor(map.W / z), h = floor(map.H / (z * 2)), out = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const cx = x * z, cy = y * z * 2, r = map.rec(cx, cy), g = r.inside ? inside(WD.REG[r.land]) : WD.REG[r.land], i = (cy - r.y0) * r.cw + cx - r.x0, e = r.k[i], q = mats(g).map(q => q[1]), soft = r.rd[i] === 4; let c = e === 2 || e === 7 || e === 10 ? soft && g.L !== 'wild' ? [R[trailOf(g)[1]], 5] : [R[q[2]], 6] : e === 4 ? [R[g.w] || R.river, 3] : e === 14 ? [R.seaBay, 3] : e === 5 ? [R[q[3]] || R.rockF, 1] : e === 6 ? [R[q[3]] || R.rockF, 3] : e === 8 ? [R[q[3]] || R.rockF, 2] : e === 1 ? [R[q[1]], 3] : e === 12 ? [R.leafD, 3] : e === 13 || g.L === 'wild' ? [R[q[4]], e === 11 ? 2 : 4] : [R[q[0]], 4]; if (r.inside && r.lv[i]) c = [R.black, 1]; c = (c[0] || R.concF)[c[1]]; const t = (y * w + x) * 4; out[t] = c[0]; out[t + 1] = c[1]; out[t + 2] = c[2]; out[t + 3] = 255; } return { rgba: out, w, h };
+  function mini(id) {
+    if (id === 'w') return whole(); const r = WD.region(id), g = WD.REG[id], w = r.cw, h = r.ch >> 1, out = new Uint8Array(w * h * 4), q = mats(g).map(q => q[1]);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * 2 * w + x, e = r.k[i], soft = r.rd[i] === 4; let c = e === 2 || e === 10 ? soft && g.L !== 'wild' ? [R[trailOf(g)[1]], 5] : [R[q[2]], 6] : e === 4 ? [R[g.w] || R.river, 3] : e === 14 ? [R.seaBay, 3] : e === 8 ? [R[q[3]] || R.rockF, 2] : e === 1 ? [R[q[1]], 3] : e === 12 ? [R.leafD, 3] : e === 13 || g.L === 'wild' ? [R[q[4]], e === 11 ? 2 : 4] : [R[q[0]], 4], m = 1; if (e === 15 || e === 5) { const n = WD.REG[WD.own(x + r.x0, y * 2 + r.y0)]; c = [R[mats(n)[4][1]], e === 5 ? 6 : 4]; m = 0.55; } c = (c[0] || R.concF)[c[1]]; const t = (y * w + x) * 4; out[t] = c[0] * m; out[t + 1] = c[1] * m; out[t + 2] = c[2] * m; out[t + 3] = 255; } return { rgba: out, w, h };
   }
-  const used = id => { const g = WD.REG[id], s = new Set(['glint', 'matD']); g.prL.concat(g.rimL).forEach(q => s.add(q[0])); return [...s].filter(k => SL.props[k]); };
-  const usedIn = id => { const s = new Set(['glint']); WD.REG[id].inL.forEach(q => s.add(q[0])); return [...s].filter(k => SL.props[k]); };
-  SL.land = { chunk, mini, used, usedIn, N, TILT, REG: WD.REG, h2, vn, fb, ramps: R, DARK };
+  /* 世界の全体図。割り付け図の一升を一点にし、地域の中身は作らずに、土地の色と海と川と林だけで描く */
+  function whole() {
+    const w = WD.GW, h = WD.GH >> 1, out = new Uint8Array(w * h * 4), Z = WD.K * TW, E = WD.edge(), B = WD.ORDER.map(id => { const g = WD.REG[id], m = mats(g); return { g, a: R[m[4][1]] || R.grass, c: R[m[0][1]] || R.concF, d: R[m[3][1]] || R.rockF, p: R[m[2][1]] || R.road }; });
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * 2 * w + x, X = (x + 0.5) * Z, Y = (y + 0.5) * Z, t = (y * w + x) * 4, b = B[E[0][i]], city = b.g.L !== 'wild'; let c; if (WD.coast(X, Y)) c = R.seaBay[3]; else if (WD.river(X, Y)) c = (R[b.g.w] || R.river)[3]; else if (city && E[2][i] > 7) { const u = x % 7, v = y % 5, q = h2(x / 7 | 0, y / 5 | 0, b.g.seed); c = u === 0 || v === 0 ? b.p[5] : q < 0.18 ? b.a[4] : q < 0.6 ? b.d[3] : b.c[u < 3 ? 5 : 3]; } else c = WD.grove(X, Y) > 0.58 ? b.a[2] : b.a[vn(x / 9, y / 7, 3) > 0.6 ? 5 : 4]; out[t] = c[0]; out[t + 1] = c[1]; out[t + 2] = c[2]; out[t + 3] = 255; } return { rgba: out, w, h };
+  }
+  const used = id => { const g = WD.REG[id], s = new Set(['glint']); g.prL.concat(g.rimL).forEach(q => s.add(q[0])); return [...s].filter(k => SL.props[k]); };
+  SL.land = { chunk, mini, used, N, TILT, REG: WD.REG, h2, vn, fb, ramps: R, DARK };
 })(typeof window !== 'undefined' ? window : self);

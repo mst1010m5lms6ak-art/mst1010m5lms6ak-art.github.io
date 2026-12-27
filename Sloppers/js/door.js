@@ -51,7 +51,7 @@
       if (ph === 'end') g.light(cx, fy - 10, 230, [1, 0.88, 0.7], 0.55);
       for (let k = parts.length - 1; k >= 0; k--) { const p = parts[k]; p.t += dt; if (p.t > p.l) { parts.splice(k, 1); continue; } p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; g.box(g.snap(p.x), g.snap(p.y), p.t > p.l * 0.6 ? 1 : p.s, p.t > p.l * 0.6 ? 1 : p.s, p.c, 1, 0.9); }
       if (ph === 'show' && q) { const a = min(1, t / 0.14); plate(q, a, max(sh.top + 18, fy - 168) + (1 - a) * 6); }
-      const oy = fy - 4, tl = []; for (const x of [cx - 256, cx]) { tl.push({ t: g.chunks.roomB, x, y: oy - 256, wx: 0, wy: 0 }, { t: g.chunks.roomF, x, y: oy, wx: 0, wy: 0 }); } g.render(E, 0, 0, tl);
+      const oy = fy - 4, tl = []; for (const x of [cx - 256, cx]) { tl.push({ t: g.chunks.roomB, x, y: oy - 256, wx: 0, wy: 0 }, { t: g.chunks.roomF, x, y: oy, wx: 0, wy: 0 }); } g.render(E, null, tl);
     }
     return dr;
   };

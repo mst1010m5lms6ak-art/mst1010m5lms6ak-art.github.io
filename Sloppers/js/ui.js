@@ -1,4 +1,4 @@
-/* 画面の骨組み。部品の作り方、画面の重ね方、見出し、下の五つの札、小窓、知らせ。
+/* 画面の骨組み。部品の作り方、画面の重ね方、見出し、下の六つの札、小窓、知らせ。
    常に上半分(#view / #top)は表示専用、下半分(#desk)のみで全操作を行う。同じ札をもう一度押すと戦いへ戻る */
 (function () {
   'use strict';
@@ -28,8 +28,8 @@
     ui.money = () => { for (const k in amt) text(amt[k], T.num(S()[k])); };
     back.append(I.icon('back', 2)); back.addEventListener('click', () => { snd('back', 0.5); if (stacks[cur].length > 1) ui.back(); else ui.home(); });
 
-    /* 下の五つ */
-    const NAV = [['hero', '冒険者'], ['gear', '装備'], ['place', '行き先'], ['call', '召喚'], ['more', 'その他']], nb = {}, nav = $('nav');
+    /* 下の六つ */
+    const NAV = [['hero', '冒険者'], ['gear', '装備'], ['place', '行き先'], ['call', '召喚'], ['dex', '図鑑'], ['tune', '設定']], nb = {}, nav = $('nav');
     for (const [k, n] of NAV) { const m = el('span', 'mk', I.icon('mark', 1)); const b = nb[k] = btn('nv', () => ui.tab(k), I.icon(k, 2), el('span', 'nt', n), m); nav.append(b); }
     ui.mark = (k, on) => cls(nb[k], 'has', on);
 

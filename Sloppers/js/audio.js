@@ -1,20 +1,62 @@
-/* Sloppers / Astra 1.4 — Sound原音。再生は同梱音源だけを使う。 */
+/* Sloppers / Astra 1.8 — Sound原音。再生は同梱音源だけを使う。 */
 (() => {
   'use strict';
   const N = window.SL.snd = {};
   const tracks = {
-    sougen: 'canal', yamazato: 'grove', dennou: 'night', kashi: 'candy',
-    jouki: 'mill', yuki: 'snow', sabaku: 'sand', bochi: 'memory',
-    kaitei: 'reef', getsumen: 'orbit', kousoku: 'road', chikurin: 'bamboo',
-    tower: 'lift', boss: 'boss'
+    sougen: 'canal', ekimae: 'ekimae', okujou: 'okujou', yamazato: 'grove',
+    yokocho: 'yokocho', drone: 'drone', dennou: 'night', kanban: 'kanban',
+    suisou: 'suisou', kashi: 'candy', jihanki: 'jihanki', densan: 'densan',
+    jouki: 'mill', kanjou: 'kanjou', yuuen: 'yuuen', danchi: 'danchi',
+    yuki: 'snow', onshitsu: 'onshitsu', kuukou: 'kuukou', sabaku: 'sand',
+    taiyou: 'taiyou', kaitai: 'kaitai', bochi: 'memory', denwa: 'denwa',
+    kanchou: 'kanchou', kaitei: 'reef', shiokumi: 'shiokumi', ichiba: 'ichiba',
+    getsumen: 'orbit', kidou: 'lift', kouku: 'kouku', kousoku: 'road',
+    mokei: 'mokei', kenpin: 'kenpin', chikurin: 'bamboo', hakushi: 'hakushi'
   };
+  const bossTracks = { gantetsu: 'iron', sekkan: 'iron', meguri: 'iron', hokorobi: 'stitch' };
+  // 旧音源も新曲と同程度の聴感音量へ。ボス戦は約1dB上げる。
+  const trim = { canal: .73, grove: .8, night: .86, candy: .75, snow: .74, sand: .72,
+    memory: 1.05, reef: .86, orbit: .9, road: .73, bamboo: .81, boss: .83, iron: 1.12, stitch: 1.12 };
   // 前後250msは隣の周回。MP3の先頭遅延があっても周期は変わらない。
-  const periods = {"canal": 44.0, "grove": 43.64, "night": 38.4, "candy": 44.31, "mill": 16.0, "snow": 45.33, "sand": 46.08, "memory": 45.6, "reef": 45.82, "orbit": 36.0, "road": 44.57, "bamboo": 41.74, "lift": 44.0, "boss": 35.2};
+  const periods = {
+    canal: 44.0, grove: 43.64, night: 38.4, candy: 44.31,
+    mill: 48.0, snow: 45.33, sand: 46.08, memory: 45.6,
+    reef: 45.82, orbit: 36.0, road: 44.57, bamboo: 41.74,
+    lift: 44.0, boss: 35.2, ekimae: 42.69, okujou: 47.14,
+    yokocho: 48.0, drone: 44.4, kanban: 41.38, suisou: 46.36,
+    jihanki: 43.06, kanjou: 38.18, yuuen: 35.29, onshitsu: 35.0,
+    densan: 36.0, danchi: 41.74, kuukou: 39.28, taiyou: 44.75,
+    kaitai: 45.96, denwa: 41.86, kanchou: 42.58, shiokumi: 40.75,
+    ichiba: 33.68, kouku: 47.21, mokei: 44.44, kenpin: 45.0,
+    hakushi: 47.14, iron: 38.92, stitch: 48.0
+  };
   // fx.wav の開始位置、長さ（24kHzのサンプル数）
-  const cuts = {"swing":[1200,2819],"cut":[5219,8298],"cut2":[14717,16150],"blunt":[32067,5236],"blunt2":[38503,8116],"stab":[47819,4005],"stab2":[53024,6970],"pop":[61194,2557],"pop2":[64951,6528],"art":[72679,4736],"art2":[78615,11371],"boom":[91186,22102],"gun":[114488,6557],"bow":[122245,8659],"orb":[132104,10841],"crit":[144145,2699],"miss":[148044,2552],"heal":[151796,11052],"wall":[164048,9661],"stun":[174909,8465],"break":[184574,20497],"die":[206271,9263],"fall":[216734,25489],"down":[243423,14409],"rise":[259032,19697],"cast":[279929,5939],"cast3":[287068,19944],"item":[308212,6565],"rare":[315977,34791],"level":[351968,10786],"boss":[363954,32738],"win":[397892,38876],"wipe":[437968,29388],"floor":[468556,12103],"glint":[481859,8895],"tap":[491954,1641],"back":[494795,2376],"ok":[498371,6655],"no":[506226,5001],"node":[512427,7573],"limit":[521200,47705],"clang":[570105,4935],"hum":[576240,27118],"door0":[604558,5984],"door1":[611742,12429],"door2":[625371,14159],"door3":[640730,15474],"door4":[657404,47318],"door5":[705922,43609],"door6":[750731,40521]};
-  const buttons = new Set(['tap','back','ok','no','node','clang']);
-  const regular = new Set(['swing','cut','blunt','stab','pop','art','gun','bow','orb','miss','crit','die']);
-  const focus = new Set(['boss','rare','limit','break','win','wipe','fall','level']);
+  const cuts = {
+    swing: [1200, 2819], cut: [5219, 8298], cut2: [14717, 16150], blunt: [32067, 5236],
+    blunt2: [38503, 8116], stab: [47819, 4005], stab2: [53024, 6970], pop: [61194, 2557],
+    pop2: [64951, 6528], art: [72679, 4736], art2: [78615, 11371], boom: [91186, 22102],
+    gun: [114488, 6557], bow: [1103897, 3154], orb: [132104, 10841], crit: [144145, 2699],
+    miss: [148044, 2552], heal: [151796, 11052], wall: [164048, 9661], stun: [174909, 8465],
+    break: [184574, 20497], die: [206271, 9263], fall: [216734, 25489], down: [243423, 14409],
+    rise: [259032, 19697], cast: [279929, 5939], cast3: [287068, 19944], item: [308212, 6565],
+    rare: [315977, 34791], level: [351968, 10786], boss: [363954, 32738], win: [397892, 38876],
+    wipe: [437968, 29388], floor: [468556, 12103], glint: [481859, 8895], tap: [491954, 1641],
+    back: [494795, 2376], ok: [498371, 6655], no: [506226, 5001], node: [512427, 7573],
+    limit: [521200, 47705], clang: [570105, 4935], hum: [576240, 27118], door0: [604558, 5984],
+    door1: [611742, 12429], door2: [625371, 14159], door3: [640730, 15474], door4: [657404, 47318],
+    door5: [705922, 43609], door6: [750731, 40521], fist: [792452, 3438], boot: [797090, 6413],
+    shards: [804703, 9875], servo: [815778, 30156], clasp: [847134, 11036], salvage: [859370, 10276],
+    draw: [870846, 15731], arc: [887777, 2966], frost: [891943, 9025], flare: [902168, 9344],
+    latch: [912712, 6835], unclip: [920747, 14841], exit: [936788, 18479], trade: [956467, 8302],
+    furnace: [965969, 20039], surge: [987208, 18720], glacier: [1007128, 11536], shatter: [1019864, 19947],
+    arrival: [1041011, 34175], punch2: [1076386, 12749], kick2: [1090335, 7414], wind: [1098949, 3748]
+  };
+  const buttons = new Set(['tap','back','ok','no','node','clang','clasp','unclip','trade','salvage']);
+  const regular = new Set(['swing','wind','cut','blunt','stab','pop','art','gun','bow','orb','miss','crit','die','boot','fist']);
+  const focus = new Set(['boss','rare','limit','break','win','wipe','fall','level','servo','shatter','arrival']);
+  const variants = { fist: 'punch2', boot: 'kick2' };
+  const impact = new Set(['cut2','stab2','blunt2','art2','pop2','flare','arc','frost','boom','furnace','surge','glacier']);
+  let nextHit = 0, nextSkill = 0;
   const cache = new Map(), voices = new Set(), last = new Map(), positions = new Map();
   let ac, music, effects, duck, bank, loading, current, pending, firstTap;
   let area = '', boss = false, hidden = false, bgm = .35, se = .45;
@@ -67,7 +109,7 @@
   }
   function start(key, buffer) {
     const src = ac.createBufferSource(), level = ac.createGain();
-    const now = ac.currentTime, pos = positions.get(key) || 0, fade = key === 'boss' ? .32 : .72;
+    const now = ac.currentTime, pos = positions.get(key) || 0, fade = boss ? .32 : .72;
     stop(fade);
     src.buffer = buffer;
     src.loop = true;
@@ -75,14 +117,14 @@
     src.loopEnd = .25 + periods[key];
     src.connect(level).connect(music);
     level.gain.value = 0;
-    gain(level.gain, 1, fade / 3);
+    gain(level.gain, trim[key] || 1, fade / 3);
     src.start(now, .25 + pos);
     current = {src, key, level, start: now - pos};
   }
   function sync() {
     if (!ac || hidden || ac.state !== 'running') return;
     flushTap();
-    const key = bgm && (boss ? 'boss' : tracks[area]);
+    const key = bgm && (boss ? bossTracks[window.SL.D?.land?.[area]?.boss] || 'boss' : tracks[area]);
     if (pending && pending.key !== key) { pending.abort.abort(); pending = null; }
     if (!key) { stop(.12); return; }
     if (current?.key === key || pending) return;
@@ -107,20 +149,26 @@
       return;
     }
     const now = ac.currentTime, rank = main || button ? 2 : light ? 0 : 1;
-    if (now - (last.get(n) ?? -1) < (button ? .035 : light ? .096 : .065)) return;
-    if (voices.size >= (light ? 6 : 12)) {
+    // 多人数の一斉攻撃は音の種類をまたいで間引き、操作・盾割り用の枠を残す。
+    if ((light && now < nextHit) || (impact.has(n) && now < nextSkill)) return;
+    const gap = button ? .035 : light ? .096 : n === 'shards' ? .42 : n === 'cast' || n === 'cast3' ? .19 : .085;
+    if (now - (last.get(n) ?? -1) < gap) return;
+    if (voices.size >= (light ? 5 : rank === 1 ? 9 : 12)) {
       const old = [...voices].find(a => a.rank < rank);
       if (!old) return;
       gain(old.gain, 0, .004);
       old.src.stop(now + .02);
       voices.delete(old);
     }
+    if (light) nextHit = now + (n === 'swing' || n === 'wind' ? .025 : .048);
+    if (impact.has(n)) nextSkill = now + .065;
     last.set(n,now);
-    const src = ac.createBufferSource(), level = ac.createGain(), [offset,len] = cuts[n];
+    const take = variants[n] && Math.random() < .4 ? variants[n] : n;
+    const src = ac.createBufferSource(), level = ac.createGain(), [offset,len] = cuts[take];
     const voice = {src,rank,gain:level.gain};
     src.buffer = bank;
     src.playbackRate.value = light ? .96 + Math.random() * .08 : 1;
-    level.gain.value = clip(v) * (light ? .72 : button ? .9 : 1) / Math.sqrt(1 + voices.size * .16);
+    level.gain.value = clip(v) * (light ? .68 : button ? .88 : main ? 1 : .87) / Math.sqrt(1 + voices.size * (main || button ? .085 : .19));
     src.connect(level);
     if (pan && ac.createStereoPanner) {
       const p = ac.createStereoPanner();
@@ -130,9 +178,9 @@
     voices.add(voice);
     src.onended = () => voices.delete(voice);
     src.start(now,offset/24000,len/24000);
-    if (main) {
+    if (main || n === 'shards') {
       duck.gain.cancelScheduledValues(now);
-      gain(duck.gain, 1 - .36 * se, .018);
+      gain(duck.gain, 1 - (main ? .27 : .13) * se, .018);
       duck.gain.setTargetAtTime(1,now + .21,.18);
     }
   };

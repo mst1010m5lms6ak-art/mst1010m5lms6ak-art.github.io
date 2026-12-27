@@ -1,4 +1,4 @@
-/* 操作画面の絵。琺瑯の板、印、装備の絵、地図。すべてここで一点ずつ描き、画像の住所(blob)にして css へ渡す */
+/* 操作画面の絵。縁、画面の地、印、装備の絵、地図。すべてここで一点ずつ描き、画像の住所(blob)にして css へ渡す */
 (function () {
   'use strict';
   const SL = window.SL, D = SL.D, I = SL.I = {}, floor = Math.floor, h2 = SL.land.h2;
@@ -7,24 +7,13 @@
   const paint = (w, h, fn) => { const c = sheet(w, h), x = c.getContext('2d'), im = x.createImageData(w, h); for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i += 4) { const q = fn(k, j); if (q) { im.data[i] = q[0]; im.data[i + 1] = q[1]; im.data[i + 2] = q[2]; im.data[i + 3] = q[3] === undefined ? 255 : q[3]; } } x.putImageData(im, 0, 0); return c; };
   const big = (c, k) => { const o = sheet(c.width * k, c.height * k), x = o.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, o.width, o.height); return o; };
   const url = c => new Promise(r => c.toBlob(b => r('url("' + URL.createObjectURL(b) + '")')));
-  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   I.sheet = sheet; I.big = big; I.paint = paint;
 
-  /* ---- 琺瑯の板 ---- 20点四方。角6点は伸ばさない。欠けた角からは下地の鉄と錆がのぞく */
-  const CHIP = [[[0, 5, 3]], [[3, 4, 4], [1, 2, 2]], [[2, 5, 3]], [[1, 4, 4]]];
-  function plate(base, line, o) {
-    o = o || {}; const N = 20, b = hex(base), l = hex(line), dk = mix(b, [8, 8, 14], 0.55), lt = mix(b, [255, 255, 255], 0.22), K = [16, 15, 20], iron = [58, 54, 60], rust = [122, 66, 38];
-    return paint(N, N, (x, y) => {
-      const ex = Math.min(x, N - 1 - x), ey = Math.min(y, N - 1 - y); if (ex + ey < 1) return null; if (ex === 0 || ey === 0 || ex + ey < 2) return K;
-      for (const [c, w, h] of CHIP[o.chip || 0]) { const cx = c & 1 ? N - 1 - x : x, cy = c & 2 ? N - 1 - y : y, d = cx / w + cy / h; if (d < 0.86) return (cx * 3 + cy * 5) % 7 < 2 ? K : iron; if (d < 1.16) return rust; }
-      if (o.screw && ex >= 3 && ex <= 4 && ey >= 3 && ey <= 4) return ex === 3 && ey === 3 ? [214, 210, 200] : ex === 4 && ey === 4 ? K : [120, 118, 122];
-      if (y === 1) return lt; /* 板の厚み。下の二点は影になった小口 */ if (y === N - 3) return dk; if (y === N - 2) return mix(b, [6, 6, 10], 0.74); if (!o.screw && (ex === 2 && ey >= 2 || ey === 2 && ex >= 2)) return mix(b, l, 0.8); return y > 2 && y < 6 && !o.flat ? mix(b, lt, 0.35) : b;
-    });
-  }
-  /* 下見板の壁。上のまん中の灯りに照らされ、離れるほど暗く沈む。明るさの段の境は市松に混ぜる */
+  /* ---- 押す物と小窓の縁 ---- 9点四方。角を一段落とした一本の細線と、平らな面だけ。影も厚みも付けない。四隅4点は伸ばさない */
   const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], bay = (x, y) => (B4[(y & 3) * 4 + (x & 3)] + 0.5) / 16, step = (v, x, y, n) => floor(v * n + bay(x, y)) / n;
-  const wall = () => paint(300, 250, (X, Y) => { const q = plank(X % 96, Y % 60), d = Math.hypot((X - 150) / 190, (Y + 10) / 230), l = step(Math.max(0, 1 - d), X, Y, 7); return [q[0] * (0.62 + l * 1.25), q[1] * (0.62 + l * 0.98), q[2] * (0.68 + l * 0.66)]; });
-  const plank = (x, y) => { const r = floor(y / 15), v = y % 15, n = h2(floor(x / 7) + r * 31, r, 3), j = (r * 41 + 20) % 96, d = Math.abs(x - j); let c = [38, 34, 34]; if (v === 0) c = [54, 48, 45]; else if (v >= 13) c = v === 14 ? [18, 16, 18] : [27, 24, 26]; else { if (h2(floor(x / 5), y + r * 7, 5) > 0.84) c = [33, 29, 30]; if (n > 0.8 && v === 5) c = [44, 39, 38]; } if (d === 0 && v < 13) c = [20, 18, 20]; if ((d === 3) && (v === 3 || v === 10)) c = [84, 78, 74]; return c; };
+  const frame = (face, fa, line, la) => { const f = hex(face).concat(fa), l = hex(line).concat(la); return paint(9, 9, (x, y) => { const a = Math.min(x, 8 - x), b = Math.min(y, 8 - y); return a + b < 2 ? null : a === 0 || b === 0 || a + b === 2 ? l : f; }); };
+  /* 画面の地。ゲーム自身の世界地図を、文字が読める暗さまで紺に沈めた物。海と陸の差だけがうっすら残る。400点四方を2倍で敷く */
+  const sea = s => { const N = 400, c = sheet(N, N), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(s, 0, 0, N, N); const im = x.getImageData(0, 0, N, N), d = im.data; for (let i = 0; i < d.length; i += 4) { const l = Math.min(1, (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 210), q = floor(l * 9 + bay(i >> 2 & 3, floor(i / 4 / N)) * 0.9) / 9, r = [14 + q * 30, 18 + q * 35, 27 + q * 39]; for (let k = 0; k < 3; k++) d[i + k] = r[k] + (d[i + k] - l * 210) * 0.05; d[i + 3] = 255; } x.putImageData(im, 0, 0); return c; };
   /* どの説明の画面でも後ろに敷く、ただ一枚の絵。夕方の詰所。左の窓から西日が差し、床に落ちる。人物が主役なので、色数も明るさも抑える
      300×230点。床は 150 点から下。奥へ行くほど右へずれる、街の建物と同じ描き方 */
   const room = () => paint(300, 230, (x, y) => {
@@ -47,24 +36,23 @@
     /* 四隅を沈め、灯りの段を市松で混ぜる */ const k = step(l, x, y, 12), w = step(warm, x, y, 8); return [c[0] * k * (1 + w * 1.05), c[1] * k * (1 + w * 0.66), c[2] * k * (1 + w * 0.2)];
   });
 
-  /* ---- 小さな印 ---- */
-  const INK = { K: '#15131a', r: '#a8322a', R: '#d8604a', s: '#f2c49a', b: '#2c5a92', B: '#5e93c4', w: '#c9c6bd', W: '#fffaf0', Y: '#f0c452', y: '#d99c34', n: '#7a4c2c', p: '#b27a46', P: '#d8a468', q: '#96613a', g: '#6b727c', G: '#aab0b4', c: '#5cb7dc', d: '#235a94', e: '#e8b85c', f: '#a86a2c', o: '#e07a3a', t: '#3f8f74', T: '#7cc4a0' };
+  /* ---- 小さな印 ---- 形だけで見分けられる影絵。移動や働きの印はクリームの濃淡だけ、持ち物の印だけに色を付ける。黒い輪郭は付けない */
+  const INK = { '#': '#f2ead8', '+': '#b7ab92', r: '#e2604a', y: '#f3cc62', Y: '#ffeeb0', o: '#c08a30', c: '#7fd0ea', C: '#e4f8ff', b: '#4a94c8', d: '#2f649c', g: '#b9c0c4', G: '#e2e6e6', k: '#7d868e', e: '#f0b85a', E: '#ffe6ac', f: '#c27a34' };
   const ART = {
-    hero: '.....KKKKK.....|....KrrrrrK....|...KrRRrrrrK...|...KrrrrrrrK...|..KKKKKKKKKKK..|...KsssssssK...|...KsKsssKsK...|...KsssssssK...|....KssKssK....|...KKKsssKKK...|..KbbbbbbbbbK..|.KbbBbbbbbBbbK.|.KbbBbbbbbBbbK.',
-    gear: '..........KKKK.|.........KwWWK.|KKKKKKK.KwWWK..|KbbbbbbKwWWK...|KbBBBBbKWWK....|KbBYYBbKWK.....|KbBYYBbKKnK....|KbBYYBbKKnnK...|KbBYYBbK.KnnK..|.KbBBbK...KnK..|.KbbbbK....K...|..KbbK.........|...KK..........',
-    place: '......KK.......|...KKKKKKKKK...|...KPPPPPPPpK..|...KpKKKKKppqK.|...KpppppppqK..|...KKKKKKKKK...|.KKKKKKKKK.....|KqPPPPPPPK.....|KqpKKKKppK.....|.KqqqqqqqK.....|..KKKKKKKK.....|......nn.......|.....KnnK......',
-    call: '..KKKKKKKKKK...|.KnnnnnnnnnnK..|.KnKKKKKKKKnK..|.KnKPppKYYKnK..|.KnKpppKYWKnK..|.KnKpppKYWKnK..|.KnKppyKYWKnK..|.KnKpppKYWKnK..|.KnKpppKYWKnK..|.KnKpppKYWKnK..|.KnKqqqKYYKnK..|KKKKKKKKKKKKKK.|KggGgggGgggGgK.',
-    more: '..KKKKKKKKKK...|.KrRKWWWWWWWK..|.KrrKWggggwWK..|.KrrKWWWWWWWK..|.KrrKWgggWWWK..|.KrrKWWWWWWWK..|.KrrKWggggwWK..|.KrrKWWWWWWWK..|.KrrKWggWWWWK..|.KrrKWWWWWWWK..|.KrrKwwwwwwwK..|..KKKKKKKKKKK..|...............',
-    back: '......KK..|.....KWK..|....KWWK..|...KWWK...|..KWWKKKKK|.KWWWWWWWK|KWWWWWWWWK|.KWWWWWWWK|..KWWKKKKK|...KWWK...|....KWWK..|.....KWK..|......KK..',
-    plus: '...KKK...|...KWK...|...KWK...|KKKKWKKKK|KWWWWWWWK|KKKKWKKKK|...KWK...|...KWK...|...KKK...',
-    prev: '.....KK|....KbK|...KbbK|..KbbbK|.KbbbbK|KbbbbbK|.KbbbbK|..KbbbK|...KbbK|....KbK|.....KK',
-    money: '..KKKKK..|.KYYYYyK.|KYyyyyyfK|KYyKKKyfK|KYyK.KyfK|KYyKKKyfK|KyyyyyyfK|.KyffffK.|..KKKKK..', stone: '...KKK...|..KcWcK..|.KcWcccK.|KcWccBBdK|KccccBBdK|KcccBBddK|.KcBBddK.|..KBddK..|...KKK...',
-    scrap: '......KK.|..KK.KPpK|.KGgKPpnK|.KggKpnK.|..KKPpnK.|.KPpnKKK.|KPpnKGgK.|KpnK.KggK|.KK...KK.', kake: '....KKK..|...KeWeK.|..KeWeeK.|.KeWeeeK.|.KeeefeK.|KeeeffK..|KeeffK...|.KffK....|..KK.....',
-    lock: '..KKKKK..|.KgGGGgK.|.KGKKKGK.|.KGK.KGK.|KKKKKKKKK|KYYyyyyfK|KYyyKyyfK|KyyyKyyfK|KKKKKKKKK', mark: '.KKKKK.|KRRRrrK|KRWrrrK|KRrrrrK|KrrrrrK|KrrrrrK|.KKKKK.',
-    dex: '..KKKKKKKKKKK..|.KttKWWWWWWWWK.|.KtTKWKKWggggK.|.KttKWKRKWWWWK.|.KtTKWKKKgggWK.|.KttKWWWWWWWWK.|.KtTKWKKWggggK.|.KttKWKcKWWWWK.|.KtTKWKKKgggWK.|.KttKWWWWWWWWK.|.KttKwwwwwwwwK.|..KKKKKKKKKKK..',
-    note: '...KKKKKKKK....|..KWWWWWWWWK...|..KWgggggWWK...|..KWWWWWWWWK.KK|..KWggggWWWKKYK|..KWWWWWWWWKYyK|..KWgggWWWKYyK.|..KWWWWWWKYyK..|..KWggWWKYyK...|..KWWWWWKeKK...|..KwwwwwKKwK...|...KKKKKKKK....',
-    move: '...............|.KKKKKK........|.KPPPPKKKKK....|.KpppppppPK.K..|.KpKKKKKKpK.KK.|.KpKWWWWKpKKWK.|.KpKWggWKpKWWWK|.KpKWWWWKpKKWK.|.KpKKKKKKpK.KK.|.KpppppppqK.K..|.KqqqqqqqqK....|..KKKKKKKK.....',
-    tune: '....KKKKK......|....KgGgK......|.KKKKGgGKKKK...|.KgGGgggGGgK...|.KGgKKKKKggK...|KKggKwwwKggKK..|KGggKwWwKgggK..|KKggKwwwKggKK..|.KggKKKKKggK...|.KggggggggGK...|.KKKKgggKKKK...|....KKKKK......'
+    hero: '.....###.....|....#####....|...#######...|...######+...|...######+...|....####+....|.....##+.....|..########+..|.#########++.|.#########++.|##########+++|##########+++',
+    gear: '..........###|.........####|........####+|.......####+.|......####+..|.##..####+...|.#######+....|..#####+.....|..####+......|.######......|###+.##......|##+..........',
+    place: '.....##......|.##########..|.###########.|.##########..|.....#+......|..#########..|.##########..|..#########..|.....#+......|.....#+......|.....#+......|...######....',
+    call: '..#########..|..#+++++++#..|..#+####++#..|..#+#####+#..|..#+#####+#..|..#+#####+#..|..#+##.##+#..|..#+#####+#..|..#+#####+#..|..#+#####+#..|..#..####+#..|#############',
+    more: '.............|.#####.#####.|######.######|#+++##.##+++#|######.######|#+++##.##+++#|######.######|#++###.###++#|######.######|######.######|.#####.#####.|......+......',
+    back: '.....##|....###|...###.|..###..|.###...|..###..|...###.|....###|.....##', prev: '...##|..##.|.##..|##...|.##..|..##.|...##',
+    plus: '..##..|..##..|######|######|..##..|..##..', mark: '.rrrr.|rrrrrr|rrrrrr|rrrrrr|rrrrrr|.rrrr.', up: '...#...|..###..|.#####.|#######',
+    money: '..yyyyy..|.yYYyyyy.|yYYyyyyyo|yYyyooyyo|yyyyooyyo|yyyyooyyo|yyyyyyyoo|.yyyyyoo.|..ooooo..', stone: '....C....|...CCc...|..CCccb..|.CCcccbb.|CCccccbbd|.cccccbd.|..cccbd..|...cbd...|....d....',
+    scrap: '..GGGGG..|.GGGGGgg.|GGG...ggk|GG.....gk|GG.....gk|GG.....gk|GGg...gkk|.gggggkk.|..kkkkk..', kake: '......EE.|....EEEe.|...EEeee.|.EEEeeef.|EEeeeef..|Eeeeef...|.eeeff...|..eff....|...f.....',
+    lock: '..#####..|.##...##.|.##...##.|.##...##.|#########|####.####|####.####|#########|########+',
+    dex: '##.........##|###.......###|.##+.###.+##.|..#########..|..#########..|.###########.|.##..###..##.|.##..###..##.|.#####.#####.|..#########..|..#########..|...#.#.#.#...',
+    note: '.##########..|############.|##.########..|...###++++#..|...########..|...#++++++#..|...########..|...#+++++##..|...########..|...########+.|.##########+.|.#########+..',
+    move: '.......##....|.......###...|.##########..|.###########.|.##########..|.......###...|....#..##....|...##........|..##########.|.###########.|..##########.|...##........|....#........',
+    tune: '.....###.....|.##..###..##.|.###########.|..#########..|..###...###..|####.....####|####.....####|####.....####|..###...###..|..#########..|.###########.|.##..###..##.|.....###.....'
   };
   const grid = (s, re) => { const R = s.split('|'), w = Math.max(...R.map(r => r.length)); return paint(w, R.length, (x, y) => { const c = R[y][x]; return c && c !== '.' ? hex(re && re[c] || INK[c]) : null; }); };
   const cache = {}; I.pic = n => cache[n] || (cache[n] = grid(ART[n]));
@@ -107,9 +95,9 @@
   I.face = (id, k) => { const c = sheet(24, 20); c.className = 'px'; c.style.width = 24 * (k || 2) + 'px'; c.style.height = 20 * (k || 2) + 'px'; still('f' + id, { n: id, a: 'idle' }, s => { const q = SL.CR[id]; c.getContext('2d').drawImage(s, -(q[0] + 6 - s.width * 0), -(q[1] + 2)); }); return c; };
   /* 敵や扉の全身。余白を切り、幅 w 点・高さ h 点の枠へ下そろえで置く */
   const cut = s => { if (s.box) return s.box; const d = s.getContext('2d').getImageData(0, 0, s.width, s.height).data; let a = s.width, b = s.height, c = 0, e = 0; for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) if (d[(y * s.width + x) * 4 + 3]) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > e) e = y; } return s.box = [a, b, c - a + 1, e - b + 1]; };
-  I.body = (id, w, h, k, dark, fit) => { const c = sheet(w, h); c.className = 'px'; c.style.width = w * (k || 2) + 'px'; c.style.height = h * (k || 2) + 'px'; still('f' + id, { n: id, a: 'idle' }, s => { const [a, b, bw, bh] = cut(s), x = c.getContext('2d'), pad = fit ? 6 : 0, lim = fit ? 2 : 1, z = Math.min(lim, (w - pad * 2) / bw, (h - pad * 2) / bh), dw = Math.round(bw * z), dh = Math.round(bh * z), dx = Math.round((w - dw) / 2), dy = fit ? Math.round((h - dh) * 0.58) : Math.round(h - dh); x.imageSmoothingEnabled = false; x.drawImage(s, a, b, bw, bh, dx, dy, dw, dh); if (dark) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#0e0d12'; x.fillRect(0, 0, w, h); } }); return c; };
+  I.body = (id, w, h, k, dark, fit) => { const c = sheet(w, h); c.className = 'px'; c.style.width = w * (k || 2) + 'px'; c.style.height = h * (k || 2) + 'px'; still('f' + id, { n: id, a: 'idle' }, s => { const [a, b, bw, bh] = cut(s), x = c.getContext('2d'), pad = fit ? 6 : 0, lim = fit ? 2 : 1, z = Math.min(lim, (w - pad * 2) / bw, (h - pad * 2) / bh), dw = Math.round(bw * z), dh = Math.round(bh * z), dx = Math.round((w - dw) / 2), dy = fit ? Math.round((h - dh) * 0.58) : Math.round(h - dh); x.imageSmoothingEnabled = false; x.drawImage(s, a, b, bw, bh, dx, dy, dw, dh); if (dark) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#39414f'; x.fillRect(0, 0, w, h); } }); return c; };
   /* 敵の顔のあたりだけを切り取る */
-  I.bust = (id, w, h, k, dark) => { const c = sheet(w, h); c.className = 'px'; c.style.width = w * (k || 2) + 'px'; c.style.height = h * (k || 2) + 'px'; still('f' + id, { n: id, a: 'idle' }, s => { const [a, b, bw, bh] = cut(s), cx = bw <= w ? (bw - w) / 2 : bw * (D.foes[id] && D.foes[id].boss ? 0.3 : 0.34) - w / 2; const x = c.getContext('2d'); x.drawImage(s, -Math.round(a + Math.max(cx, bw <= w ? cx : 0)), -Math.round(bh <= h ? b + bh - h : b)); if (dark) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#0e0d12'; x.fillRect(0, 0, w, h); } }); return c; };
+  I.bust = (id, w, h, k, dark) => { const c = sheet(w, h); c.className = 'px'; c.style.width = w * (k || 2) + 'px'; c.style.height = h * (k || 2) + 'px'; still('f' + id, { n: id, a: 'idle' }, s => { const [a, b, bw, bh] = cut(s), cx = bw <= w ? (bw - w) / 2 : bw * (D.foes[id] && D.foes[id].boss ? 0.3 : 0.34) - w / 2; const x = c.getContext('2d'); x.drawImage(s, -Math.round(a + Math.max(cx, bw <= w ? cx : 0)), -Math.round(bh <= h ? b + bh - h : b)); if (dark) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#39414f'; x.fillRect(0, 0, w, h); } }); return c; };
   /* 召喚の扉。閉じた姿のまん中だけを切り取る */
   I.door = r => { const c = sheet(48, 62); c.className = 'px'; c.style.width = '100%'; c.style.height = '62px'; c.style.objectFit = 'cover'; still('d' + r, { n: 'door' + r, a: '' }, s => c.getContext('2d').drawImage(s, -42, -52)); return c; };
   /* 動く姿。見えている間だけ、コマが変わる時にだけ描く。一度起こしたコマは控えておき、二度目からは待たせない */
@@ -119,6 +107,7 @@
 
   I.init = async () => {
     const root = document.documentElement.style, set = async (n, c, k) => root.setProperty(n, await url(k > 1 ? big(c, k) : c));
-    await Promise.all([set('--wall', wall(), 2), set('--room', room(), 2), set('--navy', plate('#1d3f73', '#f6f1e2'), 4), set('--navy2', plate('#1d3f73', '#f6f1e2', { chip: 1 }), 4), set('--navy3', plate('#1d3f73', '#f6f1e2', { chip: 2 }), 4), set('--red', plate('#a8261f', '#fff0d8', { chip: 3 }), 4), set('--cream', plate('#efe3c4', '#6d5a3c', { chip: 2 }), 4), set('--cream2', plate('#efe3c4', '#6d5a3c'), 4), set('--off', plate('#45444c', '#77747a', { chip: 1, flat: 1 }), 4), set('--sign', plate('#1d3f73', '#f6f1e2', { screw: 1, chip: 1 }), 4), set('--board', plate('#efe3c4', '#6d5a3c', { screw: 1, chip: 3 }), 4), set('--items', I.items(), 2)]);
+    I.world(s => set('--sea', sea(s), 2));
+    await Promise.all([set('--room', room(), 2), set('--key', frame('#e8dcc0', 26, '#e8dcc0', 120)), set('--main', frame('#a4372c', 255, '#e39a82', 255)), set('--pick', frame('#efe4c8', 255, '#efe4c8', 255)), set('--off', frame('#e8dcc0', 8, '#e8dcc0', 48)), set('--pane', frame('#151a26', 255, '#cdbf9c', 255)), set('--items', I.items(), 2)]);
   };
 })();

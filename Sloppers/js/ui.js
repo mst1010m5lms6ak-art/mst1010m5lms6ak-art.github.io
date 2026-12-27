@@ -1,5 +1,5 @@
-/* 画面の骨組み。部品の作り方、画面の重ね方、見出し、下の五つのボタン、小窓、知らせ。
-   常に上半分(#view / #top)は表示専用、下半分(#desk)のみで全操作を行う。同じボタンをもう一度押すと戦いへ戻る */
+/* 画面の骨組み。部品の作り方、画面の重ね方、見出し、下の五つの札、小窓、知らせ。
+   常に上半分(#view / #top)は表示専用、下半分(#desk)のみで全操作を行う。同じ札をもう一度押すと戦いへ戻る */
 (function () {
   'use strict';
   const SL = window.SL, D = SL.D, I = SL.I, T = SL.T;
@@ -8,15 +8,16 @@
   const text = (e, s) => { s = String(s); if (e.$t !== s) { e.$t = s; e.textContent = s; } }; SL.text = text;
   const cls = (e, c, on) => { if (e.classList.contains(c) !== !!on) e.classList.toggle(c, !!on); }; SL.cls = cls;
   const snd = (n, v) => { if (SL.snd) SL.snd.play(n, v === undefined ? 0.6 : v); };
-  /* 押せる物。s: 鳴らす音 */
-  const btn = SL.btn = (c, fn, ...kids) => { const b = el('button', c, ...kids); b.type = 'button'; b.addEventListener('click', e => { if (b.disabled) return; snd(b.$snd || 'tap', 0.5); fn(e, b); }); return b; };
-  const plate = SL.plate = (label, fn, c) => btn('b ' + (c || 'navy'), fn, el('span', 'bt', label));
-  const rar = SL.rar = r => el('span', 'rar r' + r, D.RAR[r]);
-  const item = SL.itemPic = it => { const i = el('span', 'it'), p = I.itemPos(it); i.style.backgroundPosition = p[0] + 'px ' + p[1] + 'px'; return i; };
+  /* 押せる物。c: 見た目の名前 */
+  const btn = SL.btn = (c, fn, ...kids) => { const b = el('button', c, ...kids); b.type = 'button'; b.addEventListener('click', e => { if (b.disabled) return; snd('tap', 0.5); fn(e, b); }); return b; };
+  /* 働きを起こすボタン。平らな面と細い線だけ。c に red を渡すと、その画面で一つだけの主な操作になる */
+  const act = SL.act = (label, fn, c) => btn('b ' + (c || ''), fn, el('span', 'bt', label));
+  SL.rar = r => el('span', 'rar r' + r, D.RAR[r]);
+  SL.itemPic = it => { const i = el('span', 'it'), p = I.itemPos(it); i.style.backgroundPosition = p[0] + 'px ' + p[1] + 'px'; return i; };
   SL.repic = (i, it) => { const p = I.itemPos(it), s = p[0] + 'px ' + p[1] + 'px'; if (i.$p !== s) { i.$p = s; i.style.backgroundPosition = s; } };
-  const bar = SL.bar = c => { const f = el('i', ''), b = el('span', 'bar ' + (c || ''), f); b.set = v => { v = Math.max(0, Math.min(1, v || 0)); const s = 'scaleX(' + v.toFixed(3) + ')'; if (b.$v !== s) { b.$v = s; f.style.transform = s; } }; return b; };
-  /* 切り替えの並び */
-  SL.seg = (L, now, fn) => { const o = {}, r = el('div', 'seg', L.map(([k, n]) => o[k] = btn('b navy', () => { if (r.now !== k) { set(k); fn(k); } }, el('span', 'bt', n)))); const set = k => { r.now = k; for (const q in o) { const on = q === String(k); cls(o[q], 'on', on); o[q].setAttribute('aria-pressed', on); } }; r.set = set; r.of = o; set(now); return r; };
+  SL.bar = c => { const f = el('i', ''), b = el('span', 'bar ' + (c || ''), f); b.set = v => { v = Math.max(0, Math.min(1, v || 0)); const s = 'scaleX(' + v.toFixed(3) + ')'; if (b.$v !== s) { b.$v = s; f.style.transform = s; } }; return b; };
+  /* 切り替えの並び。ボタンと見分けが付くように、面も枠も持たず、選んだ所に光の帯が敷かれる */
+  SL.seg = (L, now, fn) => { const o = {}, r = el('div', 'seg', L.map(([k, n]) => o[k] = btn('s', () => { if (r.now !== k) { set(k); fn(k); } }, el('span', 'bt', n)))); const set = k => { r.now = k; for (const q in o) { const on = q === String(k); cls(o[q], 'on', on); o[q].setAttribute('aria-pressed', on); } }; r.set = set; r.of = o; set(now); return r; };
   /* 並びの差し替え。同じ物は作り直さず、位置だけ直す。巻いた位置が動かない */
   SL.keyed = (box, L, key, make, up) => { const old = box.$k || (box.$k = new Map()), nw = new Map(); let at = box.firstChild; for (const q of L) { const k = key(q); let e = old.get(k); if (e) old.delete(k); else e = make(q); nw.set(k, e); if (up) up(e, q); if (e !== at) box.insertBefore(e, at); else at = at.nextSibling; } for (const e of old.values()) e.remove(); box.$k = nw; };
 
@@ -29,7 +30,7 @@
 
     /* 下の五つ */
     const NAV = [['hero', '冒険者'], ['gear', '装備'], ['place', '行き先'], ['call', '召喚'], ['more', 'その他']], nb = {}, nav = $('nav');
-    for (const [k, n] of NAV) { const m = el('span', 'mk', I.icon('mark', 2)); const b = nb[k] = btn('b navy nv', () => ui.tab(k), I.icon(k, 2), el('span', 'nt', n), m); nav.append(b); }
+    for (const [k, n] of NAV) { const m = el('span', 'mk', I.icon('mark', 1)); const b = nb[k] = btn('nv', () => ui.tab(k), I.icon(k, 2), el('span', 'nt', n), m); nav.append(b); }
     ui.mark = (k, on) => cls(nb[k], 'has', on);
 
     /* 画面。p: { title, root, top:上半分の表示専用パネル, sync(), enter(), leave(), reset():よそへ移って最初の姿へ戻る時, step(ms) } */
@@ -57,7 +58,7 @@
     /* 小窓。下半分(#desk)の中に収めて開く。上半分の画面は一切覆わない */
     const veil = $('veil'); const shut = () => { if (!win) return; const w = win; win = null; veil.hidden = true; w.remove(); if (w.done) w.done(); }; ui.shut = shut;
     veil.addEventListener('click', e => { if (e.target === veil && win && !win.hold) { snd('back', 0.4); shut(); } });
-    ui.win = (head, kids, acts, o) => { if (win) shut(); const w = el('div', 'win', el('h2', '', head), el('div', 'wb', kids), acts && acts.length ? el('div', 'acts', acts.map(([n, f, c]) => plate(n, () => { if (!f || f() !== false) shut(); }, c))) : null); w.hold = o && o.hold; w.done = o && o.done; win = w; veil.replaceChildren(w); veil.hidden = false; if (w.animate) w.animate([{ opacity: 0, transform: 'translate3d(0,40px,0)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'ease-out' }); return w; };
+    ui.win = (head, kids, acts, o) => { if (win) shut(); const w = el('div', 'win', el('h2', '', head), el('div', 'wb', kids), acts && acts.length ? el('div', 'acts', acts.map(([n, f, c]) => act(n, () => { if (!f || f() !== false) shut(); }, c))) : null); w.hold = o && o.hold; w.done = o && o.done; win = w; veil.replaceChildren(w); veil.hidden = false; if (w.animate) w.animate([{ opacity: 0, transform: 'translate3d(0,16px,0)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'ease-out' }); return w; };
     ui.open = () => !!win;
 
     /* 短い知らせ */

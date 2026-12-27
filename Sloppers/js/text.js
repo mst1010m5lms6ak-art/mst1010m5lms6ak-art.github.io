@@ -41,7 +41,7 @@
       case 'bar': return TO[e.to] + 'に' + BY[e.by] + 'の' + pc(e.p) + '分の障壁を付与（' + sec(e.d) + '）';
       case 'up': return TO[e.to] + 'の' + signed(e.s, e.v) + '（' + sec(e.d) + (e.m ? '、最大' + e.m + '重複' : '') + '）';
       case 'down': return (e.to === 'hit' ? '命中した敵' : e.to === 'all' ? '敵全体' : '対象') + 'の' + signed(e.s, e.v, 1) + '（' + sec(e.d) + '）';
-      case 'ail': return (ev || e.to === 'hit' ? '' : e.to === 'all' ? '敵全体に' : '対象に') + (e.c >= 1 ? '確定で' : pc(e.c) + 'で') + D.AIL[e.a] + 'を付与（' + sec(e.d) + '）';
+      case 'ail': return (e.to === 'all' ? '敵全体に' : ev || e.to === 'hit' ? '' : '対象に') + (e.c >= 1 ? '確定で' : pc(e.c) + 'で') + D.AIL[e.a] + 'を付与（' + sec(e.d) + '）';
       case 'ailr': return '撃破した敵の周囲に' + pc(e.c) + 'で' + D.AIL[e.a] + 'を付与（' + sec(e.d) + '）';
       case 'taunt': return sec(e.d) + 'の間、敵を挑発して狙いを集める';
       case 'cool': return TO[e.to] + 'のスキルCTを' + sec(e.v) + '短縮';
@@ -64,9 +64,9 @@
   T.ex = (id, h) => { const H = D.heroes[id], x = H.x, m = h && h.ex ? R.exMul(h) : 1; return T.when(x[2], x[4]) + scaleEx(x[3], m).map(e => line(e, H.t, 1)).join('。'); };
 
   /* 節目や能力盤のコードを説明文へ変換 */
-  const MOD = { p: v => '威力+' + v + '%', q: v => '威力×' + (1 + v / 100), n: v => '攻撃回数+' + v, b: v => '盾削り+' + v, cr: v => 'CRT+' + v + '%', xb: v => 'BREAK特効+' + v + '%', r: () => '効果範囲拡大', d: v => '効果時間+' + v + '秒', c: v => '付与率+' + v + '%', v: v => '効果量+' + v + '%', x: v => '回復×' + (1 + v / 100) + '・強化×' + (1 + v / 250) };
+  const MOD = { p: v => '威力+' + v + '%', q: v => '威力×' + +(1 + v / 100).toFixed(3), n: v => '攻撃回数+' + v, b: v => '盾削り+' + v, cr: v => 'CRT+' + v + '%', xb: v => 'BREAK特効+' + v + '%', r: () => '効果範囲拡大', d: v => '効果時間+' + v + '秒', c: v => '付与率+' + v + '%', v: v => '効果量+' + v + '%', x: v => '回復×' + +(1 + v / 100).toFixed(3) + '・強化×' + +(1 + v / 250).toFixed(3) };
   T.mod = c => { const m = /^([a-z]+)(\d+)(%?)$/.exec(c); if (!m) return c; if (m[1] === 'ct') return m[3] ? 'CT -' + m[2] + '%' : 'CT -' + m[2] + '秒'; return MOD[m[1]](+m[2]); };
-  T.aff = a => D.STAT[a[0]] + (a[0] === 'cut' || a[0] === 'cdr' ? ' ' : ' +') + a[1] + '%';
+  T.aff = a => D.STAT[a[0]] + ' +' + a[1] + '%';
   T.boardSmall = c => D.STAT[c[1]] + ' +' + c[2] + '%';
   /* 時刻 12/26 13:05 */
   T.clock = t => { const d = new Date(t), z = n => (n < 10 ? '0' : '') + n; return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };

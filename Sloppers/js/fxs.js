@@ -1,54 +1,8 @@
-/* 効果、数字、状態の印、召喚の扉の絵。SL.fxs[名前] = {w,h,ox,oy,n:コマ数,ms:一コマの長さ,pix(x,y,t,i) または draw(f,i)} */
+/* 数字、状態の印、召喚の扉の絵。SL.fxs[名前] = {w,h,ox,oy,n:コマ数,ms:一コマの長さ,pix(x,y,t,i) または draw(f,i)} */
 (function (G) {
   'use strict';
-  const SL = G.SL, X = SL.fxs = {}, M = SL.M, T = SL.texs, S = Math.sin, C = Math.cos, abs = Math.abs, hyp = Math.hypot, at2 = Math.atan2, min = Math.min, max = Math.max, floor = Math.floor;
-  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], bay = (x, y) => (BAY[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
-  const hs = (a, b) => { const q = S(a * 127.1 + b * 311.7) * 43758.5; return q - floor(q); };
+  const SL = G.SL, X = SL.fxs = {}, M = SL.M, T = SL.texs, S = Math.sin, C = Math.cos, abs = Math.abs, hyp = Math.hypot, at2 = Math.atan2, max = Math.max, floor = Math.floor;
   const pix = (k, w, h, n, ms, mat, fn, o) => { X[k] = Object.assign({ w, h, ox: w / 2, oy: h / 2, n, ms, mat, pix: fn }, o); };
-
-  /* 斬り跡。頭が明るく、尾は点の抜けで薄れる */
-  const slash = (rx, ry, tilt, wd, dir, span) => (x, y, t) => {
-    const c = C(tilt), s = S(tilt), a = x * c + y * s, b = -x * s + y * c, r = hyp(a / rx, b / ry), g = at2(b / ry, a / rx) * dir, head = -span / 2 + span * min(1, t * 1.9), len = span * (t < 0.5 ? 0.9 : 0.9 * (1 - (t - 0.5) * 1.5));
-    const back = head - g; if (back < 0 || back > len) return -1; const k = back / len, th = wd * S(Math.PI * min(1, (g + span / 2) / span)) * (1 - k * 0.55) * (t > 0.55 ? 1 - (t - 0.55) * 1.7 : 1) + 0.02, d = 1 - r; if (d < 0 || d > th) return -1;
-    if (t > 0.45 && bay(x, y) < k * 0.8 + (t - 0.45) * 1.1) return -1; return d < th * 0.4 ? 7 - k * 2 : 5 - k * 3.4;
-  };
-  for (const [k, m] of [['W', 'hitW'], ['R', 'hitR'], ['Y', 'hitY'], ['B', 'hitB'], ['V', 'hitV'], ['G', 'hitG']]) {
-    pix('cut' + k, 74, 62, 8, 34, m, slash(34, 24, -0.5, 0.42, 1, 3.5)); pix('cutb' + k, 74, 62, 8, 34, m, slash(33, 22, 0.55, 0.42, -1, 3.5)); pix('cutv' + k, 58, 92, 8, 34, m, slash(24, 43, 0.12, 0.5, 1, 3.7));
-    /* 打ち込み。太い放射と輪 */
-    pix('hit' + k, 58, 54, 7, 36, m, (x, y, t) => { const r = hyp(x, y * 1.1), a = at2(y, x), q = abs(S(a * 4 + 0.6)), R0 = 6 + 22 * (1 - (1 - t) * (1 - t)), ray = R0 * (0.42 + 0.58 * Math.pow(q, 5)); if (t < 0.55 && r < ray * (t < 0.2 ? 0.8 : 1) && r > t * t * 62) return 7 - r / ray * 3.2; const d = abs(r - R0 * 0.94), w = 2.6 * (1 - t); return d < w && bay(x, y) > t * 0.9 - 0.25 ? 5 - d : -1; });
-    /* 突き。細長い光 */
-    pix('stab' + k, 66, 30, 6, 32, m, (x, y, t) => { const L = 32 * (1 - (1 - t) * (1 - t) * 0.6), w = 5.2 * (1 - t) + 0.4, q = 1 - abs(x + 4 - t * 8) / L; if (q <= 0) { const r = hyp(x - 20, y * 1.4); return abs(r - t * 14) < 1.3 * (1 - t) ? 5 : -1; } const d = abs(y); return d < w * q * q * 1.6 && bay(x, y) > t * 0.8 - 0.3 ? 7 - d * 1.5 : -1; });
-    /* 当たりの小さな光 */
-    pix('pop' + k, 30, 30, 5, 34, m, (x, y, t) => { const a = 13 * (0.5 + t * 0.6), q = (abs(x) < 1.6 * (1 - t) + 0.6 ? 1 - abs(y) / a : 0) + (abs(y) < 1.6 * (1 - t) + 0.6 ? 1 - abs(x) / a : 0); if (q > 0 && (abs(x) + abs(y)) > t * 12) return 7 - (abs(x) + abs(y)) * 0.3; const r = hyp(x, y); return r < 4.5 * (1 - t) ? 7 : -1; });
-    /* 術。輪が閉じてから弾ける */
-    pix('art' + k, 64, 64, 9, 38, m, (x, y, t) => { const r = hyp(x, y), a = at2(y, x); if (t < 0.4) { const R0 = 26 - t * 52, d = abs(r - R0); return d < 1.7 && S(a * 6 + t * 16) > -0.4 ? 6 : r < 4 + t * 12 && bay(x, y) < 0.5 + t ? 6 - r * 0.2 : -1; } const u = (t - 0.4) / 0.6, R0 = 8 + 23 * (1 - (1 - u) * (1 - u)), q = Math.pow(abs(S(a * 3 + 1)), 3), ray = R0 * (0.5 + 0.5 * q); if (r < ray && r > u * u * 32) return 7 - r / ray * 3 - u * 1.4; return abs(r - R0) < 2 * (1 - u) && bay(x, y) > u * 0.8 ? 5 : -1; });
-    /* 弾 */
-    pix('orb' + k, 18, 18, 4, 70, m, (x, y, t, i) => { const r = hyp(x, y), a = at2(y, x) + i * 0.8; return r < 3 ? 7 : r < 5.4 ? 5 : r < 7.6 && S(a * 4) > 0.2 ? 3 : -1; });
-  }
-  /* 炎。下から吹き上がって消える */
-  pix('fire', 46, 62, 9, 48, 'hitR', (x, y, t, i) => { const h = (y + 26) / 56, yy = 27 - y, up = yy / 54; if (up < 0) return -1; const w = 15 * (1 - up) * S(Math.PI * min(1, t * 1.25 + 0.15)) * (0.8 + 0.4 * S(yy * 0.23 + i * 1.9)), sx = x + S(yy * 0.17 - i * 1.3) * 3.6 * up, H = 0.35 + t * 0.9, cutoff = up < (t - 0.45) * 1.5 ? 1 : 0; if (abs(sx) > w || up > H || cutoff) return -1; const q = 1 - abs(sx) / w, lv = 2 + q * 5.5 - up * 3.4; return bay(x, y) < up * 0.5 + (t > 0.6 ? t - 0.6 : 0) ? -1 : lv; }, { oy: 56 });
-  /* 氷。突き出してから砕ける */
-  pix('ice', 58, 58, 9, 46, 'hitB', (x, y, t) => { const g = min(1, t * 3.4), br = max(0, (t - 0.55) / 0.45); let b = -1; for (let j = 0; j < 5; j++) { const bx = (j - 2) * 10 + (j % 2) * 2, lean = (j - 2) * 0.34, H = (48 - abs(j - 2) * 11) * g, yy = 27 - y - br * hs(j, 3) * 6, cx = bx + lean * yy + br * (j - 2) * 6, w = 5.4 * (1 - yy / H); if (yy >= 0 && yy < H && abs(x - cx) < w) { if (br && hs(floor(x / 3) + j, floor(y / 3)) < br * 1.15) continue; b = max(b, x - cx < -w * 0.25 ? 7 : x - cx < w * 0.35 ? 5 : 3); } } return b; }, { oy: 56 });
-  /* 稲光 */
-  pix('bolt', 44, 132, 6, 40, 'hitY', (x, y, t, i) => { const j = floor((y + 66) / 11), f = ((y + 66) / 11) % 1, a = (hs(j, i >> 1) - 0.5) * 22, b = (hs(j + 1, i >> 1) - 0.5) * 22, cx = (a + (b - a) * f) * min(1, (66 - y) / 40), w = 3.4 * (1 - t) + 0.3, d = abs(x - cx); if (d < w && bay(x, y) > t - 0.35) return 7 - d; const g = hyp(x, (y - 60) * 2); return abs(g - t * 22) < 2 * (1 - t) ? 5 : -1; }, { oy: 126 });
-  /* 煙 */
-  for (const [k, m] of [['smoke', 'smoke'], ['dust', 'dustM'], ['soot', 'hitK']]) pix(k, 28, 28, 7, 62, m, (x, y, t) => { let b = -1; for (let j = 0; j < 5; j++) { const a = j * 1.26 + 0.4, q = 3 + t * 8, r = (5.4 - (j % 2)) * (1 - t * 0.5), dx = x - C(a) * q, dy = y - S(a) * q * 0.7 + t * 5, d = hyp(dx, dy); if (d < r && bay(x, y) > t * 1.15 - 0.2) b = max(b, 3 + (r - d) * 0.5 - (dx + dy) * 0.22); } return b; });
-  /* 障壁。六角の板が並ぶ */
-  for (const [k, m] of [['wallB', 'hitB'], ['wallY', 'hitY']]) pix(k, 54, 58, 9, 44, m, (x, y, t) => { const r = hyp(x / 24, y / 27); if (r > 1) return -1; const edge = r > 0.92, hx = (x + 60) / 9, hy = (y + 60) / 8, ox = floor(hy) % 2 * 0.5, u = abs(((hx + ox) % 1) - 0.5), v = abs((hy % 1) - 0.5), grid = u > 0.42 || v > 0.42, front = abs((y + 27) / 54 - t * 1.25); if (edge) return bay(x, y) < 1.15 - t ? 6 : -1; if (grid && front < 0.26) return 6 - front * 14; return bay(x, y) < 0.2 * (1 - t) ? 3 : -1; }, { oy: 48 });
-  /* 回復。葉形の光が昇る */
-  pix('heal', 40, 56, 10, 52, 'hitG', (x, y, t) => { for (let j = 0; j < 7; j++) { const px = (hs(j, 1) - 0.5) * 32, sp = 0.6 + hs(j, 2) * 0.6, py = 24 - (t * sp + hs(j, 3) * 0.3) * 50, r = 2.8 * S(Math.PI * min(1, t * 1.05)), dx = abs(x - px - S(t * 5 + j) * 2), dy = abs(y - py); if (dx + dy * 0.55 < r) return 7 - dx * 1.4; if ((dx < 0.6 && dy < r + 1.5) || (dy < 0.6 && dx < r + 1.5)) return 5; } return -1; }, { oy: 50 });
-  /* 上向き・下向きの矢じり */
-  pix('up', 30, 40, 8, 48, 'hitY', (x, y, t) => { for (let j = 0; j < 3; j++) { const q = 14 - t * 30 + j * 9, d = y - q - abs(x) * 0.7; if (d > -1.6 && d < 1.6 && abs(x) < 9 - j * 2 && bay(x, y) < 1.3 - t) return 6 - j; } return -1; }, { oy: 34 });
-  pix('down', 30, 40, 8, 48, 'hitV', (x, y, t) => { for (let j = 0; j < 3; j++) { const q = -12 + t * 28 - j * 9, d = y - q + abs(x) * 0.7; if (d > -1.6 && d < 1.6 && abs(x) < 9 - j * 2 && bay(x, y) < 1.3 - t) return 5 - j; } return -1; }, { oy: 34 });
-  /* 盾が割れる */
-  pix('shatter', 92, 84, 10, 40, 'hitB', (x, y, t) => { let b = -1; for (let j = 0; j < 14; j++) { const a = j / 14 * 6.28 + hs(j, 1) * 0.4, q = (8 + hs(j, 2) * 12) + t * (24 + hs(j, 3) * 18), px = C(a) * q, py = S(a) * q * 0.85 + t * t * 14, rot = a + t * (hs(j, 4) - 0.5) * 9, sz = (6 + hs(j, 5) * 4) * (1 - t * 0.55), dx = x - px, dy = y - py, u = dx * C(rot) + dy * S(rot), v = -dx * S(rot) + dy * C(rot); if (abs(u) + abs(v) * 1.7 < sz && u > -sz * 0.4) b = max(b, v < 0 ? 7 : 4); } const r = hyp(x, y * 1.15), R0 = 10 + 34 * (1 - (1 - t) * (1 - t)); if (b < 0 && abs(r - R0) < 3 * (1 - t)) b = 6; return b; });
-  /* 魔法陣。地面に描かれる輪 */
-  for (const [k, m] of [['seal', 'hitY'], ['sealB', 'hitB'], ['sealR', 'hitR'], ['sealG', 'hitG'], ['sealV', 'hitV']]) pix(k, 120, 66, 10, 60, m, (x, y, t, i) => { const yy = y * 1.86, r = hyp(x, yy), a = at2(yy, x) + i * 0.12, g = min(1, t * 2.4), f = t > 0.7 ? (t - 0.7) / 0.3 : 0, R0 = 56 * g; if (bay(x, y) < f) return -1; if (abs(r - R0) < 1.3 || abs(r - R0 * 0.8) < 0.8) return 6; if (r < R0 * 0.8) { const n = 6, w = Math.PI * 2 / n, q = R0 * 0.8 * C(w) / C(((a % w) + w) % w - w / 2) * 1.12; if (abs(r - min(q, R0 * 0.8)) < 1) return 4; if (abs(r - R0 * 0.34) < 0.8) return 5; } else if (r < R0 && S(a * 18) > 0.55) return 4; return -1; });
-
-  /* 飛び道具 */
-  pix('arrow', 24, 7, 1, 100, 'hitW', (x, y) => abs(y) < 1 && x < 8 && x > -9 ? 4 : x >= 6 && x < 11 && abs(y) < (11 - x) * 0.6 ? 7 : x < -7 && x > -12 && abs(y) < 3 && abs(y) > (x + 7) * -0.4 - 1 ? 2 : -1);
-  pix('bullet', 16, 5, 1, 100, 'hitY', (x, y) => abs(y) < 1 + (x + 8) * 0.07 && x > -8 && x < 7 ? 3 + (x + 8) * 0.28 : -1);
-  pix('mote', 7, 7, 1, 100, 'hitW', (x, y) => abs(x) + abs(y) < 1.6 ? 7 : abs(x) < 0.6 && abs(y) < 3 || abs(y) < 0.6 && abs(x) < 3 ? 5 : -1);
 
   /* ---- 点の文字 ---- */
   const glyph = (k, rows, big) => { const w = rows[0].length + 2, h = rows.length + 2; X['g' + (big ? 'B' : '') + k] = { w, h, ox: 0, oy: h, n: 1, ms: 1000, glyph: rows }; };

@@ -131,7 +131,17 @@
     sek: { K: '100e1a', a: '462228', b: '804428', c: 'be7e2a', d: 'eab63c', e: 'f8dc76', W: 'fffce4', g: '1e263c', h: '404e6a', i: '7888a4', q: '6e1628', r: 'd43838', j: '226878', x: '6cd8e4', w: 'ffeaa0' },
     meg: { K: '0e121c', a: '343a4e', b: '626c7c', c: '9ea4aa', d: 'd2d2c8', e: 'efece0', W: 'fffef4', g: '143c3c', h: '246e5a', i: '4ea67c', j: '90d8a2', n: '966022', o: 'dca038', y: 'fae074', x: '7ee8b0' },
     hok: { K: '140e20', a: '383450', b: '64627c', c: '9c9ca8', d: 'd0ced0', e: 'eeece8', W: 'ffffff', g: '26304c', h: '526282', i: '92a4be', q: '7a1834', r: 'dc3e54', t: '2c8898', x: '7ee8ec', y: 'f4c654' },
-    hac: { K: '180821', a: '5a1042', b: '9c2142', c: 'd64a39', d: 'f78c52', e: 'ffce94', W: 'ffffff', u: '7b3952', v: 'ce7b73', w: 'ffd6bd', o: '522918', n: 'a56329', y: 'ffbd39', g: '4a5284', i: 'adb5de' }
+    hac: { K: '180821', a: '5a1042', b: '9c2142', c: 'd64a39', d: 'f78c52', e: 'ffce94', W: 'ffffff', u: '7b3952', v: 'ce7b73', w: 'ffd6bd', o: '522918', n: 'a56329', y: 'ffbd39', g: '4a5284', i: 'adb5de' },
+    /* 新規地域ボス3体＋新規通常敵6体 専用15色パレット（世界観混在 2.6.0） */
+    zar: { K: '160a1c', a: '421a28', b: '7c322a', c: 'b8582e', d: 'e69044', e: 'f8cc7c', W: 'fffce8', g: '222a44', h: '485a7c', i: '849ab6', q: '7c1438', r: 'df3a64', x: '6ceef4', y: 'ffe464', w: 'f4e2d4' },
+    shm: { K: '0c1220', a: '28304c', b: '4a5674', c: '7c88a0', d: 'b6c0cc', e: 'e6ecf0', W: 'ffffff', q: '6a1426', r: 'c83034', p: 'f2745a', g: '124056', h: '2686a4', x: '7cf4fc', n: '966a28', y: 'f6d668' },
+    ras: { K: '0e1022', a: '3c2224', b: '744428', c: 'b47834', d: 'e6b24c', e: 'f8de88', W: 'fffef0', g: '142654', h: '284e9c', i: '5688d4', j: '323c56', k: '6c7c98', q: '861630', r: 'e63e48', x: '7cf0f4' },
+    hak: { K: '120e1c', a: '20304e', b: '385880', c: '648cb2', d: 'a2c2d8', e: 'dceaf2', W: 'ffffff', n: '885222', o: 'ce8e36', y: 'fae06c', v: '7c6c84', w: 'efe4d8', g: '1c4a58', x: '6ef0ec', r: 'e24a54' },
+    too: { K: '140a1e', a: '4a122e', b: '8e2034', c: 'd03a38', d: 'ee7252', e: 'f8b482', W: 'fffcf0', g: '262a44', h: '525c7a', i: '98a4bc', w: 'ece8e0', j: '165066', x: '6cf4fc', y: 'fce068', p: 'b8d8e8' },
+    smt: { K: '0e1222', a: '344268', b: '60769c', c: '9cb4ce', d: 'd2e2ee', e: 'f0f8fc', W: 'ffffff', q: '6e162e', r: 'cc343c', p: 'f47a62', g: '14425c', h: '2884a8', x: '7af4f8', n: '8e6628', y: 'f8d85c' },
+    krd: { K: '0e0c1a', a: '1c1a32', b: '323252', c: '525678', d: '828aa4', e: 'bcc4d4', W: 'f4fcff', n: '865222', o: 'cc8e38', y: 'f8d868', g: '144458', h: '2a8ea2', x: '84faf0', q: '6c2458', p: 'c878e0' },
+    par: { K: '100e1c', a: '422424', b: '7c4828', c: 'be8236', d: 'ecc052', e: 'fae68c', W: 'ffffff', g: '162c5e', h: '2c58a4', i: '6498dc', v: '7a8298', w: 'dce0e6', q: '82182c', r: 'e24244', x: '7ef0f4' },
+    hkn: { K: '120e1c', a: '3c364c', b: '6c667c', c: 'a8a2ae', d: 'd8d4d0', e: 'f2eee4', W: 'ffffff', q: '6e162c', r: 'ce3440', p: 'f47c6a', g: '1a3e54', h: '347892', x: '76eef0', n: '9c6822', y: 'f8dc62' }
   };
   const inks = {
     /* 点図の色は SL.key がこの並びから引く。形に塗らない素材も消さない */
@@ -236,7 +246,17 @@
     skYel: ['solid', 'sek', 'K a b c c d e W'], skBack: ['solid', 'sek', 'K a a b b c d e'], skIron: ['solid', 'sek', 'K g g h h i i W'], skRed: ['solid', 'sek', 'K q q r r w w W'], skRefl: ['flat', 'sek', 'K g j x i e W W'], skEye: ['flat', 'sek', 'K q r x w W W W', 0.55],
     mgHull: ['solid', 'meg', 'K a b c c d e W'], mgBack: ['solid', 'meg', 'K a a b b c d e'], mgJade: ['solid', 'meg', 'K g g h h i j W'], mgBrass: ['metal', 'meg', 'K n n o o y y W'], mgRefl: ['flat', 'meg', 'K g h i j x W W'], mgEye: ['flat', 'meg', 'K h i x y W W W', 0.55],
     hkBone: ['solid', 'hok', 'K a b c c d e W'], hkBack: ['cloth', 'hok', 'K g a b b c d e'], hkIron: ['solid', 'hok', 'K g g h h i i W'], hkStitch: ['solid', 'hok', 'K q q r r t x W'], hkRefl: ['flat', 'hok', 'K g t x d e W W'], hkEye: ['flat', 'hok', 'K q r y y W W W', 0.55],
-    hSkin: ['solid', 'hac', 'K a b c c d e W'], hBack: ['solid', 'hac', 'K a a b b c c d'], hRefl: ['flat', 'hac', 'K a g u v v w W'], hSuck: ['even', 'hac', 'K u u v v w w W'], hRuff: ['cloth', 'hac', 'K g g i i W W W'], hEye: ['flat', 'hac', 'K o n y y e W W'], hDark: ['flat', 'hac', 'K K K a a u u v']
+    hSkin: ['solid', 'hac', 'K a b c c d e W'], hBack: ['solid', 'hac', 'K a a b b c c d'], hRefl: ['flat', 'hac', 'K a g u v v w W'], hSuck: ['even', 'hac', 'K u u v v w w W'], hRuff: ['cloth', 'hac', 'K g g i i W W W'], hEye: ['flat', 'hac', 'K o n y y e W W'], hDark: ['flat', 'hac', 'K K K a a u u v'],
+    /* 新規地域ボス3体＋新規通常敵6体 専用インク（+54素材） */
+    zrPot: ['solid', 'zar', 'K a b c c d e W'], zrBack: ['solid', 'zar', 'K a a b b c d e'], zrCandy: ['solid', 'zar', 'K q q r r w e W'], zrSteel: ['solid', 'zar', 'K g g h h i i W'], zrRefl: ['flat', 'zar', 'K g h x d e W W'], zrEye: ['flat', 'zar', 'K q r x y W W W', 0.6],
+    smStone: ['solid', 'shm', 'K a b c c d e W'], smBack: ['solid', 'shm', 'K a a b b c d e'], smRed: ['solid', 'shm', 'K q q r r p p W'], smIce: ['solid', 'shm', 'K g g h h x x W'], smRefl: ['flat', 'shm', 'K g h x d e W W'], smEye: ['flat', 'shm', 'K g h x y W W W', 0.6],
+    rsBrass: ['solid', 'ras', 'K a b c c d e W'], rsBack: ['solid', 'ras', 'K a a b b c d e'], rsSol: ['solid', 'ras', 'K g g h h i i W'], rsIron: ['solid', 'ras', 'K j j k k e e W'], rsRefl: ['flat', 'ras', 'K g h x d e W W'], rsEye: ['flat', 'ras', 'K q r r x W W W', 0.6],
+    hlIron: ['solid', 'hak', 'K a b c c d e W'], hlBack: ['solid', 'hak', 'K a a b b c d e'], hlCube: ['cloth', 'hak', 'K v v w w W W W'], hlBrass: ['metal', 'hak', 'K n n o o y y W'], hlRefl: ['flat', 'hak', 'K g x d e w W W'], hlEye: ['flat', 'hak', 'K g r x y W W W', 0.6],
+    toRed: ['solid', 'too', 'K a b c c d e W'], toBack: ['solid', 'too', 'K a a b b c d e'], toMask: ['solid', 'too', 'K g h w w W W W'], toIron: ['solid', 'too', 'K g g h h i i W'], toRefl: ['flat', 'too', 'K j x p d e W W'], toEye: ['flat', 'too', 'K j x x y W W W', 0.6],
+    sdSnow: ['solid', 'smt', 'K a b c c d e W'], sdBack: ['solid', 'smt', 'K a a b b c d e'], sdRed: ['solid', 'smt', 'K q q r r p p W'], sdCool: ['solid', 'smt', 'K g g h h x x W'], sdRefl: ['flat', 'smt', 'K g h x d e W W'], sdEye: ['flat', 'smt', 'K q r x y W W W', 0.6],
+    kdBak: ['solid', 'krd', 'K a b c c d e W'], kdBack: ['solid', 'krd', 'K a a b b c d e'], kdBrass: ['metal', 'krd', 'K n n o o y y W'], kdHolo: ['flat', 'krd', 'K g h x x W W W', 0.45], kdRefl: ['flat', 'krd', 'K q p x d e W W'], kdEye: ['flat', 'krd', 'K g h x y W W W', 0.6],
+    prGold: ['metal', 'par', 'K a b c c d e W'], prBack: ['solid', 'par', 'K a a b b c d e'], prDish: ['solid', 'par', 'K v v w w W W W'], prSol: ['solid', 'par', 'K g g h h i i W'], prRefl: ['flat', 'par', 'K g h x d e W W'], prEye: ['flat', 'par', 'K q r x e W W W', 0.6],
+    tkHull: ['solid', 'hkn', 'K a b c c d e W'], tkBack: ['solid', 'hkn', 'K a a b b c d e'], tkTape: ['cloth', 'hkn', 'K b c e e W W W'], tkRed: ['solid', 'hkn', 'K q q r r p p W'], tkRefl: ['flat', 'hkn', 'K g h x d e W W'], tkEye: ['flat', 'hkn', 'K g h x y W W W', 0.6]
   };
   const defs = {
     ember:  ['flat', '731821 ad2918 e74a18 ff8c21 ffb539 ffde73 fff7b5 ffffff', 1],

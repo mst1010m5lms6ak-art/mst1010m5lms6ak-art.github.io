@@ -88,7 +88,22 @@
     hitV: ['flat', '1c1040 342070 5638a4 8058cc ac84e4 d0b0f4 ecdcfc ffffff', 0.75],
     hitK: ['flat', '08060e 0e0c1a 181428 241e3a 342c50 4a4068 685c84 9084a4'],
     smoke: ['cloth', '3c3a48 545260 6e6c78 8c8a92 a8a6a8 c4c0bc dedad2 f4f0e8'],
-    dustM: ['cloth', '4a3c34 685648 88745e a89478 c4b294 dcccb0 eee2cc fcf6e8']
+    dustM: ['cloth', '4a3c34 685648 88745e a89478 c4b294 dcccb0 eee2cc fcf6e8'],
+    /* 戦いの効果の色(js/vfx.js)。暗いふち→本体→明るい芯。W R Y B G V は冒険者の色、Foe は敵だけの色、El の付く物は属性の色 */
+    fxW: ['flat', '2c3450 505f7e 7d8ca8 a8b6c8 ccd6dc e8ecea f8f6ee ffffff', 0.6],
+    fxR: ['flat', '4c1812 8c2e14 c8501c ee7c2c fca84c fcd080 fff0c4 ffffff', 0.6],
+    fxY: ['flat', '48280c 84500e c07e16 e8ac28 fcd050 fce888 fff8cc ffffff', 0.6],
+    fxB: ['flat', '10184c 1c3486 2a5cc0 3e8ce8 70bcf8 aadcfc e0f6ff ffffff', 0.6],
+    fxG: ['flat', '0c301e 145430 248048 44ac58 7cd074 b4ec9c e6fccc ffffff', 0.6],
+    fxV: ['flat', '1c1040 382070 5c38a4 885ccc b088e4 d2b4f4 eee0fc ffffff', 0.6],
+    fxFoe: ['flat', '30060e 66101a a41a20 da3428 f4603a fc9464 ffcca4 fff2e4', 0.6],
+    fxElF: ['flat', '4a140e 942a0e d4540e f48a1c fcbc38 fce074 fff6c4 ffffff', 0.6],
+    fxElW: ['flat', '0a2044 12427a 1a6eae 2a9cd0 58c8e4 9ae6ee d8f8f6 ffffff', 0.6],
+    fxElA: ['flat', '0c3a3a 1a6456 30927a 58be98 8edab2 c0f0d0 ecfee8 ffffff', 0.6],
+    fxElL: ['flat', '5c3a14 9c6a1c d89c30 f6cc58 fce890 fff8c8 fffff0 ffffff', 0.6],
+    fxElD: ['flat', '0a0712 180e26 2c183e 48265e 7040a0 a068cc d2a8ee f6e6ff', 0.6],
+    fxDust: ['flat', '3a2e2c 5c4a40 7e6856 a08a70 bea888 d8c6a4 ece0c4 fcf6e4'],
+    fxInk: ['flat', '0a0810 14121e 201d2e 302c42 464158 625c76 86809a b0aac0']
   };
   for (const k in defs) { const d = defs[k], m = { id: SL.mats.length, name: k, lut: LUT[d[0]], ramp: d[1].split(' ').map(hex), em: d[2] || 0 }; SL.mats.push(m); SL.M[k] = m; }
   if (SL.mats.length > 1023) throw new Error('素材が多すぎる');

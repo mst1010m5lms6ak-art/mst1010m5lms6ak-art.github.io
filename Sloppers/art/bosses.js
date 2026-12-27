@@ -7,50 +7,122 @@
   SL.chars = SL.chars || {}; SL.BODY = SL.BODY || {}; SL.foeKit = SL.foeKit || {}; SL.bossGeom = SL.bossGeom || {};
   const BODY = SL.BODY, KIT = SL.foeKit;
 
-  /* 共通: ボス用 4表情 手打ち目スタンプ（1x）＆ 高解像度ベクター目（f.scl() > 1.5）
-     kind: 'optic'（丸窓レンズ型 6x5）/ 'fierce'（斜め猛獣・竜眼型 7x5）/ 'far'（奥目遠近 4x4） */
-  const OPTIC_R = {
-    0: ['.bbbb.', 'bKWWKb', 'bKggKb', 'bKggKb', '.bbbb.'],
-    1: ['......', '.bbbb.', 'bKggKb', '.bKKb.', '......'],
-    2: ['......', '......', 'bKKKKb', '.bbbb.', '......'],
-    3: ['.bbbb.', 'bWWWWb', 'bWKKWb', 'bWWWWb', '.bbbb.']
-  };
-  const FIERCE_R = {
-    0: ['bbb....', 'Kbbb...', 'WgKKbb.', 'WgggKb.', '.bbbb..'],
-    1: ['.......', 'bbbb...', 'KggKbb.', '.bKKb..', '.......'],
-    2: ['.......', '.......', 'bKKKKb.', '.bbbb..', '.......'],
-    3: ['bbb....', 'Kbbb...', 'WWKKbb.', 'WWgWWb.', '.bbbb..']
-  };
-  const FAR_R = {
-    0: ['.bb.', 'bWKb', 'bgKb', '.bb.'],
-    1: ['....', '.bb.', 'bgKb', '.bb.'],
-    2: ['....', '....', 'bKKb', '....'],
-    3: ['.bb.', 'bWWb', 'bWKb', '.bb.']
+  /* 共通: 機械・異形ボス用 非黒目 5表情アイ（0:通常 / 1:半減光 / 2:消灯 / 3:強撃白熱 / 4:被弾エラー×）
+     kind: 'furnace'（丸窓炉心・ヘッドライト）/ 'slit'（装甲スリットセンサー）/ 'lamp'（暗がりLED）/ 'optic'（光学レンズ）/ 'hollow'（仮面・提灯妖光） */
+  const MECH_EYE = {
+    furnace: {
+      n: {
+        0: ['.KKK.', 'KWWgK', 'KWggK', 'KgggK', '.KKK.'],
+        1: ['.KKK.', 'KKKKK', 'KggWK', 'KKKKK', '.KKK.'],
+        2: ['.KKK.', 'KKKKK', 'KbbbK', 'KKKKK', '.KKK.'],
+        3: ['.ggg.', 'gWWWg', 'gWWWg', 'gWggW', '.ggg.'],
+        4: ['.KKK.', 'KWKWK', 'KKgKK', 'KWKWK', '.KKK.']
+      },
+      f: {
+        0: ['.KK.', 'KWgK', 'KggK', '.KK.'],
+        1: ['.KK.', 'KKKK', 'KggK', '.KK.'],
+        2: ['.KK.', 'KKKK', 'KbbK', '.KK.'],
+        3: ['.gg.', 'gWWg', 'gWgg', '.gg.'],
+        4: ['.KK.', 'KWKW', 'KKgK', '.KK.']
+      }
+    },
+    slit: {
+      n: {
+        0: ['KK....', 'KWgKK.', '.KgWWK', '..KKK.'],
+        1: ['......', 'KKKKK.', '.KgggK', '..KKK.'],
+        2: ['......', '......', '.KKKK.', '......'],
+        3: ['gg....', 'gWWgg.', '.gWWWg', '..ggg.'],
+        4: ['KW..K.', '.KgWK.', '..KgK.', 'KW..WK']
+      },
+      f: {
+        0: ['..KK', '.KgK', 'KWgK', '.KK.'],
+        1: ['....', '.KKK', 'KggK', '.KK.'],
+        2: ['....', '....', 'KKKK', '....'],
+        3: ['..gg', '.gWg', 'gWWg', '.gg.'],
+        4: ['K.K.', '.gK.', 'K.WK', '....']
+      }
+    },
+    lamp: {
+      n: {
+        0: ['.gg.', 'gWWg', 'gggg', '.gg.'],
+        1: ['....', 'gggg', 'gggg', '....'],
+        2: ['....', '....', 'bbbb', '....'],
+        3: ['gWWg', 'WWWW', 'WWWW', 'gWWg'],
+        4: ['W..W', '.gg.', '.gg.', 'W..W']
+      },
+      f: {
+        0: ['.g.', 'gWg', 'ggg', '.g.'],
+        1: ['...', 'ggg', 'ggg', '...'],
+        2: ['...', '...', 'bbb', '...'],
+        3: ['gWg', 'WWW', 'WWW', 'gWg'],
+        4: ['W.W', '.g.', 'W.W', '...']
+      }
+    },
+    optic: {
+      n: {
+        0: ['.KKK.', 'KbbWK', 'KbggK', 'KgggK', '.KKK.'],
+        1: ['.KKK.', 'KKKKK', 'KbggK', 'KKKKK', '.KKK.'],
+        2: ['.KKK.', 'KKKKK', 'KbbbK', 'KKKKK', '.KKK.'],
+        3: ['.ggg.', 'gWWWg', 'gWggW', 'gWWWg', '.ggg.'],
+        4: ['.KKK.', 'KWKWK', 'KKgKK', 'KWKWK', '.KKK.']
+      },
+      f: {
+        0: ['.KK.', 'KbWK', 'KggK', '.KK.'],
+        1: ['.KK.', 'KKKK', 'KggK', '.KK.'],
+        2: ['.KK.', 'KKKK', 'KbbK', '.KK.'],
+        3: ['.gg.', 'gWWg', 'gWgg', '.gg.'],
+        4: ['.KK.', 'KWKW', 'KKgK', '.KK.']
+      }
+    },
+    hollow: {
+      n: {
+        0: ['.KKK.', 'KKWWK', 'KgggK', '.KKK.'],
+        1: ['.....', '.KKK.', 'KgggK', '.KKK.'],
+        2: ['.....', '.....', '.KKK.', '.....'],
+        3: ['.ggg.', 'gWWWg', 'gWWWg', '.ggg.'],
+        4: ['.KKK.', 'KWKWK', 'KKgKK', '.KKK.']
+      },
+      f: {
+        0: ['.KK.', 'KWWK', 'KggK', '.KK.'],
+        1: ['....', '.KK.', 'KggK', '.KK.'],
+        2: ['....', '....', '.KK.', '....'],
+        3: ['.gg.', 'gWWg', 'gWWg', '.gg.'],
+        4: ['.KK.', 'KWKW', 'KKgK', '.KK.']
+      }
+    }
   };
   /* eyeKey: { K:暗, b:縁, g:発光, W:ハイライト } を専用15色セットから構築 */
   const mkEyeKey = (K, b, g, W) => ({ K: [K[0], 0], b: [b[0], b[1]], g: [g[0], g[1]], W: [W[0], 7] });
-  function drawBossEye(f, x, y, e, kind, ek, hi) {
+  function drawMechEye(f, x, y, e, kind, ek, hi, far) {
+    const set = MECH_EYE[kind] || MECH_EYE.furnace;
     if (!hi) {
-      const tbl = kind === 'optic' ? OPTIC_R : kind === 'far' ? FAR_R : FIERCE_R;
-      const rows = tbl[e] || tbl[0];
-      f.stamp(rows, x - rows[0].length / 2, y - rows.length / 2, ek, { rim: 1 });
+      const tbl = far ? set.f : set.n;
+      const rows = tbl[e] !== undefined ? tbl[e] : tbl[0];
+      f.stamp(rows, x - rows[0].length / 2, y - rows.length / 2, ek, { rim: kind === 'lamp' ? 0 : 1 });
       return;
     }
     const dk = ek.K[0], bm = ek.b[0], gm = ek.g[0], wm = ek.W[0];
-    const rx = kind === 'far' ? 1.8 : kind === 'optic' ? 2.6 : 3.2, ry = kind === 'far' ? 1.8 : 2.2;
+    const rx = far ? 1.6 : kind === 'slit' ? 2.8 : 2.3, ry = far ? 1.5 : kind === 'slit' ? 1.4 : 2.1;
     if (e === 2) {
-      f.line([[x - rx, y], [x, y + 0.4], [x + rx, y - 0.2]], { mat: dk, lvl: 0, w: 1.2 });
+      f.line([[x - rx, y], [x + rx, y]], { mat: bm, lvl: ek.b[1], w: 1.2 });
       return;
     }
-    const half = e === 1, hurt = e === 3;
-    f.ell(x, y, rx + 0.4, (half ? ry * 0.55 : ry) + 0.35, { mat: dk, lvl: 0, sep: 1.2 });
-    f.ell(x, y, rx * 0.85, (half ? ry * 0.42 : ry * 0.78), { mat: gm, lvl: hurt ? 6 : 4, sep: 0 });
-    f.ell(x + (kind === 'fierce' ? 0.3 : 0), y, rx * 0.32, (half ? ry * 0.32 : ry * 0.6), { mat: dk, lvl: 0, sep: 0 });
-    f.ell(x - rx * 0.38, y - ry * 0.28, hurt ? rx * 0.42 : rx * 0.28, hurt ? ry * 0.35 : ry * 0.24, { mat: wm, lvl: 7, sep: 0 });
-    if (kind === 'fierce') {
-      const ly = y - (half ? 0.5 : 1.5);
-      f.shape([[x - rx - 0.4, ly - 0.8], [x + 0.2, ly - 0.6], [x + rx + 0.4, ly + 1.1], [x + rx, ly + 1.8], [x - rx - 0.4, ly + 0.3]], { mat: bm, lvl: ek.b[1], sep: 1.2 });
+    if (e === 4) {
+      f.ell(x, y, rx + 0.3, ry + 0.3, { mat: dk, lvl: 0, sep: 1 });
+      f.line([[x - rx * 0.75, y - ry * 0.75], [x + rx * 0.75, y + ry * 0.75]], { mat: wm, lvl: 7, w: 1.1 });
+      f.line([[x + rx * 0.75, y - ry * 0.75], [x - rx * 0.75, y + ry * 0.75]], { mat: wm, lvl: 7, w: 1.1 });
+      return;
     }
+    const half = e === 1, boost = e === 3;
+    if (kind === 'slit') {
+      const sl = far ? -0.45 : 0.75, h = half ? 0.55 : boost ? 1.35 : 0.95;
+      f.shape([[x - rx, y - sl - h], [x + rx, y + sl - h], [x + rx, y + sl + h], [x - rx, y - sl + h]], { mat: boost ? wm : gm, lvl: boost ? 7 : ek.g[1], sep: 1.2, raw: 1 });
+      if (!half) f.line([[x - rx * 0.75, y - sl * 0.75], [x + rx * 0.55, y + sl * 0.55]], { mat: wm, lvl: 7, w: 1.0 });
+      return;
+    }
+    f.ell(x, y, rx + 0.35, (half ? ry * 0.52 : ry) + 0.35, { mat: dk, lvl: 0, sep: 1.1 });
+    f.ell(x, y, rx * (boost ? 0.98 : 0.84), (half ? ry * 0.36 : ry * (boost ? 0.95 : 0.80)), { mat: gm, lvl: boost ? 6 : ek.g[1], sep: 0 });
+    f.ell(x - rx * 0.28, y - ry * 0.26, rx * (boost ? 0.58 : 0.38), ry * (boost ? 0.52 : 0.34), { mat: wm, lvl: 7, sep: 0 });
   }
   const gaitFoot = (w, phase, stride, lift) => {
     const a = w + phase;
@@ -79,8 +151,8 @@
     });
     const attack = SL.keys(base, opts.atkKeys, 11.11, ST); /* 1260ms -> 14コマ */
     const hurt = SL.keys(base, opts.hurtKeys || [
-      { t: 0, p: { eye: 3 } },
-      { t: 95, e: 'o', p: { x: -3.2, hx: -2.6, hy: 1.5, y: 1.0, tilt: -0.15, br: -1.2, jaw: 0.6, eye: 3, lag: 1.2 } },
+      { t: 0, p: { eye: 4 } },
+      { t: 95, e: 'o', p: { x: -3.2, hx: -2.6, hy: 1.5, y: 1.0, tilt: -0.15, br: -1.2, jaw: 0.6, eye: 4, lag: 1.2 } },
       { t: 285, e: 'io', p: { x: -1.4, hx: -1.2, hy: 0.5, tilt: 0.04, eye: 2, jaw: 0.2, lag: 2.2 } },
       { t: 570, e: 'io', p: Object.assign({}, base, { lag: 3.1 }) }
     ], 10.52, ST); /* 570ms -> 6コマ */
@@ -279,100 +351,114 @@
   /* ============================================================================
      B1. 楽長ハチロウ（燻し真鍮×濃藍鉄×緑青のからくりタコ楽長・専用15色 ha2）
      ============================================================================ */
+  /* ============================================================================
+     B1. 楽長ハチロウ（3/4見下ろし真鍮×濃藍鉄×緑青のからくりタコ楽長・コート底裏内蔵6脚＋丸窓炉心眼・専用15色 ha2）
+     ============================================================================ */
   (() => {
-    const Z = { 奥管: 10, 奥脚: 20, 胴: 30, 手前脚: 40, 襟: 50, 頭: 60, 帽子: 70, 目: 80, 左腕: 55, 右腕: 90, 音符: 95 };
+    /* 3D深度解析: コート裾の内側から6本触手脚が生えるため、全6脚を胴体より奥Zへ配置して付け根を完全に隠す */
+    const Z = { 奥管: 10, 奥脚: 16, 手前脚: 22, 胴: 34, 襟: 46, 左腕: 52, 頭: 60, 帽子: 68, 目: 76, 右腕: 86, 音符: 92 };
     const EK = mkEyeKey(['hbIron'], ['hbBrass', 2], ['hbEye', 4], ['hbEye']);
     const RF = ['hbRefl', -0.42, 3];
+    const cam = SL.cam3(-0.76, -0.22, 0, -5.2);
     const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, arm: 0, lag: 0, w: 0, v: 0, eye: 0, note: 0 };
     function draw(f, p) {
       p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.7; f.soft = 1;
       f.push().move(52 + p.x, 66);
       const by = p.y, hx = p.hx, hy = p.hy + by, sw = S(p.lag);
-      /* 背面パイプオルガン5本（真鍮＆緑青・位相遅れで上下振動） */
+      /* 背面5本パイプオルガン（3/4斜め背面に配置） */
       part('奥管', () => {
         for (let i = 0; i < 5; i++) {
-          const px = -14 + i * 5.0, h = [14, 19, 22, 18, 13][i] + S(p.lag * 2 + i * 0.9) * 1.0;
-          f.tube([[px, -15 + by, 1.8], [px - 1.1, -15 - h + by, 1.65]], { mat: i & 1 ? 'hbVerd' : 'hbBack', sep: 2.2, bias: -0.35, refl: RF });
-          f.ell(px - 1.1, -15.6 - h + by, 1.9, 0.9, { mat: 'hbIron', lvl: 1, sep: 1 });
+          const pz = -9.5 + i * 4.7, h = [12, 17, 20, 16, 11][i] + S(p.lag * 2 + i * 0.9) * 0.9;
+          cam.tube(f, [[-11, -16 + by, pz, 1.7], [-12.5, -16 - h + by, pz, 1.6]], { mat: i & 1 ? 'hbVerd' : 'hbBack', sep: 2.2, bias: -0.35, refl: RF });
+          const tp = cam.xy(-12.5, -16.6 - h + by, pz);
+          f.ell(tp[0], tp[1], 1.8, 0.9, { mat: 'hbIron', lvl: 1, sep: 1 });
         }
       });
-      /* 奥の真鍮からくり脚2本（蛇腹リング紋） */
+      /* 6本の真鍮・緑青からくり触手脚（付け根はコート底裏 y=-12、全6本が放射状に3D接地） */
       const jTex = (X, Y, u) => ((u * 8) % 1 < 0.24 ? -1.4 : 0);
-      const mkLeg = (pts, mat, back) => f.tube(pts, { mat, sep: 9, self: 9, cast: back ? 0 : 2.2, castA: 1.4, refl: RF, tex: jTex, bias: back ? -0.35 : 0.1 });
+      const mkLeg3 = (pts, mat, back) => cam.tube(f, pts, { mat, sep: 9, self: 9, cast: back ? 0 : 1.8, castA: 1.3, refl: RF, tex: jTex, bias: back ? -0.35 : 0.1 });
+      const s0 = S(p.w) * 3.4 * p.v, c0 = C(p.w) * 3.0 * p.v;
       part('奥脚', () => {
-        const s1 = S(p.w) * 3 * p.v;
-        mkLeg([[-6, -14 + by, 2.6], [-17, -11 + by + sw, 2.2], [-24 + s1, -3, 1.8], [-22 + s1, -1, 1.5]], 'hbBack', 1);
-        mkLeg([[10, -14 + by, 2.6], [19, -11 + by - sw, 2.2], [25 - s1, -3, 1.7], [23 - s1, -1, 1.4]], 'hbBack', 1);
+        mkLeg3([[-7, -12 + by, -7, 2.3], [-15, -8 + by + sw, -11, 1.9], [-20 + s0, -1.6, -12, 1.5]], 'hbBack', 1);
+        mkLeg3([[7, -12 + by, -7, 2.3], [15, -8 + by - sw, -11, 1.9], [20 - s0, -1.6, -11, 1.5]], 'hbBack', 1);
       });
-      /* 濃藍鉄の楽団フロックコート胴＋真鍮ボタン帯 */
+      part('手前脚', () => {
+        mkLeg3([[-8, -11 + by, 5, 2.7], [-16, -6 + by, 9, 2.3], [-18 + s0, -1.2, 11, 1.8]], 'hbBrass', 0);
+        mkLeg3([[-2, -11 + by, 8, 2.8], [-5, -5 + by, 12, 2.4], [-3 - c0, -1.0, 13, 1.9]], 'hbBrass', 0);
+        mkLeg3([[6, -11 + by, 8, 2.8], [10, -5 + by, 12, 2.4], [11 + c0, -1.0, 13, 1.9]], 'hbBrass', 0);
+        mkLeg3([[10, -12 + by, 3, 2.6], [18, -7 + by + sw * 0.7, 6, 2.2], [22 - s0, -2.8 + sw, 7, 1.5]], 'hbVerd', 0);
+      });
+      /* 濃藍鉄フロックコート胴＋楕円弧の緑青裾帯（6脚の付け根を完全に覆い下に落ち影を落とす！） */
       part('胴', () => {
-        f.shape([[-13, -10 + by], [-12, -24 + by], [-4, -27 + by], [6, -27 + by], [13, -22 + by], [14, -10 + by], [6, -7 + by], [-7, -7 + by]], { mat: 'hbIron', form: 'cylx', sep: 9, refl: RF, cast: 2.4, castA: 1.4, tex: plateTex(6, -0.7) });
-        f.shape([[-12, -12 + by], [13, -12 + by], [15, -8 + by], [-14, -8 + by]], { mat: 'hbVerd', form: 'cylx', sep: 2, bias: 0.1, refl: RF });
+        const botArc = [];
+        for (let i = 0; i <= 8; i++) { const a = 0.78 * PI - (i / 8) * 1.15 * PI; botArc.push(cam.xy(C(a) * 13.5, -8.2 + by, S(a) * 12.2)); }
+        f.shape([[-12.2, -10 + by], [-10.8, -24 + by], [-3, -27 + by], [6, -27 + by], [12.5, -22 + by], [13.2, -10 + by]].concat(botArc), { mat: 'hbIron', form: 'cylx', sep: 9, refl: RF, cast: 2.6, castA: 1.6, tex: plateTex(6, -0.7) });
+        const hemT = [], hemB = [];
+        for (let i = 0; i <= 8; i++) {
+          const a = -0.35 * PI + (i / 8) * 1.12 * PI;
+          hemT.push(cam.xy(C(a) * 13.0, -11.8 + by, S(a) * 11.8));
+          hemB.unshift(cam.xy(C(a) * 13.6, -8.0 + by, S(a) * 12.4));
+        }
+        f.shape(hemT.concat(hemB), { mat: 'hbVerd', form: 'cylx', sep: 2, bias: 0.12, refl: RF, raw: 1 });
+        /* 3/4正面(+X)に沿って並ぶ真鍮ボタン＆肋骨飾り */
         for (let i = 0; i < 3; i++) {
-          const yy = -22 + i * 4.2 + by;
-          f.line([[-7, yy], [8, yy + 0.5]], { mat: 'hbBrass', lvl: 5, w: 1 });
-          rivetLine(f, [[1, yy], [6, yy + 0.4]], 'hbBrass', hi);
+          const yy = -22 + i * 3.8 + by;
+          cam.line(f, [[8.8, yy, -5.2], [11.2, yy, 0], [8.8, yy, 5.2]], { mat: 'hbBrass', lvl: 5, w: 1 });
+          rivetLine(f, [cam.xy(10.8, yy, 2.2), cam.xy(10.8, yy, -2.2)], 'hbBrass', hi);
         }
       });
-      /* 手前の真鍮からくり脚4本（接地 y = 0 にぴったり着地） */
-      part('手前脚', () => {
-        const s0 = S(p.w) * 3.5 * p.v, c0 = C(p.w) * 3.0 * p.v;
-        mkLeg([[-9, -11 + by, 3.2], [-18, -7 + by, 2.7], [-19 + s0, -1.2, 2.2], [-14 + s0, -1.6, 1.5]], 'hbBrass', 0);
-        mkLeg([[-2, -10 + by, 3.4], [-7, -5 + by, 2.8], [-5 - c0, -1.2, 2.3], [-1 - c0, -1.6, 1.5]], 'hbBrass', 0);
-        mkLeg([[6, -10 + by, 3.4], [11, -5 + by, 2.8], [10 + c0, -1.2, 2.3], [14 + c0, -1.6, 1.5]], 'hbBrass', 0);
-        mkLeg([[11, -12 + by, 3.0], [20, -8 + by + sw * 0.7, 2.5], [22 - s0, -1.8, 2.0], [26 - s0, -4.5 + sw, 1.4]], 'hbVerd', 0);
-      });
-      /* 蛇腹真鍮のからくり襟（ニーパスの布ひだ襟の機械版オマージュ） */
+      /* 3/4楕円の蛇腹真鍮襟 */
       part('襟', () => {
         for (let i = -3; i <= 3; i++) {
-          const a = i * 0.34, rx = 1 + hx + S(a) * 10.5, ry = -24.5 + hy + C(a) * 2.2;
-          f.tube([[1 + hx + S(a) * 6, -25.2 + hy, 1.0], [rx, ry, 1.75]], { mat: 'hbBrass', sep: 6, bias: i > 0 ? 0.25 : -0.25, cast: 2.0, castA: 1.3 });
+          const a = i * 0.38;
+          cam.tube(f, [[C(a) * 6.5 + hx, -25.4 + hy, S(a) * 6.5, 0.95], [C(a) * 11.2 + hx, -24.0 + hy, S(a) * 10.6, 1.65]], { mat: 'hbBrass', sep: 6, bias: i > 0 ? 0.25 : -0.2, cast: 1.8, castA: 1.3 });
         }
       });
-      /* 3/4斜め真鍮ボイラー頭＋丸窓目＋指揮帽 */
-      f.push().move(1.5 + hx, -29.8 + hy).turn(p.tilt);
+      /* 3/4斜め前 真鍮ボイラー頭＋メガホン口＋シャコー帽＋黒目なし丸窓炉心眼 */
+      const hc = cam.xy(1.2 + hx, -28.0 + hy, 0);
+      f.push().move(hc[0], hc[1]).turn(p.tilt);
       part('頭', () => {
         const sq = 1 + p.br * 0.03;
-        f.shape([[-9.0, -2], [-8.0, -8.2 * sq], [-1, -10.4 * sq], [8.0, -8.2 * sq], [10.8, -2], [9.5, 5.0], [3, 6.8], [-5.8, 5.0]], { mat: 'hbBrass', form: 'sphere', sep: 9, refl: RF, cast: 2.2, castA: 1.4, tex: plateTex(5, -0.8) });
-        /* 顔面濃鉄バイザー＋真鍮メガホン口 */
-        f.shape([[-5.0, -3.2], [3.5, -4.6], [10.0, -2.2], [9.6, 3.5], [2.5, 4.8], [-4.6, 3.0]], { mat: 'hbIron', form: 'cylx', sep: 2.2, bias: -0.2 });
-        f.tube([[5.2, 3.2, 1.9], [8.2, 4.5, 2.2]], { mat: 'hbVerd', sep: 4, bias: 0.2 });
-        f.ell(8.8, 4.8, 1.2, 1.4, { mat: 'hbIron', lvl: 0, sep: 0 });
-        rivetLine(f, [[-6.5, -3.8], [-5.6, 1.8], [2, -6.8]], 'hbBrass', hi);
+        f.shape([[-9.0, -2], [-7.8, -8.2 * sq], [-1, -10.0 * sq], [7.8, -8.0 * sq], [10.4, -2], [9.2, 4.8], [2.8, 6.4], [-5.8, 4.8]], { mat: 'hbBrass', form: 'sphere', sep: 9, refl: RF, cast: 2.2, castA: 1.4, tex: plateTex(5, -0.8) });
+        f.shape([[-3.5, -3.2], [4.2, -4.4], [9.8, -2.0], [9.2, 3.4], [2.5, 4.6], [-3.5, 2.8]], { mat: 'hbIron', form: 'cylx', sep: 2.2, bias: -0.2 });
+        f.tube([[5.0, 3.2, 1.8], [8.2, 4.5, 2.1]], { mat: 'hbVerd', sep: 4, bias: 0.2 });
+        f.ell(8.6, 4.8, 1.1, 1.3, { mat: 'hbIron', lvl: 0, sep: 0 });
+        rivetLine(f, [[-6.2, -3.5], [-5.4, 1.8], [2, -6.5]], 'hbBrass', hi);
       });
       part('帽子', () => {
-        /* 傾いた楽団シャコー帽＋緑青の羽飾り（全高48〜50pxへ精密収容） */
-        f.shape([[-9.8, -6.5], [-8.0, -13.0], [7.0, -13.5], [10.0, -6.8], [1.5, -5.2]], { mat: 'hbIron', form: 'cylx', sep: 8, cast: 2.4, castA: 1.5, refl: RF });
-        f.shape([[-10.8, -6.8], [11.0, -7.0], [9.8, -4.8], [-9.6, -4.6]], { mat: 'hbBrass', form: 'cyly', sep: 2, bias: 0.2 });
-        f.ell(3.2, -10.0, 2.0, 1.8, { mat: 'hbBrass', lvl: 5, sep: 1.2 });
-        f.tube([[-1.5, -13.2, 1.4], [-4.2 + sw * 1.3, -15.0, 1.6], [-8.4 + sw * 2.0, -14.2, 1.0]], { mat: 'hbVerd', sep: 6, bias: 0.3 });
+        f.shape([[-9.4, -6.0], [-7.8, -11.4], [6.8, -11.8], [9.6, -6.2], [1.5, -4.8]], { mat: 'hbIron', form: 'cylx', sep: 8, cast: 2.4, castA: 1.5, refl: RF });
+        f.shape([[-10.4, -6.2], [10.6, -6.4], [9.4, -4.4], [-9.2, -4.2]], { mat: 'hbBrass', form: 'cyly', sep: 2, bias: 0.2 });
+        f.ell(3.2, -9.0, 1.9, 1.6, { mat: 'hbBrass', lvl: 5, sep: 1.2 });
+        f.tube([[-1.5, -11.6, 1.3], [-4.2 + sw * 1.2, -13.0, 1.4], [-8.2 + sw * 1.8, -12.4, 0.9]], { mat: 'hbVerd', sep: 6, bias: 0.3 });
       });
       part('目', () => {
-        drawBossEye(f, 0.8, -0.5, p.eye, 'optic', EK, hi);
-        drawBossEye(f, 8.2, -0.2, p.eye, 'far', EK, hi);
+        drawMechEye(f, 1.4, -0.4, p.eye, 'furnace', EK, hi, 0);
+        drawMechEye(f, 7.6, -0.2, p.eye, 'furnace', EK, hi, 1);
       });
       f.pop();
-      /* 背面左指揮腕＋手前右指揮棒腕 */
+      /* 奥の左腕＆最手前の右指揮棒腕 */
+      const a = p.arm;
       part('左腕', () => {
-        const a = p.arm;
-        f.tube([[-10, -21 + by, 2.4], [-17, -19 + by - a * 4, 2.0], [-21, -26 + by - a * 7 + sw * 1.5, 1.8]], { mat: 'hbIron', sep: 7, bias: -0.35, refl: RF });
-        f.ell(-21, -26.5 + by - a * 7 + sw * 1.5, 2.2, 2.0, { mat: 'hbBrass', lvl: 4, sep: 1.5 });
+        const p3 = [[-2, -21 + by, -9, 2.2], [5, -19 + by - a * 4, -13, 1.8], [10, -26 + by - a * 7 + sw * 1.4, -14, 1.6]];
+        cam.tube(f, p3, { mat: 'hbBack', sep: 7, bias: -0.35, refl: RF });
+        const tip = cam.xy(p3[2][0], p3[2][1], p3[2][2]);
+        f.ell(tip[0], tip[1], 2.0, 1.8, { mat: 'hbBrass', lvl: 4, sep: 1.5 });
       });
       part('右腕', () => {
-        const a = p.arm;
-        const ex = 15 + a * 6, ey = -19 + by - (a < 0 ? -a * 6 : a * 2);
-        const rx = 18 + (a > 0 ? a * 12 : a * 4), ry = -25 + by + (a < 0 ? a * 11 : a * 8);
-        f.tube([[10, -21 + by, 2.6], [ex, ey, 2.2], [rx, ry, 2.0]], { mat: 'hbIron', sep: 8, cast: 2.2, castA: 1.4, refl: RF });
-        f.ell(rx, ry, 2.4, 2.2, { mat: 'hbBrass', lvl: 5, sep: 2 });
-        /* 指揮棒 */
-        const bx = rx + (a < 0 ? -5 : 15 + a * 6), by2 = ry - (a < 0 ? 12 : 4 - a * 5);
-        f.line([[rx, ry], [bx, by2]], { mat: 'hbBrass', lvl: 6, w: 1.6 });
+        const ex = 6 + a * 6, ey = -19 + by - (a < 0 ? -a * 6 : a * 2);
+        const rx = 14 + (a > 0 ? a * 11 : a * 4), ry = -25 + by + (a < 0 ? a * 10 : a * 7);
+        cam.tube(f, [[-2, -21 + by, 10, 2.5], [ex, ey, 13, 2.1], [rx, ry, 14, 1.9]], { mat: 'hbIron', sep: 8, cast: 2.2, castA: 1.4, refl: RF });
+        const hp = cam.xy(rx, ry, 14);
+        f.ell(hp[0], hp[1], 2.3, 2.1, { mat: 'hbBrass', lvl: 5, sep: 2 });
+        const bx = hp[0] + (a < 0 ? -4 : 14 + a * 6), by2 = hp[1] - (a < 0 ? 11 : 4 - a * 5);
+        f.line([hp, [bx, by2]], { mat: 'hbBrass', lvl: 6, w: 1.6 });
         f.ell(bx, by2, 1.4, 1.4, { mat: 'hbEye', lvl: 6, sep: 0 });
       });
       part('音符', () => {
         if (p.note > 0.1) {
           for (let i = 0; i < 3; i++) {
-            const nx = 30 + i * 7 * p.note, ny = -29 + i * 6 + S(p.lag + i * 2) * 2;
+            const nx = 28 + i * 7 * p.note, ny = -29 + i * 6 + S(p.lag + i * 2) * 2;
             f.ell(nx, ny, 2.0, 1.5, { mat: 'hbEye', lvl: 5, sep: 1 });
             f.line([[nx + 1.4, ny], [nx + 1.4, ny - 5.5], [nx + 4.2, ny - 4.5]], { mat: 'hbEye', lvl: 6, w: 1 });
           }
@@ -398,169 +484,249 @@
   })();
 
   /* ============================================================================
-     B2. 鐘呑みドウラン（緑青青銅の古梵鐘×燻し金帯×鋳鉄顎＆爪・専用15色 dou）
+     B2. 鐘呑みドウラン（3/4見下ろし古銅梵鐘ゴーレム・鐘底内蔵4本脚＋丸窓炉心眼・専用15色 dou）
      ============================================================================ */
   (() => {
-    const Z = { 奥脚: 10, 鐘内: 20, 顎: 30, 鐘胴: 40, 手前脚: 50, 龍頭: 60, 目: 70, 衝撃: 80 };
+    /* 3D深度解析: 鐘リム(r=19.5)が全4脚の付け根(r=12.5)より手前のため、全4脚を鐘内・下顎より奥(小さいZ)へ配置 */
+    const Z = { 左奥脚: 10, 右奥脚: 14, 左手前脚: 18, 右手前脚: 22, 鐘内: 28, 下鐘顎: 38, 上鐘胴: 50, 龍頭: 58, 目枠: 66, 目: 74, 衝撃: 84 };
     const EK = mkEyeKey(['dIron'], ['dBrass', 2], ['dEye', 4], ['dEye']);
     const RF = ['dRefl', -0.42, 3];
+    const cam = SL.cam3(-0.78, -0.22, 0, -3.5);
     const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, jaw: 0, w: 0, v: 0, lag: 0, eye: 0, wave: 0 };
     function draw(f, p) {
       p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.72; f.soft = 1;
       f.push().move(54 + p.x, 66);
-      const by = p.y, j = p.jaw * 7.0;
-      const drawLeg = (lx, ph, back) => {
-        const q = gaitFoot(p.w, ph, 4.5 * p.v, 3.5 * p.v);
-        f.tube([[lx, -13 + by, 3.8], [lx + q[0] * 0.5, -7 + q[1] * 0.5, 3.6], [lx + q[0], -2.2 + q[1], 3.4]], { mat: back ? 'dBack' : 'dIron', sep: 9, cast: back ? 0 : 2.2, castA: 1.5, refl: RF, bias: back ? -0.35 : 0 });
-        f.shape([[lx - 4.8 + q[0], -3.6 + q[1]], [lx + 4.4 + q[0], -3.8 + q[1]], [lx + 6.2 + q[0], -0.8 + q[1]], [lx - 4.6 + q[0], -0.8 + q[1]]], { mat: back ? 'dBack' : 'dBell', form: 'cyly', sep: 6, bias: back ? -0.3 : 0.1 });
-        if (!back) for (const cx of [3.4, 5.4]) f.dot(lx + cx + q[0], -1.2 + q[1], { mat: 'dBrass', lvl: 6, lock: 1 });
+      const by = p.y, j = p.jaw * 5.2;
+      /* 3D空間上の4本脚（全員進行方向+X向き、付け根は鐘底の内側 y=-10.5 に収まり下鐘リムの裏へ隠れる） */
+      const drawLeg3D = (lx, lz, ph, back) => {
+        const q = gaitFoot(p.w, ph, 3.8 * p.v, 2.8 * p.v);
+        const hx = lx * 0.85, hy = -10.5 + by, hz = lz * 0.85;
+        const fx = lx + q[0], fy = q[1], fz = lz;
+        const mLeg = back ? 'dBack' : 'dIron', mFoot = back ? 'dBack' : 'dBell';
+        cam.tube(f, [[hx, hy, hz, back ? 3.0 : 3.4], [(hx + fx) * 0.5, (hy + fy - 2.0) * 0.5, (hz + fz) * 0.5, back ? 2.8 : 3.2], [fx, fy - 2.0, fz, back ? 2.7 : 3.1]], { mat: mLeg, sep: 8, cast: back ? 0 : 1.6, castA: 1.3, refl: RF, bias: back ? -0.35 : 0.05 });
+        /* 進行方向(+X)を向いた重鉄蹄足（3/4投影で全4脚が自然に右斜め前を向く） */
+        cam.box(f, fx - 3.2, fy - 3.0, fz - 2.8, fx + 4.4, fy, fz + 2.8, { mat: mFoot, side: mFoot, front: mFoot, top: mFoot, sep: 5, bias: back ? -0.35 : 0.08 });
+        if (!back) {
+          const c1 = cam.xy(fx + 4.2, fy - 1.1, fz + 1.4), c2 = cam.xy(fx + 4.2, fy - 1.1, fz - 1.2);
+          f.dot(c1[0], c1[1], { mat: 'dBrass', lvl: 6, lock: 1 });
+          f.dot(c2[0], c2[1], { mat: 'dBrass', lvl: 6, lock: 1 });
+        }
       };
-      part('奥脚', () => { drawLeg(-12, PI, 1); drawLeg(14, 0, 1); });
-      f.push().move(0, by).turn(p.tilt, 0, -6);
-      /* 鐘の内部（大口を開くと灼熱琥珀の撞木コアが輝く） */
+      part('左奥脚', () => drawLeg3D(-9.2, -8.5, 0, 1));
+      part('右奥脚', () => drawLeg3D(9.2, -8.5, PI, 1));
+      part('左手前脚', () => drawLeg3D(-9.2, 8.5, PI, 0));
+      part('右手前脚', () => drawLeg3D(9.2, 8.5, 0, 0));
+
+      f.push().move(0, by).turn(p.tilt, 0, -10);
+      /* 鐘の内部（大口を開くと灼熱琥珀の撞木コア＋奥から手前へ並ぶ鉄牙） */
       part('鐘内', () => {
-        f.shape([[-16, -24], [19, -24], [21, -10 + j], [13, -7 + j], [-14, -7 + j], [-19, -11 + j]], { mat: 'dIron', lvl: 0, sep: 0 });
-        if (j > 0.8) {
-          f.ell(4, -16 + j * 0.4, 7.5 + p.jaw * 2.5, 4.5 + p.jaw * 1.8, { mat: 'dEye', lvl: 5, sep: 0 });
-          f.ell(4, -16 + j * 0.4, 3.6, 2.2, { mat: 'dEye', lvl: 7, sep: 0 });
+        f.shape([[-18, -24], [18, -24], [20, -11 + j], [13, -7.5 + j], [-13, -7.5 + j], [-19, -11 + j]], { mat: 'dIron', lvl: 0, sep: 0 });
+        const glow = 0.35 + p.jaw * 0.65;
+        f.ell(3.5, -17.0 + j * 0.45, 7.2 + p.jaw * 2.4, 4.0 + p.jaw * 2.0, { mat: 'dEye', lvl: p.jaw > 0.25 ? 5 : 2, sep: 0 });
+        if (glow > 0.5) f.ell(3.5, -17.3 + j * 0.45, 3.4, 2.0, { mat: 'dEye', lvl: 7, sep: 0 });
+        /* 3D楕円弧に沿って並ぶ上歯・下歯（正面+X側に向かってクッキリ白金牙を配置） */
+        for (let i = 0; i < 6; i++) {
+          const a = -0.92 + i * 0.37, rx = 17.2, rz = 17.2;
+          const x = C(a) * rx, z = S(a) * rz;
+          const u1 = cam.xy(x, -20.2, z), u2 = cam.xy(x, -15.6, z);
+          const d1 = cam.xy(x, -11.6 + j, z), d2 = cam.xy(x, -16.0 + j, z);
+          f.shape([[u1[0] - 2.0, u1[1]], [u1[0] + 2.0, u1[1]], [u2[0], u2[1]]], { mat: 'dBrass', form: 'flat', lvl: 7, sep: 1.4, raw: 1 });
+          f.shape([[d1[0] - 1.9, d1[1]], [d1[0] + 1.9, d1[1]], [d2[0], d2[1]]], { mat: 'dBrass', form: 'flat', lvl: 6, sep: 1.4, raw: 1 });
         }
       });
-      /* 上下顎の鉄牙と下鐘縁 */
-      part('顎', () => {
-        f.shape([[-20, -13 + j], [-15, -8 + j], [15, -8 + j], [22, -12 + j], [19, -15 + j], [-17, -15 + j]], { mat: 'dBell', form: 'cylx', sep: 8, cast: 2.0, castA: 1.4, refl: RF });
-        f.line([[-18, -11 + j], [19, -11 + j]], { mat: 'dBrass', lvl: 5, w: 1.4 });
-        for (let i = 0; i < 5; i++) {
-          const tx = -11 + i * 5.8;
-          f.shape([[tx - 2.0, -23.5], [tx + 2.0, -23.5], [tx + 0.4, -18.8]], { mat: 'dIron', form: 'flat', lvl: 5, sep: 1.4 });
-          f.shape([[tx - 1.4, -13.5 + j], [tx + 2.4, -13.5 + j], [tx + 0.6, -18.0 + j]], { mat: 'dIron', form: 'flat', lvl: 5, sep: 1.4 });
+      /* 下鐘（下顎リム。4本脚の付け根の上を完全に覆い、下に落ち影を落とす） */
+      part('下鐘顎', () => {
+        const rimTop = [], rimBot = [];
+        for (let i = 0; i <= 10; i++) {
+          const a = -0.35 * PI + (i / 10) * 1.15 * PI;
+          const pT = cam.xy(C(a) * 19.6, -12.4 + j, S(a) * 19.6);
+          const pB = cam.xy(C(a) * 18.8, -7.4 + j, S(a) * 18.8);
+          rimTop.push(pT); rimBot.unshift(pB);
         }
+        f.shape(rimTop.concat(rimBot), { mat: 'dBell', form: 'cylx', sep: 9, cast: 2.6, castA: 1.6, refl: RF, tex: plateTex(5, -0.5) });
+        const bArc = [];
+        for (let i = 0; i <= 10; i++) { const a = -0.30 * PI + (i / 10) * 1.05 * PI; bArc.push(cam.xy(C(a) * 19.5, -10.1 + j, S(a) * 19.5)); }
+        f.line(bArc, { mat: 'dBrass', lvl: 5, w: 1.5 });
       });
-      /* 3/4斜め梵鐘ボディ（乳・撞座・金帯を完備） */
-      part('鐘胴', () => {
-        const sq = 1 + p.br * 0.025;
-        f.shape([[-21, -18], [-19, -31 * sq], [-13, -39 * sq], [-4, -42.5 * sq], [7, -42 * sq], [16, -37 * sq], [21, -27], [22, -18], [16, -22.5], [-16, -22.5]], { mat: 'dBell', form: 'cylx', sep: 9, cast: 2.6, castA: 1.5, refl: RF, tex: (X, Y) => ((Math.abs(Math.round(Y)) % 7 === 0) ? -0.6 : 0) });
-        f.shape([[-19.5, -24.5], [20.5, -24.0], [21.5, -21.6], [-20.5, -22.0]], { mat: 'dBrass', form: 'cylx', sep: 1.6, bias: 0.25 });
-        f.shape([[-15.5, -35.2], [16.8, -34.6], [17.8, -32.6], [-16.6, -33.2]], { mat: 'dBrass', form: 'cylx', sep: 1.6, bias: 0.25 });
-        /* 梵鐘の乳（イボ突起） */
-        const pts = []; for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) pts.push([-10 + c * 5.2, -39 + r * 3.0]);
+      /* 3/4見下ろし梵鐘上部本体（楕円弧の金帯2本＋乳突起＋撞座） */
+      part('上鐘胴', () => {
+        const sq = 1 + p.br * 0.024;
+        const botArc = [];
+        for (let i = 0; i <= 10; i++) { const a = 0.78 * PI - (i / 10) * 1.12 * PI; botArc.push(cam.xy(C(a) * 20.2, -18.2, S(a) * 20.2)); }
+        const bodyPts = [[-19.6, -21.0], [-18.2, -30.2 * sq], [-12.2, -37.2 * sq], [-3.5, -39.8 * sq], [6.5, -39.5 * sq], [14.5, -35.6 * sq], [19.2, -27.8], [20.0, -20.5]].concat(botArc);
+        f.shape(bodyPts, { mat: 'dBell', form: 'cylx', sep: 9, cast: 2.6, castA: 1.6, refl: RF, tex: (X, Y) => ((Math.abs(Math.round(Y)) % 7 === 0) ? -0.55 : 0) });
+        /* 見下ろし曲面に沿う下に凸の真鍮帯2本 */
+        for (const [yy, rr] of [[-20.2, 20.0], [-31.8 * sq, 16.8]]) {
+          const top = [], bot = [];
+          for (let i = 0; i <= 10; i++) {
+            const a = -0.32 * PI + (i / 10) * 1.08 * PI;
+            top.push(cam.xy(C(a) * rr, yy - 1.1, S(a) * rr));
+            bot.unshift(cam.xy(C(a) * (rr + 0.4), yy + 1.1, S(a) * (rr + 0.4)));
+          }
+          f.shape(top.concat(bot), { mat: 'dBrass', form: 'cylx', sep: 1.6, bias: 0.25, raw: 1 });
+        }
+        /* 梵鐘の乳（3D円周に沿って並ぶ真鍮突起） */
+        const pts = [];
+        for (const [yy, rr] of [[-36.5 * sq, 12.4], [-34.0 * sq, 14.6]]) {
+          for (let i = 0; i < 6; i++) {
+            const a = -0.22 * PI + (i / 5) * 0.90 * PI;
+            pts.push(cam.xy(C(a) * rr, yy, S(a) * rr));
+          }
+        }
         rivetLine(f, pts, 'dBrass', hi);
-        /* 目の真鍮丸枠 */
-        for (const [ex, ey, er] of [[-2.5, -29.2, 4.4], [11.8, -29.0, 3.8]]) {
-          f.ell(ex, ey, er, er * 0.92, { mat: 'dBrass', form: 'sphere', sep: 4, cast: 1.4, castA: 1.1 });
-        }
       });
+      /* 龍頭吊り輪（3/4立体アーチ・目標高さ48〜50pxへ収める） */
       part('龍頭', () => {
-        f.tube([[-5.0, -40.5, 2.0], [-4.2, -44.8, 2.0], [4.2, -44.8, 2.0], [5.0, -40.5, 2.0]], { mat: 'dBrass', sep: 8, cast: 1.6, castA: 1.2, refl: RF });
-        f.ell(0, -45.2, 2.6, 1.3, { mat: 'dBrass', lvl: 6, sep: 1 });
+        cam.tube(f, [[-4.8, -38.4, 0, 1.9], [-4.2, -42.6, 0, 1.9], [4.2, -42.6, 0, 1.9], [4.8, -38.4, 0, 1.9]], { mat: 'dBrass', sep: 8, cast: 1.6, castA: 1.2, refl: RF });
+        const topC = cam.xy(0, -43.2, 0);
+        f.ell(topC[0], topC[1], 2.6, 1.3, { mat: 'dBrass', lvl: 6, sep: 1 });
+      });
+      /* 3D鐘面の両丸窓枠＆黒目なしの炉心発光眼 */
+      const eN = cam.xy(15.2, -26.8, 9.2), eF = cam.xy(15.2, -26.8, -9.2);
+      part('目枠', () => {
+        f.ell(eN[0], eN[1], 4.4, 4.1, { mat: 'dBrass', form: 'sphere', sep: 4, cast: 1.5, castA: 1.2 });
+        f.ell(eF[0], eF[1], 3.4, 3.6, { mat: 'dBrass', form: 'sphere', sep: 4, bias: -0.15 });
       });
       part('目', () => {
-        drawBossEye(f, -2.0, -29.2, p.eye, 'optic', EK, hi);
-        drawBossEye(f, 12.2, -29.0, p.eye, 'far', EK, hi);
+        drawMechEye(f, eN[0], eN[1], p.eye, 'furnace', EK, hi, 0);
+        drawMechEye(f, eF[0], eF[1], p.eye, 'furnace', EK, hi, 1);
       });
       f.pop();
-      part('手前脚', () => { drawLeg(-15, 0, 0); drawLeg(10, PI, 0); });
       part('衝撃', () => {
         if (p.wave > 0.1) {
           for (let i = 0; i < 2; i++) {
-            const x = 25 + i * 7 * p.wave;
-            f.line([[x, -30], [x + 4, -18], [x, -7]], { mat: 'dEye', lvl: 6 - i, w: 1.5 });
+            const x = 24 + i * 7 * p.wave;
+            f.line([[x, -31], [x + 4.5, -18], [x, -7]], { mat: 'dEye', lvl: 6 - i, w: 1.5 });
           }
         }
       });
       part.go(); f.pop();
     }
     const anims = mkBossAnims(base, {
-      idle: t => ({ jaw: max(0, S(t - 0.8)) * 0.2 }),
-      walk: t => ({ jaw: max(0, S(t * 2)) * 0.12 }),
+      idle: t => ({ jaw: max(0, S(t - 0.8)) * 0.18 }),
+      walk: t => ({ jaw: max(0, S(t * 2)) * 0.10, y: -Math.abs(S(t)) * 1.1 }),
       atkKeys: [
         { t: 0 },
-        { t: 260, e: 'o', p: { x: -2.5, y: 1.5, tilt: -0.10, jaw: 0.25, lag: 1.0 } },
-        { t: 480, e: 'io', p: { x: -3.8, y: 2.0, tilt: -0.13, br: 1.2, jaw: 0.95, eye: 3, lag: 2.0 } },
-        { t: 600, e: 'i', p: { x: 4.2, y: -1.5, tilt: 0.08, br: -1.0, jaw: 1.0, wave: 1.0, eye: 3, lag: 2.9 } },
-        { t: 740, e: 'o', p: { x: 5.0, y: 1.6, tilt: 0.10, jaw: 0.85, wave: 0.9, lag: 3.6 } },
-        { t: 960, e: 'io', p: { x: 2.0, y: 0.5, tilt: 0.03, jaw: 0.25, wave: 0.2, eye: 0, lag: 4.8 } },
+        { t: 260, e: 'o', p: { x: -2.5, y: 1.4, tilt: -0.09, jaw: 0.25, lag: 1.0 } },
+        { t: 480, e: 'io', p: { x: -3.6, y: 1.8, tilt: -0.12, br: 1.1, jaw: 0.95, eye: 3, lag: 2.0 } },
+        { t: 600, e: 'i', p: { x: 4.0, y: -1.4, tilt: 0.08, br: -1.0, jaw: 1.0, wave: 1.0, eye: 3, lag: 2.9 } },
+        { t: 740, e: 'o', p: { x: 4.8, y: 1.4, tilt: 0.09, jaw: 0.85, wave: 0.9, lag: 3.6 } },
+        { t: 960, e: 'io', p: { x: 1.8, y: 0.4, tilt: 0.03, jaw: 0.25, wave: 0.2, eye: 0, lag: 4.8 } },
         { t: 1260, e: 'io', p: Object.assign({}, base, { lag: P2 }) }
       ]
     });
     SL.chars.douran = { w: 116, h: 80, ox: 54, oy: 66, draw, base, step: 20, anims };
-    BODY.douran = [44, 47]; KIT.douran = { c: 'Y', s: [60, 12, 0], blow: [600, 42, -18], tall: 47 };
+    BODY.douran = [44, 48]; KIT.douran = { c: 'Y', s: [58, 12, 0], blow: [600, 42, -18], tall: 48 };
   })();
 
   /* ============================================================================
-     B3. 縄張り主ライゴウ（雷電を纏う重機虎・山吹琥珀×雷電紺鉄×紅眼・専用15色 rai）
+     B3. 縄張り主ライゴウ（3/4斜め前 雷電重機虎・胸板張り出し＋立体4脚＋スリット眼・専用15色 rai）
      ============================================================================ */
   (() => {
-    const Z = { 奥脚: 10, 尾: 15, 胴: 30, 手前奥脚: 35, 頭: 55, 顎: 50, 角: 65, 目: 75, 前脚: 80, 電撃: 90 };
+    const Z = { 奥後脚: 12, 尾: 18, 奥前脚: 24, 胴: 34, 手前後脚: 44, 胸肩: 50, 手前前脚: 58, 奥耳: 62, 顎: 66, 頭: 74, 手前耳角: 80, 目: 86, 電撃: 92 };
     const EK = mkEyeKey(['raIron'], ['raArmor', 2], ['raEye', 4], ['raEye']);
     const RF = ['raRefl', -0.42, 3];
+    const cam = SL.cam3(-0.56, -0.22, 0, -3.4);
     const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, jaw: 0, paw: 0, w: 0, v: 0, lag: 0, eye: 0, bolt: 0 };
     function draw(f, p) {
       p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.72; f.soft = 1;
       f.push().move(56 + p.x, 64);
       const by = p.y, sw = S(p.lag);
-      const mkLeg = (hx, hy, ph, back) => {
-        const q = gaitFoot(p.w, ph, 6.0 * p.v, 4.2 * p.v);
-        const mx = hx + q[0] * 0.45 - 2.2, my = (hy + q[1]) * 0.5 - 1;
-        const fx = hx + q[0], fy = -2.2 + q[1];
-        f.tube([[hx, hy, 3.6], [mx, my, 2.7], [fx, fy, 2.3]], { mat: back ? 'raBack' : 'raArmor', sep: 9, cast: back ? 0 : 2.2, castA: 1.5, refl: RF, bias: back ? -0.35 : 0.1 });
-        f.shape([[fx - 3.6, fy - 1.5], [fx + 4.4, fy - 1.4], [fx + 6.2, fy + 2.0], [fx - 3.4, fy + 2.0]], { mat: back ? 'raBack' : 'raIron', form: 'cyly', sep: 4, bias: back ? -0.3 : 0.1 });
-        if (!back) f.line([[fx + 4.2, fy + 0.8], [fx + 6.8, fy + 1.6]], { mat: 'raClaw', lvl: 5, w: 1.2 });
+      const drawLeg3D = (hx, hy, hz, ph, back, frontLeg) => {
+        const q = gaitFoot(p.w, ph, 5.2 * p.v, 3.6 * p.v);
+        const fx = hx + q[0], fy = q[1], fz = hz;
+        const kx = (hx + fx) * 0.5 + (frontLeg ? 1.5 : -2.2), ky = (hy + fy) * 0.5 - 1.0, kz = hz;
+        const mLeg = back ? 'raBack' : 'raArmor', mPaw = back ? 'raBack' : 'raIron';
+        cam.tube(f, [[hx, hy, hz, back ? 3.0 : 3.5], [kx, ky, kz, back ? 2.4 : 2.8], [fx, fy - 2.0, fz, back ? 2.1 : 2.4]], { mat: mLeg, sep: 9, cast: back ? 0 : 2.0, castA: 1.4, refl: RF, bias: back ? -0.35 : 0.1 });
+        /* 3/4進行方向(+X)を向く爪付き獣脚足先 */
+        cam.box(f, fx - 2.6, fy - 2.8, fz - 2.4, fx + 4.4, fy, fz + 2.4, { mat: mPaw, side: mPaw, front: mPaw, top: mPaw, sep: 4, bias: back ? -0.35 : 0.08 });
+        if (!back) {
+          for (const cz of [-1.2, 1.0]) cam.line(f, [[fx + 4.0, fy - 1.2, fz + cz], [fx + 6.2, fy - 0.3, fz + cz]], { mat: 'raClaw', lvl: 6, w: 1.1 });
+        }
       };
-      part('奥脚', () => { mkLeg(-12, -16 + by, PI, 1); mkLeg(11, -17 + by, 0, 1); });
-      /* 絶縁コイル尾＋蓄電球 */
+      part('奥後脚', () => drawLeg3D(-13.5, -16 + by, -7.2, PI, 1, 0));
       part('尾', () => {
-        const tx = -24 + sw * 2.2, ty = -35 + by + C(p.lag) * 1.8;
-        f.tube([[-17, -21 + by, 2.4], [-26, -24 + by + sw, 2.0], [-28, -32 + by + sw * 1.6, 1.6], [tx, ty, 1.3]], { mat: 'raIron', sep: 8, refl: RF, tex: (X, Y, u) => ((u * 8) % 1 < 0.35 ? 1.5 : -0.7) });
-        f.ell(tx + 1.0, ty - 0.8, 2.6, 2.5, { mat: 'raEye', lvl: 6, sep: 1.5 });
+        const t1 = [-16, -21 + by, -1.5, 2.3], t2 = [-24, -24 + by + sw, -4.5, 1.9], t3 = [-27, -33 + by + sw * 1.5, -5.5, 1.5], t4 = [-21 + sw * 2.0, -37 + by + C(p.lag) * 1.6, -4.5, 1.2];
+        cam.tube(f, [t1, t2, t3, t4], { mat: 'raIron', sep: 8, refl: RF, tex: (X, Y, u) => ((u * 8) % 1 < 0.35 ? 1.5 : -0.7) });
+        const orb = cam.xy(t4[0] + 1.0, t4[1] - 0.8, t4[2]);
+        f.ell(orb[0], orb[1], 2.7, 2.6, { mat: 'raEye', lvl: 6, sep: 1.5 });
       });
-      /* 低重心・3/4斜め虎ボディ＋紺鉄虎縞装甲 */
+      part('奥前脚', () => drawLeg3D(9.5, -17 + by, -7.2, 0, 1, 1));
+      /* 3/4斜め前の立体虎胴体（後ろ腰を左奥へ絞り、手前右へ胸郭を大きく張り出す） */
       part('胴', () => {
         const sq = 1 + p.br * 0.03;
-        f.shape([[-20, -16 + by], [-19, -26 * sq + by], [-7, -30.5 * sq + by], [9, -30 * sq + by], [17, -23 + by], [15, -13 + by], [-4, -12 + by]], { mat: 'raArmor', form: 'cyly', sep: 9, cast: 2.5, castA: 1.5, refl: RF, tex: (X, Y) => (Math.abs((X + 20) % 7.5) < 2.2 && Y < -16 + by ? -1.4 : 0) });
-        /* 肩装甲の段差と紺鉄縞 */
-        f.shape([[2, -29 + by], [14, -27 + by], [17, -18 + by], [6, -16 + by]], { mat: 'raArmor', form: 'sphere', sep: 2.2, cast: 1.8, castA: 1.2, refl: RF, bias: 0.25 });
+        const hip = cam.xy(-13, -19.5 + by, 0), mid = cam.xy(-2, -21.5 * sq + by, 0), chs = cam.xy(9.5, -20.5 * sq + by, 0);
+        f.shape([
+          [hip[0] - 8.5, hip[1] + 5.5], [hip[0] - 8.5, hip[1] - 6.8], [mid[0] - 2.0, mid[1] - 9.2],
+          [chs[0] + 5.5, chs[1] - 9.5], [chs[0] + 10.2, chs[1] - 2.0], [chs[0] + 7.5, chs[1] + 7.8],
+          [mid[0] - 1.0, mid[1] + 8.5], [hip[0] - 4.0, hip[1] + 7.5]
+        ], { mat: 'raArmor', form: 'sphere', sep: 9, cast: 2.5, castA: 1.5, refl: RF });
+        /* 3/4背骨の曲面に沿う紺鉄の虎縞（斜めに回り込む帯） */
         for (let i = 0; i < 4; i++) {
-          const sx = -14 + i * 6.5;
-          f.shape([[sx, -29 + by], [sx + 3.2, -29.5 + by], [sx + 1.4, -20 + by + (i & 1) * 2]], { mat: 'raIron', on: 'raArmor', lvl: 2, sep: 0 });
+          const sx = -12 + i * 5.8;
+          const a0 = cam.xy(sx, -28.5 * sq + by, -2.5), a1 = cam.xy(sx + 2.8, -28.8 * sq + by, -1.5);
+          const b0 = cam.xy(sx + 0.6, -19.5 + by + (i & 1) * 2.0, 7.6);
+          f.shape([a0, a1, b0], { mat: 'raIron', on: 'raArmor', lvl: 2, sep: 0, raw: 1 });
         }
       });
-      part('手前奥脚', () => { mkLeg(-15, -16 + by, 0, 0); });
-      /* 猛虎機械頭部（3/4斜め・角耳・雷角・可動下顎） */
-      f.push().move(19 + p.hx, -28 + p.hy + by).turn(p.tilt);
-      const j = p.jaw * 4.5;
-      part('顎', () => {
-        f.shape([[-2, 3 + j * 0.2], [11, 2 + j * 0.2], [10, 6.2 + j], [-1, 6.5 + j * 0.6]], { mat: 'raIron', form: 'cyly', sep: 8, refl: RF });
-        for (let i = 0; i < 3; i++) f.shape([[2 + i * 3.2, 2.5], [4.2 + i * 3.2, 2.5], [3.1 + i * 3.2, 5.6]], { mat: 'raClaw', lvl: 6, sep: 1 });
+      part('手前後脚', () => drawLeg3D(-13.5, -16 + by, 7.2, 0, 0, 0));
+      /* 手前側へ張り出す重厚な胸板＋肩装甲（真横感を断つ立体ボリュームの要！） */
+      part('胸肩', () => {
+        const sh = cam.xy(9.5, -21.0 + by, 4.5), chest = cam.xy(14.5, -19.5 + by, -0.5);
+        f.ell(chest[0], chest[1], 7.6, 8.2, { mat: 'raIron', form: 'sphere', sep: 2.0, bias: -0.15, refl: RF });
+        f.ell(sh[0], sh[1], 8.2, 7.4, { mat: 'raArmor', form: 'sphere', sep: 2.4, cast: 1.8, castA: 1.2, refl: RF, bias: 0.22 });
+        /* 胸板の雷紋Vライン */
+        const cTop = cam.xy(16.2, -23.5 + by, 2.5), cMid = cam.xy(17.4, -18.0 + by, 0.2), cBot = cam.xy(15.2, -14.5 + by, -2.8);
+        f.line([cTop, cMid, cBot], { mat: 'raClaw', lvl: 6, w: 1.2 });
       });
-      part('頭', () => {
-        f.shape([[-9, -4], [-4, -10.5], [5, -10], [13.5, -5.5], [14.5, 1.5], [7, 4.2], [-5, 3.8], [-10, 0]], { mat: 'raArmor', form: 'sphere', sep: 9, cast: 2.4, castA: 1.5, refl: RF });
-        /* 金属たてがみ頬装甲＋耳 */
-        f.shape([[-9.5, -5], [-13, -10.5], [-5, -9.5]], { mat: 'raIron', sep: 4, bias: -0.2 });
-        f.shape([[-3, -9.5], [-1, -15.5], [3.2, -9.8]], { mat: 'raArmor', sep: 6, bias: 0.1 });
-        f.shape([[3.5, -9.2], [6.5, -14.8], [8.8, -8.5]], { mat: 'raBack', sep: 6, bias: -0.25 });
-        /* 額バイザー */
-        f.shape([[0, -5.2], [11.5, -3.5], [10.5, 0.5], [1, 0.2]], { mat: 'raIron', lvl: 1, sep: 1.4 });
-      });
-      part('角', () => {
-        f.tube([[1.5, -9.5, 1.8], [-1.5, -14.0, 1.4], [2.8, -16.2, 1.1], [0.5, -19.2, 0.65]], { mat: 'raEye', sep: 7, bias: 0.4 });
-      });
-      part('目', () => {
-        drawBossEye(f, 3.2, -2.5, p.eye, 'fierce', EK, hi);
-        drawBossEye(f, 10.2, -1.8, p.eye, 'far', EK, hi);
-      });
-      f.pop();
-      /* 手前右前脚（攻撃時は鋭く斬り裂く爪の一撃！） */
-      part('前脚', () => {
+      /* 手前右前脚（攻撃時は手前斜め前へ鋭く爪で斬り裂く！） */
+      part('手前前脚', () => {
         if (p.paw > 0.05) {
           const k = p.paw;
-          f.tube([[10, -18 + by, 3.8], [19 + k * 8, -19 + by - k * 3, 2.9], [25 + k * 14, -12 + by + k * 4, 2.5]], { mat: 'raArmor', sep: 9, cast: 2.5, castA: 1.5, refl: RF });
-          for (const d of [-1, 0, 1]) f.line([[26 + k * 14, -12 + by + k * 4 + d * 1.8], [33 + k * 16, -9 + by + k * 5 + d * 2.4]], { mat: 'raClaw', lvl: 6, w: 1.4 });
-        } else mkLeg(10, -17 + by, PI, 0);
+          cam.tube(f, [[9.5, -18 + by, 7.2, 3.6], [18 + k * 7, -18.5 + by - k * 3, 9.0, 2.8], [24 + k * 13, -11.5 + by + k * 4, 10.5, 2.5]], { mat: 'raArmor', sep: 9, cast: 2.5, castA: 1.5, refl: RF });
+          for (const d of [-1, 0, 1]) cam.line(f, [[25 + k * 13, -11.5 + by + k * 4, 10.5 + d * 2.2], [33 + k * 16, -8.5 + by + k * 5, 11.2 + d * 2.8]], { mat: 'raClaw', lvl: 6, w: 1.4 });
+        } else drawLeg3D(9.5, -17 + by, 7.2, PI, 0, 1);
       });
+      /* 3/4斜め前を睨む立体猛虎頭（鼻筋＋左右頬たてがみ＋左右耳＋黒目なしツインスリット眼） */
+      const hd = cam.xy(16.5 + p.hx, -28.0 + p.hy + by, 1.0);
+      f.push().move(hd[0], hd[1]).turn(p.tilt);
+      const j = p.jaw * 4.5;
+      part('奥耳', () => {
+        f.shape([[3.8, -8.2], [7.8, -14.5], [10.2, -7.2]], { mat: 'raBack', sep: 6, bias: -0.25 });
+      });
+      part('顎', () => {
+        f.shape([[-1.5, 3.2 + j * 0.2], [11.8, 2.4 + j * 0.2], [10.6, 6.8 + j], [-0.5, 7.0 + j * 0.5]], { mat: 'raIron', form: 'cyly', sep: 8, refl: RF });
+        for (const [fx, fy] of [[1.5, 2.8], [5.8, 2.6], [9.6, 2.4]]) {
+          f.shape([[fx - 1.1, fy], [fx + 1.1, fy], [fx + 0.2, fy + 3.2]], { mat: 'raClaw', lvl: 7, sep: 1, raw: 1 });
+        }
+      });
+      part('頭', () => {
+        /* 3/4頭蓋＋左右頬装甲 */
+        f.shape([[-10.2, -2.5], [-6.5, -9.8], [3.5, -10.5], [12.2, -6.4], [14.2, 0.8], [8.5, 4.4], [-3.2, 4.8], [-10.5, 1.2]], { mat: 'raArmor', form: 'sphere', sep: 9, cast: 2.4, castA: 1.5, refl: RF });
+        /* 手前の頬たてがみ装甲（立体的に張り出す） */
+        f.shape([[-10.2, -4.2], [-14.2, -8.5], [-12.5, -0.5], [-6.2, 4.2], [-4.2, -1.2]], { mat: 'raIron', form: 'cyly', sep: 5, bias: -0.1, refl: RF });
+        /* 前方マズル（鼻先が右斜め前へ突き出す） */
+        f.shape([[3.2, -1.2], [12.5, -2.0], [14.5, 1.8], [9.8, 4.2], [2.5, 3.2]], { mat: 'raArmor', form: 'sphere', sep: 2.2, bias: 0.25 });
+        f.ell(12.2, -0.6, 2.2, 1.4, { mat: 'raIron', lvl: 1, sep: 1 });
+        /* 深いバイザー暗がり（左右両目が斜め立体配置） */
+        f.shape([[-1.8, -5.8], [12.2, -4.6], [11.6, 0.2], [-1.2, 0.4]], { mat: 'raIron', lvl: 0, sep: 1.6 });
+      });
+      part('手前耳角', () => {
+        f.shape([[-5.5, -8.5], [-4.2, -15.6], [1.2, -9.2]], { mat: 'raArmor', sep: 6, cast: 1.4, castA: 1.1, bias: 0.18 });
+        f.shape([[-4.2, -9.2], [-3.6, -13.4], [-0.4, -9.6]], { mat: 'raIron', lvl: 1, sep: 0 });
+        f.tube([[1.0, -9.5, 1.8], [-1.8, -13.6, 1.4], [2.6, -15.6, 1.1], [0.4, -18.2, 0.65]], { mat: 'raEye', sep: 7, bias: -0.6 });
+      });
+      part('目', () => {
+        drawMechEye(f, 2.0, -2.5, p.eye, 'slit', EK, hi, 0);
+        drawMechEye(f, 9.6, -2.2, p.eye, 'slit', EK, hi, 1);
+      });
+      f.pop();
       part('電撃', () => {
         if (p.bolt > 0.1) {
           for (let i = 0; i < 3; i++) {
-            const x0 = 26 + i * 5;
+            const x0 = 25 + i * 5;
             f.line([[x0, -32 + i * 2], [x0 + 10 * p.bolt, -18], [x0 + 5 * p.bolt, -5]], { mat: 'raEye', lvl: 6, w: 1.6 });
           }
         }
@@ -568,90 +734,110 @@
       part.go(); f.pop();
     }
     const anims = mkBossAnims(base, {
-      idle: t => ({ jaw: max(0, S(t - 1.0)) * 0.18 }),
-      walk: t => ({ y: -Math.abs(S(t)) * 2.2, hx: C(t) * 1.5, tilt: 0.05 + S(t) * 0.04 }),
+      idle: t => ({ jaw: max(0, S(t - 1.0)) * 0.16 }),
+      walk: t => ({ y: -Math.abs(S(t)) * 2.0, hx: C(t) * 1.4, tilt: 0.04 + S(t) * 0.035 }),
       atkKeys: [
         { t: 0 },
-        { t: 230, e: 'o', p: { x: -4.5, y: 2.4, hx: -2.5, tilt: -0.14, jaw: 0.4, lag: 1.0 } },
-        { t: 440, e: 'io', p: { x: -6.0, y: 3.0, hx: -3.2, tilt: -0.18, br: 1.2, jaw: 0.85, eye: 3, lag: 2.0 } },
-        { t: 560, e: 'i', p: { x: 6.5, y: -1.5, hx: 4.5, tilt: 0.12, br: -1.0, jaw: 1.0, paw: 1.0, bolt: 0.9, eye: 3, lag: 2.9 } },
-        { t: 720, e: 'o', p: { x: 7.5, y: 0.5, hx: 5.0, tilt: 0.14, jaw: 0.9, paw: 1.0, bolt: 1.0, lag: 3.6 } },
-        { t: 940, e: 'io', p: { x: 3.0, y: 0.8, hx: 1.8, tilt: 0.04, jaw: 0.25, paw: 0.35, bolt: 0.2, eye: 0, lag: 4.8 } },
+        { t: 230, e: 'o', p: { x: -4.2, y: 2.2, hx: -2.2, tilt: -0.13, jaw: 0.4, lag: 1.0 } },
+        { t: 440, e: 'io', p: { x: -5.6, y: 2.8, hx: -3.0, tilt: -0.16, br: 1.1, jaw: 0.85, eye: 3, lag: 2.0 } },
+        { t: 560, e: 'i', p: { x: 6.2, y: -1.4, hx: 4.2, tilt: 0.11, br: -1.0, jaw: 1.0, paw: 1.0, bolt: 0.9, eye: 3, lag: 2.9 } },
+        { t: 720, e: 'o', p: { x: 7.2, y: 0.5, hx: 4.8, tilt: 0.13, jaw: 0.9, paw: 1.0, bolt: 1.0, lag: 3.6 } },
+        { t: 940, e: 'io', p: { x: 2.8, y: 0.7, hx: 1.6, tilt: 0.04, jaw: 0.25, paw: 0.35, bolt: 0.2, eye: 0, lag: 4.8 } },
         { t: 1260, e: 'io', p: Object.assign({}, base, { lag: P2 }) }
       ]
     });
     SL.chars.raigou = { w: 120, h: 78, ox: 56, oy: 64, draw, base, step: 24, anims };
-    BODY.raigou = [46, 46]; KIT.raigou = { c: 'Y', s: [64, 12, 2], blow: [560, 48, -18], tall: 46 };
+    BODY.raigou = [46, 47]; KIT.raigou = { c: 'Y', s: [62, 13, 2], blow: [560, 48, -18], tall: 47 };
   })();
 
   /* ============================================================================
-     B4. 留守番のヴェルダ（深紫ベルベット外套×陶磁肌×真鍮鍵杖×吊り灯・専用15色 ver）
+     B4. 留守番のヴェルダ（3/4見下ろし深紫ベルベット機械執事×陶磁仮面妖光×真鍮鍵杖×吊り灯・専用15色 ver）
      ============================================================================ */
   (() => {
-    const Z = { 吊り灯腕: 10, 奥袖: 18, 裏地: 22, 外套: 30, エプロン: 40, 頭: 55, ボンネット: 65, 目: 75, 手前腕: 85, 鍵杖: 90, 吊り灯: 95 };
+    const Z = { 吊り灯腕: 10, 奥袖: 18, 裏地: 22, 外套: 32, エプロン: 42, 頭: 56, ボンネット: 66, 目: 76, 手前腕: 84, 鍵杖: 90, 吊り灯: 96 };
     const EK = mkEyeKey(['veCloak'], ['vePorc', 2], ['veEye', 4], ['veEye']);
     const RF = ['veRefl', -0.42, 3];
+    const cam = SL.cam3(-0.88, -0.22, 0, -2.0);
     const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, arm: 0, lag: 0, w: 0, v: 0, eye: 0, glow: 0 };
     function draw(f, p) {
       p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.68; f.soft = 1;
       f.push().move(50 + p.x, 66);
-      const by = -0.5 + p.y + S(p.lag) * 1.0, sw = S(p.lag - 0.8) * 1.8;
-      /* 背面から頭上へ伸びる鉄ランタンアーム */
-      const lx = -10 + p.hx * 0.6 + sw * 0.5, ly = -38.5 + by;
+      const by = -0.6 + p.y + S(p.lag) * 1.0, sw = S(p.lag - 0.8) * 1.6;
+      /* 背面から頭上へ伸びる3D鉄ランタンアーム */
+      const lp3 = [-9.5 + p.hx * 0.5 + sw * 0.4, -39.5 + by, 2.5];
       part('吊り灯腕', () => {
-        f.tube([[-6, -28 + by, 1.3], [-13, -34.5 + by, 1.2], [-12, -40.8 + by, 1.0], [lx + 2, ly - 2.2, 0.9]], { mat: 'veBack', sep: 6, refl: RF });
+        cam.tube(f, [[-5, -28 + by, -2, 1.3], [-13, -34.5 + by, 1.0, 1.2], [-12.5, -42.5 + by, 2.2, 1.0], [lp3[0] + 1.5, lp3[1] - 2.0, lp3[2], 0.9]], { mat: 'veBack', sep: 6, refl: RF });
       });
       part('奥袖', () => {
-        f.tube([[-7, -26 + by, 2.4], [-13, -19.5 + by, 2.0], [-7, -14.5 + by, 1.8]], { mat: 'veBack', sep: 8, bias: -0.3, refl: RF });
+        cam.tube(f, [[1, -25.5 + by, -7.5, 2.3], [7, -19.5 + by, -10.5, 1.9], [10, -15.5 + by, -7.5, 1.7]], { mat: 'veBack', sep: 8, bias: -0.3, refl: RF });
       });
-      /* 裾裏地と深紫ドレープ外套（曲面ひだ tex ＋ 真鍮縁装飾） */
+      /* 3/4楕円裾裏地＆深紫ドレープ外套 */
       part('裏地', () => {
-        f.shape([[-16 + sw, -1.5], [16 + sw, -1.5], [12, -10 + by], [-12, -10 + by]], { mat: 'veEye', lvl: 1, sep: 0 });
+        const c = cam.xy(sw * 0.5, -1.6, 0);
+        f.ell(c[0], c[1], 14.2, 4.2, { mat: 'veEye', lvl: 1, sep: 0 });
       });
       part('外套', () => {
-        f.shape([[-8, -27 + by], [-12, -17.5 + by], [-17 + sw, -2.5], [-8 + sw * 0.7, -1.2], [6 + sw * 0.7, -1.2], [16 + sw, -2.8], [11, -17.5 + by], [8, -27 + by]], { mat: 'veCloak', form: 'cylx', sep: 9, cast: 2.2, castA: 1.4, refl: RF, tex: SL.tx.fold(4.8, 3.2, p.lag * 0.5), grain: 0.65 });
-        for (let i = 0; i < 5; i++) f.ell(-13 + i * 6.5 + sw * 0.9, -2.8, 2.0, 1.1, { mat: 'veBrass', lvl: 5, sep: 1 });
+        const botArc = [];
+        for (let i = 0; i <= 10; i++) { const a = 0.80 * PI - (i / 10) * 1.18 * PI; botArc.push(cam.xy(C(a) * 15.2 + sw * 0.5, -1.8, S(a) * 13.8)); }
+        f.shape([[-8.2, -26.5 + by], [-12.2, -16.5 + by], [-15.8 + sw * 0.6, -3.5]].concat(botArc).concat([[15.0 + sw * 0.6, -4.0], [10.8, -16.5 + by], [8.0, -26.5 + by]]), { mat: 'veCloak', form: 'cylx', sep: 9, cast: 2.2, castA: 1.4, refl: RF, tex: SL.tx.fold(4.8, 3.0, p.lag * 0.5), grain: 0.65 });
+        for (let i = 0; i < 6; i++) {
+          const a = -0.32 * PI + (i / 5) * 1.05 * PI;
+          const g = cam.xy(C(a) * 15.0 + sw * 0.5, -3.0, S(a) * 13.6);
+          f.ell(g[0], g[1], 1.8, 1.1, { mat: 'veBrass', lvl: 5, sep: 1 });
+        }
       });
-      /* 陶磁色の前掛けエプロン＋レース縁 */
+      /* 3/4正面(+X)へ向けた陶磁色エプロン＋肩ケープ */
       part('エプロン', () => {
-        f.shape([[-4, -25 + by], [-6 + sw * 0.5, -2.2], [6 + sw * 0.5, -2.2], [4.5, -25 + by]], { mat: 'vePorc', form: 'cylx', sep: 6, cast: 1.4, castA: 1.1, bias: 0.15 });
-        f.shape([[-7, -26 + by], [7, -26 + by], [9, -22.5 + by], [-9, -22.5 + by]], { mat: 'vePorc', form: 'cyly', sep: 5, cast: 1.8, castA: 1.3 });
+        const a1 = cam.xy(8.2, -24.5 + by, 4.8), a2 = cam.xy(8.2, -24.5 + by, -4.8);
+        const b1 = cam.xy(14.8 + sw * 0.4, -2.6, 6.2), b2 = cam.xy(14.8 + sw * 0.4, -2.6, -6.2);
+        f.shape([a1, a2, b2, b1], { mat: 'vePorc', form: 'cylx', sep: 6, cast: 1.4, castA: 1.1, bias: 0.15, raw: 1 });
+        const cTop = [], cBot = [];
+        for (let i = 0; i <= 8; i++) {
+          const a = -0.38 * PI + (i / 8) * 1.15 * PI;
+          cTop.push(cam.xy(C(a) * 8.6, -26.2 + by, S(a) * 8.2));
+          cBot.unshift(cam.xy(C(a) * 10.6, -22.2 + by, S(a) * 9.8));
+        }
+        f.shape(cTop.concat(cBot), { mat: 'vePorc', form: 'cyly', sep: 5, cast: 1.8, castA: 1.3, raw: 1 });
       });
-      /* 陶磁器オートマタ頭部＋貴婦人ボンネット */
-      f.push().move(1.2 + p.hx, -32.6 + p.hy + by).turn(p.tilt);
+      /* 3/4陶磁器オートマタ頭＋フリルボンネット＋黒目なし仮面妖光眼 */
+      const hc = cam.xy(1.0 + p.hx, -32.2 + p.hy + by, 0);
+      f.push().move(hc[0], hc[1]).turn(p.tilt);
       part('頭', () => {
-        f.shape([[-7.0, -2.0], [-5.8, -7.2], [1.0, -8.5], [7.2, -6.4], [8.0, -0.5], [6.4, 5.2], [0.5, 6.6], [-5.4, 4.5]], { mat: 'vePorc', form: 'sphere', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
-        f.shape([[-3.0, -3.2], [3.5, -3.6], [7.6, -1.5], [7.0, 3.2], [1.5, 4.2], [-3.2, 2.4]], { mat: 'veCloak', lvl: 0, sep: 1.4 });
+        f.shape([[-7.0, -2.0], [-5.8, -7.0], [1.0, -8.4], [7.2, -6.2], [8.0, -0.5], [6.4, 5.0], [0.5, 6.4], [-5.4, 4.4]], { mat: 'vePorc', form: 'sphere', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
+        f.shape([[-2.4, -3.2], [4.2, -3.6], [7.6, -1.4], [7.0, 3.0], [1.8, 4.0], [-2.6, 2.2]], { mat: 'veCloak', lvl: 0, sep: 1.4 });
       });
       part('ボンネット', () => {
-        f.shape([[-9.2, -3.5], [-8.0, -9.6], [-1.0, -11.4], [7.2, -9.8], [8.5, -4.6], [2.5, -6.5], [-5.2, -5.0]], { mat: 'veCloak', form: 'sphere', sep: 8, cast: 2.0, castA: 1.4, refl: RF });
-        for (let i = 0; i < 4; i++) f.ell(-6.2 + i * 4.2, -6.8 - (i & 1) * 0.8, 2.0, 1.6, { mat: 'vePorc', form: 'sphere', sep: 2.5, bias: 0.2 });
+        f.shape([[-9.2, -3.5], [-8.0, -9.4], [-1.0, -11.2], [7.0, -9.6], [8.4, -4.5], [2.4, -6.2], [-5.2, -4.8]], { mat: 'veCloak', form: 'sphere', sep: 8, cast: 2.0, castA: 1.4, refl: RF });
+        for (let i = 0; i < 4; i++) f.ell(-6.0 + i * 4.1, -6.6 - (i & 1) * 0.8, 2.0, 1.5, { mat: 'vePorc', form: 'sphere', sep: 2.5, bias: 0.2 });
       });
       part('目', () => {
-        drawBossEye(f, 0.5, -0.2, p.eye, 'optic', EK, hi);
-        drawBossEye(f, 6.2, -0.1, p.eye, 'far', EK, hi);
+        drawMechEye(f, 1.0, -0.2, p.eye, 'hollow', EK, hi, 0);
+        drawMechEye(f, 5.8, -0.1, p.eye, 'hollow', EK, hi, 1);
       });
       f.pop();
-      /* 手前右腕＋大鍵杖 */
-      const a = p.arm, hx2 = 11 + (a > 0 ? a * 12 : a * 3), hy2 = -20 + by + (a < 0 ? a * 9 : -a * 2);
+      /* 手前側(+Z)袖腕＋立体真鍮鍵杖 */
+      const a = p.arm, hx3 = [8 + (a > 0 ? a * 11 : a * 3), -19.5 + by + (a < 0 ? a * 8 : -a * 2), 9.5];
       part('手前腕', () => {
-        f.tube([[7, -26 + by, 2.5], [11 + a * 3, -22 + by, 2.1], [hx2, hy2, 1.9]], { mat: 'veCloak', sep: 8, cast: 2.2, castA: 1.4, refl: RF });
-        f.ell(hx2, hy2, 2.0, 1.9, { mat: 'vePorc', lvl: 5, sep: 2 });
+        cam.tube(f, [[0, -25.5 + by, 7.5, 2.4], [5 + a * 3, -21.5 + by, 9.0, 2.0], [hx3[0], hx3[1], hx3[2], 1.8]], { mat: 'veCloak', sep: 8, cast: 2.2, castA: 1.4, refl: RF });
+        const hp = cam.xy(hx3[0], hx3[1], hx3[2]);
+        f.ell(hp[0], hp[1], 2.0, 1.9, { mat: 'vePorc', lvl: 5, sep: 2 });
       });
       part('鍵杖', () => {
-        const kx = hx2 + 13 + max(0, a) * 5, ky = hy2 - 4 + (a < 0 ? a * 5 : 0);
-        f.tube([[hx2 - 3, hy2 + 1.5, 1.3], [kx, ky, 1.2]], { mat: 'veBrass', sep: 7, bias: 0.25 });
-        f.ell(hx2 - 4, hy2 + 2.5, 2.8, 2.8, { mat: 'veBrass', form: 'sphere', sep: 4 });
-        f.ell(hx2 - 4, hy2 + 2.5, 1.1, 1.1, { mat: 'veCloak', lvl: 0, sep: 0 });
-        f.rect(kx - 4.5, ky, 1.8, 4.2, { mat: 'veBrass', lvl: 5, sep: 1 });
-        f.rect(kx - 1.6, ky - 0.6, 1.8, 4.8, { mat: 'veBrass', lvl: 6, sep: 1 });
+        const hp = cam.xy(hx3[0], hx3[1], hx3[2]);
+        const kx = hp[0] + 13 + max(0, a) * 5, ky = hp[1] - 4 + (a < 0 ? a * 5 : 0);
+        f.tube([[hp[0] - 3, hp[1] + 1.5, 1.3], [kx, ky, 1.2]], { mat: 'veBrass', sep: 7, bias: 0.25 });
+        f.ell(hp[0] - 4, hp[1] + 2.5, 2.7, 2.7, { mat: 'veBrass', form: 'sphere', sep: 4 });
+        f.ell(hp[0] - 4, hp[1] + 2.5, 1.0, 1.0, { mat: 'veCloak', lvl: 0, sep: 0 });
+        f.rect(kx - 4.4, ky, 1.8, 4.2, { mat: 'veBrass', lvl: 5, sep: 1 });
+        f.rect(kx - 1.5, ky - 0.6, 1.8, 4.8, { mat: 'veBrass', lvl: 6, sep: 1 });
       });
-      /* 頭上の琥珀ランタン */
+      /* 3/4立体琥珀ランタン */
       part('吊り灯', () => {
-        const swing = sw * 0.6;
-        f.shape([[lx - 2.6 + swing, ly], [lx + 2.6 + swing, ly], [lx + 3.4 + swing, ly + 6.5], [lx - 3.4 + swing, ly + 6.5]], { mat: 'veEye', lvl: p.glow > 0.3 ? 7 : 5, sep: 4 });
-        f.shape([[lx - 3.6 + swing, ly - 1.4], [lx + 3.6 + swing, ly - 1.4], [lx + 2.2 + swing, ly + 0.5], [lx - 2.2 + swing, ly + 0.5]], { mat: 'veBrass', lvl: 5, sep: 2 });
-        f.shape([[lx - 3.2 + swing, ly + 6.2], [lx + 3.2 + swing, ly + 6.2], [lx + 1.8 + swing, ly + 7.8], [lx - 1.8 + swing, ly + 7.8]], { mat: 'veBrass', lvl: 4, sep: 2 });
+        const l0 = lp3[0] + sw * 0.4, l1 = lp3[1], l2 = lp3[2];
+        cam.box(f, l0 - 2.6, l1, l2 - 2.6, l0 + 2.6, l1 + 6.2, l2 + 2.6, { mat: 'veEye', lvl: p.glow > 0.3 ? 7 : 5, sep: 4 });
+        cam.box(f, l0 - 3.3, l1 - 1.5, l2 - 3.3, l0 + 3.3, l1 + 0.3, l2 + 3.3, { mat: 'veBrass', sep: 2, bias: 0.2 });
+        cam.box(f, l0 - 3.0, l1 + 6.0, l2 - 3.0, l0 + 3.0, l1 + 7.4, l2 + 3.0, { mat: 'veBrass', sep: 2, bias: 0.1 });
       });
       part.go(); f.pop();
     }
@@ -673,72 +859,77 @@
   })();
 
   /* ============================================================================
-     B5. 拾い主ユラナギ（群青翼装甲×真鍮嘴鉤爪×碧胸窓×宝物抱え・専用15色 yur）
+     B5. 拾い主ユラナギ（3/4斜め前 群青機械怪鳥×広翼展開×碧胸窓×スリット眼・専用15色 yur）
      ============================================================================ */
   (() => {
-    const Z = { 奥翼: 10, 奥脚: 20, 胴: 30, 胸窓: 40, 手前脚: 50, 頭: 60, 嘴: 68, 目: 75, 手前翼: 80, 拾い物: 85 };
+    const Z = { 奥翼: 10, 奥脚: 20, 胴: 30, 胸窓: 42, 手前脚: 52, 頭: 62, 嘴: 70, 目: 78, 手前翼: 84, 拾い物: 90 };
     const EK = mkEyeKey(['yuPlume'], ['yuGold', 3], ['yuEye', 4], ['yuEye']);
     const RF = ['yuRefl', -0.42, 3];
+    const cam = SL.cam3(-0.68, -0.22, 0, -2.0);
     const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, wing: 0, claw: 0, lag: 0, w: 0, v: 0, eye: 0 };
     function draw(f, p) {
       p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.68; f.soft = 1;
       f.push().move(56 + p.x, 66);
-      const by = -2.0 + p.y + S(p.lag) * 1.4, fl = S(p.lag * 2) * 3.5 + p.wing * 7.5;
-      const drawWing = (dir, back) => {
+      const by = -2.2 + p.y + S(p.lag) * 1.4, fl = S(p.lag * 2) * 3.5 + p.wing * 7.2;
+      /* 3D空間上で左右(-Z奥翼 / +Z手前翼)へ大きく羽ばたく4枚装甲翼 */
+      const drawWing3D = (side, back) => {
         const mat = back ? 'yuBack' : 'yuPlume';
         for (let i = 0; i < 4; i++) {
-          const bx = dir * 5, by0 = -25 + by + i * 2.2;
-          const tx = dir * (16 + i * 4.8), ty = -34 + by + i * 3.8 - fl * (0.45 + i * 0.18);
-          f.shape([[bx, by0], [tx, ty], [tx + dir * 3.5, ty + 4.5], [tx - dir * 1.5, ty + 9.2], [bx, by0 + 5.2]], { mat, form: 'cyly', sep: 7, cast: back ? 0 : 2.0, castA: 1.3, refl: RF, bias: back ? -0.3 : (i & 1 ? 0.15 : -0.1) });
+          const baseZ = side * 6.5, tipZ = side * (19 + i * 5.2), tipX = -5 - i * 2.5 + (back ? 6 : -3);
+          const by0 = -25 + by + i * 2.0, ty = -35 + by + i * 3.6 - fl * (0.45 + i * 0.16);
+          cam.face(f, [[-1, by0, baseZ], [tipX, ty, tipZ], [tipX - 2, ty + 4.5, tipZ + side * 2.5], [tipX + 2, ty + 9.2, tipZ - side * 2.0], [-1, by0 + 5.0, baseZ]], { mat, form: 'cyly', sep: 7, cast: back ? 0 : 2.0, castA: 1.3, refl: RF, bias: back ? -0.32 : (i & 1 ? 0.18 : -0.08) });
         }
       };
-      part('奥翼', () => drawWing(1, 1));
-      /* 鉄の鉤爪脚2本（攻撃時は前脚が鋭く奪い取る） */
-      const mkTalon = (tx, ty, mat) => {
-        for (const d of [-1, 0, 1]) f.line([[tx, ty], [tx + d * 3.2 + 1.5, ty + 3.4]], { mat, lvl: 5, w: 1.3 });
+      part('奥翼', () => drawWing3D(-1, 1));
+      const mkTalon = (pt, mat) => {
+        for (const d of [-1, 0, 1]) f.line([pt, [pt[0] + d * 3.0 + 1.6, pt[1] + 3.2]], { mat, lvl: 5, w: 1.3 });
       };
       part('奥脚', () => {
-        f.tube([[-4, -12 + by, 2.0], [-7, -7 + by, 1.6], [-5, -3.5 + by * 0.4, 1.3]], { mat: 'yuBack', sep: 7 });
-        mkTalon(-5, -3.5 + by * 0.4, 'yuGold');
+        const p3 = [[1, -12 + by, -5.0, 2.0], [3, -6.5 + by, -5.2, 1.6], [4, -3.2 + by * 0.4, -5.0, 1.3]];
+        cam.tube(f, p3, { mat: 'yuBack', sep: 7, bias: -0.3 });
+        mkTalon(cam.xy(p3[2][0], p3[2][1], p3[2][2]), 'yuGold');
       });
       part('胴', () => {
-        f.shape([[-9, -29 + by], [-10, -17 + by], [-3.5, -9 + by], [5, -9 + by], [10.5, -17 + by], [9.5, -29 + by], [0, -32 + by]], { mat: 'yuPlume', form: 'sphere', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
+        const c = cam.xy(0, -19.5 + by, 0);
+        f.shape([[c[0] - 9.2, c[1] - 9.5], [c[0] - 10.2, c[1] + 2.5], [c[0] - 3.5, c[1] + 10.5], [c[0] + 5.2, c[1] + 10.5], [c[0] + 10.4, c[1] + 2.5], [c[0] + 9.4, c[1] - 9.5], [c[0], c[1] - 12.2]], { mat: 'yuPlume', form: 'sphere', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
       });
       part('胸窓', () => {
-        f.ell(2.5, -19.5 + by, 5.4, 6.2, { mat: 'yuGold', form: 'sphere', sep: 4 });
-        f.ell(2.8, -19.5 + by, 3.8, 4.6, { mat: 'yuGlass', lvl: 3, sep: 0 });
-        f.ell(1.4, -21.5 + by, 1.3, 1.8, { mat: 'yuEye', lvl: 6, sep: 0 });
-        f.ell(3.5, -18.5 + by, 1.5, 1.5, { mat: 'yuRefl', lvl: 4, sep: 0 });
+        const w0 = cam.xy(7.8, -19.2 + by, 0.5);
+        f.ell(w0[0], w0[1], 5.0, 6.2, { mat: 'yuGold', form: 'sphere', sep: 4 });
+        f.ell(w0[0] + 0.3, w0[1], 3.5, 4.6, { mat: 'yuGlass', lvl: 3, sep: 0 });
+        f.ell(w0[0] - 0.8, w0[1] - 1.8, 1.2, 1.7, { mat: 'yuEye', lvl: 6, sep: 0 });
+        f.ell(w0[0] + 1.0, w0[1] + 1.0, 1.4, 1.4, { mat: 'yuRefl', lvl: 4, sep: 0 });
       });
       part('手前脚', () => {
         const k = p.claw;
-        const kx = 4 + k * 14, ky = -6 + by - k * 3;
-        const fx = 6 + k * 21, fy = -2.8 + by * 0.4 - k * 5;
-        f.tube([[4, -12 + by, 2.2], [kx, ky, 1.8], [fx, fy, 1.5]], { mat: 'yuPlume', sep: 8, cast: 1.8, castA: 1.3, refl: RF });
-        mkTalon(fx, fy, 'yuGold');
+        const p3 = [[1, -12 + by, 5.2, 2.2], [3 + k * 14, -6 + by - k * 3, 6.2, 1.8], [6 + k * 21, -2.6 + by * 0.4 - k * 5, 6.8, 1.5]];
+        cam.tube(f, p3, { mat: 'yuPlume', sep: 8, cast: 1.8, castA: 1.3, refl: RF });
+        mkTalon(cam.xy(p3[2][0], p3[2][1], p3[2][2]), 'yuGold');
       });
-      /* フクロウ怪鳥頭＋冠羽＋曲がった真鍮嘴 */
-      f.push().move(2.5 + p.hx, -32.2 + p.hy + by).turn(p.tilt);
+      /* 3/4斜め前フクロウ怪鳥頭＋冠羽＋立体真鍮嘴＋黒目なし蒼白スリット眼 */
+      const hc = cam.xy(2.0 + p.hx, -32.2 + p.hy + by, 0);
+      f.push().move(hc[0], hc[1]).turn(p.tilt);
       part('頭', () => {
-        f.shape([[-8, -1], [-6, -7.2], [1, -8.8], [8.2, -6.5], [9.5, -0.5], [7.2, 5.0], [0, 6.2], [-6.8, 4.0]], { mat: 'yuPlume', form: 'sphere', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
-        for (let i = 0; i < 3; i++) f.shape([[-5 + i * 3.5, -7.2], [-11 + i * 4.2, -12.6 + i * 1.0], [-1 + i * 3.5, -8.2]], { mat: i & 1 ? 'yuGold' : 'yuPlume', sep: 5 });
-        f.shape([[-2.5, -3.5], [8.5, -3.0], [7.8, 2.4], [-2.0, 2.2]], { mat: 'yuBack', lvl: 0, sep: 1.4 });
+        f.shape([[-8.2, -1], [-6.2, -7.2], [1, -8.8], [8.2, -6.4], [9.4, -0.5], [7.2, 5.0], [0, 6.2], [-6.8, 4.0]], { mat: 'yuPlume', form: 'sphere', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
+        for (let i = 0; i < 3; i++) f.shape([[-5 + i * 3.5, -7.2], [-11 + i * 4.2, -12.4 + i * 1.0], [-1 + i * 3.5, -8.2]], { mat: i & 1 ? 'yuGold' : 'yuPlume', sep: 5 });
+        f.shape([[-2.0, -3.6], [8.5, -3.0], [7.8, 2.4], [-1.8, 2.2]], { mat: 'yuBack', lvl: 0, sep: 1.4 });
       });
       part('嘴', () => {
-        f.shape([[7.8, -1.5], [15.5, 1.0], [13.5, 4.2], [7.5, 2.6]], { mat: 'yuGold', form: 'cyly', sep: 7, cast: 1.5, castA: 1.2 });
+        f.shape([[7.5, -1.6], [15.8, 0.8], [13.5, 4.4], [7.2, 2.6]], { mat: 'yuGold', form: 'cyly', sep: 7, cast: 1.5, castA: 1.2 });
       });
       part('目', () => {
-        drawBossEye(f, 1.2, -0.5, p.eye, 'fierce', EK, hi);
-        drawBossEye(f, 7.0, -0.4, p.eye, 'far', EK, hi);
+        drawMechEye(f, 1.4, -0.6, p.eye, 'slit', EK, hi, 0);
+        drawMechEye(f, 7.0, -0.4, p.eye, 'slit', EK, hi, 1);
       });
       f.pop();
-      /* 手前の翼＋内側に抱えた落とし物（懐中時計・紅石・小瓶） */
-      part('手前翼', () => drawWing(-1, 0));
+      part('手前翼', () => drawWing3D(1, 0));
       part('拾い物', () => {
         const y0 = -24 + by - fl * 0.45;
-        f.ell(-14, y0, 2.3, 2.3, { mat: 'yuGold', lvl: 6, sep: 2 });
-        f.ell(-20, y0 + 3.5, 2.0, 1.8, { mat: 'yuRefl', lvl: 5, sep: 2 });
-        f.ell(-25, y0 + 6.5, 1.8, 2.2, { mat: 'yuGlass', lvl: 5, sep: 2 });
+        const t1 = cam.xy(-6, y0, 18), t2 = cam.xy(-8, y0 + 3.5, 24), t3 = cam.xy(-10, y0 + 6.5, 29);
+        f.ell(t1[0], t1[1], 2.2, 2.2, { mat: 'yuGold', lvl: 6, sep: 2 });
+        f.ell(t2[0], t2[1], 1.9, 1.7, { mat: 'yuRefl', lvl: 5, sep: 2 });
+        f.ell(t3[0], t3[1], 1.7, 2.1, { mat: 'yuGlass', lvl: 5, sep: 2 });
       });
       part.go(); f.pop();
     }
@@ -760,81 +951,107 @@
   })();
 
   /* ============================================================================
-     B6. 止まらずのガンテツ（重装甲蒸気機関竜・黒鉄×煉瓦朱×真鍮×灼熱炉心・専用15色 gan）
+     B6. 止まらずのガンテツ（3/4斜め前 重装甲蒸気機関竜・台枠＋独立3連車輪＋V字排障器＋双灯ヘッドライト眼・専用15色 gan）
      ============================================================================ */
   (() => {
-    const Z = { 奥車輪: 10, 煙: 15, 運転室: 25, ボイラー: 35, 煙突: 45, 排障器: 55, 顔面: 65, 目: 75, 手前車輪: 80, ロッド: 88 };
+    /* 車輪を x=-19,-8.5,+2 に寄せて排障器(x=10.5..26)と完全分離、台枠で全車体を一体接合 */
+    const Z = { 奥車輪: 10, 煙: 16, 台枠: 22, 運転室: 28, ボイラー: 38, 煙突: 46, 排障器: 54, 顔面: 66, 目: 74, 手前車輪: 80, ロッド: 86 };
     const EK = mkEyeKey(['gaIron'], ['gaBrass', 3], ['gaFire', 4], ['gaFire']);
     const RF = ['gaRefl', -0.42, 3];
+    const cam = SL.cam3(-0.56, -0.22, 0, -3.2);
     const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, jaw: 0, w: 0, v: 0, lag: 0, eye: 0, puff: 0 };
     function draw(f, p) {
       p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.7; f.soft = 1;
       f.push().move(58 + p.x, 64);
       const by = p.y, w = p.w;
-      const wheel = (wx, r, back) => {
-        f.ell(wx, -r, r, r, { mat: back ? 'gaBack' : 'gaRed', form: 'sphere', sep: 8, cast: back ? 0 : 1.5, castA: 1.2 });
-        f.ell(wx, -r, r * 0.56, r * 0.56, { mat: back ? 'gaBack' : 'gaIron', form: 'sphere', sep: 1.4 });
-        f.ell(wx, -r, r * 0.22, r * 0.22, { mat: 'gaBrass', lvl: 6, sep: 0 });
+      const wheel3D = (wx, wz, r, back) => {
+        const c = cam.xy(wx, -r, wz), rx = r * 0.84, ry = r;
+        f.ell(c[0], c[1], rx, ry, { mat: back ? 'gaBack' : 'gaRed', form: 'sphere', sep: 8, cast: back ? 0 : 1.5, castA: 1.2 });
+        f.ell(c[0], c[1], rx * 0.56, ry * 0.56, { mat: back ? 'gaBack' : 'gaIron', form: 'sphere', sep: 1.4 });
+        f.ell(c[0], c[1], rx * 0.22, ry * 0.22, { mat: 'gaBrass', lvl: 6, sep: 0 });
         for (let i = 0; i < 4; i++) {
           const a = w + i * PI / 2;
-          f.line([[wx, -r], [wx + C(a) * r * 0.8, -r + S(a) * r * 0.8]], { mat: 'gaBrass', lvl: 4, w: 1 });
+          f.line([c, [c[0] + C(a) * rx * 0.8, c[1] + S(a) * ry * 0.8]], { mat: 'gaBrass', lvl: 4, w: 1 });
         }
       };
-      part('奥車輪', () => { wheel(-17, 6.2, 1); wheel(-4, 6.2, 1); wheel(9, 6.2, 1); });
+      part('奥車輪', () => { wheel3D(-19, -8.8, 5.4, 1); wheel3D(-8.5, -8.8, 5.4, 1); wheel3D(2.0, -8.8, 5.4, 1); });
       f.push().move(0, by).turn(p.tilt, 0, -6);
-      /* 煙突からの層状スチーム煙（位相遅れ） */
       part('煙', () => {
         const n = p.puff > 0.2 ? 4 : 3;
+        const st = cam.xy(7.5, -39.2, 0);
         for (let i = 0; i < n; i++) {
           const u = ((p.lag / P2) * 1.4 + i / n) % 1;
-          f.ell(8 - u * (14 + p.puff * 8), -40 - u * 8, 2.2 + u * 3.0, 1.8 + u * 2.2, { mat: 'gaIron', lvl: 6 - Math.round(u * 2), sep: 3, bias: 0.2 });
+          f.ell(st[0] - u * (13 + p.puff * 8), st[1] - u * 5.2, 2.0 + u * 2.5, 1.6 + u * 1.8, { mat: 'gaIron', lvl: 6 - Math.round(u * 2), sep: 3, bias: 0.2 });
         }
       });
-      /* 後部運転室（3/4斜め屋根・暖灯窓） */
-      part('運転室', () => {
-        f.shape([[-27, -10], [-27, -34], [-11, -34], [-10, -10]], { mat: 'gaIron', form: 'cylx', sep: 9, cast: 2.2, castA: 1.4, refl: RF, tex: plateTex(5, -0.7) });
-        f.shape([[-29, -34], [-26, -38.5], [-10, -38.5], [-8.5, -34]], { mat: 'gaRed', form: 'cyly', sep: 7, cast: 1.8, castA: 1.3 });
-        f.shape([[-23.5, -31], [-14, -31], [-14, -22.5], [-23.5, -22.5]], { mat: 'gaFire', lvl: 5, sep: 1.5 });
-        f.line([[-22, -29.5], [-16, -29.5]], { mat: 'gaFire', lvl: 7, w: 1 });
+      /* 黒鉄の連結台枠（ランニングボード：車輪・ボイラー・排障器を貫く背骨） */
+      part('台枠', () => {
+        cam.box(f, -24.5, -11.8, -9.8, 12.5, -8.2, 9.8, { mat: 'gaIron', sep: 7, bias: -0.2, refl: RF });
       });
-      /* リベット円筒ボイラー胴＋真鍮帯＋蒸気ドーム */
+      part('運転室', () => {
+        cam.box(f, -24.5, -33.5, -9.5, -10.5, -10.8, 9.5, { mat: 'gaIron', sep: 9, cast: 2.2, castA: 1.4, refl: RF, tex: plateTex(5, -0.7) });
+        cam.box(f, -26.2, -37.8, -10.6, -9.0, -33.2, 10.6, { mat: 'gaRed', sep: 7, cast: 1.8, castA: 1.3 });
+        cam.face(f, [[-22.0, -30.5, 9.7], [-13.2, -30.5, 9.7], [-13.2, -22.5, 9.7], [-22.0, -22.5, 9.7]], { mat: 'gaFire', lvl: 5, sep: 1.6 });
+        cam.line(f, [[-20.6, -29.0, 9.8], [-14.6, -29.0, 9.8]], { mat: 'gaFire', lvl: 7, w: 1 });
+      });
       part('ボイラー', () => {
-        const sq = 1 + p.br * 0.025;
-        f.shape([[-12, -31 * sq], [15, -31 * sq], [19, -21], [15, -10], [-12, -10]], { mat: 'gaIron', form: 'cyly', sep: 9, cast: 2.4, castA: 1.5, refl: RF, tex: plateTex(6, -0.8) });
-        for (const bx of [-5, 4]) f.shape([[bx, -31.2 * sq], [bx + 2.4, -31.2 * sq], [bx + 2.4, -10], [bx, -10]], { mat: 'gaBrass', form: 'cyly', sep: 1.8, bias: 0.25 });
-        f.ell(-4, -32.2 * sq, 4.4, 3.4, { mat: 'gaBrass', form: 'sphere', sep: 7, cast: 1.6, castA: 1.2 });
-        rivetLine(f, [[-9, -28], [-1, -28], [8, -28], [-9, -14], [8, -14]], 'gaBrass', hi);
+        const sq = 1 + p.br * 0.024, R = 9.6;
+        const bTop = cam.xy(-11, -21 - R * sq, 0), fTop = cam.xy(14, -21 - R * sq, 0);
+        const fBot = cam.xy(14, -21 + R, 0), bBot = cam.xy(-11, -21 + R, 0);
+        const fMid = cam.xy(14, -21, R), bMid = cam.xy(-11, -21, R);
+        f.shape([bTop, fTop, [fMid[0] + 4.5, fMid[1]], fBot, bBot, [bMid[0] - 2.5, bMid[1]]], { mat: 'gaIron', form: 'cyly', sep: 9, cast: 2.4, castA: 1.5, refl: RF, tex: plateTex(6, -0.75) });
+        for (const bx of [-4.5, 4.5]) {
+          const arcA = [], arcB = [];
+          for (let i = 0; i <= 8; i++) {
+            const a = -PI * 0.45 + (i / 8) * PI * 0.92;
+            arcA.push(cam.xy(bx - 1.1, -21 + S(a) * R * sq, C(a) * R));
+            arcB.unshift(cam.xy(bx + 1.1, -21 + S(a) * R * sq, C(a) * R));
+          }
+          f.shape(arcA.concat(arcB), { mat: 'gaBrass', form: 'cyly', sep: 1.8, bias: 0.25, raw: 1 });
+        }
+        const dm = cam.xy(-3.0, -32.0 * sq, 0);
+        f.ell(dm[0], dm[1], 4.2, 3.2, { mat: 'gaBrass', form: 'sphere', sep: 7, cast: 1.6, castA: 1.2 });
+        rivetLine(f, [cam.xy(-8, -28, 7), cam.xy(0, -28, 7), cam.xy(9, -28, 7)], 'gaBrass', hi);
       });
       part('煙突', () => {
-        f.tube([[8.5, -31, 2.8], [9.0, -39.5, 3.6]], { mat: 'gaIron', sep: 8, cast: 1.8, castA: 1.3, refl: RF });
-        f.ell(9.0, -40.2, 4.8, 1.8, { mat: 'gaBrass', form: 'sphere', sep: 4, bias: 0.25 });
+        cam.tube(f, [[7.5, -30.5, 0, 2.7], [7.8, -39.0, 0, 3.4]], { mat: 'gaIron', sep: 8, cast: 1.8, castA: 1.3, refl: RF });
+        const rim = cam.xy(7.8, -39.8, 0);
+        f.ell(rim[0], rim[1], 4.5, 1.7, { mat: 'gaBrass', form: 'sphere', sep: 4, bias: 0.25 });
       });
-      /* 煉瓦朱の斜め排障器（カウキャッチャー） */
+      /* 前輪(x<=7.6)より完全に前方に位置するV字くさび排障器（一切干渉せずスッキリ接続！） */
       part('排障器', () => {
-        const lung = p.jaw * 3.5;
-        f.shape([[12, -10], [24, -11], [31 + lung, -0.5], [10, -0.5]], { mat: 'gaRed', form: 'cylx', sep: 9, cast: 2.0, castA: 1.4, refl: RF });
-        for (let i = 0; i < 4; i++) f.line([[14 + i * 3.2, -9.5], [15 + i * 4.5 + lung * 0.5, -1.2]], { mat: 'gaIron', lvl: 1, w: 1 });
+        const lg = p.jaw * 3.0;
+        const tip = [26.8 + lg, -0.4, 0], topTip = [20.2 + lg * 0.5, -10.8, 0];
+        cam.face(f, [[11.0, -10.8, -9.2], topTip, tip, [11.0, -0.4, -9.2]], { mat: 'gaRed', form: 'cylx', sep: 8, bias: -0.28, refl: RF });
+        cam.face(f, [[11.0, -10.8, 9.2], topTip, tip, [11.0, -0.4, 9.2]], { mat: 'gaRed', form: 'cylx', sep: 9, cast: 2.0, castA: 1.4, bias: 0.18, refl: RF });
+        /* 上面バンパー桁 */
+        cam.face(f, [[11.0, -10.8, -9.2], [11.0, -10.8, 9.2], topTip], { mat: 'gaIron', form: 'flat', sep: 4, bias: 0.25 });
+        for (let i = 1; i <= 3; i++) {
+          const u = i / 4;
+          cam.line(f, [[11.0 + (topTip[0] - 11.0) * u, -10.4, 9.2 * (1 - u)], [11.0 + (tip[0] - 11.0) * u, -0.8, 9.2 * (1 - u)]], { mat: 'gaIron', lvl: 1, w: 1 });
+        }
       });
-      /* 機関竜の煙室顔面＋灼熱石炭炉の顎 */
       part('顔面', () => {
-        f.ell(16.5, -21, 9.6, 10.6, { mat: 'gaIron', form: 'sphere', sep: 9, cast: 2.2, castA: 1.5, refl: RF });
-        f.ell(18.2, -21, 7.6, 8.2, { mat: 'gaBrass', form: 'sphere', sep: 2.2, bias: 0.2 });
-        f.ell(18.8, -21, 6.0, 6.6, { mat: 'gaIron', lvl: 0, sep: 0 });
-        /* 灼熱炉心グリル口 */
-        const j = p.jaw * 2.5;
-        f.shape([[13.5, -18.5], [23.8, -18.5], [22.6, -14.8 + j], [14.6, -14.8 + j]], { mat: 'gaFire', lvl: 5 + Math.round(p.jaw * 2), sep: 1 });
-        for (let i = 0; i < 4; i++) f.line([[15.5 + i * 2.3, -18.5], [15.5 + i * 2.3, -15.0 + j]], { mat: 'gaIron', lvl: 1, w: 1 });
+        const fc = cam.xy(14.8, -20.8, 0), rx = 7.4, ry = 10.0;
+        f.ell(fc[0], fc[1], rx + 2.0, ry + 0.6, { mat: 'gaIron', form: 'sphere', sep: 9, cast: 2.2, castA: 1.5, refl: RF });
+        f.ell(fc[0] + 1.2, fc[1], rx, ry * 0.84, { mat: 'gaBrass', form: 'sphere', sep: 2.2, bias: 0.22 });
+        f.ell(fc[0] + 1.8, fc[1], rx * 0.78, ry * 0.68, { mat: 'gaIron', lvl: 0, sep: 0 });
+        const j = p.jaw * 2.4;
+        cam.face(f, [[16.4, -18.2, 4.6], [16.4, -18.2, -4.6], [16.4, -14.2 + j, -4.0], [16.4, -14.2 + j, 4.0]], { mat: 'gaFire', lvl: 5 + Math.round(p.jaw * 2), sep: 1 });
+        for (let i = -1; i <= 1; i++) cam.line(f, [[16.6, -18.2, i * 2.2], [16.6, -14.2 + j, i * 2.0]], { mat: 'gaIron', lvl: 1, w: 1 });
       });
       part('目', () => {
-        drawBossEye(f, 16.0, -23.4, p.eye, 'optic', EK, hi);
-        drawBossEye(f, 22.8, -23.0, p.eye, 'far', EK, hi);
+        const eN = cam.xy(16.6, -23.4, 3.6), eF = cam.xy(16.6, -23.4, -3.6);
+        drawMechEye(f, eN[0], eN[1], p.eye, 'furnace', EK, hi, 0);
+        drawMechEye(f, eF[0], eF[1], p.eye, 'furnace', EK, hi, 1);
       });
       f.pop();
-      /* 手前駆動輪3連＋往復連結ピストンロッド */
-      part('手前車輪', () => { wheel(-19, 6.5, 0); wheel(-6, 6.5, 0); wheel(7, 6.5, 0); });
+      /* 手前3連駆動輪（全輪が台枠下に収まり排障器と干渉ゼロ！）＋往復連結ピストンロッド */
+      part('手前車輪', () => { wheel3D(-19, 9.2, 5.6, 0); wheel3D(-8.5, 9.2, 5.6, 0); wheel3D(2.0, 9.2, 5.6, 0); });
       part('ロッド', () => {
-        const rx = C(w) * 3.2, ry = S(w) * 3.2;
-        f.line([[-19 + rx, -6.5 + ry], [7 + rx, -6.5 + ry]], { mat: 'gaBrass', lvl: 6, w: 2.2 });
+        const rx = C(w) * 2.4, ry = S(w) * 2.4;
+        cam.line(f, [[-19 + rx, -5.6 + ry, 10.6], [2.0 + rx, -5.6 + ry, 10.6]], { mat: 'gaBrass', lvl: 6, w: 2.0 });
       });
       part.go(); f.pop();
     }
@@ -852,79 +1069,99 @@
       ]
     });
     SL.chars.gantetsu = { w: 126, h: 76, ox: 58, oy: 64, draw, base, step: 24, anims };
-    BODY.gantetsu = [52, 45]; KIT.gantetsu = { c: 'R', s: [64, 12, 0], blow: [600, 48, -18], tall: 45 };
+    BODY.gantetsu = [52, 46]; KIT.gantetsu = { c: 'R', s: [64, 13, 0], blow: [600, 48, -18], tall: 46 };
   })();
 
   /* ============================================================================
-     B7. 積算のセキカン（重機クレーン機関竜・安全山吹×濃紺トラス×警戒朱・専用15色 sek）
+     B7. 積算のセキカン（3/4斜め前 重機クレーン機関竜・左右立体履帯＋3面胴＋両目スリット竜頭・専用15色 sek）
      ============================================================================ */
   (() => {
-    const Z = { 尾: 10, キャタピラ: 20, 重機胴: 30, 操縦室: 40, クレーン首: 50, 吊り鉤: 58, 竜頭: 70, 顎: 65, 目: 80, 前腕: 85 };
-    const EK = mkEyeKey(['skIron'], ['skYel', 2], ['skEye', 2], ['skEye']);
+    const Z = { 奥履帯: 10, 尾: 16, 重機胴: 28, 操縦室: 38, 手前履帯: 46, クレーン首: 54, 吊り鉤: 62, 顎: 68, 竜頭: 76, 目: 84, 前腕: 90 };
+    const EK = mkEyeKey(['skIron'], ['skYel', 2], ['skRed', 4], ['skEye']);
     const RF = ['skRefl', -0.42, 3];
+    const cam = SL.cam3(-0.56, -0.22, 0, -2.8);
     const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, jaw: 0, arm: 0, w: 0, v: 0, lag: 0, eye: 0 };
     function draw(f, p) {
       p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.7; f.soft = 1;
       f.push().move(58 + p.x, 66);
       const by = p.y, a = p.arm, sw = S(p.lag);
-      /* 鉄骨カウンターウェイト尾 */
-      part('尾', () => {
-        f.tube([[-17, -14 + by, 3.0], [-25, -15 + by + sw, 2.3], [-32, -21 + by + sw * 1.6, 1.7]], { mat: 'skBack', sep: 8, refl: RF, tex: (X, Y, u) => ((u * 8) % 1 < 0.35 ? -1.4 : 0) });
-        f.shape([[-34, -22 + by + sw * 1.6], [-32, -29 + by + sw * 1.6], [-28, -21 + by + sw * 1.6]], { mat: 'skIron', sep: 6 });
-      });
-      /* 重装甲キャタピラ履帯（接地 y = 0） */
-      part('キャタピラ', () => {
-        f.shape([[-20, -10.5], [14, -10.5], [18, -5.5], [14, -0.5], [-20, -0.5], [-24, -5.5]], { mat: 'skIron', form: 'cyly', sep: 9, cast: 1.5, castA: 1.2, refl: RF });
-        for (let i = 0; i < 4; i++) f.ell(-16 + i * 9.5, -5.5, 3.2, 3.2, { mat: 'skYel', form: 'sphere', sep: 2, bias: -0.2 });
-        for (let i = 0; i < 7; i++) {
-          const lx = -19 + (((i * 5.2 + p.w * 2.5) % 34) + 34) % 34;
-          f.rect(lx, -1.2, 2.2, 1.0, { mat: 'skIron', lvl: 6 });
-          f.rect(14 - (lx + 19), -10.6, 2.2, 1.0, { mat: 'skIron', lvl: 6 });
+      const drawTrack3D = (tz, back) => {
+        const m = back ? 'skBack' : 'skIron';
+        cam.box(f, -19, -9.8, tz - 2.6, 12.5, -0.2, tz + 2.6, { mat: m, sep: 9, cast: back ? 0 : 1.5, castA: 1.2, refl: RF, bias: back ? -0.35 : 0 });
+        if (!back) {
+          for (let i = 0; i < 4; i++) {
+            const wc = cam.xy(-15 + i * 8.8, -5.0, tz + 2.8);
+            f.ell(wc[0], wc[1], 2.6, 3.0, { mat: 'skYel', form: 'sphere', sep: 2, bias: -0.15 });
+          }
+          for (let i = 0; i < 6; i++) {
+            const lx = -18 + (((i * 5.2 + p.w * 2.5) % 30) + 30) % 30;
+            const b1 = cam.xy(lx, -0.8, tz + 2.7), t1 = cam.xy(lx, -9.6, tz + 2.7);
+            f.dot(b1[0], b1[1], { mat: 'skYel', lvl: 6, lock: 1 });
+            f.dot(t1[0], t1[1], { mat: 'skYel', lvl: 6, lock: 1 });
+          }
         }
+      };
+      part('奥履帯', () => drawTrack3D(-8.2, 1));
+      part('尾', () => {
+        cam.tube(f, [[-17, -13 + by, -1.5, 2.7], [-26, -15 + by + sw, -3.5, 2.1], [-34, -24 + by + sw * 1.5, -4.0, 1.5]], { mat: 'skBack', sep: 8, refl: RF, tex: (X, Y, u) => ((u * 8) % 1 < 0.35 ? -1.4 : 0) });
+        const tip = cam.xy(-34, -24 + by + sw * 1.5, -4.0);
+        f.shape([[tip[0] - 2, tip[1] - 1], [tip[0], tip[1] - 7.5], [tip[0] + 4, tip[1] + 0.5]], { mat: 'skIron', sep: 6 });
       });
-      /* 安全山吹クレーン胴＋警戒斜線帯＋後部機関室 */
+      /* 3/4立体安全山吹重機胴（低重心3面箱＋警戒斜線＋後部機関室で首の伸びやかさを引き立てる） */
       part('重機胴', () => {
-        f.shape([[-21, -11 + by], [-20, -25 + by], [6, -25 + by], [12, -17 + by], [11, -10 + by]], { mat: 'skYel', form: 'cyly', sep: 9, cast: 2.2, castA: 1.4, refl: RF, tex: plateTex(6, -0.7) });
-        for (let i = 0; i < 5; i++) f.shape([[-18 + i * 5.2, -10.5 + by], [-15.5 + i * 5.2, -14.2 + by], [-13.5 + i * 5.2, -14.2 + by], [-16 + i * 5.2, -10.5 + by]], { mat: 'skIron', lvl: 1, sep: 0 });
-        f.shape([[-24, -20 + by], [-24, -31 + by], [-12, -31 + by], [-12, -20 + by]], { mat: 'skIron', form: 'cylx', sep: 7, bias: -0.2 });
-        f.line([[-22, -28 + by], [-14, -28 + by]], { mat: 'skRed', lvl: 4, w: 1.4 });
+        cam.box(f, -18.5, -21.5 + by, -8.8, 9.5, -9.8 + by, 8.8, { mat: 'skYel', sep: 9, cast: 2.2, castA: 1.4, refl: RF, tex: plateTex(6, -0.65) });
+        for (let i = 0; i < 5; i++) {
+          const sx = -16.5 + i * 5.0;
+          cam.face(f, [[sx, -10.2 + by, 9.0], [sx + 2.2, -13.2 + by, 9.0], [sx + 4.0, -13.2 + by, 9.0], [sx + 1.8, -10.2 + by, 9.0]], { mat: 'skIron', lvl: 1, sep: 0 });
+        }
+        cam.box(f, -22.5, -26.8 + by, -7.2, -11.5, -18.0 + by, 7.2, { mat: 'skIron', sep: 7, bias: -0.15 });
+        cam.line(f, [[-21.2, -24.0 + by, 7.4], [-13.0, -24.0 + by, 7.4]], { mat: 'skRed', lvl: 4, w: 1.4 });
       });
       part('操縦室', () => {
-        f.shape([[-6, -23 + by], [5, -23 + by], [7, -15 + by], [-6, -15 + by]], { mat: 'skEye', lvl: 4, sep: 3 });
-        f.line([[-4, -17 + by], [1, -21.5 + by]], { mat: 'skEye', lvl: 7, w: 1.2 });
+        cam.face(f, [[-4.5, -20.2 + by, 9.1], [5.5, -20.2 + by, 9.1], [6.5, -14.2 + by, 9.1], [-4.5, -14.2 + by, 9.1]], { mat: 'skEye', lvl: 4, sep: 2.5 });
+        cam.face(f, [[9.7, -20.2 + by, 5.8], [9.7, -20.2 + by, -5.8], [9.7, -14.2 + by, -5.8], [9.7, -14.2 + by, 5.8]], { mat: 'skEye', lvl: 3, sep: 2.5 });
+        cam.line(f, [[-2.5, -15.5 + by, 9.2], [2.0, -19.0 + by, 9.2]], { mat: 'skEye', lvl: 7, w: 1.1 });
       });
-      /* S字トラス構造のクレーン首 */
-      const nx = 10 + p.hx + (a > 0 ? a * 9 : a * 6), ny = -35.8 + p.hy + by + (a > 0 ? a * 12 : a * 4);
+      part('手前履帯', () => drawTrack3D(8.2, 0));
+      /* 伸びやかなS字トラスクレーン首＋視認性抜群の吊り鉤フック */
+      const nx = 13.5 + p.hx + (a > 0 ? a * 8.5 : a * 5.5), ny = -38.0 + p.hy + by + (a > 0 ? a * 11 : a * 4);
       part('クレーン首', () => {
-        f.tube([[-4, -24 + by, 3.8], [0 + a * 3, -31 + by + a * 6, 3.2], [nx - 3, ny + 2, 2.8]], { mat: 'skYel', sep: 9, cast: 2.2, castA: 1.4, refl: RF, tex: (X, Y, u) => ((u * 10) % 1 < 0.45 ? -1.5 : 0.4) });
-        for (let i = 0; i < 3; i++) f.shape([[-5 + i * 2.5, -27 - i * 2.5 + by], [-10 + i * 2.5, -31 - i * 2 + by], [-1 + i * 2.5, -30 - i * 2.5 + by]], { mat: 'skIron', sep: 5 });
+        cam.tube(f, [[-6.5, -21.0 + by, 0, 3.5], [-3.0 + a * 2.5, -31.5 + by + a * 5.5, 0, 3.0], [nx - 4.0, ny + 2.0, 0, 2.6]], { mat: 'skYel', sep: 9, cast: 2.2, castA: 1.4, refl: RF, tex: (X, Y, u) => ((u * 10) % 1 < 0.45 ? -1.5 : 0.4) });
+        for (let i = 0; i < 3; i++) {
+          const sp = cam.xy(-6.0 + i * 2.4, -24.5 - i * 3.4 + by, 0);
+          f.shape([[sp[0], sp[1]], [sp[0] - 5, sp[1] - 3.5], [sp[0] + 3.5, sp[1] - 2.5]], { mat: 'skIron', sep: 5 });
+        }
       });
-      /* 首から揺れる紅鉄のクレーンフック（位相遅れ） */
       part('吊り鉤', () => {
-        const fx = nx + 4 + sw * 2.0, fy = ny + 14 - max(0, a) * 3;
-        f.line([[nx + 3, ny + 4], [fx, fy]], { mat: 'skIron', lvl: 5, w: 1 });
-        f.tube([[fx, fy, 1.3], [fx + 3, fy + 2.5, 1.4], [fx + 0.5, fy + 5.2, 1.3], [fx - 2.2, fy + 3.2, 1.0]], { mat: 'skRed', sep: 6, bias: 0.25 });
+        const baseH = cam.xy(nx + 4.0, ny + 4.5, 2.0), fTip = cam.xy(nx + 5.5 + sw * 2.2, ny + 15.8 - max(0, a) * 3, 2.5);
+        f.line([baseH, fTip], { mat: 'skIron', lvl: 6, w: 1.2 });
+        f.tube([[fTip[0], fTip[1], 1.3], [fTip[0] + 3.2, fTip[1] + 2.4, 1.4], [fTip[0] + 0.6, fTip[1] + 5.0, 1.3], [fTip[0] - 2.2, fTip[1] + 3.0, 1.0]], { mat: 'skYel', sep: 6, bias: 0.35 });
       });
-      /* クレーン竜の頭部＋鉄角＋下顎 */
-      f.push().move(nx, ny).turn(p.tilt + a * 0.28);
-      const j = p.jaw * 3.8;
+      /* 3/4斜め前を睨む重機竜頭（両角＋両目スリット眼・黒目ゼロ！） */
+      const hp = cam.xy(nx, ny, 0);
+      f.push().move(hp[0], hp[1]).turn(p.tilt + a * 0.26);
+      const j = p.jaw * 3.6;
       part('顎', () => {
-        f.shape([[0, 3.5 + j * 0.2], [15, 4.0 + j * 0.3], [13.5, 7.2 + j], [1.5, 7.0 + j * 0.4]], { mat: 'skIron', form: 'cyly', sep: 7, refl: RF });
-        for (let i = 0; i < 3; i++) f.shape([[4 + i * 3.5, 3.6], [6.2 + i * 3.5, 3.6], [5.1 + i * 3.5, 6.2]], { mat: 'skYel', lvl: 7, sep: 1 });
+        f.shape([[-0.5, 3.5 + j * 0.2], [14.5, 3.8 + j * 0.3], [13.0, 7.0 + j], [1.2, 6.8 + j * 0.4]], { mat: 'skIron', form: 'cyly', sep: 7, refl: RF });
+        for (let i = 0; i < 3; i++) f.shape([[3.8 + i * 3.4, 3.6], [6.0 + i * 3.4, 3.6], [4.9 + i * 3.4, 6.2]], { mat: 'skYel', lvl: 7, sep: 1, raw: 1 });
       });
       part('竜頭', () => {
-        f.tube([[0, -3.5, 1.8], [-7, -7.2, 1.4], [-13, -6.5, 0.8]], { mat: 'skIron', sep: 7 });
-        f.tube([[3, -4.0, 1.6], [-2, -8.5, 1.2], [-8, -9.8, 0.7]], { mat: 'skBack', sep: 6 });
-        f.shape([[-6, -4.5], [4, -6.2], [14.5, -2.0], [18.5, 1.5], [16.5, 4.5], [3, 4.5], [-5.5, 3.5]], { mat: 'skYel', form: 'cyly', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
-        f.shape([[2, -3.5], [10.5, -1.5], [9.5, 1.8], [2.2, 1.4]], { mat: 'skIron', lvl: 0, sep: 1.2 });
+        f.tube([[3.5, -4.0, 1.4], [-1.5, -8.5, 1.1], [-7.5, -9.8, 0.6]], { mat: 'skBack', sep: 6 });
+        f.shape([[-6.2, -4.5], [3.8, -6.2], [14.5, -2.0], [18.0, 1.4], [16.0, 4.4], [2.5, 4.5], [-5.8, 3.5]], { mat: 'skYel', form: 'cyly', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
+        f.tube([[-1.0, -3.5, 1.7], [-8.0, -7.2, 1.3], [-14.0, -6.4, 0.75]], { mat: 'skIron', sep: 7 });
+        f.shape([[1.2, -3.6], [13.5, -1.8], [12.8, 1.8], [1.6, 1.4]], { mat: 'skIron', lvl: 0, sep: 1.4 });
       });
-      part('目', () => { drawBossEye(f, 5.6, -1.0, p.eye, 'fierce', EK, hi); });
+      part('目', () => {
+        drawMechEye(f, 4.8, -1.0, p.eye, 'slit', EK, hi, 0);
+        drawMechEye(f, 11.0, -0.6, p.eye, 'slit', EK, hi, 1);
+      });
       f.pop();
-      /* 油圧クレーン前腕＋3本爪 */
+      /* 手前側(+Z)から伸びる油圧3本爪前腕 */
       part('前腕', () => {
-        const px = 21 + max(0, a) * 11 - (a < 0 ? -a * 4 : 0), py = -11 + by - (a < 0 ? -a * 6 : 0);
-        f.tube([[7, -16 + by, 2.6], [15 + max(0, a) * 6, -18 + by - (a < 0 ? -a * 4 : 0), 2.2], [px, py, 2.0]], { mat: 'skIron', sep: 8, cast: 2.0, castA: 1.4, refl: RF });
-        for (const d of [-1, 0, 1]) f.tube([[px, py, 1.4], [px + 5.2, py + d * 2.8, 0.85]], { mat: 'skRed', sep: 5 });
+        const px = 19 + max(0, a) * 10 - (a < 0 ? -a * 4 : 0), py = -11 + by - (a < 0 ? -a * 5.5 : 0);
+        cam.tube(f, [[6, -15 + by, 9.0, 2.5], [14 + max(0, a) * 5, -17 + by - (a < 0 ? -a * 4 : 0), 10.5, 2.1], [px, py, 11.2, 1.9]], { mat: 'skIron', sep: 8, cast: 2.0, castA: 1.4, refl: RF });
+        for (const d of [-1, 0, 1]) cam.tube(f, [[px, py, 11.2 + d * 1.4, 1.3], [px + 5.2, py + d * 2.6, 11.5 + d * 1.8, 0.75]], { mat: 'skRed', sep: 5 });
       });
       part.go(); f.pop();
     }
@@ -946,67 +1183,82 @@
   })();
 
   /* ============================================================================
-     B8. 環状のメグリ（生成りホーロー連結電車龍×翡翠帯×真鍮パンタ角・専用15色 meg）
+     B8. 環状のメグリ（3D奥行きS字カーブ連結電車龍・3面立体車両＋両目スリット竜頭・専用15色 meg）
      ============================================================================ */
   (() => {
-    const Z = { 蛇腹背骨: 10, 尾鰭: 15, 後車両: 25, 中車両: 35, 前車両: 45, 顎: 55, 竜頭: 65, 角髭: 75, 目: 80 };
+    const Z = { 蛇腹背骨: 10, 尾鰭: 14, 車0: 20, 車1: 26, 車2: 32, 車3: 38, 車4: 44, 顎: 56, 竜頭: 66, 角髭: 74, 目: 82 };
     const EK = mkEyeKey(['mgBack'], ['mgJade', 2], ['mgEye', 4], ['mgEye']);
     const RF = ['mgRefl', -0.42, 3];
+    const cam = SL.cam3(-0.54, -0.24, 0, 0.5);
     const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, jaw: 0, lunge: 0, w: 0, v: 0, lag: 0, eye: 0 };
     const spineP = p => {
       const d = max(0, p.lunge), u = p.lunge < 0 ? -p.lunge : 0;
-      const hx = 14 + d * 12 - u * 6 + p.hx, hy = -34 - u * 3 + d * 10 + p.hy + p.y;
-      const raw = [[-36, -22], [-31, -8], [-19, -5.5], [-6, -6.5], [6, -9], [11 + d * 3, -19], [9 + d * 5 - u * 3, -27 + d * 5], [hx - 4, hy + 2]];
-      return { hx, hy, P: raw.map((q, i) => [q[0] + S(p.lag + i * 0.85) * (i < 3 ? 1.5 : 0.7), q[1] + C(p.lag * 1.5 + i * 0.9) * (i < 5 ? 0.7 : 0.9)]) };
+      const hx = 14 + d * 11 - u * 5.5 + p.hx, hy = -33 - u * 3 + d * 9.5 + p.hy + p.y;
+      const raw = [
+        [-34, -22, -13], [-29, -8.5, -10], [-18, -6.0, -3], [-6, -7.2, 6],
+        [5, -10.0, 9], [10 + d * 3, -19, 5], [8 + d * 5 - u * 3, -27 + d * 5, 2], [hx - 4, hy + 2, 0]
+      ];
+      return {
+        hx, hy,
+        P: raw.map((q, i) => [q[0] + S(p.lag + i * 0.85) * (i < 3 ? 1.4 : 0.65), q[1] + C(p.lag * 1.5 + i * 0.9) * (i < 5 ? 0.65 : 0.85), q[2]])
+      };
     };
     SL.bossGeom.meguri = { spineP };
     function draw(f, p) {
       p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.68; f.soft = 1;
       f.push().move(58 + p.x, 64);
       const { hx, hy, P } = spineP(p), d = max(0, p.lunge), u = p.lunge < 0 ? -p.lunge : 0;
-      /* 連結蛇腹背骨 */
       part('蛇腹背骨', () => {
-        f.tube(P.map((q, i) => [q[0], q[1], 2.5 + S(i / 7 * PI) * 0.8]), { mat: 'mgBack', sep: 8, refl: RF, tex: (X, Y, q) => ((q * 20) % 1 < 0.42 ? -1.4 : 0.4) });
+        cam.tube(f, P.map((q, i) => [q[0], q[1], q[2], 2.4 + S(i / 7 * PI) * 0.8]), { mat: 'mgBack', sep: 8, refl: RF, tex: (X, Y, q) => ((q * 20) % 1 < 0.42 ? -1.4 : 0.4) });
       });
       part('尾鰭', () => {
-        const T = P[0];
+        const T = cam.xy(P[0][0], P[0][1], P[0][2]);
         f.shape([[T[0] + 2, T[1] + 2], [T[0] - 6, T[1] - 7], [T[0] + 1, T[1] - 5], [T[0] + 5, T[1] - 11], [T[0] + 4, T[1] + 1]], { mat: 'mgJade', form: 'cyly', sep: 7, refl: RF });
       });
-      /* 5両の曲線ホーロー連結車両（奥→手前へ Z順管理） */
-      const drawCar = i => {
-        const A = P[i], B = P[i + 1], cx = (A[0] + B[0]) / 2, cy = (A[1] + B[1]) / 2, an = Math.atan2(B[1] - A[1], B[0] - A[0]);
-        const cw = [4.8, 5.4, 5.8, 5.6, 5.2][i], ch = [3.6, 4.4, 5.0, 4.8, 4.4][i];
-        f.push().move(cx, cy).turn(an);
-        f.shape([[-2.2, -ch], [-4.5, -ch - 4.2], [2.4, -ch]], { mat: 'mgJade', sep: 5, bias: 0.25 });
-        f.shape([[-cw, -ch + 1], [-cw + 1.5, -ch], [cw - 1.5, -ch], [cw, -ch + 1], [cw, ch - 1], [cw - 1.5, ch], [-cw + 1.5, ch], [-cw, ch - 1]], { mat: i < 2 ? 'mgBack' : 'mgHull', form: 'cyly', sep: 8, cast: 1.8, castA: 1.3, refl: RF });
-        f.rect(-cw + 0.5, ch * 0.22, cw * 2 - 1, ch * 0.38, { mat: 'mgJade', lvl: i < 2 ? 3 : 4, sep: 0 });
-        for (const qx of [-0.52, 0.14]) f.rect(cw * qx, -ch * 0.52, 3.0, 2.6, { mat: 'mgEye', lvl: 5, sep: 0.8 });
-        f.pop();
-      };
-      part('後車両', () => { drawCar(0); drawCar(1); });
-      part('中車両', () => { drawCar(2); drawCar(3); });
-      part('前車両', () => { drawCar(4); });
-      /* 流線型電車竜の頭部＋パンタグラフ真鍮角＋たなびく髭 */
-      f.push().move(hx, hy).turn(p.tilt + d * 0.18 - u * 0.18);
+      /* 5両の3面立体連結車両を3Dカメラ深度(depth)順で動的ソートして描画！ */
+      const cars = [];
+      for (let i = 0; i < 5; i++) {
+        const A = P[i], B = P[i + 1], cx = (A[0] + B[0]) / 2, cy = (A[1] + B[1]) / 2, cz = (A[2] + B[2]) / 2;
+        const proj = cam.p(cx, cy, cz);
+        cars.push({ i, A, B, cx, cy, cz, depth: proj[2] });
+      }
+      cars.sort((a, b) => a.depth - b.depth);
+      cars.forEach((c, rank) => {
+        part('車' + c.i, () => {
+          const i = c.i, cw = [4.5, 5.2, 5.6, 5.5, 5.2][i], ch = [3.4, 4.2, 4.8, 4.7, 4.3][i], cd = 4.2;
+          const m = i < 2 ? 'mgBack' : 'mgHull';
+          /* 屋根背びれ */
+          cam.face(f, [[c.cx - 2.2, c.cy - ch, c.cz], [c.cx - 4.2, c.cy - ch - 4.0, c.cz], [c.cx + 2.2, c.cy - ch, c.cz]], { mat: 'mgJade', sep: 5, bias: 0.25 });
+          /* 3面立体車両ボックス */
+          cam.box(f, c.cx - cw, c.cy - ch, c.cz - cd, c.cx + cw, c.cy + ch, c.cz + cd, { mat: m, sep: 8, cast: 1.8, castA: 1.3, refl: RF });
+          /* 側面(+Z)翡翠帯＆発光窓2枚 */
+          cam.face(f, [[c.cx - cw, c.cy + ch * 0.2, c.cz + cd + 0.2], [c.cx + cw, c.cy + ch * 0.2, c.cz + cd + 0.2], [c.cx + cw, c.cy + ch * 0.62, c.cz + cd + 0.2], [c.cx - cw, c.cy + ch * 0.62, c.cz + cd + 0.2]], { mat: 'mgJade', lvl: i < 2 ? 3 : 4, sep: 0 });
+          for (const qx of [-0.55, 0.12]) cam.face(f, [[c.cx + cw * qx, c.cy - ch * 0.55, c.cz + cd + 0.3], [c.cx + cw * qx + 3.0, c.cy - ch * 0.55, c.cz + cd + 0.3], [c.cx + cw * qx + 3.0, c.cy - ch * 0.05, c.cz + cd + 0.3], [c.cx + cw * qx, c.cy - ch * 0.05, c.cz + cd + 0.3]], { mat: 'mgEye', lvl: 5, sep: 0.8 });
+        }, 20 + rank * 6);
+      });
+      /* 3/4斜め前 流線型電車竜頭＋パンタ真鍮角＆髭＋黒目なしツインスリット眼 */
+      const hc = cam.xy(hx, hy, 0);
+      f.push().move(hc[0], hc[1]).turn(p.tilt + d * 0.18 - u * 0.18);
       const j = p.jaw * 3.5;
       part('顎', () => {
         f.shape([[-2, 5.2], [14.5, 4.8 + j * 0.4], [12.5, 8.2 + j], [0, 8.5 + j * 0.4]], { mat: 'mgBack', form: 'cyly', sep: 7, refl: RF });
       });
       part('竜頭', () => {
-        f.shape([[-8.5, -6.2], [3.5, -7.2], [13.5, -3.5], [19.5, 2.2], [17.8, 5.0], [-4.5, 5.8], [-9.2, 2.5]], { mat: 'mgHull', form: 'cyly', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
-        f.shape([[-8.5, 1.0], [18.5, 2.4], [17.8, 4.8], [-7.5, 4.2]], { mat: 'mgJade', lvl: 4, sep: 0 });
-        f.shape([[1, -5.0], [10.5, -2.8], [11.5, 0.4], [1.2, -0.4]], { mat: 'mgBack', lvl: 0, sep: 1.2 });
-        f.ell(16.5, 1.6, 1.5, 1.3, { mat: 'mgEye', lvl: 7, sep: 0 });
+        f.shape([[-8.5, -6.2], [3.5, -7.2], [13.5, -3.5], [19.2, 2.0], [17.6, 4.8], [-4.5, 5.8], [-9.2, 2.5]], { mat: 'mgHull', form: 'cyly', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
+        f.shape([[-8.5, 1.0], [18.2, 2.4], [17.6, 4.8], [-7.5, 4.2]], { mat: 'mgJade', lvl: 4, sep: 0 });
+        f.shape([[0.8, -5.0], [12.2, -2.6], [12.8, 0.6], [1.2, -0.2]], { mat: 'mgBack', lvl: 0, sep: 1.4 });
+        f.ell(16.2, 1.6, 1.5, 1.3, { mat: 'mgEye', lvl: 7, sep: 0 });
       });
       part('角髭', () => {
+        f.tube([[0.5, -6.5, 1.3], [-4.2, -11.8, 1.0], [-9.5, -13.5, 0.55]], { mat: 'mgBrass', sep: 6 });
         f.tube([[-3.5, -5.8, 1.6], [-10.5, -10.5, 1.3], [-17.5, -9.5, 0.7]], { mat: 'mgBrass', sep: 7, bias: 0.25 });
-        f.tube([[0.5, -6.5, 1.4], [-4.2, -12.0, 1.1], [-9.5, -14.0, 0.6]], { mat: 'mgBrass', sep: 6 });
         const ws = S(p.lag) * 2.0;
         f.tube([[13, 4.5, 0.9], [20, 7.2 + ws, 0.7], [25, 5.5 + ws * 1.4, 0.5]], { mat: 'mgBrass', sep: 5, bias: 0.3 });
       });
       part('目', () => {
-        drawBossEye(f, 5.0, -2.4, p.eye, 'fierce', EK, hi);
-        drawBossEye(f, 10.6, -1.6, p.eye, 'far', EK, hi);
+        drawMechEye(f, 4.8, -2.2, p.eye, 'slit', EK, hi, 0);
+        drawMechEye(f, 10.6, -1.5, p.eye, 'slit', EK, hi, 1);
       });
       f.pop();
       part.go(); f.pop();
@@ -1025,79 +1277,87 @@
       ]
     });
     SL.chars.meguri = { w: 128, h: 78, ox: 58, oy: 64, draw, base, step: 26, anims };
-    BODY.meguri = [54, 44]; KIT.meguri = { c: 'G', s: [64, 12, 0], blow: [580, 48, -20], tall: 44 };
+    BODY.meguri = [54, 45]; KIT.meguri = { c: 'G', s: [64, 12, 0], blow: [580, 48, -20], tall: 45 };
   })();
 
   /* ============================================================================
-     B9. 綴じ目のホコロビ（白亜の縫製翼竜・帆布翼×朱蒼仮縫い糸×裁ち鋏尾・専用15色 hok）
+     B9. 綴じ目のホコロビ（3/4斜め前 白亜縫製翼竜・立体展開帆布翼＋両目スリット竜頭・専用15色 hok）
      ============================================================================ */
   (() => {
-    const Z = { 奥翼: 10, 尾: 18, 脚: 28, 胴: 35, 手前翼: 48, 首: 58, 顎: 64, 竜頭: 72, 角: 78, 目: 84, 糸鞭: 92 };
-    const EK = mkEyeKey(['hkIron'], ['hkBone', 2], ['hkEye', 2], ['hkEye']);
+    const Z = { 奥翼: 10, 尾: 18, 奥脚: 26, 胴: 34, 手前脚: 42, 手前翼: 50, 首: 58, 顎: 64, 竜頭: 72, 角: 78, 目: 84, 糸鞭: 92 };
+    const EK = mkEyeKey(['hkIron'], ['hkBone', 2], ['hkStitch', 4], ['hkEye']);
     const RF = ['hkRefl', -0.42, 3];
+    const cam = SL.cam3(-0.62, -0.22, 0, -2.0);
     const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, wing: 0, jaw: 0, lunge: 0, lag: 0, w: 0, v: 0, eye: 0, thread: 0 };
     function draw(f, p) {
       p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.68; f.soft = 1;
       f.push().move(58 + p.x, 66);
-      const by = -4 + p.y + S(p.lag) * 1.5, fl = S(p.lag * 2) * 3.5 + p.wing * 7.5;
+      const by = -3.8 + p.y + S(p.lag) * 1.4, fl = S(p.lag * 2) * 3.4 + p.wing * 7.2;
       const d = max(0, p.lunge), u = p.lunge < 0 ? -p.lunge : 0;
-      const drawWing = (s, back) => {
-        const bx = s * 4, by0 = -23 + by, T = [s * 18, -36.5 + by - fl], E = [s * 31, -28 + by - fl * 1.3];
-        f.shape([[bx, by0], T, E, [s * 28, -20 + by - fl * 0.8], [s * 20, -17 + by - fl * 0.4], [s * 13, -14 + by]], { mat: back ? 'hkBack' : 'hkBone', form: 'cyly', sep: 8, cast: back ? 0 : 2.2, castA: 1.4, refl: RF, tex: SL.tx.fold(6, 2, s) });
-        f.tube([[bx, by0, 1.5], [T[0], T[1], 1.4], [E[0], E[1], 1.0]], { mat: back ? 'hkBack' : 'hkIron', sep: 5, bias: back ? -0.3 : 0.2 });
+      const drawWing3D = (s, back) => {
+        const bx = -1, by0 = -23 + by, bz = s * 5.0;
+        const T = [back ? 4 : -6, -37.5 + by - fl, s * 18], E = [back ? 8 : -12, -29 + by - fl * 1.25, s * 31];
+        cam.face(f, [[bx, by0, bz], T, E, [back ? 5 : -9, -21 + by - fl * 0.75, s * 28], [back ? 2 : -5, -18 + by - fl * 0.4, s * 20], [bx, -14 + by, s * 12]], { mat: back ? 'hkBack' : 'hkBone', form: 'cyly', sep: 8, cast: back ? 0 : 2.2, castA: 1.4, refl: RF, tex: SL.tx.fold(6, 2, s) });
+        cam.tube(f, [[bx, by0, bz, 1.4], [T[0], T[1], T[2], 1.3], [E[0], E[1], E[2], 0.95]], { mat: back ? 'hkBack' : 'hkIron', sep: 5, bias: back ? -0.3 : 0.2 });
         for (let i = 0; i < 3; i++) {
-          const sx = s * (12 + i * 4.8), sy = -22 + by - i * 1.8 - fl * 0.5;
-          f.line([[sx - 1.5, sy - 1.5], [sx + 1.5, sy + 1.5]], { mat: 'hkStitch', lvl: i & 1 ? 5 : 3, w: 1 });
-          f.line([[sx + 1.5, sy - 1.5], [sx - 1.5, sy + 1.5]], { mat: 'hkStitch', lvl: i & 1 ? 5 : 3, w: 1 });
+          const sp = cam.xy((bx + E[0]) * (0.32 + i * 0.18), -22 + by - i * 1.8 - fl * 0.5, s * (12 + i * 5.5));
+          f.line([[sp[0] - 1.4, sp[1] - 1.4], [sp[0] + 1.4, sp[1] + 1.4]], { mat: 'hkStitch', lvl: i & 1 ? 5 : 3, w: 1 });
+          f.line([[sp[0] + 1.4, sp[1] - 1.4], [sp[0] - 1.4, sp[1] + 1.4]], { mat: 'hkStitch', lvl: i & 1 ? 5 : 3, w: 1 });
         }
       };
-      part('奥翼', () => drawWing(1, 1));
-      /* 裁ち鋏を尾先に持つ細長い尾 */
+      part('奥翼', () => drawWing3D(-1, 1));
       part('尾', () => {
-        const sw = S(p.lag) * 2.0, tx = -26, ty = -13 + by + sw;
-        f.tube([[-4, -12 + by, 2.8], [-14, -7 + by, 2.2], [-21, -8 + by + sw * 0.6, 1.7], [tx, ty, 1.2]], { mat: 'hkBone', sep: 8, refl: RF });
-        f.line([[tx, ty], [tx - 7.5, ty - 5.2]], { mat: 'hkIron', lvl: 6, w: 1.4 });
-        f.line([[tx, ty], [tx - 7.0, ty + 2.8]], { mat: 'hkIron', lvl: 5, w: 1.4 });
+        const sw = S(p.lag) * 2.0, t4 = [-25, -13 + by + sw, -3.5];
+        cam.tube(f, [[-4, -12 + by, 0, 2.7], [-14, -7.5 + by, -1.5, 2.1], [-20, -8.5 + by + sw * 0.6, -2.5, 1.6], [t4[0], t4[1], t4[2], 1.1]], { mat: 'hkBone', sep: 8, refl: RF });
+        const tp = cam.xy(t4[0], t4[1], t4[2]);
+        f.line([tp, [tp[0] - 7.2, tp[1] - 5.0]], { mat: 'hkIron', lvl: 6, w: 1.4 });
+        f.line([tp, [tp[0] - 6.8, tp[1] + 2.8]], { mat: 'hkIron', lvl: 5, w: 1.4 });
       });
-      /* 細身の磁器竜脚2本 */
-      part('脚', () => {
-        for (const [lx, b] of [[-4, 0], [4, 1]]) {
-          f.tube([[lx, -12 + by, 2.0], [lx + 2 + d * 4, -6 + by, 1.6], [lx + 1 + d * 5, -1.8 + by * 0.4, 1.3]], { mat: b ? 'hkBack' : 'hkBone', sep: 7, bias: b ? -0.3 : 0 });
-          for (const c of [-1, 1]) f.line([[lx + 1 + d * 5, -1.8 + by * 0.4], [lx + 2 + c * 2.4 + d * 5, 0.2 + by * 0.4]], { mat: 'hkEye', lvl: 5, w: 1.2 });
-        }
-      });
-      /* 胸に縫い目が走る磁器竜胴 */
+      const drawLeg = (lz, back) => {
+        const p3 = [[0, -12 + by, lz, 2.5], [2 + d * 4, -6 + by, lz, 2.0], [2 + d * 5, -1.5 + by * 0.4, lz, 1.7]];
+        cam.tube(f, p3, { mat: back ? 'hkBack' : 'hkBone', sep: 8, bias: back ? -0.3 : 0.05 });
+        const fp = cam.xy(p3[2][0], p3[2][1], p3[2][2]);
+        for (const c of [-1, 0, 1]) f.line([fp, [fp[0] + 1.8 + c * 2.4, fp[1] + 2.4]], { mat: 'hkEye', lvl: 6, w: 1.5 });
+      };
+      part('奥脚', () => drawLeg(-4.5, 1));
       part('胴', () => {
-        f.shape([[-7.5, -25 + by], [-8.5, -14 + by], [-2, -7.5 + by], [5.5, -10.5 + by], [8.5, -21 + by], [4.5, -28 + by]], { mat: 'hkBone', form: 'sphere', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
-        f.line([[1.5, -26 + by], [3.0, -17 + by], [1.0, -9 + by]], { mat: 'hkIron', lvl: 1, w: 1.2 });
-        for (let i = 0; i < 4; i++) f.line([[-0.5, -24 + i * 3.8 + by], [4.5, -23.5 + i * 3.8 + by]], { mat: 'hkStitch', lvl: i & 1 ? 5 : 3, w: 1 });
+        const c = cam.xy(0, -17.5 + by, 0);
+        f.shape([[c[0] - 7.5, c[1] - 7.5], [c[0] - 8.5, c[1] + 3.5], [c[0] - 2, c[1] + 10.0], [c[0] + 5.5, c[1] + 7.0], [c[0] + 8.5, c[1] - 3.5], [c[0] + 4.5, c[1] - 10.5]], { mat: 'hkBone', form: 'sphere', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
+        cam.line(f, [[5.5, -24.5 + by, 2.0], [7.0, -16.5 + by, 2.4], [4.5, -9.5 + by, 2.0]], { mat: 'hkIron', lvl: 1, w: 1.2 });
+        for (let i = 0; i < 4; i++) cam.line(f, [[4.5, -23.0 + i * 3.6 + by, 4.2], [6.5, -22.5 + i * 3.6 + by, -1.5]], { mat: 'hkStitch', lvl: i & 1 ? 5 : 3, w: 1 });
       });
-      part('手前翼', () => drawWing(-1, 0));
-      /* 優雅なS字首＋針角竜頭＋仮縫い糸鞭 */
-      const hx = 12 + d * 9 - u * 5 + p.hx, hy = -33.2 + by + d * 8 - u * 2 + p.hy;
+      part('手前脚', () => drawLeg(4.5, 0));
+      part('手前翼', () => drawWing3D(1, 0));
+      /* S字首＋3/4斜め前針角竜頭（両目スリット眼・黒目なし！） */
+      const hx3 = [12 + d * 8.5 - u * 4.5 + p.hx, -33.2 + by + d * 7.5 - u * 2 + p.hy, 0.5];
       part('首', () => {
-        f.tube([[3, -24 + by, 3.2], [7 - u * 3, -30 + by, 2.7], [hx - 2, hy + 2, 2.5]], { mat: 'hkBone', sep: 8, cast: 1.8, castA: 1.3, refl: RF });
+        cam.tube(f, [[3, -24 + by, 0, 3.1], [7 - u * 3, -30 + by, 0.2, 2.6], [hx3[0] - 2, hx3[1] + 2, hx3[2], 2.4]], { mat: 'hkBone', sep: 8, cast: 1.8, castA: 1.3, refl: RF });
       });
-      f.push().move(hx, hy).turn(p.tilt + d * 0.22 - u * 0.18);
+      const hp = cam.xy(hx3[0], hx3[1], hx3[2]);
+      f.push().move(hp[0], hp[1]).turn(p.tilt + d * 0.22 - u * 0.18);
       const j = p.jaw * 3.2;
       part('顎', () => {
         f.shape([[0, 3.5 + j * 0.2], [11.5, 4.2 + j * 0.4], [9.5, 6.8 + j], [1.0, 6.6 + j * 0.3]], { mat: 'hkBack', form: 'cyly', sep: 7 });
       });
       part('竜頭', () => {
-        f.shape([[-5.0, -4.5], [3.5, -5.2], [12.0, -1.5], [16.2, 2.0], [13.5, 4.5], [-2.5, 4.0]], { mat: 'hkBone', form: 'cyly', sep: 9, cast: 2.0, castA: 1.4, refl: RF });
-        f.shape([[1.5, -3.2], [8.8, -1.4], [8.0, 1.2], [2.0, 1.0]], { mat: 'hkIron', lvl: 0, sep: 1.2 });
+        f.shape([[-5.0, -4.5], [3.5, -5.2], [12.0, -1.5], [16.0, 2.0], [13.2, 4.5], [-2.5, 4.0]], { mat: 'hkBone', form: 'cyly', sep: 9, cast: 2.0, castA: 1.4, refl: RF });
+        f.shape([[1.0, -3.4], [11.5, -1.4], [10.8, 1.4], [1.6, 1.0]], { mat: 'hkIron', lvl: 0, sep: 1.3 });
       });
       part('角', () => {
-        f.tube([[-1.5, -3.2, 1.4], [-8.0, -6.2, 1.1], [-14.0, -5.0, 0.55]], { mat: 'hkEye', sep: 6, bias: 0.2 });
         f.tube([[1.0, -3.8, 1.2], [-3.8, -8.5, 0.9], [-9.0, -10.2, 0.5]], { mat: 'hkEye', sep: 6 });
+        f.tube([[-1.5, -3.2, 1.4], [-8.0, -6.2, 1.1], [-14.0, -5.0, 0.55]], { mat: 'hkEye', sep: 6, bias: 0.2 });
       });
-      part('目', () => { drawBossEye(f, 4.8, -1.0, p.eye, 'fierce', EK, hi); });
+      part('目', () => {
+        drawMechEye(f, 4.4, -1.0, p.eye, 'slit', EK, hi, 0);
+        drawMechEye(f, 9.6, -0.5, p.eye, 'slit', EK, hi, 1);
+      });
       f.pop();
       part('糸鞭', () => {
         if (p.thread > 0.1) {
           for (let i = 0; i < 3; i++) {
-            const tx = hx + 16 + p.thread * 18, ty = hy + 2 + (i - 1) * 7 + S(p.lag * 2 + i) * 2;
-            f.line([[hx + 14, hy + 3], [hx + 16 + p.thread * 9, hy + 3 + (i - 1) * 3], [tx, ty]], { mat: 'hkStitch', lvl: [3, 5, 6][i], w: 1.3 });
+            const tx = hp[0] + 16 + p.thread * 18, ty = hp[1] + 2 + (i - 1) * 7 + S(p.lag * 2 + i) * 2;
+            f.line([[hp[0] + 14, hp[1] + 3], [hp[0] + 16 + p.thread * 9, hp[1] + 3 + (i - 1) * 3], [tx, ty]], { mat: 'hkStitch', lvl: [3, 5, 6][i], w: 1.3 });
           }
         }
       });
@@ -1118,5 +1378,292 @@
     });
     SL.chars.hokorobi = { w: 126, h: 82, ox: 58, oy: 66, draw, base, step: 24, anims };
     BODY.hokorobi = [48, 47]; KIT.hokorobi = { c: 'V', s: [56, 10, 2], blow: [590, 48, -20], tall: 47 };
+  })();
+
+  /* ============================================================================
+     B10. 窯焼きのザラメ（菓子×サイバーSF・焦がしカラメル鉄鍋胴＋飴細工結晶翼＋温度計バイザー製糖機械竜・専用15色 zar）
+     ============================================================================ */
+  (() => {
+    const Z = { 奥翼: 10, 尾: 16, 奥脚: 22, 鉄鍋胴: 32, 計器面: 42, 手前脚: 48, 手前翼: 56, 蒸気首: 64, 顎: 70, 竜頭: 78, 角: 84, 目: 90, 飴波: 96 };
+    const EK = mkEyeKey(['zrSteel'], ['zrPot', 2], ['zrEye', 4], ['zrEye']);
+    const RF = ['zrRefl', -0.42, 3];
+    const cam = SL.cam3(-0.60, -0.22, 0, -2.6);
+    const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, wing: 0, jaw: 0, lunge: 0, lag: 0, w: 0, v: 0, eye: 0 };
+    function draw(f, p) {
+      p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.68; f.soft = 1;
+      f.push().move(58 + p.x, 66);
+      const by = p.y, fl = S(p.lag * 2) * 2.8 + p.wing * 6.0, d = max(0, p.lunge), u = p.lunge < 0 ? -p.lunge : 0, sw = S(p.lag);
+      const candyWing = (s, back) => {
+        const bz = s * 7.5, bx = -2;
+        const t1 = [back ? 2 : -7, -34 + by - fl, s * 17], t2 = [back ? 6 : -13, -27 + by - fl * 1.2, s * 27], t3 = [back ? 2 : -9, -18 + by - fl * 0.5, s * 22];
+        cam.face(f, [[bx, -23 + by, bz], t1, t2, t3, [bx, -14 + by, s * 11]], { mat: back ? 'zrBack' : 'zrCandy', form: 'cyly', sep: 8, cast: back ? 0 : 2.0, castA: 1.4, refl: RF, tex: (X, Y) => ((Math.round(X) + Math.round(Y)) % 3 === 0 ? 1.1 : -0.7) });
+        cam.tube(f, [[bx, -23 + by, bz, 1.4], [t1[0], t1[1], t1[2], 1.2], [t2[0], t2[1], t2[2], 0.9]], { mat: 'zrSteel', sep: 5, bias: back ? -0.3 : 0.2 });
+        cam.line(f, [t1, [bx + 1, -17 + by, s * 14]], { mat: 'zrEye', lvl: 6, w: 1 });
+      };
+      part('奥翼', () => candyWing(-1, 1));
+      part('尾', () => {
+        cam.tube(f, [[-12, -13 + by, -1, 2.8], [-22, -14 + by + sw, -2.5, 2.2], [-30, -20 + by + sw * 1.6, -3.5, 1.5]], { mat: 'zrPot', sep: 8, refl: RF, tex: (X, Y, q) => ((q * 9) % 1 < 0.4 ? -1.4 : 0.4) });
+        const tp = cam.xy(-30, -20 + by + sw * 1.6, -3.5);
+        f.shape([[tp[0], tp[1]], [tp[0] - 6, tp[1] - 5], [tp[0] - 2, tp[1] - 1], [tp[0] - 6, tp[1] + 2]], { mat: 'zrCandy', sep: 5, bias: 0.25 });
+      });
+      const leg3 = (lx, lz, ph, back) => {
+        const q = gaitFoot(p.w, ph, 4.0 * p.v, 2.8 * p.v);
+        cam.tube(f, [[lx, -11 + by, lz, 2.6], [lx + q[0] * 0.5, -5.5 + q[1] * 0.5, lz, 2.3], [lx + q[0], -1.6 + q[1], lz, 2.0]], { mat: back ? 'zrBack' : 'zrSteel', sep: 8, cast: back ? 0 : 1.5, castA: 1.2, bias: back ? -0.35 : 0.05 });
+        cam.box(f, lx + q[0] - 2.6, q[1] - 2.4, lz - 2.2, lx + q[0] + 4.4, q[1], lz + 2.2, { mat: back ? 'zrBack' : 'zrPot', sep: 5, bias: back ? -0.35 : 0.1 });
+      };
+      part('奥脚', () => { leg3(-8.5, -6.5, PI, 1); leg3(5.5, -6.5, 0, 1); });
+      part('鉄鍋胴', () => {
+        cam.box(f, -14.0, -23.5 + by, -8.2, 9.8, -9.2 + by, 8.2, { mat: 'zrPot', sep: 9, cast: 2.4, castA: 1.5, refl: RF, tex: plateTex(4, -1.1) });
+        /* 天面の白アイシング垂れ＋背面冷却ファンダクト */
+        cam.box(f, -13.2, -25.8 + by, -7.6, 8.8, -23.2 + by, 7.6, { mat: 'zrCandy', lvl: 5, sep: 4, bias: 0.2 });
+        cam.box(f, -17.5, -24.5 + by, -5.5, -13.5, -13.5 + by, 5.5, { mat: 'zrSteel', sep: 7, bias: -0.15 });
+      });
+      part('計器面', () => {
+        /* 側面ネオン温度計バー＆冷却ファン格子 */
+        cam.face(f, [[-11.5, -21.2 + by, 8.4], [-3.5, -21.2 + by, 8.4], [-3.5, -11.8 + by, 8.4], [-11.5, -11.8 + by, 8.4]], { mat: 'zrSteel', lvl: 0, sep: 1.8 });
+        for (let i = 0; i < 3; i++) {
+          const yy = -19.8 + i * 2.8 + by;
+          cam.line(f, [[-10.4, yy, 8.6], [-4.8, yy, 8.6]], { mat: 'zrEye', lvl: [4, 5, 6][i], w: 1.2 });
+        }
+        const fc = cam.xy(3.5, -16.5 + by, 8.5);
+        f.ell(fc[0], fc[1], 3.8, 4.2, { mat: 'zrSteel', form: 'sphere', sep: 4 });
+        f.ell(fc[0], fc[1], 2.2, 2.4, { mat: 'zrEye', lvl: 5, sep: 0 });
+      });
+      part('手前脚', () => { leg3(-8.5, 6.8, 0, 0); leg3(5.5, 6.8, PI, 0); });
+      part('手前翼', () => candyWing(1, 0));
+      const hx3 = [12.5 + d * 8.5 - u * 4.5 + p.hx, -34.0 + by + d * 8.0 - u * 2.0 + p.hy, 0.2];
+      part('蒸気首', () => {
+        cam.tube(f, [[4, -22 + by, 0, 3.4], [8.5 - u * 2.5, -29 + by, 0, 2.9], [hx3[0] - 2.5, hx3[1] + 2, hx3[2], 2.6]], { mat: 'zrSteel', sep: 8, cast: 2.0, castA: 1.3, refl: RF, tex: (X, Y, q) => ((q * 10) % 1 < 0.45 ? -1.4 : 0.4) });
+      });
+      const hp = cam.xy(hx3[0], hx3[1], hx3[2]);
+      f.push().move(hp[0], hp[1]).turn(p.tilt + d * 0.22 - u * 0.16);
+      const j = p.jaw * 3.5;
+      part('顎', () => {
+        f.shape([[-1.0, 3.5 + j * 0.2], [12.5, 4.0 + j * 0.4], [10.8, 7.2 + j], [0.8, 7.0 + j * 0.4]], { mat: 'zrSteel', form: 'cyly', sep: 7, refl: RF });
+      });
+      part('竜頭', () => {
+        f.shape([[-6.0, -4.5], [3.5, -5.8], [13.5, -1.8], [16.8, 1.6], [14.8, 4.6], [1.5, 4.6], [-5.2, 3.6]], { mat: 'zrPot', form: 'cyly', sep: 9, cast: 2.2, castA: 1.4, refl: RF });
+        /* デジタル温度表示バイザー */
+        f.shape([[0.8, -3.6], [12.8, -1.6], [12.0, 1.8], [1.2, 1.4]], { mat: 'zrSteel', lvl: 0, sep: 1.4 });
+      });
+      part('角', () => {
+        f.tube([[1.5, -4.2, 1.3], [-3.2, -9.2, 1.0], [-8.8, -10.6, 0.55]], { mat: 'zrCandy', sep: 6 });
+        f.tube([[-1.8, -3.5, 1.5], [-8.2, -6.8, 1.2], [-14.2, -5.6, 0.6]], { mat: 'zrCandy', sep: 7, bias: 0.25 });
+      });
+      part('目', () => {
+        drawMechEye(f, 4.4, -1.0, p.eye, 'slit', EK, hi, 0);
+        drawMechEye(f, 10.2, -0.5, p.eye, 'slit', EK, hi, 1);
+      });
+      f.pop();
+      part('飴波', () => {
+        if (d > 0.25) {
+          for (let i = 0; i < 3; i++) {
+            const bx = hp[0] + 16 + d * (12 + i * 5), by2 = hp[1] + 2 + (i - 1) * 5;
+            f.ell(bx, by2, 2.6, 1.8, { mat: i & 1 ? 'zrEye' : 'zrCandy', lvl: 6, sep: 2 });
+          }
+        }
+      });
+      part.go(); f.pop();
+    }
+    const anims = mkBossAnims(base, {
+      idle: t => ({ wing: S(t) * 0.14, jaw: max(0, S(t - 0.7)) * 0.18 }),
+      walk: t => ({ y: -Math.abs(S(t)) * 1.2, wing: S(t * 2) * 0.3 }),
+      atkKeys: [
+        { t: 0 },
+        { t: 250, e: 'o', p: { lunge: -0.75, wing: 0.85, jaw: 0.35, lag: 1.0 } },
+        { t: 470, e: 'io', p: { lunge: -1.0, wing: 1.0, jaw: 0.8, eye: 3, lag: 2.0 } },
+        { t: 590, e: 'i', p: { lunge: 1.0, wing: -0.75, jaw: 1.0, eye: 3, lag: 2.9 } },
+        { t: 740, e: 'o', p: { lunge: 1.05, wing: -0.85, jaw: 0.9, lag: 3.6 } },
+        { t: 960, e: 'io', p: { lunge: 0.35, wing: -0.2, jaw: 0.25, eye: 0, lag: 4.8 } },
+        { t: 1260, e: 'io', p: Object.assign({}, base, { lag: P2 }) }
+      ]
+    });
+    SL.chars.zarame = { w: 128, h: 82, ox: 58, oy: 66, draw, base, step: 24, anims };
+    BODY.zarame = [52, 48]; KIT.zarame = { c: 'R', s: [60, 12, 0], blow: [590, 48, -20], tall: 48 };
+  })();
+
+  /* ============================================================================
+     B11. 凍て燈籠のシモツキ（和風・雪原×液冷サイバー・石燈籠＋朱鳥居＋液冷翼＋電子御札神輿・専用15色 shm）
+     ============================================================================ */
+  (() => {
+    const Z = { 奥御札: 10, 奥液冷翼: 18, 推進氷柱: 24, 燈籠胴: 34, 火袋奥: 44, 目: 52, 鳥居枠: 62, 石笠: 72, 手前液冷翼: 80, 手前御札: 90 };
+    const EK = mkEyeKey(['smBack'], ['smIce', 2], ['smEye', 4], ['smEye']);
+    const RF = ['smRefl', -0.42, 3];
+    const cam = SL.cam3(-0.74, -0.24, 0, -1.8);
+    const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, fan: 0, cast: 0, lag: 0, w: 0, v: 0, eye: 0 };
+    function draw(f, p) {
+      p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.66; f.soft = 1;
+      f.push().move(56 + p.x, 66);
+      const by = -3.8 + p.y + S(p.lag) * 1.4, cf = max(0, p.cast), sw = S(p.lag);
+      const radWing = (s, back) => {
+        const z0 = s * 9.5, z1 = s * 22.5, dy = S(p.lag * 2 + s) * 1.6 - p.fan * 3.5;
+        cam.box(f, -4.5, -27.5 + by + dy, Math.min(z0, z1), 3.8, -14.0 + by + dy, Math.max(z0, z1), { mat: back ? 'smBack' : 'smIce', sep: 8, cast: back ? 0 : 1.8, castA: 1.3, refl: RF, tex: (X, Y) => (Math.round(Y) % 3 === 0 ? -1.4 : 0.7) });
+        /* 透明冷却管ループ */
+        cam.tube(f, [[0, -25.0 + by, s * 8.5, 1.3], [0, -27.5 + by + dy, s * 16.0, 1.2], [0, -15.5 + by + dy, s * 16.0, 1.2], [0, -14.5 + by, s * 8.5, 1.3]], { mat: 'smEye', sep: 5, bias: back ? -0.25 : 0.25 });
+      };
+      const talisman = (tx, ty, tz, idx) => {
+        const oy = S(p.lag * 2 + idx * 1.5) * 2.0;
+        cam.face(f, [[tx, ty - 4.2 + oy, tz + 1.8], [tx, ty - 4.2 + oy, tz - 1.8], [tx, ty + 4.2 + oy, tz - 1.8], [tx, ty + 4.2 + oy, tz + 1.8]], { mat: 'smEye', lvl: 6, sep: 4, bias: 0.25 });
+        cam.line(f, [[tx + 0.3, ty - 2.4 + oy, tz], [tx + 0.3, ty + 2.4 + oy, tz]], { mat: 'smRed', lvl: 4, w: 1 });
+      };
+      part('奥御札', () => {
+        talisman(-6 + cf * 14, -22 + by, -16, 0);
+        talisman(4 + cf * 20, -32 + by, -12, 1);
+      });
+      part('奥液冷翼', () => radWing(-1, 1));
+      part('推進氷柱', () => {
+        cam.box(f, -6.5, -12.5 + by, -6.5, 6.5, -7.2 + by, 6.5, { mat: 'smBack', sep: 7, refl: RF });
+        for (const [ix, iz] of [[-3.8, 3.8], [3.8, 3.8], [3.8, -3.8], [-3.8, -3.8]]) {
+          const top = cam.xy(ix, -7.5 + by, iz), tip = cam.xy(ix, -0.5 + by * 0.4 + S(p.lag * 2 + ix) * 1.2, iz);
+          f.shape([[top[0] - 1.8, top[1]], [top[0] + 1.8, top[1]], [tip[0], tip[1]]], { mat: 'smEye', lvl: 5, sep: 3 });
+        }
+      });
+      f.push().move(0, 0).turn(p.tilt, 0, -24);
+      part('燈籠胴', () => {
+        cam.box(f, -8.5, -28.0 + by, -8.5, 8.5, -12.2 + by, 8.5, { mat: 'smStone', sep: 9, cast: 2.2, castA: 1.4, refl: RF, tex: plateTex(4, -1.2) });
+      });
+      part('火袋奥', () => {
+        cam.face(f, [[8.8, -25.8 + by, 6.4], [8.8, -25.8 + by, -6.4], [8.8, -15.5 + by, -6.4], [8.8, -15.5 + by, 6.4]], { mat: 'smBack', lvl: 0, sep: 1.8 });
+        cam.face(f, [[-6.2, -25.2 + by, 8.8], [6.2, -25.2 + by, 8.8], [6.2, -16.2 + by, 8.8], [-6.2, -16.2 + by, 8.8]], { mat: 'smIce', lvl: 4, sep: 1.5 });
+      });
+      part('目', () => {
+        const eN = cam.xy(9.1, -20.8 + by, 2.8), eF = cam.xy(9.1, -20.8 + by, -2.8);
+        drawMechEye(f, eN[0], eN[1], p.eye, 'hollow', EK, hi, 0);
+        drawMechEye(f, eF[0], eF[1], p.eye, 'hollow', EK, hi, 1);
+      });
+      part('鳥居枠', () => {
+        /* 正面両脇に立つ朱塗りの小鳥居柱＋貫＋注連縄 */
+        for (const tz of [-9.4, 9.4]) cam.tube(f, [[6.8, -12.0 + by, tz, 1.5], [6.8, -32.2 + by, tz, 1.4]], { mat: 'smRed', sep: 7, cast: 1.4, castA: 1.1 });
+        cam.box(f, 5.2, -33.2 + by, -12.8, 9.0, -30.5 + by, 12.8, { mat: 'smRed', sep: 8, bias: 0.15 });
+        cam.line(f, [[8.4, -27.2 + by, 9.2], [8.8, -25.6 + by, 0], [8.4, -27.2 + by, -9.2]], { mat: 'smEye', lvl: 6, w: 1.4 });
+      });
+      part('石笠', () => {
+        cam.box(f, -11.5, -34.2 + by, -11.5, 11.5, -28.2 + by, 11.5, { mat: 'smStone', sep: 9, cast: 2.2, castA: 1.5, refl: RF, tex: plateTex(4, -1.1) });
+        cam.box(f, -7.2, -37.8 + by, -7.2, 7.2, -34.0 + by, 7.2, { mat: 'smStone', sep: 7, bias: 0.15 });
+        const bp = cam.xy(0, -40.2 + by, 0);
+        f.ell(bp[0], bp[1], 3.2, 3.0, { mat: 'smRed', form: 'sphere', sep: 6, bias: 0.2 });
+        f.ell(bp[0], bp[1] - 2.6, 1.2, 1.6, { mat: 'smEye', lvl: 7, sep: 0 });
+      });
+      f.pop();
+      part('手前液冷翼', () => radWing(1, 0));
+      part('手前御札', () => {
+        talisman(10 + cf * 22, -26 + by, 14, 2);
+        talisman(14 + cf * 26, -15 + by, 10, 3);
+      });
+      part.go(); f.pop();
+    }
+    const anims = mkBossAnims(base, {
+      idle: t => ({ fan: S(t) * 0.2 }),
+      walk: t => ({ tilt: 0.06, fan: S(t * 2) * 0.35 }),
+      atkKeys: [
+        { t: 0 },
+        { t: 250, e: 'o', p: { x: -3.0, tilt: -0.09, fan: 0.9, cast: 0.1, lag: 1.0 } },
+        { t: 470, e: 'io', p: { x: -4.2, tilt: -0.12, fan: 1.0, cast: 0.25, eye: 3, lag: 2.0 } },
+        { t: 590, e: 'i', p: { x: 4.5, tilt: 0.10, fan: -0.5, cast: 1.0, eye: 3, lag: 2.9 } },
+        { t: 740, e: 'o', p: { x: 5.2, tilt: 0.12, fan: -0.6, cast: 1.05, lag: 3.6 } },
+        { t: 960, e: 'io', p: { x: 1.8, tilt: 0.03, fan: 0, cast: 0.3, eye: 0, lag: 4.8 } },
+        { t: 1260, e: 'io', p: Object.assign({}, base, { lag: P2 }) }
+      ]
+    });
+    SL.chars.shimotsuki = { w: 126, h: 82, ox: 56, oy: 66, draw, base, step: 22, anims };
+    BODY.shimotsuki = [46, 48]; KIT.shimotsuki = { c: 'B', s: [54, 10, 0], blow: [590, 48, -22], tall: 48 };
+  })();
+
+  /* ============================================================================
+     B12. 天測のラシン（古天球儀×軌道宇宙SF・真鍮渾天儀リング＋群青ソーラー翼＋測距単眼レンズ竜・専用15色 ras）
+     ============================================================================ */
+  (() => {
+    const Z = { 奥太陽翼: 10, 歯車尾: 18, 渾天環奥: 26, コア球: 36, 渾天環前: 46, 手前太陽翼: 54, 望遠首: 62, 竜頭: 72, 目: 82, 測距線: 90 };
+    const EK = mkEyeKey(['rsIron'], ['rsBrass', 2], ['rsEye', 4], ['rsEye']);
+    const RF = ['rsRefl', -0.42, 3];
+    const cam = SL.cam3(-0.60, -0.22, 0, -1.8);
+    const base = { x: 0, y: 0, hx: 0, hy: 0, br: 0, tilt: 0, wing: 0, lunge: 0, beam: 0, lag: 0, w: 0, v: 0, eye: 0 };
+    function draw(f, p) {
+      p = Object.assign({}, base, p); const hi = f.scl() > 1.5, part = SL.stack(f, Z);
+      f.grain = 0.66; f.soft = 1;
+      f.push().move(58 + p.x, 66);
+      const by = -3.8 + p.y + S(p.lag) * 1.4, fl = S(p.lag * 2) * 2.8 + p.wing * 6.0, d = max(0, p.lunge), u = p.lunge < 0 ? -p.lunge : 0, sw = S(p.lag);
+      const solarWing = (s, back) => {
+        const bz = s * 7.5, t1 = [back ? 2 : -7, -34 + by - fl, s * 17], t2 = [back ? 6 : -12, -26 + by - fl * 1.2, s * 28], t3 = [back ? 2 : -8, -16 + by - fl * 0.5, s * 24];
+        cam.face(f, [[0, -22 + by, bz], t1, t2, t3, [0, -13 + by, s * 11]], { mat: back ? 'rsBack' : 'rsSol', form: 'cyly', sep: 8, cast: back ? 0 : 2.0, castA: 1.4, refl: RF, tex: (X, Y) => ((Math.round(X) % 3 === 0 || Math.round(Y) % 3 === 0) ? 1.1 : -0.7) });
+        cam.tube(f, [[0, -22 + by, bz, 1.4], [t1[0], t1[1], t1[2], 1.2], [t2[0], t2[1], t2[2], 1.0]], { mat: 'rsBrass', sep: 5, bias: back ? -0.3 : 0.25 });
+        for (let i = 1; i <= 2; i++) {
+          const k = i / 3;
+          cam.line(f, [[t1[0] * k, -22 + by - (12 + fl) * k, s * (8 + 10 * k)], [t3[0] * k, -13 + by - (3 + fl * 0.5) * k, s * (11 + 13 * k)]], { mat: 'rsBrass', lvl: 5, w: 1 });
+        }
+      };
+      part('奥太陽翼', () => solarWing(-1, 1));
+      part('歯車尾', () => {
+        cam.tube(f, [[-8, -15 + by, 0, 2.4], [-18, -10 + by + sw, -2.5, 2.0], [-27, -15 + by + sw * 1.5, -4.0, 1.5]], { mat: 'rsBrass', sep: 8, refl: RF, tex: (X, Y, q) => ((q * 10) % 1 < 0.4 ? -1.4 : 0.4) });
+        const gc = cam.xy(-27, -15 + by + sw * 1.5, -4.0);
+        f.ell(gc[0], gc[1], 4.2, 4.2, { mat: 'rsBrass', form: 'sphere', sep: 6 });
+        f.ell(gc[0], gc[1], 1.8, 1.8, { mat: 'rsIron', lvl: 0, sep: 0 });
+      });
+      const ringHalf = (front) => {
+        const pts = [];
+        for (let i = 0; i <= 10; i++) {
+          const a = (front ? 0 : PI) + (i / 10) * PI;
+          const x = C(a) * 13.5, y = -18.5 + by + S(a) * 6.5, z = S(a) * 11.5;
+          pts.push([x, y, z, 1.4]);
+        }
+        cam.tube(f, pts, { mat: front ? 'rsBrass' : 'rsBack', sep: 6, bias: front ? 0.25 : -0.35 });
+      };
+      part('渾天環奥', () => ringHalf(false));
+      part('コア球', () => {
+        const c = cam.xy(0, -18.5 + by, 0);
+        f.ell(c[0], c[1], 9.2, 9.2, { mat: 'rsSol', form: 'sphere', sep: 9, cast: 2.2, castA: 1.4, refl: RF, tex: plateTex(4, -1.1) });
+        /* 経度緯度真鍮バンド */
+        cam.line(f, [[-9.0, -18.5 + by, 0], [0, -18.5 + by, 9.2], [9.0, -18.5 + by, 0]], { mat: 'rsBrass', lvl: 6, w: 1.2 });
+        cam.line(f, [[0, -27.5 + by, 0], [4.5, -18.5 + by, 8.0], [0, -9.5 + by, 0]], { mat: 'rsBrass', lvl: 5, w: 1.1 });
+        /* 下部測距錘 */
+        cam.tube(f, [[0, -9.2 + by, 0, 1.2], [0, -2.5 + by * 0.4, 0, 2.0], [0, -0.4 + by * 0.4, 0, 0.8]], { mat: 'rsBrass', sep: 6 });
+      });
+      part('渾天環前', () => ringHalf(true));
+      part('手前太陽翼', () => solarWing(1, 0));
+      const hx3 = [12.5 + d * 8.5 - u * 4.5 + p.hx, -33.2 + by + d * 7.0 - u * 2.0 + p.hy, 0.2];
+      part('望遠首', () => {
+        cam.tube(f, [[3.5, -24 + by, 0, 3.0], [8.0 - u * 2.5, -29.5 + by, 0, 2.6], [hx3[0] - 2.0, hx3[1] + 2, hx3[2], 2.3]], { mat: 'rsBrass', sep: 8, cast: 1.8, castA: 1.3, refl: RF });
+      });
+      const hp = cam.xy(hx3[0], hx3[1], hx3[2]);
+      f.push().move(hp[0], hp[1]).turn(p.tilt + d * 0.2 - u * 0.16);
+      part('竜頭', () => {
+        f.tube([[1.0, -4.0, 1.2], [-4.5, -9.5, 0.9], [-10.0, -11.0, 0.5]], { mat: 'rsBrass', sep: 6 });
+        f.shape([[-5.5, -4.5], [4.0, -5.8], [13.2, -2.5], [15.5, 0.8], [13.5, 4.5], [2.0, 5.0], [-5.2, 3.8]], { mat: 'rsBrass', form: 'cyly', sep: 9, cast: 2.0, castA: 1.4, refl: RF });
+        f.tube([[-1.5, -3.5, 1.4], [-8.5, -6.5, 1.1], [-14.5, -5.0, 0.55]], { mat: 'rsIron', sep: 6 });
+        /* 突出レーザー望遠鏡鏡筒 */
+        f.ell(11.5, -0.5, 5.2, 5.0, { mat: 'rsIron', form: 'sphere', sep: 6 });
+        f.ell(12.2, -0.5, 3.8, 3.6, { mat: 'rsIron', lvl: 0, sep: 0 });
+      });
+      part('目', () => {
+        drawMechEye(f, 12.2, -0.5, p.eye, 'optic', EK, hi, 0);
+      });
+      f.pop();
+      part('測距線', () => {
+        if (p.beam > 0.15) {
+          const lx = hp[0] + 14, ly = hp[1] - 0.5;
+          f.line([[lx, ly], [lx + 24 * p.beam, ly + 1]], { mat: 'rsEye', lvl: 7, w: 2.0 });
+          f.line([[lx, ly - 3], [lx + 18 * p.beam, ly - 5]], { mat: 'rsEye', lvl: 5, w: 1 });
+          f.line([[lx, ly + 3], [lx + 18 * p.beam, ly + 6]], { mat: 'rsEye', lvl: 5, w: 1 });
+        }
+      });
+      part.go(); f.pop();
+    }
+    const anims = mkBossAnims(base, {
+      idle: t => ({ wing: S(t) * 0.15 }),
+      walk: t => ({ tilt: 0.07, wing: S(t * 2) * 0.35 }),
+      atkKeys: [
+        { t: 0 },
+        { t: 250, e: 'o', p: { lunge: -0.75, wing: 0.85, lag: 1.0 } },
+        { t: 470, e: 'io', p: { lunge: -1.0, wing: 1.0, beam: 0.35, eye: 3, lag: 2.0 } },
+        { t: 590, e: 'i', p: { lunge: 1.0, wing: -0.75, beam: 1.0, eye: 3, lag: 2.9 } },
+        { t: 740, e: 'o', p: { lunge: 1.05, wing: -0.85, beam: 1.0, lag: 3.6 } },
+        { t: 960, e: 'io', p: { lunge: 0.35, wing: -0.2, beam: 0.25, eye: 0, lag: 4.8 } },
+        { t: 1260, e: 'io', p: Object.assign({}, base, { lag: P2 }) }
+      ]
+    });
+    SL.chars.rashin = { w: 128, h: 82, ox: 58, oy: 66, draw, base, step: 24, anims };
+    BODY.rashin = [50, 48]; KIT.rashin = { c: 'Y', s: [58, 11, 0], blow: [590, 48, -22], tall: 48 };
   })();
 })(typeof window !== 'undefined' ? window : globalThis);

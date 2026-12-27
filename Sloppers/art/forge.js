@@ -297,4 +297,41 @@
     fold: (w, k, m) => (X, Y) => { const q = Math.sin((X + Math.sin(Y * 0.045 + (m || 0)) * k) / w * 6.283); return q > 0.62 ? 1.3 : q > 0.1 ? 0.3 : q < -0.66 ? -1.9 : -0.6; },
     fur: (k, z) => (X, Y, u, v, l) => { if (z) { X *= z; Y *= z; } const t = Y - X * k + 200, j = Math.floor(t / 3.4), x = X + (j % 2) * 4 + 200, i = Math.floor(x / 8), fx = x - i * 8, fy = t - j * 3.4, h = hash(i, j), on = fy < 2.4 - fx * 0.3 + h * 0.8 && fx < 7; if (!on) return h > 0.5 ? -0.5 : 0; return l > 0.75 ? (h > 0.55 ? -1.2 : 0.4) : l > 0.05 ? (h > 0.45 ? 1.4 : -1.2) : h > 0.55 ? 1.1 : -0.4; }
   };
+
+  /* 3D空間(x右前・y下・z手前側面)から2D画面座標[sx,sy,depth]への共通3/4見下ろし投影。
+     敵ボス比較スタジオ(clay.js)の頂点シェーダと完全同一の数式を共有する。 */
+  SL.cam3 = (yaw, pitch, ox, oy) => {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const dx = ox || 0, dy = oy || 0;
+    const p = (x, y, z) => {
+      const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+      return [x1 + dx, y * cp - z1 * sp + dy, y * sp + z1 * cp];
+    };
+    const xy = (x, y, z) => { const q = p(x, y, z); return [q[0], q[1]]; };
+    const tube = (f, pts3, o) => f.tube(pts3.map(q => { const a = p(q[0], q[1], q[2]); return [a[0], a[1], q[3]]; }), o);
+    const line = (f, pts3, o) => f.line(pts3.map(q => xy(q[0], q[1], q[2])), o);
+    const face = (f, pts3, o) => f.shape(pts3.map(q => xy(q[0], q[1], q[2])), Object.assign({ raw: 1 }, o));
+    /* カメラから見える面のみバックフェースカリングして3面立体箱を描く */
+    const box = (f, x0, y0, z0, x1, y1, z1, o) => {
+      const m = o.mat, sM = o.side || m, fM = o.front || m, tM = o.top || m;
+      const base = Object.assign({}, o); delete base.side; delete base.front; delete base.top; delete base.sideBias; delete base.frontBias; delete base.topBias;
+      const faces = [
+        { n: [-1, 0, 0], pts: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], mat: sM, bias: (o.bias || 0) - 0.35, form: 'cylx' },
+        { n: [1, 0, 0],  pts: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], mat: fM, bias: (o.bias || 0) + (o.frontBias !== undefined ? o.frontBias : -0.10), form: o.frontForm || 'cyly' },
+        { n: [0, 0, -1], pts: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], mat: sM, bias: (o.bias || 0) - 0.35, form: 'cylx' },
+        { n: [0, 0, 1],  pts: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], mat: sM, bias: (o.bias || 0) + (o.sideBias !== undefined ? o.sideBias : 0.18), form: o.sideForm || 'cylx' },
+        { n: [0, -1, 0], pts: [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], mat: tM, bias: (o.bias || 0) + (o.topBias !== undefined ? o.topBias : 0.42), form: o.topForm || 'cyly' }
+      ];
+      const vis = [];
+      for (const q of faces) {
+        const nz1 = -q.n[0] * sy + q.n[2] * cy, nz2 = q.n[1] * sp + nz1 * cp;
+        if (nz2 <= 0.02) continue;
+        let cz = 0; for (const v of q.pts) cz += p(v[0], v[1], v[2])[2];
+        vis.push([cz / q.pts.length, q]);
+      }
+      vis.sort((a, b) => a[0] - b[0]);
+      for (const [, q] of vis) face(f, q.pts, Object.assign({}, base, { mat: q.mat, bias: q.bias, form: q.form }));
+    };
+    return { yaw, pitch, p, xy, tube, line, face, box };
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

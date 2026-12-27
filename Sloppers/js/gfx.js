@@ -1,4 +1,4 @@
-/* 上半分を描く。WebGL2。順番: 影の型 → 地面 → 絵 → 光 → 光のにじみ → 合成 → 文字と計器。画面のぼかしは使わない
+/* 上半分を描く。WebGL2。順番: 影の型 → 地面 → 建物 → 地面の効果 → 絵 → 立体の効果 → 粒 → 光 → 光のにじみ → 合成 → 文字と計器。画面のぼかしは使わない
    座標はすべて「点」。左上が(0,0)。1点は端末の k 画素、描く面は 1点 = u 画素で持ち、残りは CSS で拡大する
    遠近: 土地の点(X,Y)と高さZは、w = 1+(cy-Y)*p、横 = 中央+(X-cx)/w、縦 = base+(Y-cy)*q/w-Z/w で画面の点に移す。奥ほど小さく狭まる。
    前後の順は、絵の足もと、壁や屋根は点ごとの w を比べて決める（奥の物は手前の物に隠れる） */
@@ -63,7 +63,7 @@ float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,uQ.z);c=mix(c*uGr,c,.35+.65*g);v
 
   SL.Gfx = function (cv) {
     const gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power', preserveDrawingBuffer: false }); if (!gl) return null;
-    const P = {}, PAGE = 1024, LAY = SL.PAGES || 20, LW = 1024, LH = 1024; let atl, palT, labT, noiT, houT, vao, vbo, quad, vaoH, vboH, rt = {}, lost = false;
+    const P = {}, PAGE = 1024, LAY = SL.PAGES || 20, LW = 1024, LH = 1024; let atl, palT, labT, noiT, houT, vao, vbo, quad, vaoH, vboH, vaoX, vboX, rt = {}, lost = false;
     const g = { gl, k: 1, u: 1, W: 0, H: 0, VW: 0, VH: 0, time: 0, frames: {}, chunks: {}, onlost: null };
     const mk = (vs, fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(h)); } gl.linkProgram(p); const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
     const tex = (w, h, d, f, lin, rep) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, f === 'r' ? gl.R8 : gl.RGBA8, w, h, 0, f === 'r' ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, d); const q = lin ? gl.LINEAR : gl.NEAREST, r = rep ? gl.REPEAT : gl.CLAMP_TO_EDGE; for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, q], [gl.TEXTURE_MAG_FILTER, q], [gl.TEXTURE_WRAP_S, r], [gl.TEXTURE_WRAP_T, r]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; };
@@ -98,7 +98,7 @@ float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,uQ.z);c=mix(c*uGr,c,.35+.65*g);v
     g.mapDraw = (x, y, w, h) => push(B.ov, snap(x), snap(y), w, h, 0, LH - 64, 0, 14, 0, 0, 0, 0, 1, 0, 0, 0);
 
     /* ---- まとめ描き ---- */
-    const batch = n => ({ a: new Float32Array(n * 16), n: 0, cap: n }), B = { sh: batch(900), spr: batch(1700), si: batch(40), add: batch(700), li: batch(200), ov: batch(1400) }; g.B = B;
+    const batch = n => ({ a: new Float32Array(n * 16), n: 0, cap: n }), B = { sh: batch(900), spr: batch(1700), si: batch(40), add: batch(700), pt: batch(900), li: batch(200), ov: batch(1400) }; g.B = B;
     const push = (b, x, y, w, h, u, v, l, fl, r, gg, bb, m, al, gw, sw, sp) => { if (b.n >= b.cap) return; const i = b.n++ * 16, a = b.a; a[i] = x; a[i + 1] = y; a[i + 2] = w; a[i + 3] = h; a[i + 4] = u; a[i + 5] = v; a[i + 6] = l; a[i + 7] = fl; a[i + 8] = r; a[i + 9] = gg; a[i + 10] = bb; a[i + 11] = m; a[i + 12] = al; a[i + 13] = gw; a[i + 14] = sw; a[i + 15] = sp; }; g.push = push;
     const flush = b => { if (!b.n) return; gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.a, 0, b.n * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n); };
     const snap = v => Math.round(v * g.u) / g.u; g.snap = snap;
@@ -118,13 +118,20 @@ float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,uQ.z);c=mix(c*uGr,c,.35+.65*g);v
     const HV = new Float32Array(2600 * 36); let hn = 0; const vtx = (p, i, u, v, al) => { HV[hn++] = p[i]; HV[hn++] = p[i + 1]; HV[hn++] = p[i + 2]; HV[hn++] = u; HV[hn++] = v; HV[hn++] = al; };
     g.wall = (q, dx, dy, r, al) => { if (hn + 36 > HV.length) return; for (let i = 0; i < 12; i += 3) { TMP[i] = q[i] + dx; TMP[i + 1] = dy - q[i + 1]; TMP[i + 2] = q[i + 2]; } const u0 = r[0], v0 = r[1], u1 = u0 + r[2] - 0.01, v1 = v0 + r[3] - 0.01; vtx(TMP, 0, u0, v0, al); vtx(TMP, 3, u1, v0, al); vtx(TMP, 6, u0, v1, al); vtx(TMP, 6, u0, v1, al); vtx(TMP, 3, u1, v0, al); vtx(TMP, 9, u1, v1, al); }; const TMP = new Float32Array(12); g.walls = () => hn / 36;
     const min1 = v => v > 1 ? 1 : v;
+    /* 効果の板(js/fxgl.js)。lay 0:地面に貼る(人より先) 1:立体(人の後。奥行きで前後が決まる) x,y,z:中心(注目点から) U,V:二本の腕 hx,hy:大きさ(点) */
+    const FXN = 20, fxB = [{ a: new Float32Array(160 * FXN), n: 0, cap: 160 }, { a: new Float32Array(320 * FXN), n: 0, cap: 320 }]; g.fxB = fxB;
+    g.plate = (lay, sh, pal, x, y, z, ux, uy, uz, vx, vy, vz, hx, hy, t, a, b, c, sd, al) => { const q = fxB[lay]; if (q.n >= q.cap) return; const i = q.n++ * FXN, d = q.a; d[i] = x; d[i + 1] = y; d[i + 2] = z; d[i + 3] = sh; d[i + 4] = ux; d[i + 5] = uy; d[i + 6] = uz; d[i + 7] = pal; d[i + 8] = vx; d[i + 9] = vy; d[i + 10] = vz; d[i + 11] = sd; d[i + 12] = t; d[i + 13] = a; d[i + 14] = b; d[i + 15] = c; d[i + 16] = hx; d[i + 17] = hy; d[i + 18] = al; d[i + 19] = 0; };
+    /* 粒の一点。効果の板より後に描く */
+    g.dot = (x, y, w, h, c, gw, d) => push(B.pt, x, y, w, h, 0, 0, 0, 2, c[0], c[1], c[2], 1, 1, gw, 0, d);
 
     const init = () => {
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); wipePages(); g.frames = {}; g.chunks = {}; labs = {}; rt = {};
-      P.spr = mk(VI, FI); P.gr = mk(VQ, FG); P.ho = mk(VH_, FH); P.li = mk(VI, FL); P.dn = mk(VF, FD); P.bl = mk(VF, FB); P.co = mk(VF, FC);
+      P.spr = mk(VI, FI); P.gr = mk(VQ, FG); P.ho = mk(VH_, FH); P.li = mk(VI, FL); P.dn = mk(VF, FD); P.bl = mk(VF, FB); P.co = mk(VF, FC); P.fx = mk(H0 + SL.FXGL.VX + PJ + SL.FXGL.VM, H0 + BAY + SL.FXGL.FX);
       vao = gl.createVertexArray(); gl.bindVertexArray(vao); quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, 1700 * 64, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, 64, i * 16); gl.vertexAttribDivisor(i + 1, 1); }
-      vaoH = gl.createVertexArray(); gl.bindVertexArray(vaoH); vboH = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboH); gl.bufferData(gl.ARRAY_BUFFER, HV.byteLength, gl.DYNAMIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12); } gl.bindVertexArray(vao); houT = tex(HP, HP, null); g.houseClear();
+      vaoH = gl.createVertexArray(); gl.bindVertexArray(vaoH); vboH = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboH); gl.bufferData(gl.ARRAY_BUFFER, HV.byteLength, gl.DYNAMIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12); } 
+      vaoX = gl.createVertexArray(); gl.bindVertexArray(vaoX); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); vboX = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboX); gl.bufferData(gl.ARRAY_BUFFER, 320 * FXN * 4, gl.DYNAMIC_DRAW); for (let i = 0; i < 5; i++) { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, FXN * 4, i * 16); gl.vertexAttribDivisor(i + 1, 1); }
+      gl.bindVertexArray(vao); houT = tex(HP, HP, null); g.houseClear();
       atl = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, atl); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RG8, PAGE, PAGE, LAY); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, a, b);
       const nm = SL.mats.length, pd = new Uint8Array(8 * nm * 4); SL.mats.forEach((m, i) => { if (m) for (let l = 0; l < 8; l++) { const j = (i * 8 + l) * 4; pd[j] = m.ramp[l][0]; pd[j + 1] = m.ramp[l][1]; pd[j + 2] = m.ramp[l][2]; pd[j + 3] = Math.min(1, m.em) * 255; } }); palT = tex(8, nm, pd);
       const N = 128, nd = new Uint8Array(N * N), rn = new Float32Array(N * N); for (let i = 0; i < N * N; i++) rn[i] = SL.land.h2(i % N, i / N | 0, 5); const at = (x, y, s) => { const n = N / s, i = Math.floor(x / s), j = Math.floor(y / s); let a = x / s - i, b = y / s - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const q = (p, r) => rn[((r % n) * N + p % n) + s * 7 % N]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; };
@@ -139,8 +146,10 @@ float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,uQ.z);c=mix(c*uGr,c,.35+.65*g);v
     let pj = { x: 0, y: 0, p: 0, q: 1, b: 0 }; const haze = [0, 0, 0, 0];
     const use = q => { gl.useProgram(q.p); if (q.u.uView) gl.uniform2f(q.u.uView, g.VW, g.VH); if (q.u.uTime) gl.uniform1f(q.u.uTime, g.time % 3600); if (q.u.uU) gl.uniform1f(q.u.uU, g.u); if (q.u.uRes) gl.uniform2f(q.u.uRes, g.W, g.H); if (q.u.uPj) { gl.uniform4f(q.u.uPj, pj.x, pj.y, pj.p, pj.q); gl.uniform2f(q.u.uBs, g.VW / 2, pj.b); } if (q.u.uHz) gl.uniform4fv(q.u.uHz, haze); return q.u; };
     const sprites = (b, pass) => { const u = use(P.spr); gl.uniform1i(u.uAtl, 0); gl.uniform1i(u.uPal, 2); gl.uniform1i(u.uLab, 1); gl.uniform1i(u.uPass, pass); bind(0, atl, 1); bind(1, labT); bind(2, palT); flush(b); };
+    /* 効果の板を描く。色は 1-濃さ で重ね、光る強さ(夜でも暗くならない割合)は EM */
+    const EM = 0.62, plates = q => { if (!q.n) return; const u = use(P.fx); gl.bindVertexArray(vaoX); gl.bindBuffer(gl.ARRAY_BUFFER, vboX); gl.bufferSubData(gl.ARRAY_BUFFER, 0, q.a, 0, q.n * FXN); bind(2, palT); gl.uniform1i(u.uPal, 2); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, EM); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, q.n); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(vao); };
     const into = q => { gl.bindFramebuffer(gl.FRAMEBUFFER, q ? q.f : null); gl.viewport(0, 0, q ? q.w : g.W, q ? q.h : g.H); };
-    g.clear = () => { for (const k in B) B[k].n = 0; hn = 0; };
+    g.clear = () => { for (const k in B) B[k].n = 0; hn = 0; fxB[0].n = fxB[1].n = 0; };
     /* e: 空気の設定。V: 見る所と遠近 {x,y,p,q,b}。無ければ平らに描く（召喚の部屋）。tiles の x,y は V と同じ座標 */
     g.render = (e, V, tiles) => {
       if (lost || !rt.s) return; pj = V || { x: g.VW / 2, y: 0, p: 0, q: 1, b: 0 }; for (let i = 0; i < 3; i++) haze[i] = min1(e.fog[i] / Math.max(0.5, e.amb[i] * 0.94)); haze[3] = V ? e.haze || 0 : 0; const hz = V && hn; gl.bindVertexArray(vao); gl.disable(gl.BLEND);
@@ -151,7 +160,7 @@ float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,uQ.z);c=mix(c*uGr,c,.35+.65*g);v
       if (hz) { const u = use(P.ho); gl.bindVertexArray(vaoH); gl.bindBuffer(gl.ARRAY_BUFFER, vboH); gl.bufferSubData(gl.ARRAY_BUFFER, 0, HV, 0, hn); bind(0, houT); gl.uniform1i(u.uT, 0); gl.drawArrays(gl.TRIANGLES, 0, hn / 6); gl.bindVertexArray(vao);
         /* 建物の裏にいる人と敵は、壁の上へ単色の影絵で見せる。体は壁に隠れたままなので、屋根に乗っているようには見えない */
         if (B.si.n) { gl.depthFunc(gl.GREATER); gl.depthMask(false); sprites(B.si, 0); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); } }
-      sprites(B.spr, 0); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); sprites(B.add, 0); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+      plates(fxB[0]); sprites(B.spr, 0); plates(fxB[1]); if (B.pt.n) sprites(B.pt, 0); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); sprites(B.add, 0); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
       into(rt.l); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); { const u = use(P.li); gl.uniform1i(u.uPass, 0); flush(B.li); } gl.disable(gl.BLEND);
       /* 光る物のにじみ */
       for (const [a, b, gw, n] of [['g0', 'g1', 1, 2]]) { into(rt[a]); let u = use(P.dn); bind(0, rt.s.t); gl.uniform1i(u.uS, 0); gl.uniform2f(u.uOut, rt[a].w, rt[a].h); gl.uniform1i(u.uGl, gw); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); u = use(P.bl); gl.uniform1i(u.uS, 0); gl.uniform2f(u.uOut, rt[a].w, rt[a].h); for (let i = 0; i < n; i++) { const s = 1 + i * 1.6; into(rt[b]); bind(0, rt[a].t); gl.uniform2f(u.uDir, s, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); into(rt[a]); bind(0, rt[b].t); gl.uniform2f(u.uDir, 0, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }

@@ -50,10 +50,13 @@
   /* 二つの空気を混ぜる。地域の境を越える時に、色が急に変わらないようにする */
   const blend = (o, e, k) => { for (const n in e) { const v = e[n]; if (typeof v === 'number') o[n] = lerp(o[n] === undefined ? v : o[n], v, k); else if (Array.isArray(v)) { if (!o[n]) o[n] = v.slice(); else { if (o[n] === base[n]) o[n] = v.slice(); for (let i = 0; i < v.length; i++) o[n][i] = lerp(o[n][i], v[i], k); } } else o[n] = v; } return o; };
   /* 冒険者の色と、技ごとの見せ方。[範囲の絵, 敵ごとの絵, 光の色] */
-  const COL = SL.VC; /* 色は vfx.js と同じ物を使う */
   const HC = { rolf: 'B', orga: 'R', piko: 'B', suzu: 'B', kona: 'G', kenji: 'G', gen: 'R', mako: 'Y', hana: 'G', mike: 'G', mika: 'G', tetsu: 'Y', kippu: 'B', touma: 'G', nana: 'G', daiki: 'B', taka: 'Y', keiko: 'B', ito: 'G', doga: 'Y', gou: 'R', neon: 'V', yuzu: 'Y', riko: 'B', akira: 'R', jinta: 'G', saburo: 'Y', sen: 'W', shigi: 'B', fuyu: 'B', yurika: 'Y', ame: 'R', chika: 'B', shin: 'G', nagisa: 'B', yukino: 'R', gonzo: 'Y', natt: 'Y', shion: 'V', garo: 'Y', mori: 'G', kuroda: 'B', saya: 'Y', ren: 'B', komachi: 'R', miko: 'G', baz: 'V', sera: 'B', kagari: 'R', shio: 'B', raito: 'B', noa: 'G', raiden: 'R', takeo: 'G', amane: 'R', sora: 'B', reiji: 'B', tsuki: 'Y', miri: 'G', hayato: 'R', rin: 'B', zero: 'V', kaede: 'R' };
-  const SKX = { orga: ['fire', 'fire', 'fire'], piko: ['ice', 'ice', 'bolt'], kenji: ['', '', 'bolt'], gen: ['fire', '', 'fire'], tetsu: ['', '', 'bolt'], touma: ['', '', 'bolt'], nana: ['', '', 'soot'], taka: ['', '', 'bolt'], keiko: ['', '', 'ice'], neon: ['fire', 'bolt', 'bolt'], riko: ['bolt', '', 'bolt'], akira: ['', '', 'bolt'], jinta: ['bolt', '', 'bolt'], saburo: ['', 'fire', 'fire'], fuyu: ['ice', '', 'ice'], chika: ['bolt', '', 'bolt'], shin: ['', 'soot', ''], nagisa: ['ice', '', 'ice'], yukino: ['fire', '', 'fire'], amane: ['fire', '', 'fire'], shigi: ['ice', '', 'bolt'], mika: ['', '', 'bolt'], natt: ['', '', 'bolt'], shion: ['bolt', 'soot', 'bolt'], kuroda: ['bolt', 'bolt', 'bolt'], saya: ['', '', 'bolt'], ren: ['', '', 'bolt'], komachi: ['', '', 'fire'], sera: ['', '', 'fire'], kagari: ['', 'bolt', ''], shio: ['bolt', '', 'ice'], raito: ['', 'bolt', ''], noa: ['', '', 'bolt'], raiden: ['fire', '', 'fire'], takeo: ['', 'soot', 'art'], baz: ['soot', 'soot', 'art'], sora: ['', '', 'bolt'], reiji: ['', '', 'bolt'], tsuki: ['', '', 'bolt'], hayato: ['', 'fire', 'bolt'], zero: ['art', '', 'art'], kaede: ['bolt', '', 'bolt'], miko: ['', '', ''] };
-  const KIT = SL.foeKit, FC = {}; for (const k in KIT) FC[k] = KIT[k].c;
+  /* 技1・2・3の属性。n無 f炎 w水 a風 l光 d闇。技名と効果に合わせて決めた。効果の形と音に使う */
+  const ELN = { n: 'none', f: 'fire', w: 'water', a: 'wind', l: 'light', d: 'dark' };
+  const SKE = { rolf: 'nww', orga: 'fff', piko: 'awf', suzu: 'nnl', kona: 'naf', kenji: 'nlf', gen: 'fwf', mako: 'nnn', hana: 'aaa', mike: 'naa', mika: 'wnl', tetsu: 'nnl', kippu: 'nnn', touma: 'lll', nana: 'add', daiki: 'waa', taka: 'nnn', keiko: 'www', ito: 'naa', doga: 'nnn', gou: 'nfa', neon: 'fll', yuzu: 'wnl', riko: 'lnl', akira: 'nnl', jinta: 'lna', saburo: 'all', sen: 'nan', shigi: 'wwa', fuyu: 'www', yurika: 'aaa', ame: 'nnf', chika: 'lnl', shin: 'www', nagisa: 'www', yukino: 'fff', gonzo: 'nnd', natt: 'nll', shion: 'ldd', garo: 'ala', mori: 'wwn', kuroda: 'nda', saya: 'lal', ren: 'nla', komachi: 'fff', miko: 'ddl', baz: 'ddd', sera: 'wlf', kagari: 'lld', shio: 'www', raito: 'dld', noa: 'lnl', raiden: 'fff', takeo: 'aaa', amane: 'fnl', sora: 'nnl', reiji: 'naa', tsuki: 'ldl', miri: 'nnl', hayato: 'aaf', rin: 'wal', zero: 'ddl', kaede: 'lll' };
+  const FKE = { kasa: 'w', kama: 'f', akari: 'd', sokosarai: 'w', karakaburi: 'w', suikomi: 'a', hatameki: 'a', toriniga: 'l', kurage: 'w', yofukashi: 'l', hachiro: 'ana', douran: 'aaa', raigou: 'nal', veruda: 'dad', yuranagi: 'ddd', gantetsu: 'ffn', sekkan: 'nnn', meguri: 'nal', hokorobi: 'lnl', octo: 'wdw' };
+  const elOf = (u, i) => i < 0 ? 'none' : u.foe ? ELN[(FKE[u.id] || 'n')[i] || 'n'] : ELN[(SKE[u.id] || 'nnn')[i]];
+  const KIT = SL.foeKit;
   const CR = SL.CR = { sen: [76, 65], rolf: [76, 65], ito: [76, 65], baz: [76, 63], mike: [76, 56], gonzo: [72, 57], doga: [76, 63], natt: [76, 66], orga: [76, 67], amane: [76, 65], miko: [76, 68], shigi: [75, 53], piko: [76, 65], suzu: [76, 64], kona: [76, 65], kenji: [76, 64], gen: [76, 64], mako: [76, 64], hana: [76, 64], mika: [76, 65], tetsu: [76, 64], kippu: [75, 65], touma: [76, 65], nana: [76, 64], daiki: [76, 64], taka: [76, 64], keiko: [76, 64], gou: [76, 64], neon: [76, 64], yuzu: [76, 57], riko: [76, 64], akira: [76, 64], jinta: [76, 54], saburo: [76, 64], fuyu: [76, 64], yurika: [76, 48], ame: [76, 64], chika: [76, 64], shin: [76, 64], nagisa: [76, 64], yukino: [76, 64], shion: [76, 65], garo: [75, 55], mori: [75, 65], kuroda: [76, 64], saya: [76, 64], ren: [76, 55], komachi: [76, 64], sera: [76, 65], kagari: [76, 64], shio: [76, 65], raito: [76, 64], noa: [76, 64], raiden: [76, 64], takeo: [76, 64], reiji: [76, 56], tsuki: [76, 65], miri: [76, 65], sora: [76, 52], hayato: [76, 51], rin: [76, 64], zero: [76, 64], kaede: [76, 64] };
   const SHADE = { mike: [48, 7, -1], gonzo: [48, 7, -1], shigi: [40, 7, 3], yuzu: [44, 7, -1], garo: [50, 7, -1], jinta: [50, 7, -1], reiji: [48, 7, -1], ren: [48, 7, -1], yurika: [44, 8, 2], sora: [46, 7, -1], hayato: [46, 7, -1] }; for (const k in KIT) SHADE[k] = KIT[k].s;
   const NCOL = { n: [0.98, 0.97, 0.92], w: [1, 0.84, 0.34], h: [0.66, 0.7, 0.76], c: [1, 0.56, 0.26], g: [0.56, 0.95, 0.52], d: [1, 0.46, 0.4], p: [0.82, 0.62, 0.96], s: [0.62, 0.84, 1] };
@@ -74,7 +77,7 @@
   };
 
   SL.Show = function (g, S) {
-    const A = SL.Assets(g, 'js/'), sh = { A, env: blend({}, ENV.sougen, 1), cam: { x: 0, y: 0, a: 0, h: 0 }, over: null, stop: 0, top: 0, S }, chunks = {}, homes = [], fx = [], nums = [], tags = [], picks = []; let W = null, cur = '', homeOf = '', dimT = 0, dimV = 0, plate = 0, seq = 0, gen = 0;
+    const A = SL.Assets(g, 'js/'), sh = { A, env: blend({}, ENV.sougen, 1), cam: { x: 0, y: 0, a: 0, h: 0 }, over: null, stop: 0, top: 0, S }, chunks = {}, homes = [], nums = [], tags = [], picks = []; let W = null, cur = '', homeOf = '', dimT = 0, dimV = 0, plate = 0, seq = 0, gen = 0;
     const snd = (n, v, x) => { if (SL.snd) SL.snd.play(n, v, x === undefined ? 0 : clamp((x - sh.cam.x) / 160, -0.8, 0.8)); };
     const fr = (key, i) => { const f = g.frames[key]; return f ? f[min(i, f.length - 1)] : null; };
 
@@ -119,18 +122,18 @@
     const V = sh.V = { x: 0, y: 0, p: 0.0019, q: 0.68, b: 0 };
     /* 世界の点を画面の点へ。戻り値 [x, y, 前後の順, 縮尺, 奥行き w] */
     const place = (x, y, z) => { const w = max(0.25, 1 + (V.y - y) * V.p), s = 1 / w; return [g.VW / 2 + (x - V.x) * s, V.b + ((y - V.y) * V.q - (z || 0)) * s, y, s, w]; };
-    /* 戦いの効果の仕組み(vfx.js)。粒・輪・稲妻・柱・地割れはここへ頼む */
+    /* 戦いの効果(vfx.js)。板・粒・光・飛び道具はここへ頼む */
     const vx = sh.vx = SL.Vfx(g, sh);
 
     /* ---- 効果を置く ---- */
-    const spark = (x, y, z, n, c, o) => vx.spark(x, y, z, n, c, o);
-    const addFx = (k, x, y, z, o) => { if (fx.length > 60) fx.shift(); const f = Object.assign({ k, x, y, z, t: 0, fl: 0, add: 0, d: 0, sp: 1, li: null, r: 44, top: 1 }, o); fx.push(f); return f; };
     /* 数字は相手ごとに段を分けて積む。空いた段がなければ出さずに false を返す */
     const num = (u, str, c, big, life) => { const T0 = g.time, L = u.nl || (u.nl = [0, 0, 0, 0, 0]), n = u.foe ? (u.kind ? 5 : W.foes.length > 3 ? 2 : W.foes.length > 1 ? 3 : 4) : 2; let k = -1; for (let i = 0; i < n; i++) if (L[i] <= T0) { k = i; break; } if (k < 0) { if (!big) return false; k = 0; for (let i = 1; i < n; i++) if (L[i] < L[k]) k = i; } if (big) for (let i = nums.length - 1; i >= 0; i--) if (nums[i].u === u && nums[i].k === k) nums.splice(i, 1); const l = life || (big ? 0.95 : 0.66); L[k] = T0 + l * 0.62; const h = u.foe ? SL.BODY[u.id][1] : 22; nums.push({ u, k, x: u.x + (k % 2 ? 9 : -5) + (rnd() - 0.5) * 6, y: u.y, z: h + 4 + k * 11 + (u.lz || 0), t: 0, l, s: str, c, big }); return true; };
     const tag = (u, text, sty, l) => { for (const q of tags) if (q.u === u) q.t = q.l; if (tags.length > 4) tags.shift(); tags.push({ u, text, sty, t: 0, l: l || 1 }); };
-    sh.tag = tag; sh.spark = spark; sh.addFx = addFx;
+    sh.tag = tag;
     const mid = u => (u.foe ? SL.BODY[u.id][1] * 0.55 : 15) + (u.lz || 0);
-    const colOf = u => u.foe ? FC[u.id] || 'R' : HC[u.id] || 'W';
+    const colOf = u => u.foe ? 'Foe' : HC[u.id] || 'W';
+    /* 近づいて打つ時の振り。武器の形と、武器の先が通る所(SL.blow)に合わせる */
+    const EP = { fire: 'ElF', water: 'ElW', wind: 'ElA', light: 'ElL', dark: 'ElD' }, swing = (u, pal, k) => { const an = u.act.a, arm = u.foe ? 'foe' : an.slice(7), b = (u.foe ? SL.blow.foe[u.id] : (u.H.ride ? SL.blow.rider : SL.blow.hero)[an]); if (b) vx.swing(u, arm, b, u.foe ? 'Foe' : pal, k); };
     const headZ = u => (u.foe ? SL.BODY[u.id][1] : 30) + (u.lz || 0);
 
     /* ---- 戦いからの知らせ ---- */
@@ -143,56 +146,65 @@
       party: () => { ask(); },
       map: () => { moved(); },
       go: () => { reset(); },
-      swing: ({ u }) => { if (!u.far) { snd(u.arm === 'bare' ? 'wind' : 'swing', 0.33, u.x); vx.play('swing', u.x + u.f * 6, u.y + 1, 0, { k: u.kind ? 1.6 : 0.7 }); } },
-      cast: ({ u, q }) => { const c = colOf(u), n = liveTags(); if (u.foe ? u.kind || n < 2 : q.i === 2 ? n < 4 : n < (q.i ? 2 : 1)) tag(u, q.n, u.foe ? 'dark' : q.i === 2 ? 'red' : 'sign', q.i === 2 ? 1.5 : 1.05); /* 足もとの陣は一度に一つ。人数が多いほど合図の光も間を空ける */ const big = q.i === 2 && !(sh.sealT > W.t), many = W.party.length > 5; if (big) { sh.sealT = W.t + (many ? 1.1 : 0.5); addFx('seal' + ({ R: 'R', B: 'B', G: 'G', V: 'V' }[c] || ''), u.x, u.y - 1, 0, { add: 1, li: COL[c], r: 60, top: 0, u }); } else if (!(many && !u.foe && sh.popT > W.t)) { if (!u.foe) sh.popT = W.t + 0.4; addFx('pop' + (c === 'W' ? 'Y' : c), u.x, u.y, mid(u) + 8, { add: 0, li: COL[c], r: 44, top: 1, u }); } if (q.i >= 1 || u.kind) vx.play('cast', u.x, u.y, mid(u), { u, c: COL[c], k: q.i === 2 || u.kind ? 1.4 : 0.8 }); snd(q.i === 2 ? 'cast3' : 'cast', q.i === 2 ? 0.8 : 0.45, u.x); },
-      grand: ({ u }) => { dimT = 0.85; sh.focus = { u, t: 0.7 }; vx.play('cast.grand', u.x, u.y, 0, { u, c: COL[colOf(u)] }); },
-      shot: ({ u, t, d, cls, arm }) => { const c = colOf(u); addFx(cls === 'art' ? 'orb' + c : arm === 'gun' ? 'bullet' : 'arrow', u.x + u.f * 12, u.y, 16 + (u.lz || 0), { to: t, tz: mid(t), from: [u.x + u.f * 12, u.y, 16 + (u.lz || 0)], dur: d, li: cls === 'art' ? COL[c] : null, r: 30, fl: t.x > u.x ? 1 : 0, loop: 1 }); vx.play(cls === 'art' ? 'muzzle.art' : arm === 'gun' ? 'muzzle.gun' : 'muzzle.bow', u.x + u.f * 14, u.y, 16 + (u.lz || 0), { c: COL[c], dir: t.x >= u.x ? 1 : -1 }); snd(arm === 'gun' ? 'gun' : arm === 'bow' ? 'bow' : 'orb', 0.4, u.x); },
+      swing: ({ u }) => { if (!u.far) { snd(u.arm === 'bare' ? 'wind' : 'swing', 0.33, u.x); swing(u, 'W', 0); } },
+      cast: ({ u, q }) => {
+        const c = colOf(u), n = liveTags(), big = q.i === 2 || u.kind; if (u.foe ? u.kind || n < 2 : q.i === 2 ? n < 4 : n < (q.i ? 2 : 1)) tag(u, q.n, u.foe ? 'dark' : q.i === 2 ? 'red' : 'sign', q.i === 2 ? 1.5 : 1.05);
+        /* 足もとの陣は、大きい物は一度に一つ。人数が多いほど小さな合図も間を空ける */ const many = W.party.length > 5, el = elOf(u, q.i), d = max(0.4, (u.act ? u.act.hit : 0.5) + 0.12); let k = big ? 2 : q.i === 1 ? 1 : 0; if (k === 2 && sh.sealT > W.t) k = 1; if (k < 2 && many && !u.foe && sh.popT > W.t) k = -1;
+        if (k === 2) sh.sealT = W.t + (many ? 1.1 : 0.5); if (k >= 0) { if (!u.foe) sh.popT = W.t + 0.4; vx.play('cast.' + k, u.x, u.y, mid(u), { u, pal: c, el, k, d }); }
+        if (!q.sup && !u.far && u.act) swing(u, c, 1); snd(q.i === 2 ? 'cast3' : 'cast', q.i === 2 ? 0.8 : 0.45, u.x);
+      },
+      grand: () => { dimT = 0.85; },
+      shot: ({ u, t, d, cls, arm }) => { const art = cls === 'art', z = 16 + (u.lz || 0), c = u.foe ? 'Foe' : art ? colOf(u) : 'W'; vx.shoot(art ? 'orb' : arm === 'gun' ? 'bullet' : 'arrow', u, t, mid(t), d, u.foe || art ? c : arm === 'gun' ? 'Y' : 'W', z); vx.play(art ? 'muzzle.art' : arm === 'gun' ? 'muzzle.gun' : 'muzzle.bow', u.x + u.f * 14, u.y, z, { pal: c, dx: t.x - u.x, dy: t.y - u.y, k: 0 }); snd(arm === 'gun' ? 'gun' : arm === 'bow' ? 'bow' : 'orb', 0.4, u.x); },
       fx: ({ u, t, e, cls, sk, nrm, pas }) => {
-        const c = u.foe ? FC[u.id] || 'R' : nrm && cls !== 'art' ? 'W' : HC[u.id], x = t.x + (rnd() - 0.5) * 6, z = mid(t), fl = t.x > u.x ? 1 : 0, i = sk ? sk.i : -1; const kind = u.foe ? 'hit' : cls; const big = i === 2;
-        if (t.fxT > W.t) return; t.fxT = W.t + (big ? 0.07 : nrm ? 0.16 : 0.11); const go = (k, o) => addFx(k, x, t.y + 1, z, Object.assign({ fl, li: COL[c], r: big ? 64 : 42 }, o));
-        if (kind === 'cut') go((big ? 'cutv' : rnd() < 0.5 ? 'cut' : 'cutb') + c); else if (kind === 'pierce') go('stab' + c, { fl: fl ? 0 : 1 }); else if (kind === 'shot') go('pop' + c); else if (kind === 'art') go('art' + c, { add: 0 }); else go('hit' + c);
-        const sx = !u.foe && i >= 0 && SKX[u.id] ? SKX[u.id][i] : u.foe && i >= 0 && (u.id === 'kama' || u.id === 'gantetsu') ? 'fire' : ''; if (sx) addFx(sx === 'art' ? 'artV' : sx, t.x, t.y + 2, (t.lz || 0) + (sx === 'soot' || sx === 'art' ? 12 : 0), { li: sx === 'fire' ? COL.R : sx === 'bolt' ? COL.Y : COL.B, r: 60, d: rnd() * 0.1 });
-        if (i >= 0 && e.a && !(u.arT > W.t)) { u.arT = W.t + 0.25; const cc = COL[c], q = e.at === 'tgt' ? t : u; if (e.a === 'line') { const tx = u.tgt ? u.tgt : t; addFx('', (u.x + tx.x) / 2, (u.y + tx.y) / 2 + 1, 10, { line: [u.x, u.y, tx.x + (tx.x - u.x) * 0.9, tx.y + (tx.y - u.y) * 0.9], c: cc, life: 0.42, li: cc, r: 90 }); vx.play('line', u.x, u.y + 1, 10, { c: cc, tx: tx.x + (tx.x - u.x) * 0.9, ty: tx.y + (tx.y - u.y) * 0.9 }); } else { addFx('', q.x, q.y + 1, 1, { ring: (e.r + (e.at === 'tgt' ? 10 : 34)), c: cc, life: e.a === 'all' ? 0.7 : 0.5, li: cc, r: 110 }); vx.play('quake', q.x, q.y + 1, 0, { ak: 1, vk: min(2.4, (e.r + 30) / 60), k: min(1.6, (e.r + 30) / 70) }); } }
-        /* 打ち込みの飛び散り。種類ごとの型紙を、大技・属性の型紙と重ねる */ const dir = t.x >= u.x ? 1 : -1; vx.play('hit.' + (u.foe ? 'foe' : { cut: 1, pierce: 1, shot: 1, art: 1 }[cls] ? cls : 'blunt'), x, t.y + 1, z, { c: COL[c], dir, k: nrm ? 0.6 : 1 });
-        if (big || u.kind && !nrm) vx.play('hit.heavy', t.x, t.y + 1, 0, { c: COL[c], k: u.kind ? 1.2 : 1 }); else if (!nrm && !pas) vx.play('swing', t.x, t.y + 1, 0, { k: 1 });
-        if (sx) vx.play('el.' + sx, t.x, t.y + 1, z, { c: COL[c], dir, k: big ? 1.3 : 0.9, fx: t.x, fy: t.y });
-        // 素手は実際の振りに合わせる。技は装備の区分よりも画面に出た炎・氷・電撃を優先。
+        if (t.fxT > W.t) return; const i = sk ? sk.i : -1, big = i === 2 || u.kind && !nrm, k = nrm || pas ? 0 : big ? 2 : 1; t.fxT = W.t + (big ? 0.07 : nrm ? 0.16 : 0.11);
+        const c = u.foe ? 'Foe' : nrm && cls !== 'art' ? 'W' : colOf(u), el = elOf(u, i), own = i >= 0 && !u.foe ? 'sk.' + u.id + '.' + i : '', o = { u: t, by: u, pal: c, k };
+        /* 範囲の技は、広がりを一度だけ地面に出す。広さは当たり判定と同じ */
+        if (i >= 0 && e.a && !(u.arT > W.t)) { u.arT = W.t + 0.25; const at = e.at === 'tgt', q = at ? t : u, pal = el === 'none' || u.foe ? c : EP[el], z = u.act && u.act.zone, tx = u.tgt || t;
+          if (e.a === 'line') { const dx = z ? z.dx : tx.x - u.x, dy = z ? z.dy : tx.y - u.y, l = Math.hypot(dx, dy) || 1; vx.play('line.' + el, u.x, u.y, 6, { pal, k, dx: dx / l, dy: dy / l, r: e.r + 20, w: 30 }); }
+          else if (e.a === 'all') vx.play('all', u.x, u.y, 6, { pal, k, r: e.r }); else vx.play('area.' + el, z ? z.x : q.x, z ? z.y : q.y, 6, { pal, k, r: z ? z.r : e.r + (at ? 0 : 34) }); }
+        /* 当たり。技専用の絵(sk.…)があれば、それを使う */
+        const x = t.x + (rnd() - 0.5) * 6, zz = mid(t); if (!(own && vx.play(own, t.x, t.y, zz, o))) {
+          vx.play('hit.' + (u.foe ? 'foe' : { cut: 1, pierce: 1, shot: 1, art: 1 }[cls] ? cls : 'blunt'), x, t.y, zz, o);
+          if (i >= 0) { const wide = e.a ? 0.78 : 1; vx.play('el.' + el, t.x, t.y, zz, { u: t, by: u, k, s: wide, pal: el === 'none' || u.foe ? c : EP[el] }); }
+          if (big && !(t.hvT > W.t)) { t.hvT = W.t + 0.3; vx.play('hit.heavy', t.x, t.y, 0, o); }
+        }
+        // 素手は実際の振りに合わせる。技は装備の区分よりも画面に出た炎・水・光を優先。
         const hand = nrm && !u.foe && u.arm === 'bare';
         const sound = hand ? (u.an === 'attack_kick' ? 'boot' : 'fist')
           : nrm ? { cut: 'cut', pierce: 'stab', shot: 'pop', art: 'art' }[cls] || 'blunt'
-          : big ? { fire: 'furnace', ice: 'glacier', bolt: 'surge' }[sx] || 'boom'
-          : { fire: 'flare', ice: 'frost', bolt: 'arc' }[sx] || { cut: 'cut2', pierce: 'stab2', shot: 'pop2', art: 'art2' }[cls] || 'blunt2';
+          : big ? { fire: 'furnace', water: 'glacier', light: 'surge' }[el] || 'boom'
+          : { fire: 'flare', water: 'frost', light: 'arc', dark: 'art2' }[el] || { cut: 'cut2', pierce: 'stab2', shot: 'pop2', art: 'art2' }[cls] || 'blunt2';
         snd(sound, hand ? 0.48 : nrm ? 0.4 : big ? 0.64 : 0.52, t.x);
       },
       dmg: ({ u, v, cr, wk, hd, by, dot, nrm, big }) => { const col = dot ? NCOL.p : u.foe ? cr ? NCOL.c : wk ? NCOL.w : hd ? NCOL.h : NCOL.n : NCOL.d; { const all = v + (u.na || 0), bigN = u.foe && (big || cr && !nrm); if (num(u, T.hit(all), u.na && !cr ? NCOL.n : col, bigN, dot ? 0.6 : 0)) u.na = 0; else u.na = all; } if (!dot && !(u.flT > W.t)) { u.fl = 0.1; u.flT = W.t + (cr || big ? 0.26 : 0.36); u.fk = cr || big ? 0.6 : 0.36; } if (!dot && by && !u.act) u.kx = (u.x > by.x ? 1 : -1) * (u.kind ? 1 : 3) * (cr ? 1.5 : 1); if (cr && !dot) snd('crit', 0.35, u.x); if ((big || cr && u.kind) && u.foe && sh.stopT <= 0) { sh.stop = 0.045; sh.stopT = 0.5; }
         /* 手応えの印。会心・弱点・硬い所は一人につき少し間を空けて出す。じわじわの傷は状態に合わせた小さな絵 */
-        if (dot) { if (!(u.dT > W.t)) { u.dT = W.t + 0.25; vx.play(u.ail.burn ? 'dot.burn' : u.ail.poison ? 'dot.poison' : u.ail.bleed ? 'dot.bleed' : 'dot', u.x, u.y + 1, mid(u), { k: 0.8 }); } }
-        else if ((cr || wk || hd) && !(u.mkT > W.t)) { u.mkT = W.t + (cr ? 0.18 : 0.3); const dir = by ? (u.x >= by.x ? 1 : -1) : 1; vx.play(cr ? 'crit' : wk ? 'weak' : 'guard', u.x, u.y + 1, mid(u) + 2, { dir, k: nrm ? 0.7 : 1 }); } },
-      miss: ({ u, by }) => { num(u, 'MISS', NCOL.h, 0, 0.5); vx.play('miss', u.x, u.y + 1, mid(u), { dir: by && u.x < by.x ? -1 : 1 }); snd('miss', 0.25, u.x); },
-      heal: ({ u, v }) => { num(u, '+' + T.hit(v), NCOL.g, 0, 0.8); if (!(u.hT > W.t) && crowd(u)) { u.hT = W.t + 0.5; addFx('heal', u.x, u.y + 1, u.lz || 0, { li: COL.G, r: 34, u }); vx.play('heal', u.x, u.y, (u.lz || 0) + 6, { u }); snd('heal', 0.32, u.x); } },
-      bar: ({ u }) => { if (!(u.bT > W.t) && crowd(u)) { u.bT = W.t + 0.6; addFx(u.foe ? 'wallY' : 'wallB', u.x, u.y + 2, u.lz || 0, { li: COL.B, r: 40, u }); vx.play('barrier', u.x, u.y, 2, { u }); snd('wall', 0.35, u.x); } },
-      buff: ({ u, s, neg }) => { if (!(u.uT > W.t) && crowd(u)) { u.uT = W.t + 0.45; addFx(neg ? 'down' : 'up', u.x, u.y + 1, (u.lz || 0) + 6, { u }); vx.play(neg ? 'debuff' : 'buff', u.x, u.y, (u.lz || 0) + 2, { u }); } },
-      cool: ({ u, to }) => { for (const q of to === 'team' ? W.party : [u]) if (q.hp > 0) { addFx('popY', q.x, q.y, 34 + (q.lz || 0), { u: q }); vx.play('cool', q.x, q.y, 34 + (q.lz || 0), { u: q }); } },
-      cure: ({ u }) => { addFx('popG', u.x, u.y, 18 + (u.lz || 0), { li: COL.G, r: 30, u }); vx.play('cure', u.x, u.y, 18 + (u.lz || 0), { u }); },
-      taunt: ({ u }) => { addFx('', u.x, u.y + 1, 1, { ring: 90, c: [1, 0.5, 0.3], life: 0.55, li: [1, 0.5, 0.3], r: 80 }); vx.play('taunt', u.x, u.y + 1, mid(u)); },
-      ail: ({ u, a }) => { vx.play('ail.' + a, u.x, u.y + 1, a === 'stun' || a === 'sleep' || a === 'seal' || a === 'blind' ? headZ(u) : mid(u), { u }); if (a === 'freeze') addFx('ice', u.x, u.y + 2, u.lz || 0, { li: COL.B, r: 46 }); if (a === 'stun') snd('stun', 0.4, u.x); },
-      brk: ({ u }) => { const calm = !u.kind && sh.brkT > W.t; if (!calm) { sh.brkT = W.t + 0.5; addFx('shatter', u.x, u.y + 1, mid(u), { li: COL.B, r: 90 }); num(u, 'BREAK', [0.56, 0.86, 1], 1, u.kind ? 1.25 : 0.8); snd(u.kind ? 'shatter' : 'shards', u.kind ? 0.84 : 0.54, u.x); vx.play('break', u.x, u.y + 1, mid(u), { k: u.kind ? 1.3 : 0.8 }); } if (u.kind && sh.stopT <= 0) { sh.stop = 0.06; sh.stopT = 0.5; } },
-      die: ({ u }) => { if (u.foe) { vx.play(u.kind ? 'death.boss' : 'death', u.x, u.y + 1, mid(u), { u, c: COL[colOf(u)] || COL.R }); addFx(u.kind ? 'smoke' : 'dust', u.x - 8, u.y, 6 + (u.lz || 0), {}); addFx('dust', u.x + 9, u.y + 2, 8 + (u.lz || 0), { d: 0.06 }); snd(u.kind ? 'fall' : 'die', u.kind ? 0.9 : 0.4, u.x); if (u.kind) for (let i = 0; i < 6; i++) addFx('smoke', u.x + (rnd() - 0.5) * 70, u.y + (rnd() - 0.5) * 14, rnd() * 40, { d: i * 0.09 }); } else { snd('down', 0.6, u.x); addFx('dust', u.x, u.y, 4, {}); vx.play('down', u.x, u.y + 1, 0); } },
-      rise: ({ u }) => { addFx('sealG', u.x, u.y, 0, { add: 1, li: COL.G, r: 60, top: 0 }); vx.play('revive', u.x, u.y + 1, 0, { c: COL.G }); snd('rise', 0.7, u.x); },
+        if (dot) { if (!(u.dT > W.t)) { u.dT = W.t + 0.25; vx.play(u.ail.burn ? 'dot.burn' : u.ail.poison ? 'dot.poison' : u.ail.bleed ? 'dot.bleed' : 'dot', u.x, u.y, mid(u), { u }); } }
+        else if ((cr || wk || hd) && !(u.mkT > W.t)) { u.mkT = W.t + (cr ? 0.18 : 0.3); vx.play(cr ? 'crit' : wk ? 'weak' : 'guard', u.x, u.y, mid(u), { u, by, k: nrm ? 0 : 1 }); } },
+      miss: ({ u, by }) => { num(u, 'MISS', NCOL.h, 0, 0.5); vx.play('miss', u.x, u.y, mid(u), { u, by, k: 0 }); snd('miss', 0.25, u.x); },
+      heal: ({ u, v }) => { num(u, '+' + T.hit(v), NCOL.g, 0, 0.8); if (!(u.hT > W.t) && crowd(u)) { u.hT = W.t + 0.5; vx.play('heal', u.x, u.y, mid(u), { u }); snd('heal', 0.32, u.x); } },
+      bar: ({ u }) => { if (!(u.bT > W.t) && crowd(u)) { u.bT = W.t + 0.6; vx.play('barrier', u.x, u.y, mid(u), { u }); snd('wall', 0.35, u.x); } },
+      buff: ({ u, s, neg }) => { if (!(u.uT > W.t) && crowd(u)) { u.uT = W.t + 0.45; vx.play(neg ? 'debuff' : 'buff', u.x, u.y, mid(u), { u }); } },
+      cool: ({ u, to }) => { for (const q of to === 'team' ? W.party : [u]) if (q.hp > 0) vx.play('cool', q.x, q.y, mid(q), { u: q }); },
+      cure: ({ u }) => { vx.play('cure', u.x, u.y, mid(u), { u }); },
+      taunt: ({ u }) => { vx.play('taunt', u.x, u.y, mid(u), { u, pal: colOf(u) }); },
+      ail: ({ u, a }) => { vx.play('ail.' + a, u.x, u.y, a === 'stun' || a === 'sleep' || a === 'seal' || a === 'blind' ? headZ(u) : mid(u), { u }); if (a === 'stun') snd('stun', 0.4, u.x); },
+      brk: ({ u }) => { const calm = !u.kind && sh.brkT > W.t; if (!calm) { sh.brkT = W.t + 0.5; num(u, 'BREAK', [0.56, 0.86, 1], 1, u.kind ? 1.25 : 0.8); snd(u.kind ? 'shatter' : 'shards', u.kind ? 0.84 : 0.54, u.x); vx.play('break', u.x, u.y, mid(u), { u }); } if (u.kind && sh.stopT <= 0) { sh.stop = 0.06; sh.stopT = 0.5; } },
+      die: ({ u }) => { if (u.foe) { vx.play(u.kind ? 'death.boss' : 'death', u.x, u.y, mid(u), { u, pal: 'Foe' }); snd(u.kind ? 'fall' : 'die', u.kind ? 0.9 : 0.4, u.x); } else { snd('down', 0.6, u.x); vx.play('down', u.x, u.y, 0, { u }); } },
+      rise: ({ u }) => { vx.play('revive', u.x, u.y, 0, { u }); snd('rise', 0.7, u.x); },
       pas: ({ u, n }) => { if (liveTags() < 3) tag(u, n, 'cream', 0.95); },
-      loot: a => { const u = a.u, n = min(8, a.money); spark(u.x, u.y, 12, n, [1, 0.84, 0.36], { v: 44, up: 90, l: 0.7, s: 2, w: 0.5 }); if (a.pearl) { spark(u.x, u.y, 16, 14, [0.76, 0.72, 1], { v: 64, up: 130, l: 1.1, s: 2, w: 1 }); pick('黒真珠 +' + a.pearl, 'cream'); snd('rare', 0.8, u.x); } if (a.stone) { spark(u.x, u.y, 12, min(6, a.stone), [0.5, 0.92, 1], { v: 40, up: 110, l: 0.9, s: 2, w: 0.9 }); pick('召喚石 +' + a.stone, 'sign'); } if (a.kake && a.kake[1] > 1) pick(D.heroes[a.kake[0]].n + 'の欠片' + (a.kake[1] > 1 ? ' +' + a.kake[1] : ''), 'cream'); for (const [it, k] of a.items) if (k === 'keep' && it.r >= 3) { pick(D.RAR[it.r] + ' ' + SL.R.itemName(it), it.r >= 4 ? 'red' : 'dark'); snd(it.r >= 4 ? 'rare' : 'item', 0.5, u.x); spark(u.x, u.y, 14, it.r >= 4 ? 16 : 5, it.r >= 4 ? [1, 0.8, 0.4] : [1, 1, 0.9], { v: 40, up: 120, l: 1, s: 2 }); } },
-      level: ({ ids }) => { for (const id of ids) { const u = W.party.find(p => p.id === id); if (u) { addFx('up', u.x, u.y + 1, (u.lz || 0) + 4, { u, li: COL.Y, r: 36 }); vx.play('level', u.x, u.y + 1, 0, { u, c: COL.Y }); if (!(sh.lvT > W.t)) { sh.lvT = W.t + 1.2; tag(u, 'Lv' + S.heroes[id].l, 'cream', 1); } } } snd('level', 0.4); },
-      boss: ({ u }) => { sh.bossT = 0; vx.play('boss', u.x, u.y + 1, 0); if (u.id === 'octo') { plate = 2.6; sh.plate = 'ゲリラボス出現・' + D.foes.octo.n; } snd(['gantetsu', 'sekkan', 'meguri', 'hokorobi'].includes(u.id) ? 'servo' : 'boss', 0.82); if (SL.snd) SL.snd.boss(true); },
+      loot: a => { const u = a.u, n = min(8, a.money); vx.spark(u.x, u.y, 12, n, 'Y', { v: 44, up: 90, l: 0.7, s: 2 }); if (a.pearl) { vx.spark(u.x, u.y, 16, 14, 'V', { v: 64, up: 130, l: 1.1, s: 2 }); pick('黒真珠 +' + a.pearl, 'cream'); snd('rare', 0.8, u.x); } if (a.stone) { vx.spark(u.x, u.y, 12, min(6, a.stone), 'B', { v: 40, up: 110, l: 0.9, s: 2 }); pick('召喚石 +' + a.stone, 'sign'); } if (a.kake && a.kake[1] > 1) pick(D.heroes[a.kake[0]].n + 'の欠片' + (a.kake[1] > 1 ? ' +' + a.kake[1] : ''), 'cream'); for (const [it, k] of a.items) if (k === 'keep' && it.r >= 3) { pick(D.RAR[it.r] + ' ' + SL.R.itemName(it), it.r >= 4 ? 'red' : 'dark'); snd(it.r >= 4 ? 'rare' : 'item', 0.5, u.x); vx.spark(u.x, u.y, 14, it.r >= 4 ? 16 : 5, it.r >= 4 ? 'Y' : 'W', { v: 40, up: 120, l: 1, s: 2 }); } },
+      level: ({ ids }) => { for (const id of ids) { const u = W.party.find(p => p.id === id); if (u) { vx.play('level', u.x, u.y, 0, { u }); if (!(sh.lvT > W.t)) { sh.lvT = W.t + 1.2; tag(u, 'Lv' + S.heroes[id].l, 'cream', 1); } } } snd('level', 0.4); },
+      boss: ({ u }) => { sh.bossT = 0; vx.play('boss', u.x, u.y, 0, { u }); if (u.id === 'octo') { plate = 2.6; sh.plate = 'ゲリラボス出現・' + D.foes.octo.n; } snd(['gantetsu', 'sekkan', 'meguri', 'hokorobi'].includes(u.id) ? 'servo' : 'boss', 0.82); if (SL.snd) SL.snd.boss(true); },
       won: ({ boss }) => { if (boss && SL.snd) { SL.snd.boss(false); snd('win', 0.8); } },
       wipe: () => { if (SL.snd) SL.snd.boss(false); snd('wipe', 0.7); },
-      return: () => { if (SL.snd) SL.snd.boss(false); for (const u of W.party) { addFx('sealB', u.x, u.y, 0, { add: 1, li: COL.B, r: 50, top: 0 }); vx.play('warp', u.x, u.y + 1, 0, { c: COL.B }); u.born = W.t; } snd('rise', 0.6); },
+      return: () => { if (SL.snd) SL.snd.boss(false); for (const u of W.party) { vx.play('warp', u.x, u.y, 0, { u }); u.born = W.t; } snd('rise', 0.6); },
       seat: ({ n }) => { snd('floor', 0.6); pick('編成枠 +1（最大' + n + '人）', 'red'); },
-      glint: () => snd('glint', 0.5), ex: ({ id, r }) => { pick(D.heroes[id].x[0], 'red'); snd('rare', 0.9); addFx('sealY', W.cx, W.cy, 0, { k: 'seal', add: 1, li: COL.Y, r: 80, top: 0 }); }
+      glint: () => snd('glint', 0.5), ex: ({ id, r }) => { pick(D.heroes[id].x[0], 'red'); snd('rare', 0.9); vx.play('gain', W.cx, W.cy, 0); }
     };
     const pick = (s, sty) => { picks.push({ s, sty, t: 0 }); if (picks.length > 4) picks.shift(); }; sh.pick = pick;
 
     /* 場所が変わった時。地面を捨てて描き直しを頼み、音と空気を合わせる */
-    function moved() { wipeChunks(); fx.length = nums.length = tags.length = 0; vx.clear(); sh.miss = W.map ? 1 : 0; if (W.map) { snapCam(); air(1); ask(); tiles(); } }
+    function moved() { wipeChunks(); nums.length = tags.length = 0; vx.clear(); sh.miss = W.map ? 1 : 0; if (W.map) { snapCam(); air(1); ask(); tiles(); } }
     function reset() { if (g.used() > 8) { g.free('land'); A.forget(k => (k[0] === 'c' && D.foes[k.split(':')[1]]) || (k[0] === 'p' && k !== 'p:glint')); } snapCam(); plate = 2.4; sh.plate = D.land[W.land].n; ask(); if (!W.fade) sh.black = 1; if (SL.snd) SL.snd.scene(D.land[W.land].song); }
     /* いま立っている所の空気へ、ゆっくり寄せる */
     const air = k => { blend(sh.env, ENV[W.land], k); };
@@ -218,7 +230,7 @@
       if (u.foe) { if (u.vf === undefined || u.act) u.vf = u.f; if (u.vf !== u.f) { u.vt = (u.vt || 0) + dt; if (u.vt > 0.12) u.vf = u.f; } else u.vt = 0; left = u.vf < 0; u.wk = u.mv > 3 ? 0.16 : max(0, (u.wk || 0) - dt); if (u.wk > 0 && an === 'idle' && u.hp > 0 && g.frames[K + 'walk']) { an = 'walk'; const n = ch.anims.walk.length; u.wp = ((u.wp === undefined ? u.u * 0.37 : u.wp) + dt * min(2.3, u.mv / ch.step) * ((u.x - u.px) * u.vf < -0.05 ? -1 : 1) + 4) % 1; wn = floor(u.wp * n) % n; } } if (!g.frames[K + an]) { an = 'idle'; tm = W.t * 1000; } if (u.hp <= 0 && g.frames[K + 'hurt']) { an = 'hurt'; const L = SL.chars[u.id].anims.hurt.length; i = min(floor(L * 0.42), at(u.id, 'hurt', tm)); } else i = wn >= 0 ? wn : at(u.id, an, tm + (an === 'idle' ? (u.u % 7) * 130 : 0), an === 'idle' || an === 'run'); const own = left && g.frames[K + an + ':L'], f = fr(K + an + (own ? ':L' : ''), i); if (!f) return; const q = draw(); q.f = f; q.ox = own ? ch.w - ch.ox : ch.ox; q.oy = ch.oy; q.x = p[0]; q.y = p[1]; q.fy = p[1];  q.d = p[2] + (u.foe ? 0 : 0.2); q.fl = u.foe ? left && !own : u.f > 0; q.lf = left; q.s = p[3]; q.w = p[4]; q.al = 1; q.tint = null; q.mix = 0; q.glow = 0; q.cast = 1; q.sh = SHADE[u.id]; q.hero = !u.foe; q.un = u.dead ? 0 : 1; q.big = null; q.pr = null;
       const age = W.t - u.born; if (age < 0.4) q.al = age / 0.4; if (u.dead) { if (u.foe) { q.al = max(0, 1 - u.dieT / 0.65); q.y += 0; } else { q.al = 0.62; q.tint = [0.3, 0.3, 0.36]; q.mix = 0.55; } q.cast = 0; }
       if (u.fl > 0) { q.tint = [1, 0.96, 0.9]; q.mix = (u.fk || 0.5) * min(1, u.fl / 0.07); } else if (u.ail.freeze) { q.tint = [0.62, 0.86, 1]; q.mix = 0.5; } else if (u.ail.poison) { q.tint = [0.56, 0.36, 0.7]; q.mix = 0.2; } else if (u.brk > 0) { q.tint = [0.3, 0.36, 0.52]; q.mix = 0.34; }
-      /* 続く状態(燃える・毒・気絶・眠り…)、守りの膜、技の溜めの絵 */ vx.aura(u, x, y, dt, COL[colOf(u)]);
+      /* 続く状態(燃える・毒・気絶・眠り…)、守りの膜、技の溜めの絵 */ vx.aura(u, x, y, dt, colOf(u));
       if (!u.foe || u.kind) g.light(p[0], p[1] - 16 * p[3], 60 * p[3], [1, 0.9, 0.74], (sh.env.amb[1] < 0.75 ? 0.5 : 0.12));
     }
     /* 木や建物の陰に隠れた時は、その物を点の抜けで透かす */
@@ -262,8 +274,6 @@
       for (const u of W.foes) if (u.hp > 0) { const q = edge(at(u.x, u.y)), s = u.kind ? 4 : 2; mdot(q[0], q[1], s, s, RED); } const q = at(W.cx, W.cy); mdot(q[0], q[1], 3, 3, GOLD);
     }
     function meters(dt) { if (S.opt.map === 0 || !W.map) return; mapT -= dt; if (mapT <= 0) { mapT = 0.12; drawMap(); g.mapPut(mb, MW, MH); } const x = g.VW - MW - 6, y = g.VH - MH - 7; g.box(x - 1, y - 1, MW + 2, MH + 2, [0.8, 0.74, 0.6], 1, 0, 1); g.mapDraw(x, y, MW, MH); }
-    /* 敵の大技の範囲。当たる前から地面に出しておく。点滅はさせず、時がたつほど濃くする */
-    const zones = () => { for (const u of W.foes) { const a = u.act; if (!a || !a.zone || a.done || u.hp <= 0) continue; const z = a.zone, k = clamp(a.t / a.hit, 0, 1), c = [1, 0.34, 0.2]; if (z.a === 'line') { const n = Math.ceil(z.r / 20); for (let i = 0; i <= n; i++) { const p = place(z.x + z.dx * i * 20, z.y + z.dy * i * 20, 0); g.glow(p[0], p[1], z.w * 2.2 * p[3], z.w * 1.6 * V.q * p[3], c, 0.16 + k * 0.3); } } else { const p = place(z.x, z.y, 0); const a = z.r * 2 * p[3], b = z.r * 1.6 * V.q * p[3]; g.ring(p[0], p[1], a, b, c, 0.4 + k * 0.4, 0.07); g.glow(p[0], p[1], a * k, b * k, c, 0.34); } } };
     sh.frame = (dt, a) => {
       g.time += dt; A.step(sh.black > 0.5 || W && W.fade ? 16 : 3); if (sh.stopT > 0) sh.stopT -= dt; g.clear(); if (sh.over) { sh.over(dt, sh); return; } if (!W) return;
       const c = sh.cam, e = sh.env; F_.length = 0; if (W.fight) for (let i = 0; i < W.foes.length; i++) if (W.foes[i].hp > 0) F_.push(W.foes[i]);
@@ -278,18 +288,9 @@
       for (const u of W.foes) unit(u, a, dt); for (const u of W.party) unit(u, a, dt); if (W.map) houses(dt);
       if (W.drop) { const p = place(W.drop.x, W.drop.y, 0), f = fr('p:glint', floor(g.time * 1000 / 110) % 6); if (f) { const o = draw(); o.f = f; o.ox = 12; o.oy = 12; o.s = p[3]; o.w = p[4]; o.x = p[0]; o.y = p[1] - 8 + S1(g.time * 3) * 2; o.fy = p[1]; o.d = p[2]; o.fl = 0; o.al = 1; o.tint = null; o.glow = 1; o.cast = 0; o.sh = null; o.hero = o.un = 0; o.big = null; o.pr = null; g.light(p[0], p[1] - 8, 46, [1, 0.8, 0.35], 1); g.beam(p[0], p[1] - 40, 5, 80, [1, 0.85, 0.4], 0.35, 0.6); } }
       for (let i = 0; i < pn; i++) { const o = pool[i], P = o.big; if (!P || !o.pr) continue; let hide = 0; for (const u of W.fight ? W.foes : W.party) hide = hide || cover(o, P, u); if (W.fight) for (const u of W.party) hide = hide || cover(o, P, u); const pr = o.pr; pr.a = pr.a === undefined ? 1 : pr.a + ((hide ? 0.44 : 1) - pr.a) * min(1, dt * 6); o.al = pr.a > 0.97 ? 1 : pr.a; }
-      zones(); L_.length = pn; for (let i = 0; i < pn; i++) L_[i] = pool[i]; L_.sort((p, q) => p.d - q.d);
+      vx.zones(W.foes); L_.length = pn; for (let i = 0; i < pn; i++) L_[i] = pool[i]; L_.sort((p, q) => p.d - q.d);
       for (let i = 0; i < pn; i++) { const q = L_[i]; if (q.cast) { const z = q.s; g.shadow(q.f, q.ox, q.oy, q.x, q.y, q.fl, e.sk, e.ft, q.al, z); const s = q.sh; if (s) g.disc(q.x + (q.lf ? -s[2] : s[2]) * z, q.fy, s[0] * 0.84 * z, s[1] * 1.08 * z); else if (q.hero) g.disc(q.x, q.fy, 23 * z, 6.5 * z); else if (q.pr) { /* 足もとの影。葉の茂る物は、枝の広さの影も落とす */ const P = q.pr.P; if (P.r) g.disc(q.x, q.fy, (P.r * 2.4 + 6) * z, 6 * z); if (P.sway && P.h > 44) g.disc(q.x + P.w * 0.14 * z, q.fy + 1, P.w * 0.74 * z, P.w * 0.2 * z); } } put(q); }
-      /* 効果。光る物が重なるほど一つずつを弱め、画面が白く飛ばないようにする */
-      let na = 0, nl = 0; for (const q of fx) if (q.d <= 0) { if (q.ring || q.line || q.add) na += q.line ? 2 : 1; if (q.li) nl++; } const br = max(0, min(1, (e.amb[1] - 0.6) / 0.35)), kt = min(1, 1.15 / max(1, na)) * (1 - 0.35 * br); sh.ka = kt < (sh.ka || 1) ? kt : lerp(sh.ka || 1, kt, min(1, dt * 5)); /* 弱めるのはすぐ、戻すのはゆっくり。明るい地方ほど光を控える */ const ka = sh.ka, kl = min(1, 1.8 / max(1, nl)) * (1 - 0.62 * br);
-      for (let i = fx.length - 1; i >= 0; i--) {
-        const q = fx[i]; if (q.d > 0) { q.d -= dt; continue; } q.t += dt * q.sp; if (q.u && q.u.sx !== undefined && !q.ring) { q.x = q.u.x; q.y = q.u.y; }
-        if (q.ring || q.line) { const t = q.t / q.life; if (t >= 1) { fx.splice(i, 1); continue; } const p = place(q.x, q.y, 0), al = (1 - t) * 0.78 * ka; if (q.ring) { const R0 = q.ring * (0.25 + 0.75 * (1 - (1 - t) * (1 - t))); const z = p[3]; g.ring(p[0], p[1], R0 * 2 * z, R0 * 1.6 * V.q * z, q.c, al, 0.1 + 0.2 * (1 - t)); g.glow(p[0], p[1], R0 * 1.6 * z, R0 * 1.2 * V.q * z, q.c, al * 0.2); } else { const [x0, y0, x1, y1] = q.line, n = 9; for (let j = 0; j < n; j++) { const u = j / (n - 1), pp = place(lerp(x0, x1, u), lerp(y0, y1, u), 10), kk = max(0, 1 - abs(u - t * 1.7) * 2.4); if (kk > 0) { g.glow(pp[0], pp[1], 34 * kk + 6, 24 * kk + 4, q.c, 0.75 * kk * ka); } } } if (q.li) g.light(p[0], p[1], q.r * p[3], q.li, 0.9 * (1 - t) * kl); continue; }
-        const X = SL.fxs[q.k]; if (!X) { fx.splice(i, 1); continue; } let n = floor(q.t * 1000 / X.ms), x = q.x, y = q.y, z = q.z; if (q.to) { const t = min(1, q.t / q.dur); if (t >= 1) { fx.splice(i, 1); continue; } x = lerp(q.from[0], q.to.x, t); y = lerp(q.from[1], q.to.y, t); z = lerp(q.from[2], q.tz, t) + (q.k === 'arrow' ? S1(t * PI) * 8 : 0); n %= X.n; vx.trail(q.k[0] === 'o' ? 'orb' : q.k, x, y, z, q.li, dt); } else if (n >= X.n) { fx.splice(i, 1); continue; }
-        const p = place(x, y, z), f = fr('x:' + q.k, n); if (f) { o1.al = q.add ? 0.35 + 0.65 * ka : 1; o1.tint = null; o1.mix = 0; o1.glow = 0; o1.s = p[3]; o1.w = 0; o1.add = q.add; g.spr(f, X.ox, X.oy, p[0], p[1], q.fl, o1); o1.add = 0; } if (q.li) g.light(p[0], p[1], q.r * p[3], q.li, (q.to ? 0.7 : 1 - n / X.n * 0.8) * kl);
-      }
-      /* 粒・稲妻・柱・地割れ */
-      vx.step(dt, ka, kl);
+      /* 効果の板・粒・飛び道具 */ vx.step(dt, max(0, min(1, (e.amb[1] - 0.6) / 0.35)));
       weather(dt, e);
       /* 数字と札は合成のあとに載せるので、ぼけない。地図は戦いの数字より下に敷く */
       meters(dt); used_.length = 0;

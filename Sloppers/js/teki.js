@@ -11,7 +11,7 @@
      clips   stand 待機 / move 移動 / attack 攻撃 / hurt 被弾 の4つ。keys は [秒, 姿勢の名前]。rate は1秒のコマ数（書かなければ30）
              move の go は { far 1回で進む距離（16ドットで1）, beats [[進み始め, 進み終わり], ...] }。attack の marks.hit は当たる瞬間。
              step は、その間に足や羽を動かす回数。layers の m.step が 0 からその数まで増える
-     layers  function (m, limb, left)。その時の数字 m から、重ねる部品の一覧を返す。右向きだけを書く。左向きは自動で裏返る。left は左向きの時に true
+     layers  function (m, limb)。その時の数字 m から、重ねる部品の一覧を返す。右向きだけを書く。左向きは、できた絵が自動で裏返る
    決まり: 口・鼻・頬の点を描かない。火花・光・跡を描かない。光はいつも画面の左上から（裏返しても、丸みの影は自動で左上になる） */
 var TEKI = [];
 var Teki = (function () {
@@ -24,17 +24,16 @@ var Teki = (function () {
      o.lean 上の端が前へ倒れる長さ / o.bulge 正なら下ぶくれ、負なら上ぶくれ / o.top 頭の平たさ（2 で丸、大きいほど箱に近い） / o.tuck 裾のすぼみ
      o.letter(n, u) 文字を返す。n は左端 -1〜右端 1、u は下 0〜上 1（書かなければ全部 a）。'' を返した所は抜ける。影は丸みから自動で付く
      o.tone(n, u) 透ける物・光る物だけに使う。丸みの影をやめて、明るさの段を 1（深い影）2（影）3（普段）4（明るい）5（一番明るい）で直接決める。
-                  o.left に layers の left を渡すと、n はいつも「画面の」左 -1〜右 1 になる
      返り値の at(n, u) は、体の中の場所を [x, y] で返す。目や模様をここに置けば、体と一緒に伸び縮みする */
   function blob(o) {
-    var s = o.squash || 1, H = o.tall * s, W = o.wide / 2 / s, lean = o.lean || 0, z0 = o.z || 0, top = o.top || 2.3, side = o.left ? -1 : 1, tuck = o.tuck === undefined ? 0.12 : o.tuck, dots = [];
+    var s = o.squash || 1, H = o.tall * s, W = o.wide / 2 / s, lean = o.lean || 0, z0 = o.z || 0, top = o.top || 2.3, tuck = o.tuck === undefined ? 0.12 : o.tuck, dots = [];
     function half(u) { var b = Math.max(0, 1 - u / 0.16); return W * Math.sqrt(Math.max(0, 1 - Math.pow(u, top))) * (1 - tuck * b * b) * (1 + (o.bulge || 0) * (1 - 2 * u)); }
     function mid(u) { return o.x + lean * Math.pow(Math.max(0, u), 1.4); }
     for (var y = Math.floor(FOOT - z0 - H); y <= FOOT - z0; y++) {
       var u = (FOOT - z0 - y) / H; if (u <= 0 || u >= 1) continue; var w = half(u), c = mid(u); if (u > 0.9 && w < 1.6) continue;      // てっぺんに1ドットだけ飛び出すのを防ぐ
       for (var x = Math.ceil(c - w); x <= c + w; x++) {
         var n = (x - c) / (w + 0.35), l = o.letter ? o.letter(n, u) : 'a'; if (!l) continue;
-        if (o.tone) { var g = GAIN[o.tone(n * side, u)]; dots.push([x, y, l, -0.643 * g * side, -0.766 * g]); }
+        if (o.tone) { var g = GAIN[o.tone(n, u)]; dots.push([x, y, l, -0.177 * g, -0.984 * g]); }
         else dots.push([x, y, l, n * 0.95, u > 0.34 ? -(u - 0.34) / 0.66 * 0.86 : (0.34 - u) / 0.34 * 0.5]);
       }
     }
@@ -97,6 +96,22 @@ var Teki = (function () {
     }
     return { dots: dots };
   }
+  /* ===== 斜め向きと、重ねる順 =====
+     敵は、真横も真正面も向かない。体の部位を、敵から見た立体の場所 [f 前, r 手前（敵の右）, u 高さ] で書き、yaw 度だけこちらへ向けて画面に写す。
+     yaw は 0 が真横、90 が真正面。普段は 40 前後、攻撃で相手へ向き直っても 26 より横は向かせない。
+     返り値 [画面の x, 画面の y, 奥行き d]。d は大きいほど手前。手前の足ほど下の行に着くので、4本の足が地面に散らばって見える
+       o.x 真ん中の列（書かなければ 15.5） / o.near 一番手前に着く足の d（その足の裏が、地面の行になる） */
+  function space(yaw, o) {
+    o = o || {}; var c = Math.cos(yaw * Math.PI / 180), s = Math.sin(yaw * Math.PI / 180), x0 = o.x === undefined ? 15.5 : o.x, near = o.near || 0;
+    return function (f, r, u) { var d = f * s + r * c; return [x0 + f * c - r * s, 44.6 - u + (d - near) * 0.2, d]; };
+  }
+  /* 部位を集めて、奥から手前の順に並べる。add(奥行き, 部品, 重ね方)。奥行きは、数字か、space が返した点の並び（平均を使う）。
+     同じ奥行きなら、足した順。どれを先に描くかを人が決めないので、姿勢が変わって前後が入れ替わっても、重なりが狂わない */
+  function pile() {
+    var P = [], n = 0;
+    return { add: function (d, part, o) { if (Array.isArray(d)) d = d.reduce(function (s, p) { return s + p[2]; }, 0) / d.length; P.push([d, n++, part, o || {}]); return part; },
+      list: function () { return P.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (q) { return [q[2], q[3]]; }); } };
+  }
   /* 地面へ沈める。d ドット下げる。地面より下は、dot.js が描かない */
   function sink(L, d) { d = Math.round(d); if (d) L.forEach(function (q) { q[1] = q[1] || {}; q[1].dy = (q[1].dy || 0) + d; }); return L; }
   /* a から b へ、k だけ寄せる。点の並びにも使える */
@@ -105,5 +120,5 @@ var Teki = (function () {
   /* 文字の設計図を、置きたい場所 p を真ん中にして置く */
   function stick(rows, p) { return { x: Math.round(p[0] - (rows[0].length - 1) / 2), y: Math.round(p[1] - (rows.length - 1) / 2), rows: rows, shape: 'flat' }; }
 
-  return { blob: blob, leaf: leaf, tube: tube, wing: wing, sink: sink, mix: mix, stick: stick, pace: pace, FOOT: FOOT };
+  return { blob: blob, leaf: leaf, tube: tube, wing: wing, sink: sink, mix: mix, stick: stick, pace: pace, space: space, pile: pile, FOOT: FOOT };
 })();

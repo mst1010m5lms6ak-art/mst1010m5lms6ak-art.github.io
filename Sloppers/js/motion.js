@@ -8,7 +8,7 @@
    武器は攻撃の間だけ手にある。溜めの途中でぱっと出て、戻る途中でぱっと消える（出る1コマ目と消える最後の1コマだけ半分見せる）。
 
    姿勢の数字は「進む向き」で書く: [前, 手前, 高さ]。左を向く時も右を向く時も、前は進む方。
-   **姿勢もコマも、右向きだけを作る。左向きは、できた右向きのコマに印を付けて返し、pose.js が鏡写しに描く**（光は左上のまま、髪だけは左向き用があればそれを使う）。
+   **姿勢もコマも、右向きだけを作る。左向きは、できた右向きのコマに印を付けて返し、pose.js が鏡写しに描く**（できた絵をそのまま裏返す。髪だけは左向き用があればそれを使う）。
    素手の時は手を n（手前の手）と f（奥の手）で書く。武器の時は w（武器を持つ手前の手）と o（奥の手）で書く。
    弓・槍・銃は左肩を前にした半身で使う（battle.side が true）。手は R 右手と L 左手、数字は [前, 本人の右, 高さ]。 */
 var Motion = (function () {
@@ -25,9 +25,9 @@ var Motion = (function () {
 
   /* ===== 1. 素手の共通の動き。全員同じ ===== */
   var FREE = {
-    /* 待機。ひざを伸ばしてまっすぐ立ち、腕は力を抜いて下ろす。動くのは息をする胸と、それに乗る頭と腕だけ。脚と腰は動かさない */
-    stand0: { still: true, hip: [-0.6, 13.75], lean: 5, head: [0.6, 0], feet: { near: [-2.9, 1.9, 0, 0, 54], far: [2.4, -1.6, 0, 0, 14] }, n: [-3.4, 5.4, 11.0], f: [4.4, -3.9, 11.9] },
-    stand1: { still: true, hip: [-0.6, 13.75], lean: 4, head: [0.6, 0], puff: 1.0, feet: { near: [-2.9, 1.9, 0, 0, 54], far: [2.4, -1.6, 0, 0, 14] }, n: [-3.7, 5.6, 11.8], f: [4.6, -4.1, 12.7] },
+    /* 待機。頭・胸・腰・両足の真ん中を、縦の1本の線にそろえる（前傾もずれも0）。足は肩幅に開いて、ひざを伸ばし、腕は力を抜いて体の両わきへ下ろす。動くのは息をする胸と、それに乗る頭と腕だけ。脚と腰は動かさない */
+    stand0: { still: true, hip: [0, 13.75], lean: 0, feet: { near: [-2.8, 1.6, 0, 0, 50], far: [2.8, -1.4, 0, 0, 28] }, n: [-4.6, 4.6, 11.2], f: [4.4, -3.4, 11.4] },
+    stand1: { still: true, hip: [0, 13.75], lean: 0, puff: 1.0, feet: { near: [-2.8, 1.6, 0, 0, 50], far: [2.8, -1.4, 0, 0, 28] }, n: [-4.8, 4.8, 12.0], f: [4.6, -3.6, 12.2] },
     /* パンチ: 後ろ足へ体重を乗せ、手前の拳を引く → 腰と肩を回し、体ごと1発だけ打ち抜く */
     load:   { still: true, hip: [-1.9, 12.0], lean: 7, twist: 14, head: [0, 1], feet: { near: [-4.4, 2, 0, 0, 58], far: [2.8, -1.5, 0, 0, 12] }, n: [-6.4, 5.6, 16.2], f: [6.4, -2.4, 17.4] },
     straight:  { still: true, yaw: 20, hip: [3.0, 11.2], lean: 20, twist: -22, head: [1, 0], feet: { near: [-5.8, 2, 1.9, 46, 24], far: [6.8, -1.5, 0, 0, 5] }, n: [15.6, 2, 17.6], f: [0.2, -5, 14.6] },
@@ -113,7 +113,7 @@ var Motion = (function () {
      down を 0.5 より小さくすると、両足が浮く瞬間ができて、跳ねて進んで見える。走りでも 0.5 より小さくしない。
      time 1周の秒 / down 着いている割合 / ahead,behind 着く所と離れる所 / hip 腰の高さと上下 */
   var GAIT = {
-    walk: { time: 0.88, down: 0.60, ahead: 6.5, behind: 6.5, hip: 13.1, bob: 0.65, low: 0.07, lean: 6, arm: 4.3, twist: 6, yaw: 36, head: [0, 0] },
+    walk: { time: 0.88, down: 0.60, ahead: 6.5, behind: 6.5, hip: 13.1, bob: 0.65, low: 0.07, lean: 4, arm: 4.3, twist: 6, yaw: 36, head: [0, 0] },
     run:  { time: 0.48, down: 0.50, ahead: 5.8, behind: 8.6, hip: 12.6, bob: 0.9, low: 0.10, lean: 17, arm: 5.0, twist: 11, yaw: 28, head: [1, 0.4] }
   };
   function speed(kind, ch) { var g = GAIT[kind]; if (ch && ch.ride) return ch.ride.marks[kind] * Pose.WHEEL.step / g.time / 16; return (g.ahead + g.behind) / (g.down * g.time) / 16 * (ch && ch.slim ? ch.slim.step : 1); }     // 1秒に進む距離（舞台の単位）
@@ -256,6 +256,19 @@ var Motion = (function () {
     });
   }
 
+  /* 武器を地面にめり込ませない。武器の絵の一番低いドットが、地面の行より下へ行く時は、行かない所まで、武器を水平の方へ寝かせる。
+     振り下ろした武器は、地面のすぐ上で止まって見える。手の高さと武器の長さから毎コマ計算するので、姿勢の数字を1つずつ合わせなくてよい */
+  var FLOOR = 1.6;                                            // 手の高さから引く余裕（ドット）。武器の一番下が、足の裏の行の1つ上までに収まる
+  function rim(w) { return w.rim || (w.rim = w.rows.map(function (r, v) { var a = r.search(/[^.]/), b = r.length - 1; while (b > 0 && r[b] === '.') b--; return a < 0 ? null : [a - w.grip[0], b - w.grip[0], v - w.grip[1]]; }).filter(Boolean)); }
+  function above(ch, p) {
+    var w = ch.battle && ch.battle.weapon, W = p.weapon || p.ghost; if (!w || !w.rows || !W || p.hold === 'off') return p;
+    var R = rim(w), z = p[p.main === 'L' ? 'L' : 'R'][2], e = Math.cos(rad(p.roll || 0)), wide = (e < 0 ? -1 : 1) * Math.max(0.36, Math.abs(e)), tilt = Math.max(0.3, Math.cos(rad(W[1] || 0)));
+    function deep(a) { var s = Math.sin(rad(a)), c = Math.cos(rad(a)) * tilt, m = -99; R.forEach(function (q) { m = Math.max(m, Math.max(q[0] * wide * s, q[1] * wide * s) + (q[2] + (p.slide || 0)) * c); }); return m - (z - FLOOR); }
+    var a = W[0], turn = Math.round(a / 180) * 180, flat = a >= turn ? turn + 90 : turn - 90, lo = 0, hi = 1; if (deep(a) <= 0 || deep(flat) >= deep(a)) return p;
+    for (var i = 0; i < 12; i++) { var m = (lo + hi) / 2; if (deep(a + (flat - a) * m) > 0) lo = m; else hi = m; }
+    var q = {}, k, n = [a + (flat - a) * hi, W[1] || 0]; for (k in p) q[k] = p[k]; if (p.weapon) q.weapon = n; if (p.ghost) q.ghost = n; return q;
+  }
+
   /* 間のコマで関節に無理が出たら、手の位置と武器の角度を、直前のコマに近い所で少しだけずらす */
   function armCost(K) { var c = 0; [K.armR, K.armL].forEach(function (a) { a.faults.forEach(function (f) { c += 6 + f[1]; }); if (a.jump) c += 1 + a.jump * 3; }); return c; }
   /* 前後5コマずつの重みを付けた平均。大きく逃げる所の前から少しずつ動き出し、後で少しずつ戻る */
@@ -319,7 +332,7 @@ var Motion = (function () {
     var clip = { name: def.name, dur: def.dur, loop: !!def.loop, marks: def.marks || {}, show: def.show, frames: [], times: [] }, t, i;
     if (ch.monster) return bakeMonster(ch, def, d, clip);
     if (def.show && !ch.ride) yield* pickStart(ch, def);
-    var get = def.gen || curve(def), own = ch.ride && (ch.battle || {})[def.name], spin = ch.ride && spinOf(ch, def.name), burn = own && own.burn; if (ch.ride) get = (function (g) { return function (t) { return mount(g(t), d); }; })(get);
+    var get = def.gen || curve(def), own = ch.ride && (ch.battle || {})[def.name], spin = ch.ride && spinOf(ch, def.name), burn = own && own.burn; if (ch.ride) get = (function (g) { return function (t) { return mount(g(t), d); }; })(get); else if (def.show) get = (function (g) { return function (t) { return above(ch, g(t)); }; })(get);
     var slow = 1 / (def.rate || 60);
     for (t = 0; t < def.dur - 1e-6;) { clip.times.push(t); t += slow; }
     if (def.loop) { var n = clip.times.length; clip.times = clip.times.map(function (v, i) { return i * def.dur / n; }); }
@@ -415,7 +428,7 @@ var Motion = (function () {
   /* ===== 動きの表 ===== keys は [秒, 姿勢の名前] の並び */
   function clipOf(ch, name, dir) { var def = table(ch, name, dir); if (ch.ride) def.free = def.ride = true; return def; }
   function table(ch, name, dir) {
-    var d = dir === 'left' && ch.monster ? -1 : 1, own = ch.battle || {};
+    var d = 1, own = ch.battle || {};
     /* 「run3」は走りの1周を8つに分けた3番目。走り出しと止まりを、どの足の時でもつなげる */
     function P(n) {
       var m = /^(walk|run)(\d)$/.exec(n); return m ? gait(ch, m[1], m[2] / 8, d) : pose(ch, n, d);
@@ -450,19 +463,19 @@ var Motion = (function () {
   /* 作ったコマは人ごとに覚えておく */
   var store = {}, making = {};
   function* make(ch, name, dir, d) { yield* warm(ch, name, d); var def = clipOf(ch, name, dir); def.name = name; return yield* bake(ch, def, d); }
-  /* 左向きは、右向きのコマの向きの印だけを変えた物。数字は右向きのまま持ち、絵にする時に pose.js が鏡写しにする。だから左右で形も動きも必ず同じになり、作る手間も半分で済む */
+  /* 左向きは、右向きのコマの向きの印だけを変えた物。数字は右向きのまま持ち、絵にする時に pose.js が鏡写しにする。だから左右で形も動きも必ず同じになり、作る手間も半分で済む。敵も同じ */
   function turned(c) { var o = {}, k; for (k in c) o[k] = c[k]; o.key = c.name + '|left'; o.frames = c.frames.map(function (f) { var q = Object.create(f); q.d = -1; return q; }); return o; }
   /* ms を渡すと、その時間だけ作って途中でやめる。続きは次に呼ばれた時に作る */
   function get(ch, name, dir, ms) {
-    if (dir === 'left' && !ch.monster) { var c = get(ch, name, 'right', ms); return c && (c.back || (c.back = turned(c))); }
+    if (dir === 'left') { var c = get(ch, name, 'right', ms); return c && (c.back || (c.back = turned(c))); }
     var s = store[ch.name] = store[ch.name] || {}, k = name + '|' + dir; if (s[k]) return s[k];
     var m = making[ch.name] = making[ch.name] || {}, r, end = ms && performance.now() + ms;
-    if (!m[k]) m[k] = make(ch, name, dir, dir === 'left' ? -1 : 1);
+    if (!m[k]) m[k] = make(ch, name, dir, 1);
     do { r = m[k].next(); if (end && !r.done && performance.now() > end) return null; } while (!r.done);
     delete m[k]; r.value.key = k; return s[k] = r.value;
   }
   /* 長さと印だけを知りたい時。コマは作らない */
-  function info(ch, name, dir) { return ((store[ch.name] || {})[name + '|' + (ch.monster ? dir : 'right')]) || clipOf(ch, name, dir); }
+  function info(ch, name, dir) { return ((store[ch.name] || {})[name + '|right']) || clipOf(ch, name, dir); }
   /* 時刻 → 何番目のコマか */
   function at(clip, t) {
     if (clip.loop) t = t % clip.dur; else if (t >= clip.dur) return clip.frames.length - 1;

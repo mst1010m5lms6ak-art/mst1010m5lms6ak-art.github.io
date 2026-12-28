@@ -41,8 +41,8 @@
       down: { dur: 1.50, rate: 60, keys: [[0, 'dent'], [0.10, 'dent1'], [0.24, 'limp'], [0.50, 'slump'], [0.72, 'pool'], [0.96, 'pool1'], [1.50, 'gone']] },
       rise: { dur: 1.30, rate: 60, keys: [[0, 'gone'], [0.40, 'pool1'], [0.52, 'pool'], [0.74, 'swell'], [0.90, 'full'], [1.08, 'calm'], [1.30, 'calm']] }
     },
-    layers: function (m, limb, left) {
-      var side = left ? -1 : 1, g = Math.max(-10, m.push) + (m.crawl || 0), melt = Math.max(0, Math.min(1, m.melt)), soak = Math.max(0, Math.min(0.94, m.soak)), s = Math.max(0.6, Math.min(1.3, m.squash));      // side を掛けると、画面の右が正になる
+    layers: function (m) {
+      var g = Math.max(-10, m.push) + (m.crawl || 0), melt = Math.max(0, Math.min(1, m.melt)), soak = Math.max(0, Math.min(0.94, m.soak)), s = Math.max(0.6, Math.min(1.3, m.squash));
       var wide = (WIDE + g) * (1 + 0.34 * melt) * Math.sqrt(1 - soak), tall = Math.max(2.2, TALL * Math.pow(WIDE / (WIDE + g), 0.8) * (1 - 0.80 * melt) * (1 - 0.5 * soak)), flat = melt > 0.72;
       /* 塗り。k と v は、体の中の [右, 上]。真ん中が 0、縁が 1。t は光の抜ける向き（右下）への近さ。返す数は、十の位が色（1 普段の琥珀、2 少し濃い琥珀）、一の位が明るさの段 */
       function jelly(n, u) {
@@ -52,10 +52,10 @@
         if (t > 0.34 && r < 0.99) return t > 0.56 && r > 0.5 && r < 0.93 ? 15 : 14;                    // 光が抜ける所
         return t < 0.04 && r < 0.84 && u > 0.10 ? 23 : 13;                                             // 体の芯は、少し濃い。底の線のように見える模様は、口に見えるので描かない
       }
-      var body = Teki.blob({ x: 15.5 + g / 2 - m.lean * 0.12, wide: wide, tall: tall, top: 2.5, tuck: flat ? 0.02 : -0.05, squash: s, lean: m.lean * (1 - melt), bulge: m.bulge, left: left, tone: function (n, u) { return jelly(n, u) % 10; }, letter: function (n, u) { return jelly(n * side, u) > 20 ? 'd' : 'a'; } }), L = [];
+      var body = Teki.blob({ x: 15.5 + g / 2 - m.lean * 0.12, wide: wide, tall: tall, top: 2.5, tuck: flat ? 0.02 : -0.05, squash: s, lean: m.lean * (1 - melt), bulge: m.bulge, tone: function (n, u) { return jelly(n, u) % 10; }, letter: function (n, u) { return jelly(n, u) > 20 ? 'd' : 'a'; } }), L = [];
       L.push([body, { shape: 'limb', grp: 'body' }]);
-      if (!flat) L.push([Teki.stick(['.GGG', 'GG..', 'G...'], body.at(-0.50 * side, 0.74)), { grp: 'body' }]);      // つやは、縁にそった小さな三日月を1つだけ
-      if (melt < 0.55) [0.06, 0.56].forEach(function (n) { L.push([Teki.stick(m.shut ? SHUT : EYE, body.at(n, m.shut ? 0.44 : 0.50)), { grp: 'body' }]); });
+      if (!flat) L.push([Teki.stick(['.GGG', 'GG..', 'G...'], body.at(-0.50, 0.74)), { grp: 'body' }]);      // つやは、縁にそった小さな三日月を1つだけ
+      if (melt < 0.55) [0.12, 0.63].forEach(function (n) { L.push([Teki.stick(m.shut ? SHUT : EYE, body.at(n, m.shut ? 0.44 : 0.50)), { grp: 'body' }]); });
       return L;
     }
   });

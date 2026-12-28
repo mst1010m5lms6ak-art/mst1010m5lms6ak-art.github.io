@@ -1,7 +1,7 @@
 /* 体を重ねて、1コマの絵にする仕組み。
    どんな姿勢かは motion.js、関節は bone.js が決める。ここは「何を、どの順に重ねるか」だけ。
-   向きは左と右だけ。右向きを立体の位置から描き、左向きは鏡写しにする。光はどちらも左上から当て直す。
-   髪の分け目や髪飾りのように、左右で違う物がある人だけ、左向きの髪（ch.left）を別に描く。
+   向きは左と右だけ。右向きを立体の位置から描き、左向きは、できた絵をそのまま裏返す。体・服・武器・陰影は、左右で1ドットまで同じ。
+   髪の分け目や髪飾りのように、左右で違う物がある人だけ、左向きの髪（ch.left）を別に描く。違ってよいのは、その髪だけ。
    振った跡や光など、体から離れた効果はここでは一切描かない。体と武器の形だけで力を見せる。 */
 var Pose = (function () {
   'use strict';
@@ -232,7 +232,7 @@ var Pose = (function () {
     }
     /* 束の髪。短い束はほとんど動かず、長い束ほど、毛先が遅れて大きく動く */
     function tufts(h) { if (!h.locks) return null;
-      return Hair.part(h, back, function (t, i, q) {
+      return Hair.part(h, function (t, i, q) {
         var long = Math.min(1.5, Math.max(0, Math.hypot(q[4] - q[0], q[5] - q[1]) - 4) / 8), k = Math.pow(t, 1.6) * long * sway.much, beat = (fr.beat || 0) - i * 0.9;
         return [k * (flow * 0.95 + (fr.wave || 0) * Math.sin(beat - t * 2) * 1.2), k * (-Math.abs(flow) * 0.22 + hem[1] * 0.35)];
       });
@@ -274,8 +274,8 @@ var Pose = (function () {
   function render(ch, fr, o) {
     o = o || {};
     var opt = { w: SIZE.w, h: SIZE.h, ox: SIZE.ox, oy: SIZE.oy, stage: o.stage, raw: o.raw };
-    if (ch.monster) { opt.flip = fr.d < 0; opt.clear = ch.clear; return Dot.render(ch.layers(fr.m, limb, fr.d < 0), ch.colors, opt); }
-    opt.flip = fr.d < 0; return Dot.render(build(ch, fr), ch.colors, opt);      // 左向きは、右向きの絵の鏡写し。光だけは左上のまま当て直す
+    if (ch.monster) { opt.flip = fr.d < 0; opt.clear = ch.clear; return Dot.render(ch.layers(fr.m, limb), ch.colors, opt); }
+    opt.flip = fr.d < 0; return Dot.render(build(ch, fr), ch.colors, opt);      // 左向きは、できた右向きの絵の裏返し
   }
   /* 動いている絵の1コマ。1秒60コマで動かすと、斜めの手足や影の境目で「1コマだけ色が変わって、すぐ戻る」ドットが出て、細かくちらついて見える。
      前と次のコマが同じ色で、このコマだけ違うドットを、前後の色に合わせる。手や武器が速く動いている所（2コマで5ドットより速い）では、残像が消えてしまうので何もしない。

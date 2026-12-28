@@ -60,8 +60,8 @@ var Stage = (function () {
 
   /* 立てた板。1枚につき、場所・大きさ・絵の切り取りを1組だけ渡す。mode 0 板 / 1 地面の影 / 2 水に映った姿 */
   var CARD_VS = HEAD + 'layout(location=0) in vec4 at; layout(location=1) in vec4 box; layout(location=2) in vec4 cut; uniform mat4 vp; uniform int mode; uniform sampler2D lm; uniform vec2 dir, area; uniform float clock, wet, tall, night, front; uniform vec4 lamps[' + LAMPS + '];' +
-    'out vec2 v; out vec3 w; flat out vec3 base; flat out float self; flat out vec2 lt; out float gap, str;' +
-    'void main(){ float s = float(gl_VertexID & 1) * 2.0 - 1.0, u = float(gl_VertexID >> 1), y = mix(box.y, box.z, u); str = 1.0; gap = 9.0;' +
+    'out vec2 v; out vec3 w; flat out vec3 base; flat out float self; flat out vec2 lt; flat out float side; out float gap, str;' +
+    'void main(){ side = cut.z < cut.x ? -1.0 : 1.0; float s = float(gl_VertexID & 1) * 2.0 - 1.0, u = float(gl_VertexID >> 1), y = mix(box.y, box.z, u); str = 1.0; gap = 9.0;' +
     ' v = vec2(mix(cut.x, cut.z, s * 0.5 + 0.5), mix(cut.y, cut.w, u)); vec3 p = at.xyz;' +
     ' float sway = at.w * (1.0 - u) * (sin(clock * 1.25 + at.x * 0.55 + at.z * 0.3) * 0.6 + sin(clock * 2.9 + at.x * 1.7) * 0.4) * 0.11;' +
     ' if (mode == 1) { vec2 d = dir; if (night > 0.0) { float m = 1e9; vec2 b = vec2(0.0); for (int i = 0; i < ' + LAMPS + '; i++) { vec2 q = at.xz - lamps[i].xz; float r = dot(q, q); if (lamps[i].w > 0.0 && r < m) { m = r; b = q; } }' +
@@ -75,12 +75,12 @@ var Stage = (function () {
     // 自分で光る割合（box.w）が 0 か 2 なら草木や街灯、その間なら人と敵
     ' if (mode == 0) { gl_Position.z -= 0.0012 * gl_Position.w; if ((box.w < 0.01 || box.w > 1.5) && box.y > 1.4 && box.x > 0.5 && at.z > front) gap = 0.0; }' +
     ' }';
-  var CARD_FS = HEAD + 'in vec2 v; in vec3 w; flat in vec3 base; flat in float self; flat in vec2 lt; in float gap, str; out vec4 o; uniform sampler2D t, nt; uniform vec2 size; uniform vec3 spots[' + HERO + ']; uniform vec3 sunDir, tint; uniform float dark, round, hole; uniform int mode;' + LIGHT + CRISP +
+  var CARD_FS = HEAD + 'in vec2 v; in vec3 w; flat in vec3 base; flat in float self; flat in vec2 lt; flat in float side; in float gap, str; out vec4 o; uniform sampler2D t, nt; uniform vec2 size; uniform vec3 spots[' + HERO + ']; uniform vec3 sunDir, tint; uniform float dark, round, hole; uniform int mode;' + LIGHT + CRISP +
     'void main(){ vec2 q = v; if (mode == 2) q.x += floor(sin(floor(w.y * 16.0) * 0.9 + clock * 2.2) * 0.9 + 0.5);' +
     ' vec4 c = texture(t, crisp(q) / size); if (mode == 1) { if (c.a < 0.5) discard; o = vec4(0.05, 0.04, 0.12, 1.0) * dark * str; return; }' +
     ' if (c.a < 0.03) discard; float ks = 1.0, kl = 1.0;' +
     // 人には面の向きがある。光に向いた面を明るく、背いた面を暗くする。1ドットの中では変えない
-    ' if (round > 0.5) { vec2 e = texelFetch(nt, ivec2(clamp(floor(v), vec2(0.0), size - 1.0)), 0).xy * 2.0 - 1.0; vec3 n = vec3(e.x, -e.y, sqrt(max(0.0, 1.0 - dot(e, e)))); vec3 d = normalize(lamps[0].xyz - w); d = normalize(vec3(d.xy, max(d.z, 0.35)));' +
+    ' if (round > 0.5) { vec2 e = texelFetch(nt, ivec2(clamp(floor(v), vec2(0.0), size - 1.0)), 0).xy * 2.0 - 1.0; vec3 n = vec3(e.x * side, -e.y, sqrt(max(0.0, 1.0 - dot(e, e)))); vec3 d = normalize(lamps[0].xyz - w); d = normalize(vec3(d.xy, max(d.z, 0.35)));' +
     '  ks = floor((0.55 + 0.75 * max(0.0, dot(n, sunDir))) * 10.0 + 0.5) / 10.0; kl = floor((0.30 + 1.25 * max(0.0, dot(n, d))) * 7.0 + 0.5) / 7.0; }' +
     ' vec3 l = amb * lt.y * (round > 0.5 ? 1.16 : 1.0) + sun * ks * lt.x * shade(base.xz) * (round > 0.5 ? 1.0 : mix(0.72, 1.12, smoothstep(0.0, 4.0, w.y - base.y))) + vec3(1.0, 0.66, 0.30) * lamp(w) * kl; l = mix(l, vec3(1.0), min(self, 1.0) * step(self, 1.5));' +
     // 街灯の窓は、暗くなっても紙の色のまま光る
@@ -114,6 +114,67 @@ var Stage = (function () {
     for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) for (var k = 0; k < 4; k++) r[i * 4 + j] += a[k * 4 + j] * b[i * 4 + k];
     return r;
   }
+
+  /* ===== 描く係 =====
+     画面とは別の所で動く係（ekaki.js）を呼び、動きを作る事と、絵を描く事を頼む。men は [絵の係, 動きの係, もう1人の絵の係]。3人目は、計算の速い端末（6つ以上同時に計算できる）だけ。
+     1つの動きは、1人がまとめて描く（desk）。前後のコマの下描きを使い回せるので、手分けして交互に描くより、ずっと速い。
+     呼べない時（直接ダブルクリックで開いた時など）は、men が空のまま。その時は、舞台が自分で作って描く */
+  var Crew = (function () {
+    var men = [], load = [0, 0, 0], busy = [0, 0, 0], owe = {}, made = {}, desk = {}, flying = {}, came = [], book = [], sent = 0, hired = false, C;      // load 頼んである絵の数、busy 頼んである動きの数、owe 人ごとの、まだできていない動きの数
+    /* 動きの大きい物は、全部のコマ（1秒60コマ）を見せる。ゆっくりな物（待機、短いつなぎ、敵が倒れる・起きる）だけ、1つおきにして置き場を空ける。
+       steady は前後のコマも下描きするので、全部のコマを描いても、描く手間はほとんど増えない */
+    var FULL = { walk: 1, run: 1, attack: 1, crit: 1, hurt: 1, move: 1 };
+    function step(clip) { return FULL[clip.name] ? 1 : 2; }
+    function thin(clip, i) { return i - i % step(clip); }
+    /* 左向きの絵は、右向きの絵の裏返し。だから右向きの1枚だけを描き、左を向いている時は、切り取る左右を逆にして貼る（fill）。描く数も置き場も半分で済む。
+       左向きの髪（ch.left）を別に描く人だけは、左向きも描く */
+    function turn(ch, clip) { return !ch.left && /\|left$/.test(clip.key); }
+    function keyOf(ch, clip, i) { return ch.name + '|' + (turn(ch, clip) ? clip.name + '|right' : clip.key) + '|' + i; }
+    function clipOf(k) { return k.replace(/\|\d+$/, ''); }
+    function free(n) { return men[n] && !(n === 1 && busy[1]); }
+    function lanes() { var c = 0; for (var n = 0; n < 3; n++) if (free(n)) c++; return c; }
+    function who(c) { var d = desk[c], b = 0; if (d && d.n && free(d.at)) return d.at; for (var n = 1; n < 3; n++) if (free(n) && load[n] < load[b]) b = n; desk[c] = { at: b, n: d ? d.n : 0 }; return b; }
+    function hire() {
+      if (hired) return; hired = true; if (!HERE || !/^https?:/.test(location.protocol)) return;
+      for (var n = 0; n < (navigator.hardwareConcurrency >= 6 ? 3 : 2); n++) (function (n) {
+        try { var m = new Worker(HERE + 'ekaki.js'); m.onmessage = function (e) { hear(n, e.data); }; m.onerror = function (e) { console.warn('絵を描く係が1人止まりました', e.message); lose(n); }; men[n] = m; } catch (e) { men[n] = null; }
+      })(n);
+      if (!men[0]) men = [];
+    }
+    /* 係が1人止まった時は、頼んだ物を全部忘れて、残りの係で頼み直す。絵の係がいなくなったら、舞台が自分で描く */
+    function lose(n) { men[n] = null; if (!men[0]) { men.forEach(function (m) { if (m) m.terminate(); }); men = []; } load = [0, 0, 0]; busy = [0, 0, 0]; owe = {}; made = {}; desk = {}; flying = {}; book = []; sent = 0; }
+    function hear(n, d) {
+      if (d.clip) { if (busy[n] > 0) busy[n]--; if (owe[d.who] > 0) owe[d.who]--; Motion.give(CHARAS.filter(function (c) { return c.name === d.who; })[0], d.name, d.clip); men.forEach(function (m, j) { if (m && j !== n) m.postMessage(d); }); }      // できた動きは、自分でも覚え、ほかの係にも渡す
+      else { if (flying[d.key] === 1) { sent--; load[n]--; var c = desk[clipOf(d.key)]; if (c && c.n) c.n--; } flying[d.key] = 2; came.push(d); if (C.more) C.more(); }
+      read();
+    }
+    function ask(ch, clip, i, k) { flying[k] = 1; sent++; var c = clipOf(k), n = who(c); desk[c].n++; load[n]++; men[n].postMessage({ key: k, who: ch.name, name: clip.name, dir: turn(ch, clip) ? 'right' : clip.key.split('|')[1], i: i }); }
+    function order(n, ch, name) { var k = ch.name + '|' + name; if (made[k] || Motion.has(ch, name)) return; made[k] = 1; busy[n]++; owe[ch.name] = (owe[ch.name] || 0) + 1; men[n].postMessage({ make: true, who: ch.name, name: name }); }
+    /* 前もって頼む。list の人の、names の動きを、係で手分けして作り、できたら paint の絵も描き始める。野原を作っている間に済ませておくと、早く始められる。
+       them は敵の動き。初めて出る敵をその場で描くと、画面が一瞬止まる（竜は1枚で30ミリ秒かかる）ので、出てくる絵だけは先に描いておく */
+    function prepare(list, names, paint, them) {
+      hire(); if (!men[0]) return; var on = men.map(function (m, i) { return m ? i : -1; }).filter(function (i) { return i >= 0; });
+      list.forEach(function (ch, i) { names.forEach(function (n) { order(on[i % on.length], ch, n); }); }); (paint || []).forEach(function (n) { list.forEach(function (ch) { book.push([ch, n, 0]); }); });
+      (them || []).forEach(function (n) { TEKI.forEach(function (t) { Motion.get(t, n, 'right'); book.push([t, n, 0]); }); });
+    }
+    /* 先に描く分を頼む。係の数だけの動きを並べて、それぞれの係に6枚ずつ持たせる。1つの動きずつ頼むと、1人に集まって、ほかの係が待つ */
+    function read() {
+      for (var j = 0, idle = 0, wide; book.length && idle < (wide = Math.min(lanes(), book.length)); j++) {
+        var n = j % wide, q = book[n]; if (!Motion.has(q[0], q[1])) { idle++; continue; }
+        var c = Motion.get(q[0], q[1], 'right'), k = keyOf(q[0], c, q[2]); if (load[who(clipOf(k))] >= 6) { idle++; continue; }
+        idle = 0; if (!flying[k]) ask(q[0], c, q[2], k); q[2] += step(c); if (q[2] >= c.frames.length) book.splice(n, 1);
+      }
+    }
+    return C = {
+      hire: hire, prepare: prepare, lanes: lanes, ask: ask, step: step, thin: thin, turn: turn, keyOf: keyOf, clipOf: clipOf, more: null,
+      get on() { return !!men[0]; }, get sent() { return sent; }, flying: function (k) { return flying[k]; },
+      waiting: function (ch) { return owe[ch.name] > 0; }, painting: function () { return book.length > 0; },
+      /* 描けた絵を全部受け取る */
+      take: function (put) { if (!came.length) return; var l = came; came = []; l.forEach(function (d) { delete flying[d.key]; put(d); }); },
+      /* 動きを1つ作る。もうできていれば true。係がいない時は、ms の間だけ自分で作る */
+      make: function (ch, name, ms) { if (Motion.has(ch, name)) return true; if (!men[1]) return !!Motion.get(ch, name, 'right', ms); order(1, ch, name); return false; }
+    };
+  })();
 
   /* 起動。準備の進み具合を tell(0〜1) で知らせ、終わったら ready(舞台) を呼ぶ。WebGL2 が無ければ null を返す */
   function start(cv, tell, ready) {
@@ -214,57 +275,43 @@ var Stage = (function () {
     /* ===== 人の絵の置き場 =====
        使うコマだけをその場で描いて1枚の大きな絵へ書き足し、いっぱいになったら、いちばん長く使っていない所へ上書きする */
     var BS = Pose.SIZE, SHEET = 4032, MOST = 20, colorT = tex(SHEET, SHEET, null), normalT = tex(SHEET, SHEET, null, { two: true }), slots = [], place = {}, tick = 0, late = 0, drawn = 0, rg = new Uint8Array(BS.w * BS.h * 2);
-    /* 置き場は、大（96×72 長い武器を振るコマと竜）504、中（64×56 バイク、いか、たこ、短めの武器）1,512、小（48×48 体だけのコマ）3,192 に分ける。
+    /* 置き場は、大（96×72 長い武器を振るコマと竜）504、中（64×56 バイク、いか、たこ、短めの武器）1,764、小（48×48 腕を伸ばしたコマ、スライム、ロボ）1,092、細（32×48 体だけのコマ）2,520 に分ける。
        入る中で一番小さいますに置く。大きさの違う絵を同じますに入れると、置き場がすぐいっぱいになり、消しては描き直す事になる */
     function shelf(w, h, rows, top) { return { list: [], w: w, h: h, cols: SHEET / w, top: top, max: SHEET / w * rows }; }
-    var big = shelf(BS.w, BS.h, 12, 0), mid = shelf(64, 56, 24, 864), small = shelf(48, 48, 38, 2208), home = {};
+    var big = shelf(BS.w, BS.h, 12, 0), mid = shelf(64, 56, 28, 864), small = shelf(48, 48, 13, 2432), slim = shelf(32, 48, 20, 3056), home = {};
     function fits(a, P) {                                     // このますに収まるか。はみ出すドットが1つも無ければ true
       var l = (BS.w - P.w) / 2 + 1, r = BS.w - l, t = BS.h - P.h + 1, x, y; for (y = 0; y < BS.h; y++) for (x = 0; x < BS.w; x++) if ((y < t || y > BS.h - 2 || x < l || x >= r) && a[(y * BS.w + x) * 4 + 3]) return false; return true;
     }
-    /* 歩きと走り以外は、コマを1つおきに置く。大勢の時に、描く手間と置き場が半分で済む。歩きと走りは、足が地面に着いて見えるように全部のコマを使う */
-    function thin(clip, i) { return clip.name === 'walk' || clip.name === 'run' ? i : i & ~1; }
     var spent = 0, BUDGET = 5;                                  // 自分で描く時、1回の画面で使ってよい時間（ミリ秒）
-    /* 描く係（ekaki.js）。FLY は、1度に頼んでおく数。急ぎの物（今と、すぐ後のコマ）を先に、空いていれば、先の分も頼む */
-    var load = [0, 0], making = 0;                                // それぞれの係に頼んである絵の数と、作っている途中の動きの数
-    function got(d, n) { sent--; load[n]--; delete flying[d.key]; came.push(d); if (sent < 6) feed(); }
-    var hand = null, FLY = 14, flying = {}, sent = 0, urgent = [], came = [];
-    try { if (HERE && /^https?:/.test(location.protocol)) { hand = new Worker(HERE + 'ekaki.js'); hand.onmessage = function (e) { got(e.data, 0); }; hand.onerror = function (e) { console.warn('絵を描く係を使えないので、自分で描きます', e.message); hand = null; }; } } catch (e) { hand = null; }
-    /* 動きを作る係。できた動きは、自分でも覚え、絵の係にも渡す。作る物が無い間は、絵も手伝う。make は、もうできていれば true */
-    var smith = null, made = {};
-    try { if (hand) { smith = new Worker(HERE + 'ekaki.js'); smith.onmessage = function (e) { var d = e.data; if (d.key) { got(d, 1); return; } making--; var ch = CHARAS.filter(function (c) { return c.name === d.who; })[0]; Motion.give(ch, d.name, d.clip); if (hand) hand.postMessage(d); }; smith.onerror = function () { smith = null; making = 0; sent -= load[1]; load[1] = 0; flying = {}; }; } } catch (e) { smith = null; }
-    function make(ch, name, ms) {
-      if (Motion.has(ch, name)) return true; if (!smith) return !!Motion.get(ch, name, 'right', ms);
-      var k = ch.name + '|' + name; if (!made[k]) { made[k] = 1; making++; smith.postMessage({ make: true, who: ch.name, name: name }); } return false;
-    }
-    function keyOf(ch, clip, i) { return ch.name + '|' + clip.key + '|' + i; }
-    function ask(ch, clip, i, k) { flying[k] = 1; sent++; var n = smith && !making && load[1] < load[0] ? 1 : 0; load[n]++; (n ? smith : hand).postMessage({ key: k, who: ch.name, name: clip.name, dir: clip.key.split('|')[1], i: i }); }
-    function feed() { while (hand && sent < FLY && urgent.length) { var q = urgent.shift(); if (place[q[3]] === undefined && !flying[q[3]]) ask(q[0], q[1], q[2], q[3]); } }
+    var hand = false, FLY = 7, urgent = [], turn = Crew.turn, thin = Crew.thin, keyOf = Crew.keyOf; Crew.hire(); hand = Crew.on;      // FLY は、係1人に1度に頼んでおく数。急ぎの物（今と、すぐ後のコマ）を先に、空いていれば、先の分も頼む
+    function feed() { while (Crew.on && Crew.sent < FLY * Crew.lanes() && urgent.length) { var q = urgent.shift(); if (place[q[3]] === undefined && !Crew.flying(q[3])) Crew.ask(q[0], q[1], q[2], q[3]); } }
+    Crew.more = function () { if (Crew.sent < 4 * Crew.lanes()) feed(); };
     /* 1コマを置き場に置く。空きが無ければ、一番長く使っていない所へ */
     function put(k, color, normal) {
-      var P = fits(color.data, small) ? small : fits(color.data, mid) ? mid : big, L = P.list, n = slots.length, s = 0, w = P.w, h = P.h, sx = (BS.w - w) / 2, sy = BS.h - h, x, y;
+      var P = fits(color.data, slim) ? slim : fits(color.data, small) ? small : fits(color.data, mid) ? mid : big, L = P.list, n = slots.length, s = 0, w = P.w, h = P.h, sx = (BS.w - w) / 2, sy = BS.h - h, x, y;
       if (L.length < P.max) { slots.push({ x: L.length % P.cols * w, y: P.top + Math.floor(L.length / P.cols) * h, w: w, h: h }); L.push(n); }
       else { n = L[0]; for (s = 1; s < L.length; s++) if (slots[L[s]].used < slots[n].used) n = L[s]; delete place[slots[n].key]; }
-      var im = color, nm = normal; home[k.replace(/\|\d+$/, '')] = P; if (P !== big) { im = new ImageData(w, h); nm = new Uint8Array(w * h * 2); for (y = 0; y < h; y++) { var a = ((y + sy) * BS.w + sx); im.data.set(color.data.subarray(a * 4, (a + w) * 4), y * w * 4); nm.set(normal.subarray(a * 2, (a + w) * 2), y * w * 2); } }
+      var im = color, nm = normal; home[Crew.clipOf(k)] = P; if (P !== big) { im = new ImageData(w, h); nm = new Uint8Array(w * h * 2); for (y = 0; y < h; y++) { var a = ((y + sy) * BS.w + sx); im.data.set(color.data.subarray(a * 4, (a + w) * 4), y * w * 4); nm.set(normal.subarray(a * 2, (a + w) * 2), y * w * 2); } }
       x = slots[n].x; y = slots[n].y; use(0, colorT); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, im);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); use(0, normalT); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RG, gl.UNSIGNED_BYTE, nm);
       slots[n].key = k; slots[n].used = tick; place[k] = n; drawn++; return n;
     }
-    function take() { came.forEach(function (c) { if (place[c.key] === undefined) put(c.key, new ImageData(new Uint8ClampedArray(c.color), BS.w, BS.h), new Uint8Array(c.normal)); }); came.length = 0; }
-    function self(ch, clip, i, k) { var t = performance.now(), c = Pose.steady(ch, clip, i), m = c.normal.data; for (var a = 0, b = 0; a < m.length; a += 4) { rg[b++] = m[a]; rg[b++] = m[a + 1]; } var n = put(k, c.color, rg); spent += performance.now() - t; return n; }
+    function take() { hand = Crew.on; Crew.take(function (c) { if (place[c.key] === undefined) put(c.key, new ImageData(new Uint8ClampedArray(c.color), BS.w, BS.h), new Uint8Array(c.normal)); }); }
+    function self(ch, clip, i, k) { var t = performance.now(), c = Pose.steady(ch, turn(ch, clip) ? Motion.get(ch, clip.name, 'right') : clip, i), m = c.normal.data; for (var a = 0, b = 0; a < m.length; a += 4) { rg[b++] = m[a]; rg[b++] = m[a + 1]; } var n = put(k, c.color, rg); spent += performance.now() - t; return n; }
     /* p は人か敵。まだ描けていないコマの時は、1つ前のコマをもう1回だけ見せて、待つ */
     function cell(ch, clip, i, p) {
       i = thin(clip, i); var k = keyOf(ch, clip, i), n = place[k]; tick++;
-      if (hand && p) for (var j = 0, a = i; j < 9; j++) { var q = keyOf(ch, clip, a); if (place[q] === undefined && !flying[q]) urgent.push([ch, clip, a, q, j]); a = thin(clip, clip.loop ? (a + 2) % clip.frames.length : Math.min(a + 2, clip.frames.length - 1)); }      // これから使うコマも、一緒に頼んでおく
+      if (hand && p) for (var j = 0, a = i, st = Crew.step(clip), m = clip.frames.length; j < 18 / st; j++) { var q = keyOf(ch, clip, a); if (place[q] === undefined && !Crew.flying(q)) urgent.push([ch, clip, a, q, j]); a = thin(clip, clip.loop ? (a + st) % m : Math.min(a + st, m - 1)); }      // これから使うコマも、一緒に頼んでおく
       if (n === undefined) { if (p && (hand || spent > BUDGET) && slots[p.slot] && slots[p.slot].key === p.slotKey) { slots[p.slot].used = tick; late++; return p.slot; } n = self(ch, clip, i, k); }
       slots[n].used = tick; if (p) { p.slot = n; p.slotKey = k; } return n;
     }
     function filled(P) { return P.list.length >= P.max - (P === big ? 40 : 120); }
     /* 手の空いた時に、これから使うコマを1つ描いておく。今は忙しければ false（後でもう1度頼む） */
     function ahead(ch, clip, i) {
-      var k = keyOf(ch, clip, i); if (thin(clip, i) !== i || place[k] !== undefined || flying[k] || filled(home[k.replace(/\|\d+$/, '')] || small)) return true;
-      if (!hand) { self(ch, clip, i, k); return true; } if (sent >= (smith && !making ? 10 : 6) || urgent.length) return false; ask(ch, clip, i, k); return true;
+      take(); var k = keyOf(ch, clip, i); if (thin(clip, i) !== i || place[k] !== undefined || Crew.flying(k) || filled(home[Crew.clipOf(k)] || slim)) return true;
+      if (!hand) { self(ch, clip, i, k); return true; } if (Crew.sent >= 5 * Crew.lanes() || urgent.length) return false; Crew.ask(ch, clip, i, k); return true;
     }
-    function forget() { slots = []; place = {}; big.list = []; mid.list = []; small.list = []; home = {}; }
+    function forget() { slots = []; place = {}; big.list = []; mid.list = []; small.list = []; slim.list = []; home = {}; }
     var one = buffer(new Float32Array(24 * MOST), gl.DYNAMIC_DRAW), full = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
 
     /* ===== 画面の大きさ ===== */
@@ -316,7 +363,7 @@ var Stage = (function () {
     /* 画面に入る人と敵。入れ物は使い回す */
     var data = new Float32Array(24 * MOST), all = [];
     function byDepth(p, q) { return p.z - q.z; }
-    function fill(at, p, y, c, foot, glow) { data[at] = p.x; data[at + 1] = y; data[at + 2] = p.z; data[at + 3] = 0; var s = slots[c]; data[at + 4] = s.w / 2 / PPU; data[at + 5] = (s.h - foot) / PPU; data[at + 6] = -foot / PPU; data[at + 7] = glow; data[at + 8] = s.x; data[at + 9] = s.y; data[at + 10] = s.x + s.w; data[at + 11] = s.y + s.h; }
+    function fill(at, p, y, c, foot, glow) { data[at] = p.x; data[at + 1] = y; data[at + 2] = p.z; data[at + 3] = 0; var s = slots[c]; data[at + 4] = s.w / 2 / PPU; data[at + 5] = (s.h - foot) / PPU; data[at + 6] = -foot / PPU; data[at + 7] = glow; data[at + 8] = s.x; data[at + 9] = s.y; data[at + 10] = s.x + s.w; data[at + 11] = s.y + s.h; if (turn(p.ch, p.clip)) { data[at + 8] = s.x + s.w; data[at + 10] = s.x; } }
     function common(p, T) {
       gl.useProgram(p.p); var u = p.u;
       gl.uniformMatrix4fv(u.vp, false, eye); gl.uniform3fv(u.amb, T.amb); gl.uniform3fv(u.sun, T.sun); gl.uniform3fv(u.far, T.far); gl.uniform4fv(u.lamps, L); gl.uniform1f(u.glow, T.glow);
@@ -390,7 +437,7 @@ var Stage = (function () {
     }
 
     function again() { sum = count = 0; fixed = false; }
-    var api = { render: render, aim: aim, pick: pick, screen: screen, pace: pace, again: again, forget: forget, ahead: ahead, make: make, time: function (t) { time = t; dawn(t); }, info: function () { return { size: size.slice(), scale: scale, cards: green.n, kept: slots.length, big: big.list.length, mid: mid.list.length, small: small.list.length, drawn: drawn, late: late, sent: sent, alone: !hand, spent: spent, seen: all.length, triangles: (ground.n + cliff.n + extra.n) / 3 }; } };
+    var api = { render: render, aim: aim, pick: pick, screen: screen, pace: pace, again: again, forget: forget, ahead: ahead, lanes: Crew.lanes, make: Crew.make, time: function (t) { time = t; dawn(t); }, info: function () { return { size: size.slice(), scale: scale, cards: green.n, kept: slots.length, big: big.list.length, mid: mid.list.length, small: small.list.length, slim: slim.list.length, crew: Crew.lanes(), drawn: drawn, late: late, sent: Crew.sent, alone: !hand, spent: spent, seen: all.length, triangles: (ground.n + cliff.n + extra.n) / 3 }; } };
     /* 地面を塗る間も画面が固まらないよう、少しずつ進める */
     var paint = new Uint8Array(F.W * F.D * PPU * PPU * 4), job = F.paintGround(paint);
     (function go() {
@@ -400,5 +447,5 @@ var Stage = (function () {
     })();
     return api;
   }
-  return { start: start, V: V };
+  return { start: start, prepare: Crew.prepare, waiting: Crew.waiting, painting: Crew.painting, V: V };
 })();

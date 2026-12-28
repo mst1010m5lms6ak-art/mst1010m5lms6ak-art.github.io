@@ -17,8 +17,9 @@ var Dot = (function () {
   var W = 32, H = 48;      // 1コマの大きさ
   var FOOT = 45;           // 足の裏が乗る行。全コマ共通
 
-  /* 光の来る向き（左・上・手前）。左右反転しても光は常に左上 */
-  var LIGHT = (function (v) { var l = Math.hypot(v[0], v[1], v[2]); return v.map(function (a) { return a / l; }); })([-0.34, -0.72, 0.62]);
+  /* 光の来る向き（左・上・手前）。ほぼ真上の手前から当て、横へはほとんど寄せない。
+     左向きの絵は右向きの絵の裏返しなので、横に寄った光だと、左右で光の来る側が逆に見えてしまう */
+  var LIGHT = (function (v) { var l = Math.hypot(v[0], v[1], v[2]); return v.map(function (a) { return a / l; }); })([-0.14, -0.78, 0.61]);
 
   /* 段の切れ目。明るさがこの値を超えたら次の段になる */
   var CUT = [0.12, 0.44, 0.84, 1.03];
@@ -122,12 +123,12 @@ var Dot = (function () {
   /* 部品を1枚重ねる。部品は rows（文字の設計図）か、dots（[x, y, 文字, 右向き, 下向き, 付け根からの長さ] の一覧。関節で動く腕など）。
      o.dx,o.dy ずらす / o.flip この部品だけ左右反転 / o.dim 奥の手足を暗く / o.shape 丸みの種類 / o.join 付け根を胴とつなげる /
      o.fx,o.fy 1ドットに満たないずれ。位置は変えず、丸みの影だけを先に動かす /
-     o.cast 'down' 下に影 'all' 横にも影 / whole 絵の全体を左向きにする（人も敵も）。形は鏡写し、光は左上のまま。文字で書いた明るい所・くぼみも、左上から光が当たるように、同じ材質の中で左右を入れ替え直す */
+     o.cast 'down' 下に影 'all' 横にも影。いつも右向きを描く。左向きは、できた絵を render が裏返す */
   var ON = new Int32Array(0), ADD = new Float64Array(0), turn = 0;      // 計算用の紙。部品ごとに作り直さず、番号（turn）を変えて使い回す
-  function stamp(buf, part, o, whole) {
+  function stamp(buf, part, o) {
     if (ON.length < buf.w * (buf.h + 3)) { ON = new Int32Array(buf.w * (buf.h + 3)); ADD = new Float64Array(ON.length); }
     var on = ON, me = ++turn, list = [], id = ++buf.count, w = buf.w;
-    var flip = !!o.flip !== !!whole, cx = whole ? W - (o.cx || 16) : (o.cx || 16);
+    var flip = !!o.flip, cx = o.cx || 16;
     function dot(x, y, ch, n, root) {
       var px = x + buf.ox, py = y + buf.oy, L = LETTERS[ch];
       if (!L || px < 0 || px >= w || py < 0 || py > buf.foot) return;
@@ -152,9 +153,7 @@ var Dot = (function () {
           var l = part.x + (o.dx || 0), px = l + x, pa = l + a, pb = l + b, py = part.y + y;
           if (o.shear) { var k = o.shear(y); px += k; pa += k; pb += k; }     // 前傾。行ごとに横へずらす
           if (flip) { px = W - 1 - px; var q = pa; pa = W - 1 - pb; pb = W - 1 - q; }
-          var fx = (o.fx || 0) * (whole ? -1 : 1);
-          var ch = r[x]; if (whole) { var q2 = r[a + b - x], A = LETTERS[ch], C = LETTERS[q2]; if (C && A[0] === C[0] && A[0] !== 'eye' && A[1] !== 'line' && C[1] !== 'line') ch = q2; }
-          dot(px, py + (o.dy || 0), ch, shape(px - fx, py - (o.fy || 0), pa, pb, rows.length > 1 ? clamp((y - (o.fy || 0)) / (rows.length - 1), 0, 1) : 0, cx + (o.sx || 0) * (whole ? -1 : 1)));
+          dot(px, py + (o.dy || 0), r[x], shape(px - (o.fx || 0), py - (o.fy || 0), pa, pb, rows.length > 1 ? clamp((y - (o.fy || 0)) / (rows.length - 1), 0, 1) : 0, cx + (o.sx || 0)));
         }
       });
     }
@@ -163,7 +162,7 @@ var Dot = (function () {
       function hit(i, v) { if (on[i] !== me && buf.mat[i] && !(o.grp && buf.grp[i] === o.grp)) { if (!add[i]) hits.push(i); if (v > add[i]) add[i] = v; } }
       list.forEach(function (p) {
         if (p[5]) return;
-                hit(p[0] + w, 0.40);
+        hit(p[0] + w, 0.40);
         if (on[p[0] + w] !== me) hit(p[0] + 2 * w, 0.20);
         if (o.cast === 'all') { hit(p[0] + 1, 0.42); hit(p[0] - 1, 0.24); }   // 光の反対側ほど濃い
       });
@@ -261,11 +260,18 @@ var Dot = (function () {
   }
   function putNormal(nrm, i, n) { var d = nrm.data, k = i * 4; d[k] = n[0] * 127 + 128; d[k + 1] = n[1] * 127 + 128; d[k + 2] = n[2] * 127 + 128; d[k + 3] = 255; }
 
-  /* 重ねる部品の一覧 [[部品, 重ね方], ...] から絵を作る。o.w,h,ox,oy で余白、o.flip で全体を左向き（敵だけ）。
+  /* 絵と面の向きを、その場で左右に裏返す。面の向きは、横の成分だけ逆にする（舞台の日の光や街灯は、裏返した後の向きで正しく当たる） */
+  function mirror(img, nrm) {
+    var w = img.width, a = new Uint32Array(img.data.buffer), b = new Uint32Array(nrm.data.buffer), d = nrm.data, x, y, i, j, t;
+    for (y = 0; y < img.height; y++) for (x = 0; x < w >> 1; x++) { i = y * w + x; j = y * w + w - 1 - x; t = a[i]; a[i] = a[j]; a[j] = t; t = b[i]; b[i] = b[j]; b[j] = t; }
+    for (i = 0; i < d.length; i += 4) if (d[i + 3]) d[i] = 255 - d[i];
+  }
+
+  /* 重ねる部品の一覧 [[部品, 重ね方], ...] から絵を作る。o.w,h,ox,oy で余白、o.flip で全体を左向き。左向きは、できた右向きの絵をそのまま裏返す。だから体も服も武器も陰影も、左右で1ドットまで同じ。
      o.raw なら、画用紙を作らずに点の並びのまま { color, normal } を返す（舞台へ直接送る時。速くて、画面の部品も増えない） */
   function render(list, colors, o) {
     var stage = o.stage || 6, buf = newBuf(o), pal = Dot.palette(colors);
-    list.forEach(function (p) { stamp(buf, p[0], p[1], o.flip); });
+    list.forEach(function (p) { stamp(buf, p[0], p[1]); });
     var T = tones(buf, stage), img = new ImageData(buf.w, buf.h), nrm = new ImageData(buf.w, buf.h);
     for (var i = 0; i < buf.w * buf.h; i++) {
       var m = buf.mat[i]; if (!m) continue;
@@ -277,6 +283,7 @@ var Dot = (function () {
     if (stage >= 6) outline(buf, pal, img, nrm, o.clear);
     /* 透ける物は、街灯や日の光で面ごとに明暗が割れない。面の向きを、ほとんど正面にそろえておく */
     if (o.clear) for (i = 0; i < nrm.data.length; i += 4) if (nrm.data[i + 3]) { if (o.clear < 1 && buf.mat[i >> 2] && buf.mat[i >> 2] !== 'eye' && buf.mat[i >> 2] !== 'metal') img.data[i + 3] = Math.round(255 * o.clear); nrm.data[i] = 128 + (nrm.data[i] - 128) * 0.2; nrm.data[i + 1] = 128 + (nrm.data[i + 1] - 128) * 0.2; nrm.data[i + 2] = 250; }
+    if (o.flip) mirror(img, nrm);
     if (o.raw) return { color: img, normal: nrm };
     var cv = document.createElement('canvas'), nc = document.createElement('canvas');
     cv.width = nc.width = buf.w; cv.height = nc.height = buf.h;

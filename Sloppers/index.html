@@ -107,6 +107,8 @@ h2{font-size:17px;font-weight:600;margin:0}
   function saved() { var l = [].concat(keep.team || []).map(function (n) { return CHARAS.findIndex(function (c) { return c.name === n; }); }).filter(function (i, k, a) { return i >= 0 && a.indexOf(i) === k; }); return l.length === NINE ? l : FIRST; }
   var team = saved(), pick = team.slice();
   function people(l) { return l.map(function (i) { return CHARAS[i]; }); }
+  /* 動きと絵を裏で作ってもらい、そろったら then。それまでは前の9人のまま。長くても9秒待ったら、残りは自分で作る */
+  function call(l, then) { var n = 0; Stage.prepare(l, Butai.BASE.concat('attack', 'hurt'), Butai.EARLY); (function wait() { if (n++ < 300 && (l.some(Stage.waiting) || Stage.painting())) setTimeout(wait, 30); else then(); })(); }
 
   function face(c, ch) { var g = c.getContext('2d'); g.clearRect(0, 0, 26, 26); g.drawImage(Dot.draw(ch, 'right', 'stand'), ch.ride ? -31 : -35, ch.ride ? -23 : -27); }
   function time(t) { keep.time = t; save(); sim.time(t); each('#times button', function (b) { b.setAttribute('aria-pressed', b.dataset.t === t); }); }
@@ -125,7 +127,7 @@ h2{font-size:17px;font-weight:600;margin:0}
     });
     pick = team.slice(); count(); open(true);
   };
-  $('go').onclick = function () { if (pick.length !== NINE) return; team = pick.slice(); keep.team = team.map(function (i) { return CHARAS[i].name; }); save(); sim.swap(people(team)); open(false); };
+  $('go').onclick = function () { if (pick.length !== NINE) return; team = pick.slice(); keep.team = team.map(function (i) { return CHARAS[i].name; }); save(); var now = team; open(false); call(people(now), function () { if (now === team) sim.swap(people(now)); }); };
   each('[data-close]', function (b) { b.onclick = function () { open(false); }; });
   each('[data-t]', function (b) { b.onclick = function () { time(b.dataset.t); }; });
   addEventListener('keydown', function (e) { if (e.key === 'Escape') open(false); });
@@ -152,10 +154,12 @@ h2{font-size:17px;font-weight:600;margin:0}
   function fail(s) { $('wait').hidden = false; $('say').textContent = s; $('wait').querySelector('.bar').hidden = true; }
   function part(k) { $('wait').querySelector('i').style.width = Math.round(k * 100) + '%'; }
   try {
+    var late = 0; Stage.prepare(people(team), Butai.BASE, Butai.EARLY, ['stand', 'rise']);
     var ok = Stage.start(cv, function (k) { part(k * 0.6); }, function (stage) {
-      /* 9人の歩きと走りを、1人ずつ作る。武器の動きは、最初の敵の所へ行く間に作る */
+      /* 9人の歩きと走りは、野原を作る間に、裏で作ってある（call）。まだの物だけ、1人ずつ作る。武器の動きは、最初の敵の所へ行く間に作る */
       var l = people(team), i = 0; $('say').textContent = '9人を呼んでいます';
       (function next() {
+        if (i < l.length && Stage.waiting(l[i]) && late++ < 200) return setTimeout(next, 30);
         if (i < l.length) { Butai.warm(l[i++]); part(0.6 + 0.1 * i / l.length); return setTimeout(next, 0); }
         if (!sim) { sim = Butai.create(stage, l); sim.paused = true; time(keep.time || 'day'); i = l.length + 1; }
         /* 立ちと走りの絵がそろうまで、長くても5秒だけ待つ */

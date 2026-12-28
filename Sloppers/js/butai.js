@@ -33,6 +33,7 @@ var Butai = (function () {
 
   /* 動きを先に作っておく順。左向きは鏡写しなので、右だけ作ればよい */
   var BASE = ['stand', 'walk', 'run', 'stand0>walk0', 'stand0>run0']; for (var i = 0; i < 8; i++) BASE.push('walk' + i + '>stand0', 'run' + i + '>stand0', 'walk' + i + '>run' + i);
+  var FIRST = ['stand', 'stand0>walk0', 'walk', 'stand0>run0', 'run'];      // 幕を開ける前に、絵までそろえておく動き
   function warm(ch) { BASE.forEach(function (n) { Motion.get(ch, n, 'right'); }); }
 
   function create(stage, nine) {
@@ -117,7 +118,9 @@ var Butai = (function () {
       u.look -= dt; if (u.look < 0 || !u.goal || gap(u.goal[0], u.goal[1], g.x, g.z) > 1.2) { u.look = rnd(0.2, 0.3); u.goal = [g.x, g.z]; u.path = Field.straight([u.x, u.z], [g.x, g.z]) ? null : Field.route(u.x, u.z, g.x, g.z); }
       while (u.path && u.path.length && gap(u.x, u.z, u.path[0][0], u.path[0][1]) < 0.08) u.path.shift(); if (u.path && !u.path.length) u.path = null;
       if (!u.path) { var q = state === 'fight' && detour(u, g); return q ? { x: q[0], z: q[1], left: gap(u.x, u.z, q[0], q[1]) + gap(q[0], q[1], g.x, g.z) } : { x: g.x, z: g.z, left: gap(u.x, u.z, g.x, g.z) }; }
-      var s = 0, x = u.x, z = u.z; u.path.forEach(function (p) { s += gap(x, z, p[0], p[1]); x = p[0]; z = p[1]; }); return { x: u.path[0][0], z: u.path[0][1], left: s };
+      /* 道の途中の点が敵の体の中にあると、着けずに足踏みする。横へずらして、体の外を通る */
+      var p0 = u.path[0], way = null; if (state === 'fight') { foes.forEach(function (f) { var w = Atari.half(f) + (u.ch.ride ? 1.08 : 0.63), a = p0[0] - f.x; if (!Atari.up(f) || Math.abs(a) >= w || Math.abs(p0[1] - f.z) >= 0.66) return; var X = f.x + (a < 0 ? -w : w); if (Field.walkable(X, p0[1])) u.path[0] = p0 = [X, p0[1]]; }); way = detour(u, { x: p0[0], z: p0[1] }); }
+      var s = 0, x = u.x, z = u.z; u.path.forEach(function (p) { s += gap(x, z, p[0], p[1]); x = p[0]; z = p[1]; }); return way ? { x: way[0], z: way[1], left: s } : { x: p0[0], z: p0[1], left: s };
     }
     /* len だけ、w の方へ進む。敵は回り込み、仲間とは少し離れる */
     function tread(u, w, len, dt) {
@@ -155,8 +158,10 @@ var Butai = (function () {
     function taken(u, x, z) { return team.some(function (o) { return o !== u && o.spot && Math.abs(o.spot[0] - x) < (o.ch.ride || u.ch.ride ? 1.5 : 1.0) && Math.abs(o.spot[1] - z) < 0.5; }); }
     /* 誰と、どこで戦うか。立てる所を全部並べて、近くて、仲間と重ならない所を選ぶ */
     function choose(u, away) {                                // away は、交代して下がる時
-      var best = null, far = u.ch.battle.far, L = live(); u.plan = rnd(0.7, 1.1);
-      function offer(f, x, z, side, s, waits) { if (!Field.walkable(x, z) || !Field.straight([x, z], [f.x, f.z]) || L.some(function (o) { return o !== f && Math.abs(o.x - x) < Atari.half(o) + (u.ch.ride ? 1.02 : 0.57) && Math.abs(o.z - z) < 0.64; })) return; if (taken(u, x, z)) { if (!waits) return; s += 6; } s += gap(u.x, u.z, x, z); if (!best || s < best.s) best = { s: s, foe: f, side: side, x: x, z: z, waits: !!waits }; }
+      var best = null, far = u.ch.battle.far, L = live(), jam = u.jam > now; u.plan = rnd(0.7, 1.1);
+      /* (x, z) までまっすぐ行く途中に、敵の体があるか。崖ぎわなどで敵に道をふさがれた時、同じ所を選び直して足踏みし続けないようにする */
+      function shut(x, z) { return L.some(function (o) { for (var t = 0.15; t <= 1; t += 0.05) if (Math.abs(u.x + (x - u.x) * t - o.x) < Atari.half(o) + 0.5 && Math.abs(u.z + (z - u.z) * t - o.z) < 0.6) return true; return false; }); }
+      function offer(f, x, z, side, s, waits) { if (!Field.walkable(x, z) || !Field.straight([x, z], [f.x, f.z]) || L.some(function (o) { return o !== f && Math.abs(o.x - x) < Atari.half(o) + (u.ch.ride ? 1.02 : 0.57) && Math.abs(o.z - z) < 0.64; })) return; if (taken(u, x, z)) { if (!waits) return; s += 6; } s += gap(u.x, u.z, x, z); if (jam && shut(x, z)) s += 14; if (!best || s < best.s) best = { s: s, foe: f, side: side, x: x, z: z, waits: !!waits }; }
       L.forEach(function (f) {
         var on = team.filter(function (o) { return o !== u && o.foe === f; }).length, st = Atari.stand(u.ch, f);
         [-1, 1].forEach(function (side) {
@@ -177,7 +182,7 @@ var Butai = (function () {
     }
     function battle(u, dt) {
       u.plan -= dt; u.cool -= dt;
-      if (!u.foe || !Atari.up(u.foe) || u.waits && u.plan < 0 || u.still > 0.7) { if (u.still > 0.7) { u.ban = u.foe; u.spot = null; } u.still = 0; choose(u); }
+      if (!u.foe || !Atari.up(u.foe) || u.waits && u.plan < 0 || u.still > 0.7) { if (u.still > 0.7) { u.ban = u.foe; u.spot = null; u.jam = now + 3; } u.still = 0; choose(u); }
       if (!u.foe) { walk(u, { x: u.x, z: u.z, v: 1 }, dt); return; }
       u.spot = [u.foe.x + u.off[0], u.foe.z + u.off[1]]; var run = u.ch.ride ? 5 : PACE * 1.04, x = u.x, z = u.z, moved = u.name !== 'stand', far = gap(u.x, u.z, u.spot[0], u.spot[1]);
       var there = u.name === 'stand' && far < (u.ch.battle.far ? 0.9 : 0.42); if (!there) { walk(u, { x: u.spot[0], z: u.spot[1], v: run }, dt); u.still = moved && gap(x, z, u.x, u.z) < 0.4 * dt ? u.still + dt : Math.max(0, u.still - dt); if (!Field.walkable(u.spot[0], u.spot[1])) u.foe = null; return; }
@@ -260,15 +265,23 @@ var Butai = (function () {
     }
 
     /* ===== 先に作っておく ===== 動き（数字）を作ってから、その絵を置き場に描く。どちらも、画面の合間に少しずつ */
-    var todo = [], draws = [], total = 0;
+    var todo = [], draws = [], total = 0, first = 1;
     function plans() { todo = []; ['attack', 'hurt', 'crit'].forEach(function (n) { team.forEach(function (u) { todo.push([u.ch, n]); }); }); }
     function cells() {
-      draws = []; function add(ch, n) { ['right', 'left'].forEach(function (d) { draws.push({ ch: ch, name: n, dir: d, i: 0 }); }); }
-      ['stand', 'run'].forEach(function (n) { team.forEach(function (u) { add(u.ch, n); }); }); ['stand', 'hurt', 'attack', 'move', 'down', 'rise'].forEach(function (n) { TEKI.forEach(function (t) { add(t, n); }); }); ['attack', 'hurt', 'walk', 'crit'].forEach(function (n) { team.forEach(function (u) { add(u.ch, n); }); }); total = draws.length;
+      draws = []; function add(ch, n) { (ch.left ? ['right', 'left'] : ['right']).forEach(function (d) {      // 左向きは、右向きの絵を裏返して貼る。左向きの髪を別に描く人だけ、両方描く
+         draws.push({ ch: ch, name: n, dir: d, i: 0 }); }); }
+      /* 使う順に並べる。始めの5つ（FIRST）がそろったら幕を開け、残りは動きながら描く */
+      function us(l) { l.forEach(function (n) { team.forEach(function (u) { add(u.ch, n); }); }); } function them(l) { l.forEach(function (n) { TEKI.forEach(function (t) { add(t, n); }); }); }
+      us(FIRST); first = draws.length;
+      us(BASE.filter(function (n) { return /^walk.>run/.test(n); })); them(['stand', 'move']); us(['attack']); them(['attack', 'hurt']); us(['hurt'].concat(BASE.filter(function (n) { return /.>stand0$/.test(n); }))); them(['down', 'rise']); us(['crit']); total = draws.length;
     }
     function bake(ms) {
       var end = performance.now() + ms; while (!api.paused && todo.length && performance.now() < end) { if (!stage.make(todo[0][0], todo[0][1], Math.max(0.1, end - performance.now()))) break; todo.shift(); }
-      while (draws.length && performance.now() < end) { var d = draws[0]; if (!d.ch.monster && !stage.make(d.ch, d.name, 0.1)) return; var c = Motion.get(d.ch, d.name, d.dir); if (!stage.ahead(d.ch, c, d.i)) return; d.i++; if (d.i >= c.frames.length) draws.shift(); }
+      /* 1つの動きは1人の係がまとめて描くので、係の数だけの動きを、並べて進める */
+      for (var j = 0, idle = 0; draws.length && performance.now() < end; j++) {
+        var wide = Math.min(Math.max(1, stage.lanes()), draws.length), n = j % wide, d = draws[n]; if (!d.ch.monster && !stage.make(d.ch, d.name, 0.1)) { if (++idle >= wide) return; continue; }
+        idle = 0; var c = Motion.get(d.ch, d.name, d.dir); if (!stage.ahead(d.ch, c, d.i)) return; d.i++; if (d.i >= c.frames.length) draws.splice(n, 1);
+      }
     }
 
     /* ===== 毎コマ =====
@@ -287,7 +300,7 @@ var Butai = (function () {
     var api = {
       paused: false, lead: lead,
       /* 立ちと走りの絵がそろった割合。0〜1。そろうまで待ってから始めると、始めの動きがなめらかになる */
-      get drawn() { var n = team.length * 4; return lim(1 - (draws.length - (total - n)) / n, 0, 1); }, advance: function (dt) { advance(dt); follow(dt); }, draw: draw, bake: bake,
+      get drawn() { return lim(1 - (draws.length - (total - first)) / first, 0, 1); }, advance: function (dt) { advance(dt); follow(dt); }, draw: draw, bake: bake,
       get team() { return team; }, get foes() { return foes; },
       /* 画面に出す、今の様子 */
       get info() { var to = lead.to, n = 0, p = Field.PLACES; p.forEach(function (q, i) { var o = p[n], x = war || (to ? { x: to[0], z: to[1] } : lead); if (gap(q[1], q[2], x.x, x.z) < gap(o[1], o[2], x.x, x.z)) n = i; }); return { state: state, place: p[n][0], left: war ? live().length + war.more : 0, wins: wins, downs: downs }; },
@@ -301,5 +314,5 @@ var Butai = (function () {
     gather(nine); [1, 3, 4, 6].slice(0, GROUPS).forEach(settle); onward(); follow(0); requestAnimationFrame(frame);
     return api;
   }
-  return { create: create, warm: warm };
+  return { create: create, warm: warm, BASE: BASE, EARLY: FIRST.concat(BASE.filter(function (n) { return /^walk.>run/.test(n); })) };
 })();

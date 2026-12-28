@@ -1,7 +1,7 @@
 {
-  "name": "野原の散歩",
-  "short_name": "野原の散歩",
-  "description": "ドット絵のミニキャラで、広い野原を歩く散歩シミュレーター",
+  "name": "ドットシミュレーター",
+  "short_name": "ドットシミュレーター",
+  "description": "ドット絵の9人が、広い野原を自分で歩いて戦うシミュレーター",
   "lang": "ja",
   "id": "./index.html",
   "start_url": "./index.html",

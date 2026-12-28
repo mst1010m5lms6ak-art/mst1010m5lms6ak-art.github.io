@@ -10,8 +10,8 @@
    目のまわり（OPEN）には、髪をかけない。髪が目に触れると、白目と髪がくっついて形が読めなくなる */
 var Eye = (function () {
   'use strict';
-  var NEAR = ['.EE', '.wE', '.wI'], FAR = 'EY.', TOP = 19, X = 14, XF = 19;      // 右を向いた時の、近い目の左上と、奥の目の列
-  var OPEN = { x0: 13, x1: 19, y0: 19, y1: 23 };                                 // 右を向いた時に、髪をかけない四角
+  var NEAR = ['.EE', '.wE', '.wI'], FAR = 'EY.', TOP = 19, X = 13, XF = 18;      // 右を向いた時の、近い目の左上と、奥の目の列
+  var OPEN = { x0: 13, x1: 19, y0: 19, y1: 22 };                                 // 右を向いた時に、髪をかけない四角
   function part() {
     var rows = [], x, y; for (y = 0; y < 3; y++) { var s = ''; for (x = 9; x < 23; x++) s += x === XF ? FAR[y] : NEAR[y][x - X] || '.'; rows.push(s); }
     return { x: 9, y: TOP, rows: rows };

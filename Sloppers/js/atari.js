@@ -1,4 +1,4 @@
-/* 攻撃が敵に当たる仕組みと、敵の暮らし。野原（walk.js）と検査のページ（kensa.html）が、同じ計算を使う。
+/* 攻撃が敵に当たる仕組みと、敵の暮らし。戦いの舞台（butai.js）と検査のページ（kensa.html）が、同じ計算を使う。
    見た目は何も描かない。長さは、書いていなければ 16ドットで1 の単位。
 
    決まり
@@ -34,6 +34,7 @@ var Atari = (function () {
   /* 狙う敵。前にいる一番近い敵。前にいなければ、すぐ後ろの敵（turn が true なら振り向く） */
   function seek(me, foes, p) {
     var best = null; foes.forEach(function (f) {
+      if (!up(f)) return;
       var a = (f.x - me.x) * me.d, dist = Math.abs(a), lim = p.range + half(f) + 0.02; if (Math.abs(f.z - me.z) > LANE || Math.abs((f.ground || 0) - (me.ground || 0)) > 0.4) return;
       if (a < 0) lim = Math.min(lim, 3.4); if (dist > lim) return; var s = dist + (a < 0 ? 9 : 0); if (!best || s < best.s) best = { s: s, foe: f, turn: a < 0 };
     });
@@ -63,33 +64,54 @@ var Atari = (function () {
   }
 
   /* ===== 敵の暮らし =====
-     敵は { ch, x, z, d, home, name, ct, clip, frame } 。普段はその場で息をして、時々、近くへ少しはう。人のそばでは動かず、人の方を向く。
-     動きは4つだけ。自分からは攻撃しない。体力も勝ち負けも無い（動きの attack は作ってあるので、決めたら使える） */
-  function born(ch, x, z, d) { var f = { ch: ch, x: x, z: z, y: 0, d: d || -1, home: [x, z], name: 'stand', ct: 0, wait: 2 + Math.random() * 3 }; show(f); return f; }
+     敵は { ch, x, z, d, home, name, ct, clip, frame, hp 残りの体力, cool 次に打つまでの秒 } 。
+     野に居る間は、その場で息をして、時々、近くへ少しはう。戦いが始まると（war を渡すと）、近い人の方を向いてはい寄り、届く所の人を打つ。
+     体力が 0 になると、溶けて地面へ染みこむ（down）。終わると gone が true になる。新しく出る時は、逆の順に盛り上がる（rise） */
+  function born(ch, x, z, d, name) { var f = { ch: ch, x: x, z: z, y: 0, d: d || -1, home: [x, z], name: name || 'stand', ct: 0, wait: 1 + Math.random() * 3, hp: ch.hp || 20, cool: 1.2 + Math.random() * 1.6, gone: false }; show(f); return f; }
   function set(f, n) { f.name = n; f.ct = 0; }
   function show(f) { f.clip = Motion.get(f.ch, f.name, f.d < 0 ? 'left' : 'right'); f.frame = Motion.at(f.clip, f.clip.loop ? f.ct : Math.min(f.ct, f.clip.dur - 1e-4)); f.y = (f.clip.frames[f.frame].air || 0) / 16; }
-  function strike(f, d) { f.d = -d; set(f, 'hurt'); show(f); }                 // 当たった。居場所は変えない
-  /* free(x, z, 今の x, 今の z) は、地形と、ほかの敵・人をよける。ふさがっていたら、その場で止まる */
-  function live(f, dt, me, free) {
-    var was = f.ct; f.ct += dt;
-    var near = me && Math.abs(me.x - f.x) < 4.5 && Math.abs(me.z - f.z) < 1.8;
+  function up(f) { return f.name !== 'down' && !f.gone; }                      // まだ戦えるか
+  /* 当たった。居場所は変えない。打つ直前まで来ている時は、ひるまずに打ち切る（ずっと打たれ続けて、何もできない敵にしない）。
+     power を渡すと体力が減る。倒れたら true */
+  function strike(f, d, power) {
+    if (!up(f)) return false; f.hp -= power || 0; f.cool = Math.min(f.cool, 0.9);
+    if (power && f.hp <= 0) { f.hp = 0; f.d = -d; set(f, 'down'); show(f); return true; }
+    if (f.name === 'rise' || f.name === 'attack' && f.ct > 0.18 && f.ct < f.clip.marks.hit + 0.05) return false; f.d = -d; set(f, 'hurt'); show(f); return false;
+  }
+  /* 敵の攻撃が届く長さ。体の中心から、人の中心まで。伸びた前の縁が、人の体へ少し入る */
+  function grasp(f) { return half(f) + (f.ch.size.reach || 8) / 16 + 0.36; }
+  /* free(x, z, 今の x, 今の z) は、地形と、ほかの敵・人をよける。ふさがっていたら、その場で止まる。
+     war は戦いの間だけ渡す: { heroes 人の一覧, may(f) 今、打ってよいか, mine(f) 近い武器の人が向かって来ているか, hit(f, 人) 人に当たった } */
+  function live(f, dt, me, free, war) {
+    var was = f.ct, foe = null, best = 1e9; f.ct += dt; f.cool -= dt;
+    if (war) war.heroes.forEach(function (u) { var s = Math.abs(u.x - f.x) + Math.abs(u.z - f.z) * 1.6; if (s < best) { best = s; foe = u; } });
+    var by = foe || me, near = !foe && me && Math.abs(me.x - f.x) < 4.5 && Math.abs(me.z - f.z) < 1.8;
     if (f.name === 'move') {
       var k = Motion.crawl(f.clip.go, f.ct)[0] - Motion.crawl(f.clip.go, was)[0], z = f.z + f.dz * k; if (k > 0) { shift(f, f.clip.go.far * k, f.d, free); if (free(f.x, z, f.x, f.z)) f.z = z; }
     }
+    if (f.name === 'attack' && foe && was < f.clip.marks.hit && f.ct >= f.clip.marks.hit) {      // 前にいる、一番近い人1人だけに当たる
+      var hit = null, lim = grasp(f) + 0.12; war.heroes.forEach(function (u) { var a = (u.x - f.x) * f.d; if (a > 0.2 && a < lim && Math.abs(u.z - f.z) < 0.75) { lim = a; hit = u; } }); if (hit) war.hit(f, hit);
+    }
     if (f.name === 'stand') {
-      f.wait -= dt; if (near && Math.abs(me.x - f.x) > 0.8 && f.ct > 0.4) f.d = me.x < f.x ? -1 : 1;
-      if (f.wait < 0) { f.wait = 2 + Math.random() * 4; if (!near) { var back = f.home[0] - f.x; f.d = Math.abs(back) > 2 ? (back < 0 ? -1 : 1) : Math.random() < 0.5 ? -1 : 1; f.dz = Math.max(-0.4, Math.min(0.4, f.home[1] - f.z + Math.random() - 0.5)); set(f, 'move'); } }
-    } else if (f.ct >= f.clip.dur) set(f, 'stand');
+      f.wait -= dt; if (by && (foe || near) && Math.abs(by.x - f.x) > 0.5 && f.ct > 0.25) f.d = by.x < f.x ? -1 : 1;
+      if (foe) {
+        var a = Math.abs(foe.x - f.x), b = Math.abs(foe.z - f.z);
+        if (a < grasp(f) && b < 0.7) { if (f.cool < 0 && f.ct > 0.3 && war.may(f)) { f.cool = 1.7 + Math.random() * 1.4; set(f, 'attack'); } }
+        else if (war.mine(f) && f.cool > -1.2) { }                           // 相手が向かって来ている時は、待ち構える。敵どうしが1か所に固まらない
+        else if (a > grasp(f) + 0.9 || b > 1.3) { if (f.ct > 0.5) { f.dz = Math.max(-0.6, Math.min(0.6, foe.z - f.z)); set(f, 'move'); } }
+        else if (f.cool < 0 && f.ct > 0.5) { f.dz = Math.max(-0.6, Math.min(0.6, foe.z - f.z)); set(f, 'move'); }      // 長い武器の人へは、もう1歩はい寄る
+      } else if (f.wait < 0) { f.wait = 2 + Math.random() * 4; if (!near) { var back = f.home[0] - f.x; f.d = Math.abs(back) > 2 ? (back < 0 ? -1 : 1) : Math.random() < 0.5 ? -1 : 1; f.dz = Math.max(-0.4, Math.min(0.4, f.home[1] - f.z + Math.random() - 0.5)); set(f, 'move'); } }
+    } else if (f.ct >= f.clip.dur) { if (f.name === 'down') { f.gone = true; f.ct = f.clip.dur; } else set(f, 'stand'); }
     show(f);
   }
   /* ほかの敵や人と重なる方へは進ませない。離れる方へは、いつでも進める */
   function clear(f, others, x, z) {
-    return others.every(function (o) { if (o === f) return true; var w = half(f) + (o.ch.monster ? half(o) : o.ch.ride ? 1.0 : 0.5), a = Math.abs(x - o.x); return a >= w || Math.abs(z - o.z) >= 0.6 || a >= Math.abs(f.x - o.x) && Math.abs(z - o.z) >= Math.abs(f.z - o.z); });
+    return others.every(function (o) { if (o === f || o.ch.monster && !up(o)) return true; var w = half(f) + (o.ch.monster ? half(o) : o.ch.ride ? 1.0 : 0.5), a = Math.abs(x - o.x); return a >= w || Math.abs(z - o.z) >= (o.ch.monster ? 1.3 : 0.6) || a >= Math.abs(f.x - o.x) && Math.abs(z - o.z) >= Math.abs(f.z - o.z); });
   }
   /* 歩いて敵を踏まないよう、敵のまわりを回り込む。進めない時は false */
   function around(me, foes, dt, free) {
     return foes.every(function (f) {
-      var u = (me.x - f.x) / (half(f) + (me.ch.ride ? 1.0 : 0.55)); if (Math.abs(u) >= 1) return true; var need = 0.62 * Math.sqrt(1 - u * u), v = me.z - f.z; if (Math.abs(v) >= need) return true;
+      if (!up(f)) return true; var u = (me.x - f.x) / (half(f) + (me.ch.ride ? 1.0 : 0.55)); if (Math.abs(u) >= 1) return true; var need = 0.62 * Math.sqrt(1 - u * u), v = me.z - f.z; if (Math.abs(v) >= need) return true;
       var to = f.z + (v < 0 ? -need : need), z = me.z + Math.max(-3 * dt, Math.min(3 * dt, to - me.z)); if (!free(me.x, z, me.x, me.z)) return false; me.z = z; return true;
     });
   }
@@ -110,5 +132,5 @@ var Atari = (function () {
     }
     return out;
   }
-  return { BITE: BITE, half: half, stand: stand, plan: plan, forget: forget, seek: seek, begin: begin, drive: drive, born: born, strike: strike, live: live, clear: clear, around: around, trial: trial };
+  return { BITE: BITE, half: half, stand: stand, plan: plan, forget: forget, seek: seek, begin: begin, drive: drive, born: born, strike: strike, up: up, grasp: grasp, live: live, clear: clear, around: around, trial: trial };
 })();

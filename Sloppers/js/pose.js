@@ -278,11 +278,11 @@ var Pose = (function () {
   }
   /* 動いている絵の1コマ。1秒60コマで動かすと、斜めの手足や影の境目で「1コマだけ色が変わって、すぐ戻る」ドットが出て、細かくちらついて見える。
      前と次のコマが同じ色で、このコマだけ違うドットを、前後の色に合わせる。手や武器が速く動いている所（2コマで5ドットより速い）では、残像が消えてしまうので何もしない。
-     描いた下描きは24枚まで覚えておくので、人と敵が交互に動いていても、順に見ていく間は1コマにつき1回しか描かない */
+     描いた下描きは72枚まで覚えておくので、人と敵が交互に動いていても、順に見ていく間は1コマにつき1回しか描かない */
   var near = [];
   function draft(ch, clip, i) {
     for (var j = 0; j < near.length; j++) if (near[j].clip === clip && near[j].i === i) return near[j].o;
-    var o = render(ch, clip.frames[i], { raw: true }); near.unshift({ clip: clip, i: i, o: o }); if (near.length > 24) near.pop(); return o;
+    var o = render(ch, clip.frames[i], { raw: true }); near.unshift({ clip: clip, i: i, o: o }); if (near.length > 72) near.pop(); return o;
   }
   function quick(a, b) {
     var A = a.K, C = b.K, most = 0; if (!A || !C) return false;

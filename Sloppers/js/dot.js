@@ -233,7 +233,7 @@ var Dot = (function () {
 
   /* 外側の1ドットに輪郭を付ける。色は隣の材質の「線」の色。
      光の当たる上と左は少し明るく、影側はほぼ黒。足の裏の下には付けない */
-  function outline(buf, pal, img, nrm) {
+  function outline(buf, pal, img, nrm, clear) {
     var w = buf.w;
     function solid(i) { return !!buf.mat[i] && buf.mat[i] !== 'thread'; }
     for (var y = 0; y <= buf.foot; y++) for (var x = 0; x < w; x++) {
@@ -248,6 +248,7 @@ var Dot = (function () {
       if (x > 0 && x < w - 1 && solid(i - 1) && solid(i + 1) && buf.grp[i - 1] !== buf.grp[i + 1]) lit = 0.8;
       var m = buf.mat[from]; if (!pal[m] || m === 'eye') m = 'skin';
       var a = pal[m][0], b = pal[m][1];
+      if (clear) { a = pal[m][2].map(function (v) { return v * 0.50; }); b = pal[m][2]; }      // 透ける物の縁は、黒くしない。黒い線で囲むと、中が詰まって見える
       put(img, i, a.map(function (v, k) { return Math.round(v + (b[k] - v) * lit); }));
       putNormal(nrm, i, normalOf(buf, from));
     }
@@ -267,9 +268,9 @@ var Dot = (function () {
       else if (m === 'eye') put(img, i, pal.eye[buf.mark[i]]);
       else put(img, i, pal[m][T[i]]);
     }
-    if (stage >= 6) outline(buf, pal, img, nrm);
+    if (stage >= 6) outline(buf, pal, img, nrm, o.clear);
     /* 透ける物は、街灯や日の光で面ごとに明暗が割れない。面の向きを、ほとんど正面にそろえておく */
-    if (o.clear) for (i = 0; i < nrm.data.length; i += 4) if (nrm.data[i + 3]) { nrm.data[i] = 128 + (nrm.data[i] - 128) * 0.2; nrm.data[i + 1] = 128 + (nrm.data[i + 1] - 128) * 0.2; nrm.data[i + 2] = 250; }
+    if (o.clear) for (i = 0; i < nrm.data.length; i += 4) if (nrm.data[i + 3]) { if (o.clear < 1 && buf.mat[i >> 2] && buf.mat[i >> 2] !== 'eye' && buf.mat[i >> 2] !== 'metal') img.data[i + 3] = Math.round(255 * o.clear); nrm.data[i] = 128 + (nrm.data[i] - 128) * 0.2; nrm.data[i + 1] = 128 + (nrm.data[i + 1] - 128) * 0.2; nrm.data[i + 2] = 250; }
     if (o.raw) return { color: img, normal: nrm };
     var cv = document.createElement('canvas'), nc = document.createElement('canvas');
     cv.width = nc.width = buf.w; cv.height = nc.height = buf.h;

@@ -64,8 +64,8 @@ CHARAS.push({
     right: { windup: { w: [-6.0, 5, 18.4], weapon: [-60] }, windup1: { w: [-7.6, 4.4, 17.4], weapon: [-84] }, crouch: { w: [-7, 4.8, 12.4], weapon: [-100] } },
     attack: { keys: [[0, 'stand0'], [0.11, 'windup'], [0.17, 'windup1'], [0.20, 'windup1'], [0.24, 'swing'], [0.275, 'hit'], [0.32, 'thru'], [0.48, 'thru'], [0.70, 'stand0']],
       show: [0.06, 0.58], fast: [0.04, 0.35], marks: { hit: 0.27 } },
-    crit: { keys: [[0, 'stand0'], [0.14, 'low'], [0.42, 'low1'], [0.475, 'under'], [0.52, 'cutup'], [0.58, 'cutup1'], [0.66, 'windup1'], [0.70, 'windup1'], [0.74, 'swing'], [0.775, 'hit'], [0.82, 'thru'], [0.92, 'windup1'], [0.97, 'windup1'], [1.04, 'smash'], [1.10, 'smash1'], [1.44, 'smash1'], [1.68, 'stand0']],
-      show: [0.08, 1.54], fast: [0.06, 1.12], marks: { charge: 0.14, cut: 0.51, cut2: 0.77, smash: 1.035 } },
+    crit: { keys: [[0, 'stand0'], [0.14, 'low'], [0.42, 'low1'], [0.475, 'under'], [0.52, 'cutup'], [0.57, 'cutup1'], [0.63, 'cutup2'], [0.72, 'windup1'], [0.76, 'windup1'], [0.80, 'swing'], [0.835, 'hit'], [0.88, 'thru'], [0.98, 'windup1'], [1.03, 'windup1'], [1.10, 'smash'], [1.16, 'smash1'], [1.50, 'smash1'], [1.74, 'stand0']],
+      show: [0.08, 1.60], fast: [0.06, 1.18], marks: { charge: 0.14, cut: 0.53, cut2: 0.83, smash: 1.095 } },
     leap: { keys: [[0, 'stand0'], [0.12, 'crouch'], [0.16, 'crouch'], [0.24, 'rise'], [0.42, 'apex'], [0.49, 'apex'], [0.555, 'smash'], [0.61, 'smash1'], [0.86, 'smash1'], [1.10, 'stand0']],
       show: [0.07, 0.97], fast: [0.05, 0.63], air: [0.19, 0.55, 17, 0.7], marks: { off: 0.19, hit: 0.55, land: 0.55 } }
   }

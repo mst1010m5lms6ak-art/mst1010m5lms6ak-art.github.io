@@ -185,11 +185,11 @@ textarea{width:100%;height:430px;font:14px/1.15 Consolas,Menlo,monospace;letter-
   function draw2() {
     var ch = shown(), info = '';
     [['playL', 'left', -1], ['playR', 'right', 1]].forEach(function (q) {
-      var c = $(q[0]), g = c.getContext('2d'), clip = Motion.get(ch, P.name, q[1]), i = Motion.at(clip, P.t), f = clip.frames[i], v = /run/.test(P.name) ? Motion.speed('run', ch) : /walk/.test(P.name) ? Motion.speed('walk', ch) : 0;
+      var c = $(q[0]), g = c.getContext('2d'), clip = Motion.get(ch, P.name, q[1]), i = Motion.at(clip, P.t), f = clip.frames[i], go = 16 * (/run|walk/.test(P.name) ? Motion.speed(P.name, ch) * P.t : Motion.dash(ch, P.name, P.t));
       c.width = SZ.w; c.height = SZ.h + UP; g.clearRect(0, 0, c.width, c.height);
       /* 地面の印。体の進む速さで流すので、足がすべっていないか分かる */
       g.fillStyle = '#5d6b59'; g.fillRect(0, UP + 70, SZ.w, 1);
-      for (var x = -16; x < SZ.w + 16; x += 8) g.fillRect(Math.round(x - q[2] * (v * P.t * 16 % 8)), UP + 71, 3, 1);
+      for (var x = -16; x < SZ.w + 16; x += 8) g.fillRect(Math.round(x - q[2] * (go % 8)), UP + 71, 3, 1);
       if (f.air) { g.fillRect(40, UP + 69, 16, 1); }
       g.drawImage(picture(ch, clip, i), 0, UP - Math.round(f.air || 0));
       if (P.spot) spots(g, ch, f);

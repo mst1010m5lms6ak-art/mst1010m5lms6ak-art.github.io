@@ -16,7 +16,7 @@ var Stage = (function () {
   var TALL = 1 / Math.cos(V.pitch), MAXH = 1700, LAMPS = 4;
   var TIMES = {
     day:   { amb: [0.58, 0.63, 0.74], sun: [0.50, 0.45, 0.30], dir: [0.46, -0.34], from: [-0.55, 0.58, 0.60], shadow: 0.40, glow: 0,    self: 0.10, far: [0.62, 0.74, 0.78], water: [0.20, 0.44, 0.56], shine: [0.80, 0.93, 0.95], cloud: 0.34 },
-    dusk:  { amb: [0.50, 0.42, 0.56], sun: [0.56, 0.36, 0.17], dir: [1.10, -0.24], from: [-0.88, 0.25, 0.40], shadow: 0.42, glow: 0.7,  self: 0.12, far: [0.80, 0.50, 0.40], water: [0.34, 0.30, 0.46], shine: [1.00, 0.76, 0.50], cloud: 0.25 },
+    dusk:  { amb: [0.50, 0.42, 0.56], sun: [0.56, 0.36, 0.17], dir: [1.10, -0.24], from: [-0.88, 0.25, 0.40], shadow: 0.42, glow: 0.4,  self: 0.12, far: [0.80, 0.50, 0.40], water: [0.34, 0.30, 0.46], shine: [1.00, 0.76, 0.50], cloud: 0.25 },
     night: { amb: [0.30, 0.37, 0.60], sun: [0.07, 0.10, 0.17], dir: [0.34, -0.26], from: [-0.55, 0.58, 0.60], shadow: 0.36, glow: 1.9, self: 0.20, far: [0.07, 0.10, 0.20], water: [0.07, 0.14, 0.28], shine: [0.46, 0.60, 0.84], cloud: 0.20 }
   };
 
@@ -163,7 +163,7 @@ var Stage = (function () {
       list.forEach(function (p, i) { var q = pack.at[p[0]]; a.set([p[1], F.height(p[1], p[2]), p[2], p[3], q[2] / 2 / PPU, q[3] / PPU, 0, p[0] === 'lamp' ? 2 : 0, q[0], q[1], q[0] + q[2], q[1] + q[3]], i * 12); });
       return { n: list.length, b: buffer(a), z: list.map(function (p) { return p[2]; }) };
     }
-    var B = F.BRIDGE, rails = []; for (var rx = B[0]; rx < B[1] - 0.1; rx += 2) [[B[2] + 0.05], [B[3] - 0.03]].forEach(function (z) { rails.push(['rail', rx + 1, z[0], 0]); });
+    var B = F.BRIDGE, rails = []; for (var rx = B[0]; rx < B[1] - 0.1; rx += 2) [[B[2] + 0.05], [B[3] - 0.03]].forEach(function (z) { rails.push(['rail', Math.min(rx, B[1] - 2) + 1, z[0], 0]); });
     var all = F.props.concat(rails).sort(function (a, b) { return a[2] - b[2]; }), green = cards(all), solid = cards(all.filter(function (p) { return p[5]; }));
     var mirror = cards(all.filter(function (p) { return p[0] === 'rail' || pack.at[p[0]][3] > 20 && [[0, 0.6], [0, 1.6], [0, 3], [1.5, 1.5], [-1.5, 1.5]].some(function (o) { return F.waterAt(p[1] + o[0], p[2] + o[1]) > 0; }); }));
     function first(a, z) { var lo = 0, hi = a.length; while (lo < hi) { var m = (lo + hi) >> 1; if (a[m] < z) lo = m + 1; else hi = m; } return lo; }

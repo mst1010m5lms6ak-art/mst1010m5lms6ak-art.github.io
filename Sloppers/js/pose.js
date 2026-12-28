@@ -127,6 +127,7 @@ var Pose = (function () {
      車輪は軸の無い輪。外から、タイヤ、光る帯の付いた縁、空洞。目印（帯の切れ目）が回って見える。
      車体は横から見た設計図。右から見た絵と左から見た絵を別に描き、傾けた分だけ、後ろの車輪の軸を中心に回す */
   var WHEEL = { r: 7.5, rear: -14.5, front: 16.5, marks: 5 }; WHEEL.step = 2 * Math.PI * WHEEL.r / WHEEL.marks;      // step 目印から目印までの、地面の上の長さ
+  WHEEL.tip = function (a) { return a < 0 ? (WHEEL.front - WHEEL.rear) * Math.sin(-a * Math.PI / 180) : 0; };      // 前のめりの時に、後輪が浮く高さ
   function wheel(cx, cy, turn) {
     var dots = [], X = Math.round(cx), Y = Math.round(cy);
     for (var y = -7; y < 8; y++) for (var x = -7; x < 8; x++) {
@@ -138,13 +139,13 @@ var Pose = (function () {
   }
   function bikeParts(ch, fr) {
     var R = ch.ride, d = fr.d, b = fr.p.bike || [0, 0], a = b[1] * Math.PI / 180 * d, c = Math.cos(a), s = Math.sin(a), art = R[d > 0 ? 'artR' : 'artL'], dots = [], turn = (fr.spin || 0) * d;
-    var px = 15.5 + WHEEL.rear * d, py = 45.5 - WHEEL.r, sink = Math.round(b[0]), long = (WHEEL.front - WHEEL.rear) * d;
+    var px = 15.5 + WHEEL.rear * d, base = 45.5 - WHEEL.r, py = base - Math.round(WHEEL.tip(b[1])), sink = Math.round(b[0]), long = (WHEEL.front - WHEEL.rear) * d;
     for (var y = -34; y < 30; y++) for (var x = -46; x < 47; x++) {
-      var u = Math.round(px + x * c - y * s) - art.x, v = Math.round(py + x * s + y * c) - art.y, r = art.rows[v], l = r && r[u]; if (!l || l === '.') continue;
+      var u = Math.round(px + x * c - y * s) - art.x, v = Math.round(base + x * s + y * c) - art.y, r = art.rows[v], l = r && r[u]; if (!l || l === '.') continue;
       var t = v, e = v; while (t > 0 && (art.rows[t - 1][u] || '.') !== '.') t--; while (e < art.rows.length - 1 && (art.rows[e + 1][u] || '.') !== '.') e++;
       dots.push([px + x, py + y + sink, l, 0.1, e > t ? ((v - t) / (e - t) - 0.55) * 1.3 : -0.3]);
     }
-    return [[wheel(px, py, turn), { grp: 'bike' }], [wheel(px + long * c, py - long * d * s * d, turn), { grp: 'bike' }], [{ dots: dots }, { grp: 'bike', cast: 'down' }]];
+    return [[wheel(px, py, turn + (fr.burn || 0) * d), { grp: 'bike' }], [wheel(px + long * c, py - long * d * s * d, turn), { grp: 'bike' }], [{ dots: dots }, { grp: 'bike', cast: 'down' }]];
   }
 
   /* ===== 体を組み立てる =====
@@ -267,11 +268,13 @@ var Pose = (function () {
     return Dot.render(build(ch, fr, o.lid), ch.colors, opt);
   }
   /* 効果を付ける場所。足元の真ん中を [0, 0] とした [右が正, 上が正]（ドット）。効果そのものはここでは描かない。
-     tip 武器の先（弓は矢の出る所、銃は銃口）、right 右手、left 左手、hand 利き手、shield 盾（無ければ null）、chest 胸、head 頭、angle 武器の向き（度。0 が真上） */
+     tip 武器の先（弓は矢の出る所、銃は銃口）、right 右手、left 左手、hand 利き手、shield 盾（無ければ null）、chest 胸、head 頭、angle 武器の向き（度。0 が真上）
+     乗り物の人だけ: nose 前輪の先、back 後輪が地面に着く所 */
   function sockets(ch, fr) {
     var K = fr.K, w = ch.battle && ch.battle.weapon, air = fr.air || 0, o = {}, left = fr.p.main === 'L', main = left ? K.armL : K.armR, other = left ? K.armR : K.armL;
     function at(v) { return [v[0], v[2] + air]; }
     o.right = at(K.armR.H); o.left = at(K.armL.H); o.hand = at(main.H); o.chest = at(K.chest); o.head = [K.head[0], K.head[2] + 8 + air]; o.tip = null; o.angle = 0; o.shield = K.dir && ch.battle && ch.battle.shield ? at(other.H) : null;
+    if (ch.ride) { var b = (fr.p.bike || [0, 0])[1], q = b * Math.PI / 180, W = WHEEL, up = W.tip(b) + air, L = W.front - W.rear; o.nose = [(W.rear + L * Math.cos(q) + W.r) * fr.d, W.r + L * Math.sin(q) + up]; o.back = [W.rear * fr.d, up]; }
     if (K.dir && w) {
       var h = w.bow ? other.H : main.H, u = w.bow ? [K.dir[2] * fr.d, 0, -K.dir[0] * fr.d] : K.dir, n = w.reach || w.grip[1];
       o.tip = [h[0] + u[0] * n, h[2] + u[2] * n + air]; o.angle = Math.atan2(u[0], u[2]) * 180 / Math.PI;

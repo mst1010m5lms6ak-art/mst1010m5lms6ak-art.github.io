@@ -1,4 +1,4 @@
-/* 武器と、武器を使う3つの動き（attack 攻撃・crit クリティカル攻撃・leap ジャンプ攻撃）、それに敵。
+/* 武器と、武器を使う3つの動き（attack 攻撃・crit クリティカル攻撃・leap ジャンプ攻撃）。
    待機・歩く・走る・パンチ・キックは全員共通の素手なので、ここには書かない（motion.js の FREE）。
 
    武器の絵 weapon
@@ -28,8 +28,8 @@
     right: { crouch: { w: [-7, 4.8, 12.4], weapon: [-106] } },
     attack: { keys: [[0, 'stand0'], [0.13, 'windup'], [0.21, 'windup1'], [0.25, 'windup1'], [0.29, 'swing'], [0.325, 'hit'], [0.37, 'thru'], [0.56, 'thru'], [0.78, 'stand0']],
       show: [0.07, 0.65], fast: [0.05, 0.40], marks: { hit: 0.32 } },
-    crit: { keys: [[0, 'stand0'], [0.16, 'low'], [0.50, 'low1'], [0.555, 'under'], [0.60, 'cutup'], [0.66, 'cutup1'], [0.78, 'windup1'], [0.84, 'windup1'], [0.915, 'smash'], [0.98, 'smash1'], [1.36, 'smash1'], [1.62, 'stand0']],
-      show: [0.08, 1.48], fast: [0.06, 1.00], marks: { charge: 0.14, cut: 0.59, smash: 0.905 } },
+    crit: { keys: [[0, 'stand0'], [0.16, 'low'], [0.50, 'low1'], [0.555, 'under'], [0.60, 'cutup'], [0.655, 'cutup1'], [0.74, 'cutup2'], [0.86, 'windup1'], [0.92, 'windup1'], [0.995, 'smash'], [1.06, 'smash1'], [1.44, 'smash1'], [1.70, 'stand0']],
+      show: [0.08, 1.56], fast: [0.06, 1.08], marks: { charge: 0.14, cut: 0.61, smash: 0.985 } },
     leap: { keys: [[0, 'stand0'], [0.13, 'crouch'], [0.18, 'crouch'], [0.26, 'rise'], [0.43, 'apex'], [0.50, 'apex'], [0.57, 'smash'], [0.63, 'smash1'], [0.92, 'smash1'], [1.16, 'stand0']],
       show: [0.08, 1.03], fast: [0.06, 0.65], air: [0.21, 0.56, 15, 0.7], marks: { off: 0.21, hit: 0.565, land: 0.565 } }
   };

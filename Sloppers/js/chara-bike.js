@@ -1,5 +1,6 @@
 /* ===== 9. 高架の保線員 — 近未来の高架道路を見回る人。いつもバイクに乗っている。右利き =====
-   蛍光の黄緑の安全ベスト、水色の反射帯、額へ上げた保護眼鏡、右腕だけ機械の義手。武器は、伸び縮みする誘導棒。
+   蛍光の黄緑の安全ベスト、水色の反射帯、額へ上げた保護眼鏡、右腕だけ機械の義手。
+   攻撃は、バイクごとの突進。誘導棒は、クリティカル攻撃のとどめだけに使う。
    待機から攻撃まで、全部の動きをバイクに乗ったまま行う。待機でも足を着かない（自分で釣り合いを取るバイク）。
 
    ride  乗り物の決まり
@@ -7,7 +8,7 @@
      marks  歩く・走るの1周で、車輪の目印がいくつ進むか。進む速さもここから決まる
      artR, artL   車体の設計図。右から見た絵と、左から見た絵。x, y は左上の位置。車輪は pose.js が描く
      pose   姿勢。数字は水平なバイクの上の位置 [前, 手前, 高さ]。素手は n と f、誘導棒を持つ時は w と o。
-            bike [沈み, 前輪を上げる角度]
+            bike [沈み, 前輪を上げる角度（負なら前のめりで、後輪が浮く）]
      right  右を向く時だけ変える項目（誘導棒の手が手前になる） */
 (function () {
   var FEET = { near: [0.6, 3.3, 2.4, 0, 12], far: [0.8, -3.2, 2.4, 0, 4] }, NG = [6.4, 3.9, 17.0], FG = [6.6, -3.3, 17.2];      // 足置きと、手前・奥の握り
@@ -119,39 +120,40 @@
         kick: { hip: [3.6, 15.6], lean: -8, head: [0, 0], feet: { near: [14.4, 4.6, 14.4, -64, 12], far: FEET.far }, n: [-1.6, 6.4, 17.0], f: FG, lid: 4, bike: [1, 0] },
         kick1: { hip: [3.8, 15.6], lean: -9, head: [0, 0], feet: { near: [14.8, 4.6, 14.8, -64, 12], far: FEET.far }, n: [-2.0, 6.4, 16.8], f: FG, lid: 4, bike: [0.6, 0] },
         fold: { hip: [0.8, 15.4], lean: 2, head: [0, 0], feet: { near: [7.6, 5.0, 10.0, -10, 14], far: FEET.far }, n: [-3.2, 6.2, 16.4], f: FG, lid: 4 },
-        /* 誘導棒。左を向くと右手は奥なので、溜めは腰の後ろへ低く引く */
-        windup: { hip: [-3.8, 14.0], lean: 8, twist: -8, feet: FEET, o: NG, w: [-4.0, -5.0, 17.0], weapon: [-74], lid: 4, bike: [0.8, 0] },
-        windup1: { hip: [-4.2, 13.8], lean: 6, twist: -10, feet: FEET, o: NG, w: [-6.0, -5.0, 15.6], weapon: [-92], lid: 4, bike: [1.2, 0] },
-        swing: { hip: [-1.4, 14.2], lean: 14, head: [1, 0], feet: FEET, o: NG, w: [6.4, -4.2, 21.6], weapon: [34], lid: 4, bike: [1, 0] },
-        hit: { hip: [-0.4, 14.2], lean: 24, twist: 6, head: [1, 0], feet: FEET, o: NG, w: [11.4, -3.6, 15.6], weapon: [98], lid: 4, bike: [2, 0] },
-        thru: { hip: [-0.2, 14.0], lean: 26, twist: 8, head: [1, 0], feet: FEET, o: NG, w: [10.6, -3.6, 13.6], weapon: [118], lid: 4, bike: [2.2, 0] },
-        /* クリティカル: 深く沈んで後輪を空回りさせる → 前輪を高く上げて止める → 落ちる勢いで叩く */
-        sink: { hip: [-4.6, 12.8], lean: 24, head: [1, 1], feet: FEET, o: NG, w: [-6.4, -5.0, 14.6], weapon: [-98], lid: 4, bike: [2.4, 0] },
+        /* 突進。両手とも握りから離さない。coil 尻を引いて伏せ、後輪を空回りさせる → dash 前輪が少し浮く勢いで飛び出す → bang ぶつかって前のめり（後輪が浮き、尻が前へ出る） → drop 後輪が落ちて沈む */
+        coil: { hip: [-5.2, 13.2], lean: 26, head: [1.4, 1], feet: FEET, n: NG, f: FG, lid: 4, bike: [2.2, 0] },
+        coil1: { hip: [-5.8, 12.8], lean: 30, head: [1.6, 1.2], feet: FEET, n: NG, f: FG, lid: 4, bike: [2.8, 0] },
+        dash: { hip: [-5.0, 13.2], lean: 34, head: [1.8, 1.2], feet: FEET, n: NG, f: FG, lid: 4, bike: [1.6, 9] },
+        dash1: { hip: [-4.8, 13.2], lean: 36, head: [2.0, 1.4], feet: FEET, n: NG, f: FG, lid: 4, bike: [1.0, 3] },
+        bang: { hip: [-1.6, 14.2], lean: 26, head: [2.0, 0.6], feet: FEET, n: NG, f: FG, lid: 4, bike: [1.8, -8] },
+        bang1: { hip: [-1.2, 14.4], lean: 24, head: [1.8, 1.0], feet: FEET, n: NG, f: FG, lid: 4, bike: [1.4, -11] },
+        drop: { hip: [-3.4, 13.2], lean: 15, head: [0.8, 0.6], feet: FEET, n: NG, f: FG, lid: 4, bike: [2.6, 0] },
+        /* 跳ぶ突進: 前輪から跳び出し、頂点で前を下げ、前輪から落ちて当てる */
+        hop: { hip: [-2.6, 15.2], lean: 16, head: [0.6, -0.6], feet: FEET, n: NG, f: FG, lid: 0, bike: [-0.6, 18] },
+        top: { hip: [-3.2, 15.4], lean: 20, head: [1.2, 0], feet: FEET, n: NG, f: FG, lid: 4, bike: [-0.8, 9] },
+        dive: { hip: [-3.6, 15.2], lean: 28, head: [1.8, 0.6], feet: FEET, n: NG, f: FG, lid: 4, bike: [-0.6, -11] },
+        land: { hip: [-2.6, 12.8], lean: 27, head: [1.6, 1.4], feet: FEET, n: NG, f: FG, lid: 4, bike: [3.0, 0] },
+        /* クリティカルのとどめ: 前輪を高く上げて止める → 落ちる勢いで、前輪と誘導棒を同時に叩きつける */
         rear: { hip: [-3.6, 13.6], lean: 20, twist: -8, feet: FEET, o: NG, w: [-1.6, -4.6, 22.6], weapon: [-52], lid: 4, bike: [0, 25] },
         rear1: { hip: [-3.8, 13.6], lean: 20, twist: -10, feet: FEET, o: NG, w: [-2.4, -4.6, 22.6], weapon: [-60], lid: 4, bike: [0, 28] },
         slam: { hip: [0.2, 14.0], lean: 28, twist: 8, head: [1, 0], feet: FEET, o: NG, w: [11.4, -3.4, 13.0], weapon: [114], lid: 4, bike: [2.6, 0] },
-        slam1: { hip: [0.2, 13.4], lean: 31, twist: 10, head: [1, 1], feet: FEET, o: NG, w: [10.6, -3.4, 11.4], weapon: [126], lid: 4, bike: [2.8, 0] },
-        /* ジャンプ攻撃: 沈んで跳ね、足置きに立ち、両輪で着くと同時に叩く */
-        hop: { hip: [-1.8, 15.2], lean: 14, head: [0, -1], feet: FEET, o: NG, w: [-1.6, -4.6, 21.0], weapon: [-60], lid: 0, bike: [-0.6, 17] },
-        top: { hip: [-1.6, 15.6], lean: 10, twist: -8, feet: FEET, o: NG, w: [-1.8, -4.4, 23.2], weapon: [-66], lid: 4, bike: [-0.8, 12] }
+        slam1: { hip: [0.2, 13.4], lean: 31, twist: 10, head: [1, 1], feet: FEET, o: NG, w: [10.6, -3.4, 11.4], weapon: [126], lid: 4, bike: [2.8, 0] }
       },
       right: {
-        windup: { twist: 8, o: FG, w: [-6.2, 5.2, 21.6], weapon: [-46] }, windup1: { twist: 12, o: FG, w: [-7.4, 4.8, 21.4], weapon: [-66] },
-        swing: { twist: -6, o: FG, w: [5.6, 5.4, 21.8], weapon: [30] }, hit: { twist: -14, o: FG, w: [11.2, 4.2, 15.6] }, thru: { twist: -16, o: FG, w: [10.4, 4.0, 13.6] },
-        sink: { twist: 12, o: FG, w: [-8.4, 4.8, 14.6] }, rear: { twist: 10, o: FG, w: [-6.0, 5.0, 23.0], weapon: [-44] }, rear1: { twist: 12, o: FG, w: [-6.8, 4.8, 23.0], weapon: [-54] },
-        slam: { twist: -14, o: FG, w: [11.2, 4.2, 13.0] }, slam1: { twist: -16, o: FG, w: [10.4, 4.0, 11.4] },
-        hop: { twist: 8, o: FG, w: [-6.0, 5.0, 21.6], weapon: [-52] }, top: { twist: 12, o: FG, w: [-6.4, 4.8, 23.6], weapon: [-60] }
+        rear: { twist: 10, o: FG, w: [-6.0, 5.0, 23.0], weapon: [-44] }, rear1: { twist: 12, o: FG, w: [-6.8, 4.8, 23.0], weapon: [-54] },
+        slam: { twist: -14, o: FG, w: [11.2, 4.2, 13.0] }, slam1: { twist: -16, o: FG, w: [10.4, 4.0, 11.4] }
       }
     },
     battle: {
       type: 'baton', heavy: true,
       weapon: { grip: [1, 15], rows: ['.D.', 'DDd'].concat(repeat('DDd', 9), ['GGo', 'GGo', 'lll', '.l.', '.l.', '.l.', '.g.']) },
-      attack: { keys: [[0, 'stand0'], [0.14, 'windup'], [0.23, 'windup1'], [0.28, 'windup1'], [0.33, 'swing'], [0.37, 'hit'], [0.42, 'thru'], [0.62, 'thru'], [0.88, 'stand0']],
-        show: [0.08, 0.74], fast: [0.06, 0.45], marks: { hit: 0.365 } },
-      crit: { keys: [[0, 'stand0'], [0.18, 'sink'], [0.52, 'sink'], [0.72, 'rear'], [0.94, 'rear1'], [1.02, 'slam'], [1.09, 'slam1'], [1.50, 'slam1'], [1.80, 'stand0']],
-        show: [0.10, 1.64], fast: [0.08, 1.12], marks: { charge: 0.18, smash: 1.015 }, spin: [0.16, 1.02, 16] },
-      leap: { keys: [[0, 'stand0'], [0.15, 'sink'], [0.21, 'sink'], [0.31, 'hop'], [0.46, 'top'], [0.55, 'top'], [0.62, 'slam'], [0.69, 'slam1'], [1.02, 'slam1'], [1.28, 'stand0']],
-        show: [0.09, 1.14], fast: [0.07, 0.71], air: [0.25, 0.615, 15, 0.7], marks: { off: 0.25, hit: 0.615, land: 0.615 } }
+      /* dash [走り出し, 最高の速さになる, ぶつかる, 止まる, 車輪の目印の数]。進む距離もここから決まる / burn [始まり, 終わり, 目印の数] 後輪だけの空回り */
+      attack: { keys: [[0, 'stand0'], [0.14, 'coil'], [0.28, 'coil1'], [0.36, 'dash'], [0.54, 'dash1'], [0.60, 'bang'], [0.66, 'bang1'], [0.72, 'bang1'], [0.84, 'drop'], [1.08, 'stand0']],
+        fast: [0.06, 0.86], marks: { charge: 0.12, hit: 0.575 }, dash: [0.28, 0.38, 0.575, 0.70, 9], burn: [0.10, 0.34, 4] },
+      crit: { keys: [[0, 'stand0'], [0.16, 'coil'], [0.52, 'coil1'], [0.60, 'dash'], [0.84, 'dash1'], [0.90, 'bang'], [0.96, 'bang1'], [1.14, 'rear'], [1.26, 'rear1'], [1.34, 'slam'], [1.41, 'slam1'], [1.76, 'slam1'], [2.04, 'stand0']],
+        show: [1.05, 1.90], fast: [0.08, 1.44], marks: { charge: 0.14, cut: 0.875, smash: 1.335 }, dash: [0.52, 0.62, 0.875, 1.00, 14], burn: [0.12, 0.58, 11] },
+      leap: { keys: [[0, 'stand0'], [0.14, 'coil'], [0.22, 'coil1'], [0.33, 'hop'], [0.46, 'top'], [0.60, 'dive'], [0.68, 'dive'], [0.75, 'land'], [0.96, 'land'], [1.24, 'stand0']],
+        fast: [0.07, 0.80], air: [0.27, 0.68, 15, 0.7], marks: { off: 0.27, hit: 0.68, land: 0.68 }, dash: [0.20, 0.30, 0.68, 0.90, 12], burn: [0.10, 0.24, 2] }
     }
   });
 })();

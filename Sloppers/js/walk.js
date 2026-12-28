@@ -4,7 +4,7 @@
    効果（火花、光、飛ぶ矢や弾、揺れ、土ぼこり、音）は、ここには何も無い。別に作る。
    代わりに「今、どこで、何が起きたか」を on(する事) で知らせる。知らせの中身:
      type  appear 武器が出た / vanish 武器が消えた / charge 溜め始め / shoot 放った / hit 振りや拳が一番伸びた瞬間 / off 踏み切り / land 着地
-     who, kind   誰の、どの動きか          weapon  sword greatsword spear bow gun staff baton none
+     who, kind   誰の、どの動きか          weapon  sword greatsword spear bow gun staff baton bike（突進）
      pos, dir    場所 [横, 地面からの高さ, 奥行き]（16ドットで1）と、向き（1 右、-1 左）
      angle       武器の角度（上が0、右へ倒すと増える） / power 強さの目安 1 軽い 2 普通 3 重い 4 クリティカル
    当たった瞬間に止めたい時は、効果の側から freeze(秒) を呼ぶ。 */
@@ -30,15 +30,15 @@ var Walk = (function () {
 
     /* ===== 出来事を知らせる ===== */
     function tell(type, spot, o) {
-      if (!hooks.length) return; var s = Pose.sockets(me.ch, me.clip.frames[me.frame]), v = s[spot] || s.chest;
-      var e = { type: type, who: me.ch.name, kind: name, weapon: me.ch.battle.type, dir: me.d, pos: [me.x + v[0] / 16, v[1] / 16, me.z], angle: s.angle }; for (var k in o || {}) e[k] = o[k]; hooks.slice().forEach(function (h) { h(e); });
+      if (!hooks.length) return; var s = Pose.sockets(me.ch, me.clip.frames[me.frame]), v = s[spot] || s.nose || s.chest;
+      var e = { type: type, who: me.ch.name, kind: name, weapon: s.nose && !s.tip ? 'bike' : me.ch.battle.type, dir: me.d, pos: [me.x + v[0] / 16, v[1] / 16, me.z], angle: s.angle }; for (var k in o || {}) e[k] = o[k]; hooks.slice().forEach(function (h) { h(e); });
     }
     function news(was) {
       var c = me.clip, m = c.marks, heavy = me.ch.battle.heavy, power = name === 'crit' ? 4 : name === 'punch' ? 1 : heavy || name === 'leap' ? 3 : 2;
       function now(t) { return t !== undefined && was < t && ct >= t; }
       if (c.show) { if (now(c.show[0])) tell('appear', 'tip'); if (now(c.show[1])) tell('vanish', 'hand'); }
-      ['charge', 'off', 'land', 'shoot'].forEach(function (k) { if (now(m[k])) tell(k, k === 'off' || k === 'land' ? 'foot' : 'tip', k === 'charge' ? null : { power: power }); });
-      ['hit', 'cut', 'cut2', 'smash'].forEach(function (k) { if (now(m[k])) tell('hit', c.show ? 'tip' : 'chest', { power: k.indexOf('cut') === 0 ? 1 : power }); });
+      ['charge', 'off', 'land', 'shoot'].forEach(function (k) { if (now(m[k])) tell(k, k === 'off' || k === 'land' ? 'foot' : k === 'charge' && me.ch.ride ? 'back' : 'tip', k === 'charge' ? null : { power: power }); });
+      ['hit', 'cut', 'cut2', 'smash'].forEach(function (k) { if (now(m[k])) tell('hit', name === 'punch' || name === 'kick' ? 'chest' : 'tip', { power: k.indexOf('cut') === 0 ? 1 : power }); });
     }
 
     /* ===== 進む ===== */
@@ -51,6 +51,10 @@ var Walk = (function () {
       }
       if (!path.length) left = 0;
     }
+    /* 突進で前へ進む。歩けない所と段差では、そこで止まる */
+    function charge(len) {
+      while (len > 0) { var s = Math.min(0.1, len), x = me.x + me.d * s, h = Field.height(me.x, me.z); len -= s; if (!Field.walkable(x + me.d * 0.4, me.z) || Math.abs(Field.height(x + me.d * 0.4, me.z) - h) > 0.36) return; me.x = x; if (cam) cam[0] += me.d * s * 0.6; }
+    }
     function set(n) { name = n; ct = 0; }
     function phase() { var g = Motion.info(me.ch, name, dir()).dur; return Math.round(ct / g % 1 * 8) % 8; }
 
@@ -61,7 +65,7 @@ var Walk = (function () {
         if (wish) { if (Motion.get(me.ch, wish, dir(), 5)) { set(wish); wish = null; path = []; left = 0; } }
         else if (path.length) { var p = path[0]; if (Math.abs(p[0] - me.x) > 0.1) me.d = p[0] < me.x ? -1 : 1; set('stand0>' + (want === 'walk' || left < FAR ? 'walk0' : 'run0')); }
       } else if (SHOWS.indexOf(name) >= 0) {
-        var c = Motion.get(me.ch, name, dir()); if (ct >= c.dur) set('stand');
+        var c = Motion.get(me.ch, name, dir()); charge(Motion.dash(me.ch, name, ct) - Motion.dash(me.ch, name, was)); if (ct >= c.dur) set('stand');
       } else if (name === 'walk' || name === 'run') {
         var v = speed(name); step(v * dt); if (wish) { path = []; left = 0; }
         if (left <= v * (name === 'run' ? 0.06 : 0.09)) set(name + phase() + '>stand0');

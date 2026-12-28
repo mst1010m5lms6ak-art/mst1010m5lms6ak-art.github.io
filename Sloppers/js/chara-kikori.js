@@ -49,7 +49,7 @@ CHARAS.push({
       over:  { hip: [1.0, 9.2], lean: 36, twist: -13, head: [1, 1], feet: { near: [5.2, 2, 0, 0, 16], far: [-5.0, -1.5, 1.0, 24, 10] }, w: [8.8, 3.0, 9.2], weapon: [121], slide: 0, span: 3.5 },
       rest:  { hip: [0.9, 9.4], lean: 34, twist: -12, head: [1, 1], feet: { near: [5.2, 2, 0, 0, 16], far: [-5.0, -1.5, 0.9, 22, 10] }, w: [8.8, 3.0, 9.4], weapon: [120], slide: 0, span: 3.5 },
       tug:   { hip: [-0.8, 10.8], lean: 22, twist: -4, feet: { near: [5.2, 2, 0, 0, 20], far: [-5.0, -1.5, 0, 0, 14] }, w: [6.6, 4.0, 11.2], weapon: [108], slide: 2, span: 5.5 },
-      lower: { hip: [-0.4, 12.6], lean: 10, twist: 0, feet: { near: [2.4, 2, 0, 0, 34], far: [-3.4, -1.5, 0, 0, 14] }, w: [6.0, 5.0, 12.6], weapon: [86], slide: 5, span: 8.5 },
+      lower: { hip: [-0.4, 12.6], lean: 10, twist: 4, feet: { near: [2.4, 2, 0, 0, 34], far: [-3.4, -1.5, 0, 0, 14] }, w: [6.6, 4.0, 12.6], weapon: [86], slide: 2, span: 5.5 },
       deep:  { hip: [-3.0, 10.8], lean: -4, twist: 17, feet: { near: [2.4, 2, 0, 0, 34], far: [-5.6, -1.5, 0, 0, 14] }, w: [-4.8, 5.0, 20.2], weapon: [-60], slide: 3.5, span: 7 },
       deep1: { hip: [-3.4, 10.3], lean: -6, twist: 19, feet: { near: [2.4, 2, 0, 0, 34], far: [-5.6, -1.5, 0, 0, 14] }, w: [-5.4, 4.8, 20.0], weapon: [-70], slide: 3.5, span: 7 },
       driveX: { hip: [-0.6, 12.0], lean: 4, twist: 10, feet: { near: [5.2, 2, 0.8, -6, 22], far: [-5.6, -1.5, 0.4, 10, 12] }, w: [-2.6, 5.2, 22.8], weapon: [-78], slide: 3, span: 6.5 },

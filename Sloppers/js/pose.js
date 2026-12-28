@@ -20,10 +20,10 @@ var Pose = (function () {
      letters は根もとから先までの文字。r は太さの半径。[根もと, 先] と書くと、先へ行くほど細くなる。
      1ドットごとに、根もとからの長さも持たせる（肩や股を胴とつなげるため） */
   function rod(points, letters, r) {
-    var len = [0], dots = [], i, x0 = 99, x1 = -99, y0 = 99, y1 = -99, r0 = r.length ? r[0] : r, r1 = r.length ? r[1] : r;
+    var len = [0], dots = [], i, x0 = 99, x1 = -99, y0 = 99, y1 = -99, r0 = r.length ? r[0] : r, r1 = r.length ? r[1] : r, far = Math.max(3, r0 + 1, r1 + 1);
     for (i = 1; i < points.length; i++) len.push(len[i - 1] + Math.max(0.01, Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])));
     points.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
-    for (var y = Math.floor(y0 - 3); y <= y1 + 3; y++) for (var x = Math.floor(x0 - 3); x <= x1 + 3; x++) {
+    for (var y = Math.floor(y0 - far); y <= y1 + far; y++) for (var x = Math.floor(x0 - far); x <= x1 + far; x++) {
       var best = null;
       for (i = 1; i < points.length; i++) {
         var a = points[i - 1], b = points[i], L = Math.max(0.01, len[i] - len[i - 1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
@@ -36,11 +36,11 @@ var Pose = (function () {
     return { dots: dots };
   }
 
-  /* 敵の脚など、骨組みを使わない2本つなぎの棒 */
+  /* 敵の脚など、骨組みを使わない2本つなぎの棒。場所と太さは人のドットで渡し、敵の細かさ（Teki.K）の点にして返す */
   function limb(sx, sy, hx, hy, letters, width, bend, len) {
     var dx = hx - sx, dy = hy - sy, d = Math.max(0.1, Math.hypot(dx, dy)), h = len / 2;
     var out = d < len ? Math.sqrt(h * h - d * d / 4) * bend : 0;
-    return rod([[sx, sy], [sx + dx / 2 - dy / d * out, sy + dy / 2 + dx / d * out], [hx, hy]], letters, width / 2);
+    return rod([[sx, sy], [sx + dx / 2 - dy / d * out, sy + dy / 2 + dx / d * out], [hx, hy]].map(function (p) { return p.map(Teki.fine); }), letters, width / 2 * Teki.K);
   }
 
   /* 靴。つま先の向き（side 真横、slant 斜め）と、かかとの上がり方で形を選ぶ */
@@ -274,7 +274,7 @@ var Pose = (function () {
   function render(ch, fr, o) {
     o = o || {};
     var opt = { w: SIZE.w, h: SIZE.h, ox: SIZE.ox, oy: SIZE.oy, stage: o.stage, raw: o.raw };
-    if (ch.monster) { opt.flip = fr.d < 0; opt.clear = ch.clear; return Dot.render(ch.layers(fr.m, limb), ch.colors, opt); }
+    if (ch.monster) { opt.flip = fr.d < 0; opt.clear = ch.clear; opt.k = Teki.K; return Dot.render(ch.layers(fr.m, limb), ch.colors, opt); }
     opt.flip = fr.d < 0; return Dot.render(build(ch, fr), ch.colors, opt);      // 左向きは、できた右向きの絵の裏返し
   }
   /* 動いている絵の1コマ。1秒60コマで動かすと、斜めの手足や影の境目で「1コマだけ色が変わって、すぐ戻る」ドットが出て、細かくちらついて見える。
@@ -290,8 +290,9 @@ var Pose = (function () {
     [[A.armR.H, C.armR.H], [A.armL.H, C.armL.H], [A.legR.A, C.legR.A], [A.legL.A, C.legL.A]].forEach(function (q) { most = Math.max(most, Math.hypot(q[0][0] - q[1][0], q[0][2] - q[1][2])); });
     return most > 5 || a.p.weapon && b.p.weapon && Math.abs(a.p.weapon[0] - b.p.weapon[0]) > 14;
   }
-  function steady(ch, clip, i) {
-    var F = clip.frames, n = F.length, p = clip.loop ? (i + n - 1) % n : i - 1, q = clip.loop ? (i + 1) % n : i + 1, o = draft(ch, clip, i); if (n < 3 || p < 0 || q >= n || quick(F[p], F[q])) return o;
+  /* st は、画面に見せるコマの間隔。1つおきに見せる動きなら 2 を渡し、見せるコマどうしで比べる（見せないコマは描かなくて済む） */
+  function steady(ch, clip, i, st) {
+    st = st || 1; var F = clip.frames, n = F.length, p = i - st, q = i + st; if (clip.loop) { p = p < 0 ? n - 1 - (n - 1) % st : p; q = q >= n ? 0 : q; } var o = draft(ch, clip, i); if (n < 3 || p < 0 || q >= n || quick(F[p], F[q])) return o;
     var A = draft(ch, clip, p), C = draft(ch, clip, q), a = new Uint32Array(A.color.data.buffer), c = new Uint32Array(C.color.data.buffer), b = new Uint32Array(o.color.data.buffer), an = new Uint32Array(A.normal.data.buffer), bn = new Uint32Array(o.normal.data.buffer), out = null, on = null;
     for (var k = 0; k < b.length; k++) if (a[k] === c[k] && b[k] !== a[k]) { if (!out) { out = new Uint32Array(b); on = new Uint32Array(bn); } out[k] = a[k]; on[k] = an[k]; }
     if (!out) return o; var w = o.color.width, h = o.color.height; return { color: new ImageData(new Uint8ClampedArray(out.buffer), w, h), normal: new ImageData(new Uint8ClampedArray(on.buffer), w, h) };

@@ -128,7 +128,7 @@ var Bone = (function () {
     var knee = acos(dot(unit(sub(K, J)), unit(sub(A, K)))), flex = deg(Math.atan2(u[0], -u[2])), out = deg(Math.asin(clamp(u[1], -1, 1)));
     var foot = add([toe[0] * Math.cos(rad(pitch)), toe[1] * Math.cos(rad(pitch)), 0], [0, 0, 1], -Math.sin(rad(pitch)));
     var ank = 90 - acos(dot(shin, foot)), t = local(toe, F, side), turn = deg(Math.atan2(t[1], t[0]));
-    put('ひざ', over(knee, LIMIT.knee)); put('股の前後', over(flex, LIMIT.hipFlex)); put('股の開き', out - LIMIT.hipOut);
+    put('ひざ', over(knee, LIMIT.knee)); put('股の前後', over(flex, [-(LEN.back || -LIMIT.hipFlex[0]), LIMIT.hipFlex[1]])); put('股の開き', out - LIMIT.hipOut);
     put('足首', over(ank, [-LIMIT.ankleDown, LIMIT.ankleUp])); put('つま先の向き', over(turn, [-LIMIT.toeIn, LIMIT.toeOut]));
     put('脚が届かない', n - len > 0.3 ? n - len : 0);
     return { J: J, K: K, A: add(J, ax, len), toe: toe, pitch: pitch, faults: o, angles: { knee: knee, hip: flex, out: out, ankle: ank } };
@@ -156,7 +156,7 @@ var Bone = (function () {
     });
     /* 足首が曲がりきる前に、かかとを上げ下げして逃がす。人の足と同じ */
     legs.forEach(function (l) {
-      for (var i = 0; i < 9; i++) {
+      for (var i = 0; i < 24; i++) {
         var g = leg(add(hip, P.r, l.side * LEN.hip), l.A, l.toe, P, l.side, l.pitch), e = g.angles.ankle > LIMIT.ankleUp ? g.angles.ankle - LIMIT.ankleUp : Math.min(0, g.angles.ankle + LIMIT.ankleDown);
         out['leg' + l.name] = g; if (!e) break;
         l.pitch += e * 1.04; l.A[2] = Math.max(l.A[2], LEN.ankle + 2.4 * Math.sin(rad(clamp(l.pitch, 0, 90))) * 0.9);

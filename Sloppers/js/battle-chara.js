@@ -121,7 +121,7 @@
      放した瞬間に、右手は耳の後ろへ抜け、弓を持つ手は少しだけ前へ出る。形をそのまま残す */
   by['森の薬師'].battle = {
     type: 'bow', side: true, far: true, speed: 26,
-    weapon: { hand: 'off', grip: [0, 0], rows: [], reach: 4, bow: { half: 12, arrow: 15, letters: 'GLlLllmmlllLlG' } },
+    weapon: { hand: 'off', grip: [0, 0], rows: [], reach: 4, bow: { half: 10, arrow: 13, letters: 'GLlLllmmlllLlG' } },
     pose: {
       nock:  { still: true, open: 30, hip: [-0.2, 13.2], lean: 2, twist: 2, fR: [-3.6, 1.8, 0, 0, 60], fL: [3.4, -1.6, 0, 0, 14], L: [9.0, -0.8, 17.4], R: [5.4, 1.2, 17.0], pull: 0.05, weapon: [4] },
       mid:   { still: true, open: 44, hip: [-0.3, 13.1], lean: 3, twist: 6, fR: [-4.2, 1.8, 0, 0, 62], fL: [4.0, -1.6, 0, 0, 14], L: [11.6, -1.0, 19.6], R: [4.2, 1.6, 19.4], pull: 0.45, weapon: [0] },

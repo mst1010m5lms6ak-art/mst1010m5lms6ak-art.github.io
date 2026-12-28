@@ -42,7 +42,7 @@
       body: { x: 12, y: 25, rows: ['.aAAaaa.', 'dDaaaddd', 'dDdaaldd', 'dDdldldd', 'dDldddld', 'dlddddde', 'lllllLGl'] },
       turned: { x: 13, y: 25, rows: ['.aAaa.', 'dDaaad', 'dDdald', 'dDldld', 'dlddde', 'ldddde', 'llllLG'] } },
     ride: {
-      yaw: 20, marks: { walk: 4, run: 6 },
+      yaw: 20, marks: { walk: 2, run: 2 },
       /* 低くて長い車体。高い握り、丸い灯り、涙の形の燃料入れ、後輪をおおう荷物の袋、その上に丸めた地図 */
       art: { x: -6, y: 25, rows: [
         '............................GG................',
@@ -93,7 +93,7 @@
       body: { x: 12, y: 25, rows: ['.dDDDDd.', 'dDDddddd', 'dDddGddd', 'dDdddddd', 'dDddGdde', 'dddddddd', 'deddddde'] },
       turned: { x: 13, y: 25, rows: ['.dDDd.', 'dDDddd', 'dDddGd', 'dDdddd', 'dDddGe', 'ddddde', 'edddde'] } },
     ride: {
-      yaw: 20, marks: { walk: 4, run: 6 },
+      yaw: 20, marks: { walk: 2, run: 2 },
       /* 前の板から床、後ろの丸いおおいまで、ひと続きの丸い車体。足は床に置く */
       art: { x: -6, y: 25, rows: [
         '..vVvVVv....................g.................',

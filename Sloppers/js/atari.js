@@ -26,7 +26,7 @@ var Atari = (function () {
     var b = ch.battle, fist = name === 'punch' || name === 'kick' || !b.weapon && !ch.ride, far = !!b.far && !fist, m = Motion.get(ch, name, dir).marks, wheel = !!ch.ride && !fist;
     var k = far ? 'shoot' : 'hit', reach = far ? SIGHT : Motion.reachOf(ch, name, dir, k) / 16;
     var hit = { t: m[k], mark: k, shot: far, reach: reach, bite: (fist ? BITE.fist : wheel ? BITE.wheel : BITE.blade) / 16, power: name === 'crit' ? 4 : name === 'punch' ? 1 : b.heavy ? 3 : 2 };
-    var step = far || ch.ride ? 0 : 1.25;      // 当たるまでに進める長さ
+    var step = far || ch.ride ? 0 : fist ? 1.7 : 1.25;      // 当たるまでに進める長さ
     return plans[key] = { hit: hit, far: far, fist: fist, step: step, speed: b.speed, range: hit.reach - (far ? 0 : wheel ? 0.06 : hit.bite) + step, beside: 0.06 };
   }
   function forget(ch) { for (var k in plans) if (k.indexOf(ch.name + '|') === 0) delete plans[k]; }

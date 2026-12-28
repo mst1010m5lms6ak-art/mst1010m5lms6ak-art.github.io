@@ -1,5 +1,5 @@
 /* 敵: 琥珀スライム。はちみつ色に透ける、低い丸餅の形。模様は何も無い。形と、光の抜け方と、動きだけで見せる。
-   高さは人の胸くらい（人は全身37行、これは18行）。目だけで、口は無い。地面にぴったり付いていて、どの動きでも浮かない。
+   高さは人の胸くらい（人は全身33〜36行、これは18行）。目だけで、口は無い。地面にぴったり付いていて、どの動きでも浮かない。
 
    透けて見せる4つの決まり（詰まった物とは、明るさの順が逆になる）
      1. 光が入る左上には、小さなつやだけ。つやのまわりは、かえって少し暗い
@@ -12,7 +12,7 @@
                melt 溶けて低く広がった割合 0〜1 / soak 溜まりが地面へ染みて縮んだ割合 0〜1 */
 (function () {
   'use strict';
-  var EYE = ['wE', 'EE', 'EE', 'YE'], SHUT = ['E..E', '.EE.'], WIDE = 31, TALL = 18;
+  var EYE = ['.EEE.', 'wwEEE', 'wwEEE', 'EEEEE', 'EEEEE', 'EEEwE', 'yEEEy', '.yyy.'], SHUT = ['E......E', 'EE....EE', '.EEEEEE.', '..EEEE..'], WIDE = 31, TALL = 18;
   TEKI.push({
     name: '琥珀スライム', monster: true, clear: 0.86, size: { wide: 30, tall: TALL, reach: 12 }, hp: 28,
     colors: { main: [36, 78, 86], sub: [28, 82, 76], skin: [30, 40, 92], metal: [48, 8, 99], eye: [16, 62, 44] },
@@ -46,15 +46,19 @@
       var wide = (WIDE + g) * (1 + 0.34 * melt) * Math.sqrt(1 - soak), tall = Math.max(2.2, TALL * Math.pow(WIDE / (WIDE + g), 0.8) * (1 - 0.80 * melt) * (1 - 0.5 * soak)), flat = melt > 0.72;
       /* 塗り。k と v は、体の中の [右, 上]。真ん中が 0、縁が 1。t は光の抜ける向き（右下）への近さ。返す数は、十の位が色（1 普段の琥珀、2 少し濃い琥珀）、一の位が明るさの段 */
       function jelly(n, u) {
-        var k = n * Math.sqrt(Math.max(0, 1 - Math.pow(u, 2.4))), v = u * 1.7 - 0.7, r = Math.hypot(k, v), t = 0.60 * k - 0.62 * v;
+        var k = n * Math.sqrt(Math.max(0, 1 - Math.pow(u, 2.4))), v = u * 1.7 - 0.7, r = Teki.hyp(k, v), t = 0.60 * k - 0.62 * v;
         if (flat) return u > 0.6 ? 14 : 13;
-        if (r > 0.84 && t < 0.10 && v > -0.05) return 14;                                              // 光が当たる側の、うすい縁
-        if (t > 0.34 && r < 0.99) return t > 0.56 && r > 0.5 && r < 0.93 ? 15 : 14;                    // 光が抜ける所
-        return t < 0.04 && r < 0.84 && u > 0.10 ? 23 : 13;                                             // 体の芯は、少し濃い。底の線のように見える模様は、口に見えるので描かない
+        var e = Math.max(0, Math.min(1, (r - 0.66) / 0.34)), g = 3.45 + 2.1 * Math.max(0, t - 0.10) - Math.max(0, Math.min(1, (0.12 - t) * 4)) * 0.62 * (1 - e) * Math.min(1, u * 4) + (t < 0.10 && v > -0.05 ? 1.3 * e * e : 0);      // 芯は暗く、光が抜ける右下へ、少しずつ明るくなる
+        if (t > 0.30 && r > 0.93) g -= 0.8;                                                          // 抜けた光の外の、うすい皮
+        return (g < 3.12 ? 20 : 10) + Math.max(3, Math.min(5, g));
       }
-      var body = Teki.blob({ x: 15.5 + g / 2 - m.lean * 0.12, wide: wide, tall: tall, top: 2.5, tuck: flat ? 0.02 : -0.05, squash: s, lean: m.lean * (1 - melt), bulge: m.bulge, tone: function (n, u) { return jelly(n, u) % 10; }, letter: function (n, u) { return jelly(n, u) > 20 ? 'd' : 'a'; } }), L = [];
+      var body = Teki.blob({ x: 15.5 + g / 2 - m.lean * 0.12, wide: wide, tall: tall, top: 2.5, tuck: flat ? 0.02 : -0.05, squash: s, lean: m.lean * (1 - melt), bulge: m.bulge, tone: function (n, u) { return jelly(n, u) % 10; }, letter: function (n, u) { return jelly(n, u) >= 20 ? 'd' : 'a'; } }), L = [];
       L.push([body, { shape: 'limb', grp: 'body' }]);
-      if (!flat) L.push([Teki.stick(['.GGG', 'GG..', 'G...'], body.at(-0.50, 0.74)), { grp: 'body' }]);      // つやは、縁にそった小さな三日月を1つだけ
+      if (!flat) {
+        L.push([Teki.stick(['...GGGG.', '.GGGGGG.', '.GGG....', 'GGG.....', 'GG......', 'G.......'], body.at(-0.50, 0.75)), { grp: 'body' }]); L.push([Teki.stick(['GG', 'GG'], body.at(-0.72, 0.52)), { grp: 'body' }]);      // つやは、縁にそった小さな三日月と、その下の粒だけ
+        /* 中の泡。小さく、下から上へゆっくり昇る。体の伸び縮みに付いて動く */
+        [[-0.30, 0.30, 1], [0.40, 0.72, 0], [-0.05, 0.86, 0], [0.80, 0.34, 0], [-0.62, 0.24, 0]].forEach(function (b) { L.push([Teki.stick(b[2] ? ['.AA.', 'A..a', 'A..a', '.aa.'] : ['AA', 'Aa'], body.at(b[0], b[1])), { grp: 'body', shape: 'ball' }]); });
+      }
       if (melt < 0.55) [0.12, 0.63].forEach(function (n) { L.push([Teki.stick(m.shut ? SHUT : EYE, body.at(n, m.shut ? 0.44 : 0.50)), { grp: 'body' }]); });
       return L;
     }

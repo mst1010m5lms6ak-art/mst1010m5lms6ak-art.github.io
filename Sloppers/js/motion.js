@@ -26,8 +26,8 @@ var Motion = (function () {
   /* ===== 1. 素手の共通の動き。全員同じ ===== */
   var FREE = {
     /* 待機。頭・胸・腰・両足の真ん中を、縦の1本の線にそろえる（前傾もずれも0）。足は肩幅に開いて、ひざを伸ばし、腕は力を抜いて体の両わきへ下ろす。動くのは息をする胸と、それに乗る頭と腕だけ。脚と腰は動かさない */
-    stand0: { still: true, hip: [0, 13.75], lean: 0, feet: { near: [-2.8, 1.6, 0, 0, 50], far: [2.8, -1.4, 0, 0, 28] }, n: [-4.6, 4.6, 11.2], f: [4.4, -3.4, 11.4] },
-    stand1: { still: true, hip: [0, 13.75], lean: 0, puff: 1.0, feet: { near: [-2.8, 1.6, 0, 0, 50], far: [2.8, -1.4, 0, 0, 28] }, n: [-4.8, 4.8, 12.0], f: [4.6, -3.6, 12.2] },
+    stand0: { still: true, hip: [0, 13.75], lean: 0, feet: { near: [-3.6, 1.6, 0, 0, 50], far: [3.6, -1.4, 0, 0, 28] }, n: [-5.6, 4.6, 11.4], f: [6.4, -3.4, 12.0] },
+    stand1: { still: true, hip: [0, 13.75], lean: 0, puff: 1.0, feet: { near: [-3.6, 1.6, 0, 0, 50], far: [3.6, -1.4, 0, 0, 28] }, n: [-5.8, 4.8, 12.2], f: [6.6, -3.6, 12.8] },
     /* パンチ: 後ろ足へ体重を乗せ、手前の拳を引く → 腰と肩を回し、体ごと1発だけ打ち抜く */
     load:   { still: true, hip: [-1.9, 12.0], lean: 7, twist: 14, head: [0, 1], feet: { near: [-4.4, 2, 0, 0, 58], far: [2.8, -1.5, 0, 0, 12] }, n: [-6.4, 5.6, 16.2], f: [6.4, -2.4, 17.4] },
     straight:  { still: true, yaw: 20, hip: [3.0, 11.2], lean: 20, twist: -22, head: [1, 0], feet: { near: [-5.8, 2, 1.9, 46, 24], far: [6.8, -1.5, 0, 0, 5] }, n: [15.6, 2, 17.6], f: [0.2, -5, 14.6] },
@@ -36,8 +36,8 @@ var Motion = (function () {
     /* キック: ひざを胸の前へ畳んで上げてから、足の裏を前へ突き出す。戻す時も一度畳む。軸足は外を向く。
        腕: 奥の手はあごの下で守ったまま。蹴る側の腕だけ、ひじを曲げて腰の横へ引き、腰の回りと釣り合わせる（伸ばしきらない） */
     lift:   { yaw: 34, hip: [1.4, 13.0], lean: 4, twist: 8, head: [0, 0], feet: { near: [4.0, 2.4, 6.6, 20, 20], far: [2.2, -1.6, 0, 0, 28] }, n: [-3.6, 6.2, 15.6], f: [7.0, -2.6, 19.0] },
-    kick:   { yaw: 26, hip: [2.4, 13.2], lean: -7, twist: 10, head: [0, 0], feet: { near: [13.4, 2.0, 11.4, -62, 12], far: [2.6, -1.6, 0.4, 10, 34] }, n: [-5.0, 6.4, 15.0], f: [6.6, -3.2, 19.4] },
-    kick1:  { yaw: 25, hip: [2.8, 13.2], lean: -9, twist: 11, head: [0, 0], feet: { near: [13.8, 1.8, 12.0, -60, 12], far: [2.6, -1.6, 0.6, 14, 34] }, n: [-5.6, 6.4, 14.6], f: [6.4, -3.4, 19.4] },
+    kick:   { yaw: 26, hip: [2.4, 13.2], lean: -7, twist: 10, head: [0, 0], feet: { near: [12.2, 2.0, 11.4, -62, 12], far: [2.6, -1.6, 0.4, 10, 34] }, n: [-5.0, 6.4, 15.0], f: [6.6, -3.2, 19.4] },
+    kick1:  { yaw: 25, hip: [2.8, 13.2], lean: -9, twist: 11, head: [0, 0], feet: { near: [12.6, 1.8, 12.0, -60, 12], far: [2.6, -1.6, 0.6, 14, 34] }, n: [-5.6, 6.4, 14.6], f: [6.4, -3.4, 19.4] },
     fold:   { yaw: 32, hip: [1.8, 12.9], lean: 3, twist: 8, head: [0, 0], feet: { near: [6.2, 2.4, 7.4, -12, 18], far: [2.2, -1.6, 0.2, 4, 30] }, n: [-4.0, 6.2, 15.2], f: [6.8, -2.8, 18.4] },
     /* ひるみ（打たれた時）。胸から後ろへ押され、頭と腕が遅れて付いてくる → 後ろ足で踏みとどまり、腰を落とす → 前へ戻る。
        足は手前の足だけを後ろへ引き、奥の足は動かさない。居場所も動かない。目は閉じない（まばたきの絵は無い） */
@@ -81,10 +81,10 @@ var Motion = (function () {
   /* 表の姿勢を、画面の中の本当の位置に直す。姿勢は右向きだけを作る。左向きは、できたコマを get が鏡写しにする */
   function real(ch, name) { return tall(posed(ch, name), ch); }
   /* すらり頭身の人は、同じ姿勢の数字を、脚と腕の長さの割合で延ばして使う。乗り物の人は、握りと足置きの場所が決まっているので延ばさない */
-  function tall(p, ch) {
-    var s = ch.slim; if (!s || ch.ride) return p; var q = {}, k, S = B.LEN.spine, T = ch.body.len.spine, hx = p.hip[0] * s.step, hz = 2 + (p.hip[1] - 2) * s.leg; for (k in p) q[k] = p[k];
-    function hand(v) { return [hx + (v[0] - p.hip[0]) * s.arm, v[1] * 1.04, hz + T + (v[2] - p.hip[1] - S) * s.arm]; } function foot(f) { return [f[0] * s.step, f[1], f[2] + Math.max(0, f[2] - 2.5) * (s.leg - 1), f[3], f[4]]; }
-    q.hip = [hx, hz, p.hip[2] || 0]; q.R = hand(p.R); q.L = hand(p.L); q.fR = foot(p.fR); q.fL = foot(p.fL); return q;
+  function tall(p, ch, step) {
+    var s = ch.slim; if (!s || ch.ride) return p; step = step || s.lunge; var q = {}, k, S = B.LEN.spine, T = ch.body.len.spine, hx = p.hip[0] * step, hz = 2 + (13.75 - 2) * s.leg - (13.75 - p.hip[1]) * s.leg * s.dip; for (k in p) q[k] = p[k];
+    function hand(v) { return [hx + (v[0] - p.hip[0]) * s.arm, v[1] * 1.04, hz + T + (v[2] - p.hip[1] - S) * s.arm]; } function foot(f) { return [f[0] * step, f[1], f[2] + Math.max(0, f[2] - 2.5) * (s.leg - 1), f[3], f[4]]; }
+    q.hip = [hx, hz, p.hip[2] || 0]; q.R = hand(p.R); q.L = hand(p.L); q.fR = foot(p.fR); q.fL = foot(p.fL); if (p.span) q.span = p.span * s.arm; if (p.slide) q.slide = p.slide * s.arm; return q;
   }
   function posed(ch, name) {
     var p = {}, own = ch.battle || {}, k, tool = own.weapon || {}, free = !!FREE[name] || !!ch.ride || !own.weapon;      // 素手の動き、乗り物の人、武器を持たない人は、手を n と f で書く
@@ -113,15 +113,15 @@ var Motion = (function () {
      down を 0.5 より小さくすると、両足が浮く瞬間ができて、跳ねて進んで見える。走りでも 0.5 より小さくしない。
      time 1周の秒 / down 着いている割合 / ahead,behind 着く所と離れる所 / hip 腰の高さと上下 */
   var GAIT = {
-    walk: { time: 0.88, down: 0.60, ahead: 6.5, behind: 6.5, hip: 13.1, bob: 0.65, low: 0.07, lean: 4, arm: 4.3, twist: 6, yaw: 36, head: [0, 0] },
-    run:  { time: 0.48, down: 0.50, ahead: 5.8, behind: 8.6, hip: 12.6, bob: 0.9, low: 0.10, lean: 17, arm: 5.0, twist: 11, yaw: 28, head: [1, 0.4] }
+    walk: { time: 0.60, down: 0.60, ahead: 6.5, behind: 6.5, hip: 13.1, bob: 0.65, low: 0.07, lean: 4, arm: 4.3, twist: 6, yaw: 36, head: [0, 0] },
+    run:  { time: 0.34, down: 0.50, ahead: 6.6, behind: 7.0, hip: 12.6, bob: 0.9, low: 0.10, lean: 17, arm: 5.0, twist: 11, yaw: 28, head: [1, 0.4] }
   };
   function speed(kind, ch) { var g = GAIT[kind]; if (ch && ch.ride) return ch.ride.marks[kind] * Pose.WHEEL.step / g.time / 16; return (g.ahead + g.behind) / (g.down * g.time) / 16 * (ch && ch.slim ? ch.slim.step : 1); }     // 1秒に進む距離（舞台の単位）
   function rad(a) { return a * Math.PI / 180; }
   /* 浮いている足の、高さとつま先の角度。[割合, 値, 傾き] の並びを、なめらかな曲線で結ぶ。始めの値は、着いている間の終わりの値と同じにする */
   var SWING = {
     walkLift: [[0, 1.54, 3], [0.3, 2.3, 0], [0.7, 1.1, -3.4], [1, 0, -2]], walkPitch: [[0, 40, 60], [0.22, 47, 0], [0.75, -6, -70], [1, -15, 0]],
-    runLift: [[0, 2.04, 15], [0.32, 7.0, 0], [0.60, 5.2, -9], [0.84, 2.0, -12], [1, 0, -6]], runPitch: [[0, 58, 110], [0.28, 92, 0], [0.60, 34, -170], [0.86, -8, -40], [1, -8, 0]]
+    runLift: [[0, 2.04, 15], [0.32, 5.1, 0], [0.60, 4.0, -7], [0.84, 1.8, -11], [1, 0, -6]], runPitch: [[0, 58, 90], [0.28, 80, 0], [0.60, 34, -170], [0.86, -8, -40], [1, -8, 0]]
   };
   function along(q, k) {
     var i = 1; while (i < q.length - 1 && k > q[i][0]) i++; var a = q[i - 1], b = q[i], h = b[0] - a[0], u = (k - a[0]) / h, v = u * u, w = v * u;
@@ -180,7 +180,7 @@ var Motion = (function () {
       return at(1.9 + s * g.arm, sh + 0.9 - Math.max(0, s) * 2.6, low + 3.7 + s * 3.4 + Math.max(0, s) * 1.6, side);
     }
     return tall({ yaw: yaw, look: d > 0 ? YAW : 180 - YAW, twist: g.twist * c, lean: g.lean, hip: [0, hip, 0], head: [g.head[0] * d, g.head[1]],
-      fR: foot(ph, 1), fL: foot(ph + 0.5, -1), R: hand(-c, 1), L: hand(c, -1), roll: 0, two: 0, puff: 0 }, ch);
+      fR: foot(ph, 1), fL: foot(ph + 0.5, -1), R: hand(-c, 1), L: hand(c, -1), roll: 0, two: 0, puff: 0 }, ch, (ch.slim || {}).step);
   }
   /* ===== 姿勢の間を埋める ===== */
   var GROUP = [];                                             // 数字の並び。[項目, 何番目]

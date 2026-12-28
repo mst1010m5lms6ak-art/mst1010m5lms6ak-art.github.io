@@ -3,7 +3,7 @@
    数字の意味: body 体の [前後, 上下] / squash 頭の伸び / lean 頭の倒れ / whip 前の2本の足 -1 振り上げる 1 打つ / curl 足先の巻き / walk / flat つぶれ / turn 相手へ向き直る角度 / sink */
 (function () {
   'use strict';
-  var EYE = ['.EEEE.', 'EwIIIE', 'EIEEEE', 'EYIIYE', '.EEEE.'], SHUT = ['......', '......', 'E....E', '.EEEE.', '......'];      // 横に長い瞳
+  var EYE = ['...EEEEEE...', '.EEyyyyyyEE.', 'EEwwIIIIIyEE', 'EwwwIIIIIIyE', 'EwIEEEEEEIyE', 'EyIEEEEEEIyE', 'EyIIIIIIIyYE', 'EEyyIIIyyYEE', '.EEYYYYYYEE.', '...EEEEEE...'], SHUT = ['............', '............', '............', '............', 'E..........E', 'EE........EE', '.EEE....EEE.', '...EEEEEE...', '............', '............'];      // 横に長い瞳
   TEKI.push({
     name: '陸歩きのたこ', monster: true, size: { wide: 34, tall: 36, reach: 15 }, hp: 34,
     colors: { main: [6, 66, 78], sub: [20, 34, 96], skin: [30, 40, 92], metal: [6, 40, 90], eye: [50, 78, 94] },
@@ -29,13 +29,16 @@
        普段の順は、奥から 奥の足3本 → 後ろの足 → 奥の打つ足 → 頭 → 膜 → 手前の足2本 → 目 → 手前の打つ足（目は、足の付け根に隠さない） */
     layers: function (m) {
       var T = Teki, bx = m.body[0], by = m.body[1], P = T.pile(), S = T.space(40 - m.turn, { near: 20 }), cx = 16 + bx, cy = 32 + by, wave = 2 * Math.PI * (m.step || 0), f = Math.max(0, Math.min(1, m.flat));
-      function skin(t, n) { return n > 0.40 ? (Math.floor(t * 13) % 2 ? 'd' : 'D') : 'a'; }
+      function skin(t, n, a, r) {      // 裏は淡い色で、吸盤が並ぶ。表は、まばらな粒
+        if (n > 0.34) { var f = a % 2.0; return n < 0.44 ? 'e' : f < 0.5 ? 'e' : f < 1.1 ? 'D' : 'd'; }
+        var q = Math.floor(a / 2.6), h = Math.sin(q * 37.7) * 9173.1; h -= Math.floor(h); return Teki.hyp(a - q * 2.6 - 1.2, n * 2.6 + 0.6 + h * 1.6) < 0.62 ? 'A' : n > 0.20 ? 'b' : 'a';
+      }
       /* i 輪の上の何番目か（0 と 7 が前の2本）。外へ下り、地面をはって、先が巻き上がる */
       function arm(i) {
         var th = (i + 0.5) * Math.PI / 4, F = Math.cos(th), R = Math.sin(th), w = T.pace(m.walk > 0.02 ? m.step : null, i, 2.8 * m.walk), c = m.curl + (m.walk > 0.02 ? 0 : Math.sin(wave + i * 1.3) * 0.35), up = w[1], q = S(F, R, 0), d = q[2], left = q[0] < 15.5 ? -1 : 1;
         function at(r, u, go) { return S(F * r + (go ? w[0] : bx), R * r, u + (go ? up : 0)); }
         var p = [at(6, (d < -0.2 ? 13 : 10.6) - by), at(12.5 + f, 8 - by * 0.6 - 2 * f), at(17 + 3 * f, 2.2, true), at(21 + 3 * f - c * 0.5, 1.8 + c * 1.0, true), at(22.2 + 3 * f - c * 1.6, 2.8 + c * 2.4, true)];
-        P.add(d < -0.2 ? d - 4 : d + 6, T.tube(p, [4.0, 3.3, 2.6, 1.9, 0.9], function (t, n) { return skin(t, n * left); }), { dim: d < -0.2 ? 0.26 : 0, cast: 'all', edge: 'all', grp: 'arm' + i, shape: 'limb' });
+        P.add(d < -0.2 ? d - 4 : d + 6, T.tube(p, [4.0, 3.3, 2.6, 1.9, 0.9], function (t, n, a, r) { return skin(t, n * left, a, r * left); }), { dim: d < -0.2 ? 0.26 : 0, cast: 'all', edge: 'all', grp: 'arm' + i, shape: 'limb' });
       }
       function whip(i, dim) {      // 前の2本。普段は胸の前で巻き、攻撃で後ろへ振り上げ、前へ打つ。1 が奥
         var s = i ? [cx + 8, cy - 1] : [cx + 5, cy + 3], d = i * 3.4, y = i * -3;
@@ -44,7 +47,8 @@
         P.add(i ? -1 : 9, T.tube(p, [3.9, 3.2, 2.5, 2.0, 1.1], skin), { dim: dim, cast: 'all', edge: 'all', grp: 'whip' + i, shape: 'limb' });
       }
       for (var i = 1; i < 7; i++) arm(i); whip(1, 0.24); whip(0, 0);
-      var head = T.blob({ x: cx - 1.5, wide: 25, tall: 27 - 7 * f, z: Math.max(0, 12.5 - by), squash: m.squash, lean: m.lean, bulge: -0.13, top: 2.5, tuck: 0.16, letter: function (n, u) { var q = [[-0.10, 0.82, 0.13], [-0.46, 0.66, 0.10], [0.12, 0.64, 0.07], [0.44, 0.84, 0.08]]; return q.some(function (s) { return Math.hypot((n - s[0]) * 0.8, u - s[1]) < s[2]; }) ? 'A' : 'a'; } });
+      var head = T.blob({ x: cx - 1.5, wide: 25, tall: 27 - 7 * f, z: Math.max(0, 12.5 - by), squash: m.squash, lean: m.lean, bulge: -0.13, top: 2.5, tuck: 0.16, letter: function (n, u) { var q = [[-0.10, 0.82, 0.13], [-0.46, 0.66, 0.10], [0.12, 0.64, 0.07], [0.44, 0.84, 0.08]]; for (var i = 0; i < q.length; i++) { var e = Teki.hyp((n - q[i][0]) * 0.8, u - q[i][1]) / q[i][2]; if (e < 0.66) return 'A'; if (e < 1) return u < q[i][1] ? 'b' : 'A'; }      // 頭のまだら。縁を少し沈めて、皮のでこぼこに見せる
+        var a = Math.floor(n * 6 + 9), b = Math.floor(u * 11), h = Math.sin(a * 91.7 + b * 47.3) * 7919; h -= Math.floor(h); return h > 0.72 && Teki.hyp(n * 6 + 9 - a - 0.5, (u * 11 - b - 0.5) * 1.2) < 0.34 ? 'A' : 'a'; } });
       P.add(0, head, { grp: 'body', shape: 'limb', cast: 'down' });
       P.add(1, T.blob({ x: cx + 0.5, wide: 21, tall: 11, z: Math.max(0, 8 - by), top: 3, tuck: -0.10 }), { grp: 'body', shape: 'limb' });      // 足の付け根の膜
       [0.12, 0.86].forEach(function (n) { var p = head.at(n, 0.28); P.add(8, T.blob({ x: p[0], wide: 9, tall: 9, z: 45.5 - p[1] - 3.8, top: 2.2, tuck: 0 }), { grp: 'body' }); P.add(8.1, T.stick(m.shut ? SHUT : EYE, [p[0], p[1] - 0.4]), { grp: 'body' }); });      // 目は、頭からふくらんだ所にある。奥の目は、頭の縁からはみ出す

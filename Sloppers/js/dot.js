@@ -14,12 +14,13 @@
 var Dot = (function () {
   'use strict';
 
+  function hyp(x, y) { return Math.sqrt(x * x + y * y); }      // Math.hypot は遅い
   var W = 32, H = 48;      // 1コマの大きさ
   var FOOT = 45;           // 足の裏が乗る行。全コマ共通
 
   /* 光の来る向き（左・上・手前）。ほぼ真上の手前から当て、横へはほとんど寄せない。
      左向きの絵は右向きの絵の裏返しなので、横に寄った光だと、左右で光の来る側が逆に見えてしまう */
-  var LIGHT = (function (v) { var l = Math.hypot(v[0], v[1], v[2]); return v.map(function (a) { return a / l; }); })([-0.14, -0.78, 0.61]);
+  var LIGHT = (function (v) { var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); return v.map(function (a) { return a / l; }); })([-0.14, -0.78, 0.61]);
 
   /* 段の切れ目。明るさがこの値を超えたら次の段になる */
   var CUT = [0.12, 0.44, 0.84, 1.03];
@@ -110,10 +111,11 @@ var Dot = (function () {
     flat: function (x, y, a, b, t) { return [0.25, 0.10]; }
   };
 
-  /* ox,oy はコマの左と上に足した余白。余白が無ければ 32×48 のまま */
+  /* ox,oy はコマの左と上に足した余白。余白が無ければ 32×48 のまま。
+     k は細かさ。1 が人、2 が敵。2 なら、同じ大きさの絵を、縦横2倍の数のドットで描く。w,h,ox,oy は 1 の時の数で渡す */
   function newBuf(o) {
-    var w = o.w || W, h = o.h || H, n = w * h;
-    return { w: w, h: h, ox: o.ox || 0, oy: o.oy || 0, foot: FOOT + (o.oy || 0),
+    var k = o.k || 1, w = (o.w || W) * k, h = (o.h || H) * k, n = w * h;
+    return { k: k, w: w, h: h, ox: (o.ox || 0) * k, oy: (o.oy || 0) * k, foot: (FOOT + 1 + (o.oy || 0)) * k - 1,
       mat: new Array(n).fill(null), mark: new Array(n).fill(0), id: new Int16Array(n),
       grp: new Array(n).fill(null), nx: new Float32Array(n), ny: new Float32Array(n), cast: new Float32Array(n), dim: new Float32Array(n), seam: new Int32Array(n).fill(-1), count: 0 };
   }
@@ -124,24 +126,23 @@ var Dot = (function () {
      o.dx,o.dy ずらす / o.flip この部品だけ左右反転 / o.dim 奥の手足を暗く / o.shape 丸みの種類 / o.join 付け根を胴とつなげる /
      o.fx,o.fy 1ドットに満たないずれ。位置は変えず、丸みの影だけを先に動かす /
      o.cast 'down' 下に影 'all' 横にも影。いつも右向きを描く。左向きは、できた絵を render が裏返す */
+  var LI = [], LM = [], LK = [], LX = [], LY = [], LN = [], HITS = [];       // 重ねる部品のドットの一覧（場所、材質、印、面の向きの横と縦、付け根か）。1ドットごとに小さな配列を作ると遅いので、使い回す
   var ON = new Int32Array(0), ADD = new Float64Array(0), turn = 0;      // 計算用の紙。部品ごとに作り直さず、番号（turn）を変えて使い回す
   function stamp(buf, part, o) {
-    if (ON.length < buf.w * (buf.h + 3)) { ON = new Int32Array(buf.w * (buf.h + 3)); ADD = new Float64Array(ON.length); }
-    var on = ON, me = ++turn, list = [], id = ++buf.count, w = buf.w;
+    if (ON.length < buf.w * (buf.h + 6)) { ON = new Int32Array(buf.w * (buf.h + 6)); ADD = new Float64Array(ON.length); }
+    var on = ON, me = ++turn, size = 0, id = ++buf.count, w = buf.w, mats = buf.mat, foot = buf.foot, box = buf.ox, boy = buf.oy;
     var flip = !!o.flip, cx = o.cx || 16;
-    function dot(x, y, ch, n, root) {
-      var px = x + buf.ox, py = y + buf.oy, L = LETTERS[ch];
-      if (!L || px < 0 || px >= w || py < 0 || py > buf.foot) return;
+    function dot(x, y, ch, nx, ny, root) {
+      var px = x + box, py = y + boy, L = LETTERS[ch];
+      if (!L || px < 0 || px >= w || py < 0 || py > foot) return;
       var i = py * w + px; if (on[i] === me) return;
       var m = part.mat || L[0], near = o.join && root < JOIN;
-      if (near && buf.mat[i] === m) { var k = root / JOIN; n = [buf.nx[i] + (n[0] - buf.nx[i]) * k, buf.ny[i] + (n[1] - buf.ny[i]) * k]; }      // 肩の丸みを、胴の丸みから少しずつ腕の丸みへ変える
-      on[i] = me; list.push([i, m, L[1], n[0], n[1], near]);
+      if (near && buf.mat[i] === m) { var k = root / JOIN; nx = buf.nx[i] + (nx - buf.nx[i]) * k; ny = buf.ny[i] + (ny - buf.ny[i]) * k; }      // 肩の丸みを、胴の丸みから少しずつ腕の丸みへ変える
+      on[i] = me; LI[size] = i; LM[size] = m; LK[size] = L[1]; LX[size] = nx; LY[size] = ny; LN[size++] = near;
     }
     if (part.dots) {
-      part.dots.forEach(function (d) {
-        var x = d[0] + (o.dx || 0);
-        dot(flip ? W - 1 - x : x, d[1] + (o.dy || 0), d[2], [flip ? -d[3] : d[3], d[4]], d[5]);
-      });
+      var D = part.dots, dx = o.dx || 0, dy = o.dy || 0;
+      for (var e = 0; e < D.length; e++) { var d = D[e]; if (flip) dot(W - 1 - d[0] - dx, d[1] + dy, d[2], -d[3], d[4], d[5]); else dot(d[0] + dx, d[1] + dy, d[2], d[3], d[4], d[5]); }
     } else {
       var rows = part.rows, shape = SHAPES[part.shape || o.shape || 'body'];
       rows.forEach(function (r, y) {
@@ -153,39 +154,49 @@ var Dot = (function () {
           var l = part.x + (o.dx || 0), px = l + x, pa = l + a, pb = l + b, py = part.y + y;
           if (o.shear) { var k = o.shear(y); px += k; pa += k; pb += k; }     // 前傾。行ごとに横へずらす
           if (flip) { px = W - 1 - px; var q = pa; pa = W - 1 - pb; pb = W - 1 - q; }
-          dot(px, py + (o.dy || 0), r[x], shape(px - (o.fx || 0), py - (o.fy || 0), pa, pb, rows.length > 1 ? clamp((y - (o.fy || 0)) / (rows.length - 1), 0, 1) : 0, cx + (o.sx || 0)));
+          var n = shape(px - (o.fx || 0), py - (o.fy || 0), pa, pb, rows.length > 1 ? clamp((y - (o.fy || 0)) / (rows.length - 1), 0, 1) : 0, cx + (o.sx || 0)); dot(px, py + (o.dy || 0), r[x], n[0], n[1]);
         }
       });
     }
+    var grp = buf.grp, G = o.grp, p, i, s;
     if (o.cast && part.cast !== false) {
-      var add = ADD, hits = [];
-      function hit(i, v) { if (on[i] !== me && buf.mat[i] && !(o.grp && buf.grp[i] === o.grp)) { if (!add[i]) hits.push(i); if (v > add[i]) add[i] = v; } }
-      list.forEach(function (p) {
-        if (p[5]) return;
-        hit(p[0] + w, 0.40);
-        if (on[p[0] + w] !== me) hit(p[0] + 2 * w, 0.20);
-        if (o.cast === 'all') { hit(p[0] + 1, 0.42); hit(p[0] - 1, 0.24); }   // 光の反対側ほど濃い
-      });
-      hits.forEach(function (k) { if (add[k] > buf.cast[k]) buf.cast[k] = add[k]; add[k] = 0; });
+      var add = ADD, hits = 0, all = o.cast === 'all';
+      var hit = function (i, v) { if (on[i] === me || !mats[i] || G && grp[i] === G) return; if (!add[i]) HITS[hits++] = i; if (v > add[i]) add[i] = v; };
+      var far = buf.k;                                         // 影の長さ。細かい絵では、同じ長さになるように倍にする
+      for (p = 0; p < size; p++) {
+        if (LN[p]) continue; i = LI[p];
+        for (s = 1; s <= far; s++) {
+          if (on[i + s * w] !== me) { hit(i + s * w, 0.40); hit(i + (s + far) * w, 0.20); }
+          if (all) { hit(i + s, 0.42); hit(i - s, 0.24); }   // 光の反対側ほど濃い
+        }
+      }
+      var cast = buf.cast; for (p = 0; p < hits; p++) { i = HITS[p]; if (add[i] > cast[i]) cast[i] = add[i]; add[i] = 0; }
     }
     /* 境目。同じ材質が重なる所だけ、下の部品を、上の部品より1段暗くする（色が違えば、それだけで分かれて見える）。
        どのドットの下かを覚えておき、段が決まった後で tones() が暗くする */
-    function seam(i, p) { if (on[i] !== me && buf.mat[i] === p[1] && buf.grp[i] !== o.grp) buf.seam[i] = p[0]; }
-    if (o.edge) list.forEach(function (p) {
-      if (p[5]) return;
-      seam(p[0] + w, p); if (o.edge === 'all') { seam(p[0] + 1, p); seam(p[0] - 1, p); }
-    });
-    list.forEach(function (p) {
-      var i = p[0]; buf.grp[i] = o.grp || null; buf.seam[i] = -1;
-      buf.mat[i] = p[1]; buf.mark[i] = p[2]; buf.nx[i] = p[3]; buf.ny[i] = p[4];
-      buf.id[i] = id; buf.cast[i] = 0; buf.dim[i] = o.dim || 0;
-    });
+    if (o.edge) {
+      var seam = function (i, from, m) { if (on[i] !== me && mats[i] === m && grp[i] !== G) buf.seam[i] = from; };
+      for (p = 0; p < size; p++) { if (LN[p]) continue; i = LI[p]; seam(i + w, i, LM[p]); if (o.edge === 'all') { seam(i + 1, i, LM[p]); seam(i - 1, i, LM[p]); } }
+    }
+    var name = G || null, dim = o.dim || 0; for (p = 0; p < size; p++) {
+      i = LI[p]; grp[i] = name; buf.seam[i] = -1;
+      mats[i] = LM[p]; buf.mark[i] = LK[p]; buf.nx[i] = LX[p]; buf.ny[i] = LY[p];
+      buf.id[i] = id; buf.cast[i] = 0; buf.dim[i] = dim;
+    }
   }
 
+
   function normalOf(buf, i) {
-    var x = buf.nx[i], y = buf.ny[i], l = Math.hypot(x, y);
+    var x = buf.nx[i], y = buf.ny[i], l = hyp(x, y);
     if (l > 0.96) { x *= 0.96 / l; y *= 0.96 / l; }
     return [x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))];
+  }
+
+  /* 全部のドットの面の向きを、1度だけ計算して並べる */
+  function units(buf) {
+    var N = new Float64Array(buf.w * buf.h * 3);
+    for (var i = 0, n = buf.w * buf.h; i < n; i++) { if (!buf.mat[i]) continue; var x = buf.nx[i], y = buf.ny[i], l = hyp(x, y); if (l > 0.96) { x *= 0.96 / l; y *= 0.96 / l; } N[i * 3] = x; N[i * 3 + 1] = y; N[i * 3 + 2] = Math.sqrt(Math.max(0, 1 - x * x - y * y)); }
+    return N;
   }
 
   /* 1ドットの明るさを段にする */
@@ -193,10 +204,10 @@ var Dot = (function () {
     var m = buf.mat[i], k = buf.mark[i];
     if (k === 'line') return 0;
     if (stage < 3) return 3;
-    var n = normalOf(buf, i), v = n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2];
+    var N = buf.unit, n0 = N[i * 3], v = n0 * LIGHT[0] + N[i * 3 + 1] * LIGHT[1] + N[i * 3 + 2] * LIGHT[2];
     if (m === 'thread') return 3;
     if (m === 'skin') v = 0.64 + (v - 0.62) * 0.78;       // 顔は濁らせない
-    v -= clamp((i % buf.w - buf.ox - 15.5) / 15.5, -1, 1) * 0.07 + buf.dim[i];   // 体全体でも奥側を少し暗く
+    v -= clamp(((i % buf.w - buf.ox) / buf.k - 15.5) / 15.5, -1, 1) * 0.07 + buf.dim[i];   // 体全体でも奥側を少し暗く
     if (stage >= 4) {
       if (k === 1) v += 0.28;
       if (k === -1) v -= 0.36;
@@ -205,19 +216,20 @@ var Dot = (function () {
     }
     if (stage >= 5) v -= buf.cast[i];
     // 照り返し: 影側の一番端は、地面からの光で1段戻す
-    if (n[0] > 0.80 && v < CUT[0] && !buf.dim[i]) return 2;
+    if (n0 > 0.80 && v < CUT[0] && !buf.dim[i]) return 2;
+    if (buf.k > 1) { var q = v < CUT[1] ? 1.5 + (v - CUT[0]) / (CUT[1] - CUT[0]) : v < CUT[2] ? 2.5 + (v - CUT[1]) / (CUT[2] - CUT[1]) : 3.5 + (v - CUT[2]) / (CUT[3] - CUT[2]); return clamp(Math.round(q * 2) / 2, 1, 5); }      // 細かい絵は、段と段の間にもう1段ずつ入れて、9段で塗る
     return v > CUT[3] ? 5 : v > CUT[2] ? 4 : v > CUT[1] ? 3 : v > CUT[0] ? 2 : 1;
   }
 
   /* 段の一覧を作り、1ドットだけ浮いた段を、まわりの段へ合わせる。色の塊が大きくなり、縮めても形が読める */
   function tones(buf, stage) {
-    var T = new Int8Array(buf.w * buf.h).fill(-1), out, w = buf.w, i;
-    for (i = 0; i < T.length; i++) { var m = buf.mat[i]; if (m && m !== 'eye') T[i] = toneOf(buf, i, stage); }
+    var T = (buf.k > 1 ? new Float32Array(buf.w * buf.h) : new Int8Array(buf.w * buf.h)).fill(-1), out, w = buf.w, i;
+    var mats = buf.mat; for (i = 0; i < T.length; i++) { var m = mats[i]; if (m && m !== 'eye') T[i] = toneOf(buf, i, stage); }
     out = T.slice(); if (stage < 4) return out;
     for (i = 0; i < T.length; i++) {
-      if (T[i] < 1 || buf.mat[i] === 'metal' || buf.mat[i] === 'blade') continue;
+      if (T[i] < 1 || mats[i] === 'metal' || mats[i] === 'blade') continue;
       /* まわりに同じ段が1つでもあれば、浮いていない。ほとんどのドットは、ここで終わる */
-      var M = buf.mat[i], t = T[i]; if (T[i - 1] === t && buf.mat[i - 1] === M || T[i + 1] === t && buf.mat[i + 1] === M || T[i - w] === t && buf.mat[i - w] === M || T[i + w] === t && buf.mat[i + w] === M) continue;
+      var M = mats[i], t = T[i]; if (T[i - 1] === t && mats[i - 1] === M || T[i + 1] === t && mats[i + 1] === M || T[i - w] === t && mats[i - w] === M || T[i + w] === t && mats[i + w] === M) continue;
       var near = [i - 1, i + 1, i - w, i + w].filter(function (j) { return buf.mat[j] === buf.mat[i] && T[j] > 0; }), n = {}, best = -1;
       if (near.length < 2) continue;
       near.forEach(function (j) { n[T[j]] = (n[T[j]] || 0) + 1; if (best < 0 || n[T[j]] > n[best]) best = T[j]; });
@@ -240,10 +252,11 @@ var Dot = (function () {
      光の当たる上と左は少し明るく、影側はほぼ黒。足の裏の下には付けない */
   function outline(buf, pal, img, nrm, clear) {
     var w = buf.w;
-    function solid(i) { return !!buf.mat[i] && buf.mat[i] !== 'thread'; }
-    for (var y = 0; y <= buf.foot; y++) for (var x = 0; x < w; x++) {
-      var i = y * w + x, from = -1, lit = 0;
-      if (buf.mat[i]) continue;
+    var full = new Uint8Array(w * buf.h), top = buf.h, low = 0; for (var i = 0; i < full.length; i++) if (buf.mat[i]) { full[i] = buf.mat[i] === 'thread' ? 0 : 1; var row = i / w | 0; if (row < top) top = row; low = row; }
+    function solid(i) { return full[i]; }
+    for (var y = Math.max(0, top - 1); y <= Math.min(buf.foot, low + 1); y++) for (var x = 0; x < w; x++) {
+      var from = -1, lit = 0; i = y * w + x;
+      if (full[i] || buf.mat[i]) continue;
       if (y > 0 && solid(i - w)) from = i - w;
       else if (x > 0 && solid(i - 1)) from = i - 1;
       else if (x < w - 1 && solid(i + 1)) { from = i + 1; lit = 0.30; }
@@ -272,13 +285,13 @@ var Dot = (function () {
   function render(list, colors, o) {
     var stage = o.stage || 6, buf = newBuf(o), pal = Dot.palette(colors);
     list.forEach(function (p) { stamp(buf, p[0], p[1]); });
-    var T = tones(buf, stage), img = new ImageData(buf.w, buf.h), nrm = new ImageData(buf.w, buf.h);
+    buf.unit = units(buf); var T = tones(buf, stage), img = new ImageData(buf.w, buf.h), nrm = new ImageData(buf.w, buf.h);
     for (var i = 0; i < buf.w * buf.h; i++) {
       var m = buf.mat[i]; if (!m) continue;
-      putNormal(nrm, i, normalOf(buf, i));
+      var d = nrm.data, k = i * 4, u = i * 3; d[k] = buf.unit[u] * 127 + 128; d[k + 1] = buf.unit[u + 1] * 127 + 128; d[k + 2] = buf.unit[u + 2] * 127 + 128; d[k + 3] = 255;
       if (stage === 1) put(img, i, [122, 128, 140]);
       else if (m === 'eye') put(img, i, pal.eye[buf.mark[i]]);
-      else put(img, i, pal[m][T[i]]);
+      else put(img, i, shadeOf(pal[m], T[i]));
     }
     if (stage >= 6) outline(buf, pal, img, nrm, o.clear);
     /* 透ける物は、街灯や日の光で面ごとに明暗が割れない。面の向きを、ほとんど正面にそろえておく */
@@ -291,6 +304,9 @@ var Dot = (function () {
     cv.normal = nc;
     return cv;
   }
+
+  /* 段の色。細かい絵の、間の段（2.5 など）は、両どなりの色の真ん中 */
+  function shadeOf(p, t) { if (t === (t | 0)) return p[t]; var h = p.half || (p.half = {}); return h[t] || (h[t] = p[t | 0].map(function (v, i) { return Math.round((v + p[(t | 0) + 1][i]) / 2); })); }
 
   function countColors(cv) {
     var d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, s = {}, n = 0;

@@ -22,7 +22,7 @@
    当たった瞬間に止めたい時は、効果の側から freeze(秒) を呼ぶ。 */
 var Butai = (function () {
   'use strict';
-  var DEEP = 0.82, PACE = 4.3;                                // 奥行きへ進む速さは、縮んで見える分だけ遅くする。隊で走る速さ
+  var DEEP = 0.82, PACE = 3.3;                                // 奥行きへ進む速さは、縮んで見える分だけ遅くする。隊で走る速さ
   var ROW = 2.1, SIDE = [1.3, 1.7];                          // 隊列の、前後の間と、左右の間 [横に並ぶ時, 奥行きに並ぶ時]
   var GROUPS = 4, HERD = [[-3.3, -1.5], [0.2, 1.6], [3.4, -0.8]], MORE = 2, TURNS = 3, SEE = 8.5;      // 群れの数、始めにいる敵、後から出る数、同時に振る人数、敵に気付く近さ
   var HITS = ['attack', 'crit'];                              // 使う攻撃。パンチとキックは作ってあるが、使わない（kensa.html で見られる）
@@ -38,7 +38,7 @@ var Butai = (function () {
 
   function create(stage, nine) {
     function ready(ch, n) { return stage.make(ch, n, 0.01); }
-    var hooks = [], extra = [], team = [], groups = [], foes = [], state = 'travel', rest = 0, now = 0, war = null, errand = null, hold = 0, wins = 0, downs = 0, lastSwing = 0, lastBite = 0;
+    var hooks = [], extra = [], team = [], groups = [], foes = [], state = 'travel', rest = 0, now = 0, war = null, goal = null, errand = null, hold = 0, wins = 0, downs = 0, lastSwing = 0, lastBite = 0;
     var lead = { x: Field.start[0], z: Field.start[1], tx: 1, tz: 0, v: 0, path: [], trail: [], to: null };      // 隊の目印。目には見えない。全員が、この目印の通った跡を追う
 
     /* ===== 隊 ===== 前に近い武器の人、後ろに遠い武器の人 */
@@ -64,10 +64,10 @@ var Butai = (function () {
     function middle(l) { var x = 0, z = 0; l.forEach(function (u) { x += u.x / l.length; z += u.z / l.length; }); return { x: x, z: z }; }
 
     /* ===== 敵の群れ ===== */
-    function spotFor(p, x, z, keep) {                         // 場所の中で、(x, z) に近く、まわりが空いている所
+    function spotFor(p, x, z, keep) {                         // 場所の中で、(x, z) に近く、まわりが空いている所。真ん中も調べる（調べないと、小さな岩の上に出て、誰も近づけない）
       for (var r = 0; r < 70; r++) {
         var a = r * 2.4, k = Math.sqrt(r) * 0.42, X = lim(x + Math.cos(a) * k, p[1] - p[3] + 1, p[1] + p[3] - 1), Z = lim(z + Math.sin(a) * k * 0.8, p[2] - p[4], p[2] + p[4]);
-        if (keep(X, Z) && [[-1.2, 0], [1.2, 0], [0, -0.5], [0, 0.5]].every(function (o) { return free(X + o[0], Z + o[1], X, Z); })) return [X, Z];
+        if (keep(X, Z) && [[0, 0], [-0.6, 0], [0.6, 0], [-1.2, 0], [1.2, 0], [0, -0.5], [0, 0.5]].every(function (o) { return free(X + o[0], Z + o[1], X, Z); })) return [X, Z];
       }
       return null;
     }
@@ -136,7 +136,7 @@ var Butai = (function () {
        足が地面をすべって見えないよう、速さを変える時は、動きの進む速さも同じだけ変える */
     function walk(u, g, dt) {
       var w = steer(u, g, dt), stop = w.left < (g.keep ? 0.12 : 0.16), v = g.v, near = !g.keep && w.left < 2; if (near) v = Math.min(v, speed(u, 'walk') * 1.25);
-      var kind = v > (u.ch.ride ? 3.6 : 2.7) ? 'run' : 'walk', was = u.ct;
+      var kind = v > (u.ch.ride ? 2.6 : 2.1) ? 'run' : 'walk', was = u.ct;
       if (u.name === 'stand') {
         u.ct += dt; if (stop || !g.keep && w.left < 0.3) return true; if (Math.abs(w.x - u.x) > 0.1) u.d = w.x < u.x ? -1 : 1; set(u, 'stand0>' + kind + '0'); return false;
       }
@@ -156,12 +156,13 @@ var Butai = (function () {
     /* ===== 戦い ===== */
     function live() { return war ? war.foes.filter(Atari.up) : []; }
     function taken(u, x, z) { return team.some(function (o) { return o !== u && o.spot && Math.abs(o.spot[0] - x) < (o.ch.ride || u.ch.ride ? 1.5 : 1.0) && Math.abs(o.spot[1] - z) < 0.5; }); }
-    /* 誰と、どこで戦うか。立てる所を全部並べて、近くて、仲間と重ならない所を選ぶ */
+    /* 誰と、どこで戦うか。立てる所を全部並べて、近くて、仲間と重ならない所を選ぶ。
+       敵までまっすぐ行けない所は、ほかに無い時だけ選ぶ。外してしまうと、岩ぎわなどの敵に誰も近づけず、戦いが終わらなくなる */
     function choose(u, away) {                                // away は、交代して下がる時
       var best = null, far = u.ch.battle.far, L = live(), jam = u.jam > now; u.plan = rnd(0.7, 1.1);
       /* (x, z) までまっすぐ行く途中に、敵の体があるか。崖ぎわなどで敵に道をふさがれた時、同じ所を選び直して足踏みし続けないようにする */
       function shut(x, z) { return L.some(function (o) { for (var t = 0.15; t <= 1; t += 0.05) if (Math.abs(u.x + (x - u.x) * t - o.x) < Atari.half(o) + 0.5 && Math.abs(u.z + (z - u.z) * t - o.z) < 0.6) return true; return false; }); }
-      function offer(f, x, z, side, s, waits) { if (!Field.walkable(x, z) || !Field.straight([x, z], [f.x, f.z]) || L.some(function (o) { return o !== f && Math.abs(o.x - x) < Atari.half(o) + (u.ch.ride ? 1.02 : 0.57) && Math.abs(o.z - z) < 0.64; })) return; if (taken(u, x, z)) { if (!waits) return; s += 6; } s += gap(u.x, u.z, x, z); if (jam && shut(x, z)) s += 14; if (!best || s < best.s) best = { s: s, foe: f, side: side, x: x, z: z, waits: !!waits }; }
+      function offer(f, x, z, side, s, waits) { if (!Field.walkable(x, z) || L.some(function (o) { return o !== f && Math.abs(o.x - x) < Atari.half(o) + (u.ch.ride ? 1.02 : 0.57) && Math.abs(o.z - z) < 0.64; })) return; if (!Field.straight([x, z], [f.x, f.z])) s += 40; if (taken(u, x, z)) { if (!waits) return; s += 6; } s += gap(u.x, u.z, x, z); if (jam && shut(x, z)) s += 14; if (!best || s < best.s) best = { s: s, foe: f, side: side, x: x, z: z, waits: !!waits }; }
       L.forEach(function (f) {
         var on = team.filter(function (o) { return o !== u && o.foe === f; }).length, st = Atari.stand(u.ch, f);
         [-1, 1].forEach(function (side) {
@@ -214,7 +215,7 @@ var Butai = (function () {
     function aimAt(x, z) { lead.path = Field.route(lead.x, lead.z, x, z); lead.to = [x, z]; }
     function onward() {                                       // 次に行く所。地図の並びの順に、敵のいる所を探す
       var here = 0, m = middle(team), n = Field.PLACES.length; Field.PLACES.forEach(function (p, i) { var q = Field.PLACES[here]; if (gap(p[1], p[2], m.x, m.z) < gap(q[1], q[2], m.x, m.z)) here = i; });
-      for (var k = 1; k <= n; k++) for (var j = 0; j < groups.length; j++) if (groups[j].place === (here + k) % n) { aimAt(groups[j].x, groups[j].z); return; }
+      for (var k = 1; k <= n; k++) for (var j = 0; j < groups.length; j++) if (groups[j].place === (here + k) % n) { goal = groups[j]; aimAt(groups[j].x, groups[j].z); return; }
     }
     function march(dt) {                                      // 目印を進める。遅れた人がいれば、ゆっくり待つ
       var late = 0; team.forEach(function (u, i) { var s = slot(i, 0); late = Math.max(late, gap(u.x, u.z, s[0], s[1])); });
@@ -241,7 +242,7 @@ var Butai = (function () {
         if (rest < 0 && !team.some(busy)) {
           var c = team.slice().sort(function (a, b) { return gap(a.x, a.z, m.x, m.z) - gap(b.x, b.z, m.x, m.z); })[0]; lead.x = c.x; lead.z = c.z; lead.trail = []; lead.v = 0; team.forEach(function (u) { u.foe = u.spot = null; u.still = 0; }); war = null; state = 'travel';
           var spare = vacant().sort(function (a, b) { var p = Field.PLACES[a], q = Field.PLACES[b]; return gap(q[1], q[2], m.x, m.z) - gap(p[1], p[2], m.x, m.z); }); settle(spare[0]);
-          if (errand) aimAt(errand[0], errand[1]); else onward(); if (lead.path.length) { var p = lead.path[0], h = Math.hypot(p[0] - lead.x, p[1] - lead.z) || 1; lead.tx = (p[0] - lead.x) / h; lead.tz = (p[1] - lead.z) / h; }
+          if (errand) aimAt(errand[0], errand[1]); else onward(); if (draws.length) cells(); if (lead.path.length) { var p = lead.path[0], h = Math.hypot(p[0] - lead.x, p[1] - lead.z) || 1; lead.tx = (p[0] - lead.x) / h; lead.tz = (p[1] - lead.z) / h; }
         }
       } else {
         march(dt); var g = groups.filter(function (g) { return gap(g.x, g.z, m.x, m.z) < SEE; })[0];
@@ -271,9 +272,11 @@ var Butai = (function () {
       draws = []; function add(ch, n) { (ch.left ? ['right', 'left'] : ['right']).forEach(function (d) {      // 左向きは、右向きの絵を裏返して貼る。左向きの髪を別に描く人だけ、両方描く
          draws.push({ ch: ch, name: n, dir: d, i: 0 }); }); }
       /* 使う順に並べる。始めの5つ（FIRST）がそろったら幕を開け、残りは動きながら描く */
-      function us(l) { l.forEach(function (n) { team.forEach(function (u) { add(u.ch, n); }); }); } function them(l) { l.forEach(function (n) { TEKI.forEach(function (t) { add(t, n); }); }); }
+      function us(l) { l.forEach(function (n) { team.forEach(function (u) { add(u.ch, n); }); }); } function them(k, l) { l.forEach(function (n) { k.forEach(function (t) { add(t, n); }); }); }
+      /* 次の戦いに出る敵（向かっている群れと、後から来る2匹）を先に、ほかの敵は最後に描く。敵の絵は1枚に時間がかかるので、出ない敵を先に描くと、戦いの始まりに間に合わない */
+      var near = goal, soon = TEKI.filter(function (t, i) { return !near || near.foes.some(function (f) { return f.ch === t; }) || (i - born % TEKI.length + TEKI.length) % TEKI.length < MORE; }), rest = TEKI.filter(function (t) { return soon.indexOf(t) < 0; });
       us(FIRST); first = draws.length;
-      us(BASE.filter(function (n) { return /^walk.>run/.test(n); })); them(['stand', 'move']); us(['attack']); them(['attack', 'hurt']); us(['hurt'].concat(BASE.filter(function (n) { return /.>stand0$/.test(n); }))); them(['down', 'rise']); us(['crit']); total = draws.length;
+      us(BASE.filter(function (n) { return /^walk.>run/.test(n); })); them(soon, ['stand', 'move']); us(['attack']); them(soon, ['attack', 'hurt']); us(['hurt'].concat(BASE.filter(function (n) { return /.>stand0$/.test(n); }))); us(['crit']); them(soon, ['down', 'rise']); them(rest, ['stand', 'move', 'attack', 'hurt', 'down', 'rise']); total = draws.length;
     }
     function bake(ms) {
       var end = performance.now() + ms; while (!api.paused && todo.length && performance.now() < end) { if (!stage.make(todo[0][0], todo[0][1], Math.max(0.1, end - performance.now()))) break; todo.shift(); }
@@ -311,7 +314,7 @@ var Butai = (function () {
       on: function (fn) { hooks.push(fn); return function () { hooks = hooks.filter(function (h) { return h !== fn; }); }; },
       each: function (fn) { extra.push(fn); }, screen: stage.screen, freeze: function (sec) { hold = Math.max(hold, sec); }
     };
-    gather(nine); [1, 3, 4, 6].slice(0, GROUPS).forEach(settle); onward(); follow(0); requestAnimationFrame(frame);
+    gather(nine); [1, 3, 4, 6].slice(0, GROUPS).forEach(settle); onward(); cells(); follow(0); requestAnimationFrame(frame);
     return api;
   }
   return { create: create, warm: warm, BASE: BASE, EARLY: FIRST.concat(BASE.filter(function (n) { return /^walk.>run/.test(n); })) };

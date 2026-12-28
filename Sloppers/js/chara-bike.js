@@ -46,7 +46,7 @@
       body: { x: 12, y: 25, rows: ['.pppppp.', 'aAppppaa', 'aDaPpaDa', 'aDaapaDb', 'dddddddd', 'aAaaaaab', 'lllllLGl'] },
       turned: { x: 13, y: 25, rows: ['.pppp.', 'aAppaa', 'aDapaD', 'aDaapD', 'dddddd', 'aAaaab', 'llllLG'] } },
     ride: {
-      yaw: 20, marks: { walk: 4, run: 6 },
+      yaw: 20, marks: { walk: 2, run: 2 },
       /* 右から見た車体。低い電池の箱、光る帯、跳ね上がった短い尾、四角い前の覆い */
       art: { x: -6, y: 25, rows: [
         '............................GGg...............',

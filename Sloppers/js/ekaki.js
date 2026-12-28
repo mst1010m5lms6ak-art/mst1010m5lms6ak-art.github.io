@@ -10,7 +10,7 @@ onmessage = function (e) {
   var q = e.data, ch = WHO[q.who];
   if (q.clip) { Motion.give(ch, q.name, q.clip); return; }                  // できた動きを受け取る
   if (q.make) { postMessage({ who: q.who, name: q.name, clip: Motion.get(ch, q.name, 'right') }); return; }      // 動きを作る
-  var c = Pose.steady(ch, Motion.get(ch, q.name, q.dir), q.i), m = c.normal.data, rg = new Uint8Array(m.length / 2);
+  var c = Pose.steady(ch, Motion.get(ch, q.name, q.dir), q.i, q.st), m = c.normal.data, rg = new Uint8Array(m.length / 2);
   for (var a = 0, b = 0; a < m.length; a += 4) { rg[b++] = m[a]; rg[b++] = m[a + 1]; }
   /* 覚えている絵と同じ物を渡すと、渡した後に使えなくなる。だから写しを渡す */
   var color = new Uint8ClampedArray(c.color.data); postMessage({ key: q.key, color: color.buffer, normal: rg.buffer }, [color.buffer, rg.buffer]);

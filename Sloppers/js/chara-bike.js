@@ -1,13 +1,13 @@
 /* ===== 9. 高架の保線員 — 近未来の高架道路を見回る人。いつもバイクに乗っている。右利き =====
    蛍光の黄緑の安全ベスト、水色の反射帯、額へ上げた保護眼鏡、右腕だけ機械の義手。
-   通常攻撃もクリティカルも、バイクごとの突進。武器は持たない。両手は、いつも握りから離さない（パンチの手前の手だけ別）。
+   通常攻撃もクリティカルも、その場での前輪の叩きつけ。前へは進まない。武器は持たない。両手は、いつも握りから離さない（パンチの手前の手だけ別）。
    待機から攻撃まで、全部の動きをバイクに乗ったまま行う。待機でも足を着かない（自分で釣り合いを取るバイク）。
    足は車体の中ほどの足置きに乗せ、ひざを前へ曲げて車体を挟む。靴の裏が地面から5ドット以上離れていないと、立っているように見える。
 
    ride  乗り物の決まり
      yaw    乗っている時の体の向き。車体は真横なので、普段の42より横を向く
      marks  歩く・走るの1周で、車輪の目印がいくつ進むか。進む速さもここから決まる
-     artR, artL   車体の設計図。右から見た絵と、左から見た絵。x, y は左上の位置。車輪は pose.js が描く
+     art    車体の設計図。右から見た絵。x, y は左上の位置。車輪は pose.js が描く
      pose   姿勢。数字は水平なバイクの上の位置 [前, 手前, 高さ]。手は n（手前）と f（奥）。
             bike [沈み, 前輪を上げる角度（負なら前のめりで、後輪が浮く）] */
 (function () {
@@ -45,35 +45,10 @@
         '..................'] },
       body: { x: 12, y: 25, rows: ['.pppppp.', 'aAppppaa', 'aDaPpaDa', 'aDaapaDb', 'dddddddd', 'aAaaaaab', 'lllllLGl'] },
       turned: { x: 13, y: 25, rows: ['.pppp.', 'aAppaa', 'aDapaD', 'aDaapD', 'dddddd', 'aAaaab', 'llllLG'] } },
-    left: {
-      hair: { x: 8, y: 7, cap: { x: 15.6, y: 15.6, rx: 7.2, ry: 7, to: 22, from: [9.5, 19, 16] }, locks: [
-        [18, 16, 22, 18, 23.8, 21.6, 3], [18.4, 18, 20.6, 21, 22, 24, 3], [10.4, 15, 8.6, 17, 9.4, 20.6, 2.4], [18, 14, 22, 13.4, 25.2, 14.8, 3.2], [18.6, 15.4, 22.6, 16, 25.2, 18.4, 3.2], [17.6, 12.4, 21.4, 10.4, 24.4, 10.8, 3.2], 
-        [16.6, 11.6, 19, 8.6, 21.2, 7.4, 3], [11, 14, 8, 12.6, 6.6, 13.4, 3], [11.6, 12.4, 9.2, 10, 7.6, 9.4, 3], [13, 11.4, 11.8, 8, 10.2, 6.6, 3], [12.6, 14.4, 12.4, 10.6, 11, 8.6, 3], [15.6, 14.4, 17.4, 10.4, 17.6, 5.8, 3.4], 
-        [14.2, 14.4, 14.6, 9.6, 13.8, 5.6, 3.4], [16.4, 16.4, 17, 17.4, 17.6, 19.2, 2.6], [14.6, 16.4, 14.6, 17.2, 15.2, 18.4, 2.6], [12.4, 16.4, 11.6, 17.2, 11.6, 18.6, 2.6]],
-        rows: [
-        '..................',
-        '..................',
-        '..................',
-        '..................',
-        '..................',
-        '..................',
-        '..................',
-        'gDDDDDDDDgllllll..',
-        'oddddddddgollll...',
-        '...oggggggo.......',
-        '...........gg.....',
-        '..........gllg....',
-        '..........gllg....',
-        '...........gg.....',
-        '..................',
-        '..................',
-        '..................'] },
-      body: { x: 12, y: 25, rows: ['.pppppp.', 'aappppAa', 'aDapPaDa', 'aDapaaDb', 'dddddddd', 'aAaaaaab', 'lGLlllll'] },
-      turned: { x: 13, y: 25, rows: ['.pppp.', 'aappAa', 'DapaDa', 'DpaaDb', 'dddddd', 'aAaaab', 'GLllll'] } },
     ride: {
       yaw: 20, marks: { walk: 4, run: 6 },
       /* 右から見た車体。低い電池の箱、光る帯、跳ね上がった短い尾、四角い前の覆い */
-      artR: { x: -6, y: 25, rows: [
+      art: { x: -6, y: 25, rows: [
         '............................GGg...............',
         '............................GDDg..............',
         '..........................llGaaag.............',
@@ -92,26 +67,6 @@
         '..........goggoggoggoggoggoggo................',
         '...........ogggGGGGggggggggoo.................',
         '............ollllllllllllloo..................'] },
-      /* 左から見た車体。こちら側には光る帯の代わりに、道具の筒と、充電の口がある */
-      artL: { x: -8, y: 25, rows: [
-        '...............gGG............................',
-        '..............gDDG............................',
-        '.............gaaaGll..........................',
-        '............gaaaagll..........................',
-        '...........gaaaagol.....................gGGGG.',
-        '..........ogaaaag....................gGGaaaDD.',
-        '........oggaaaggo.................gGGaaaaagg..',
-        '.......oggaagggoo....glllllllllllgaaaaaoo.....',
-        '.......ogaagggggggggglllllllllllaggo..........',
-        '.......ggo.oaaaaAAAAAAAAAAAAAAAAAAgo..........',
-        '.......ogo..oaaaaaaaaaaaaaaaaaaaaaoo..........',
-        '.......ogo...oogggggggggggggggggggoog.........',
-        '...............ogGGGGGGGGgDDgGGGGGGgGg........',
-        '...............ogLLLLLLLLogDDgogogogGg........',
-        '...............ooLlllllllogggggogogogGg.......',
-        '................ogmmmmmmmogoggoggogg..........',
-        '.................oogggggggGGGGgggggo..........',
-        '..................oolllllllllllllo............'] },
       pose: {
         stand0: { hip: [-3.2, 14.0], lean: 12, head: [0.8, 0], feet: FEET, n: NG, f: FG },
         stand1: { hip: [-3.2, 14.0], lean: 11, head: [0.8, 0], puff: 0.9, feet: FEET, n: NG, f: FG },
@@ -127,28 +82,38 @@
         kick: { hip: [1.0, 15.8], lean: -7, head: [0, 0], feet: { near: [11.9, 4.6, 14.4, -64, 12], far: FEET.far }, n: [-1.6, 6.4, 17.0], f: FG, bike: [1, 0] },
         kick1: { hip: [1.2, 15.8], lean: -8, head: [0, 0], feet: { near: [12.2, 4.6, 14.6, -64, 12], far: FEET.far }, n: [-2.0, 6.4, 16.8], f: FG, bike: [0.6, 0] },
         fold: { hip: [-0.2, 15.4], lean: 2, head: [0, 0], feet: { near: [7.6, 5.0, 10.0, -10, 14], far: FEET.far }, n: [-3.2, 6.2, 16.4], f: FG },
-        /* 突進。両手とも握りから離さない。coil 尻を引いて伏せ、後輪を空回りさせる → dash 前輪が少し浮く勢いで飛び出す → bang ぶつかって前のめり（後輪が浮き、尻が前へ出る） → drop 後輪が落ちて沈む */
-        coil: { hip: [-5.2, 13.2], lean: 26, head: [1.4, 1], feet: FEET, n: NG, f: FG, bike: [2.2, 0] },
-        coil1: { hip: [-5.8, 12.8], lean: 30, head: [1.6, 1.2], feet: FEET, n: NG, f: FG, bike: [2.8, 0] },
-        dash: { hip: [-5.0, 13.2], lean: 34, head: [1.8, 1.2], feet: FEET, n: NG, f: FG, bike: [1.6, 9] },
-        dash1: { hip: [-4.8, 13.2], lean: 36, head: [2.0, 1.4], feet: FEET, n: NG, f: FG, bike: [1.0, 3] },
-        bang: { hip: [-1.6, 14.2], lean: 26, head: [2.0, 0.6], feet: FEET, n: NG, f: FG, bike: [1.8, -8] },
-        bang1: { hip: [-1.2, 14.4], lean: 24, head: [1.8, 1.0], feet: FEET, n: NG, f: FG, bike: [1.4, -11] },
-        bang2: { hip: [-1.2, 14.2], lean: 30, head: [2.0, 0.8], feet: FEET, n: NG, f: FG, bike: [2.2, -10] },
-        bang3: { hip: [-0.8, 14.4], lean: 28, head: [1.8, 1.2], feet: FEET, n: NG, f: FG, bike: [1.6, -14] },
-        drop: { hip: [-3.4, 13.2], lean: 15, head: [0.8, 0.6], feet: FEET, n: NG, f: FG, bike: [2.6, 0] }
+        /* 前輪の叩きつけ。両手とも握りから離さない。後輪は、いつも同じ所に着いたまま。
+           squat 沈んで縮む → pull 体を後ろへ引いて前輪を持ち上げる → peak 一番上で一瞬止まる（一番高い所で少し止まるから、重さが読める） → fall 体を前へかぶせて落とす
+           → land 前輪が敵に触れる → slam 前輪が地面を打ち、車体が深く沈む → bounce 前輪が小さく跳ね返る → settle 落ち着く
+           lean は車体に対する角度。車体が起きた分だけ前へ倒しておかないと、のけぞりすぎる */
+        squat: { hip: [-4.0, 12.6], lean: 24, head: [1.2, 1], feet: FEET, n: NG, f: FG, bike: [3.2, 0] },
+        pull:  { hip: [-5.6, 13.6], lean: 26, head: [0.4, 0], feet: FEET, n: NG, f: FG, bike: [1.2, 24] },
+        peak:  { hip: [-4.4, 14.6], lean: 44, head: [0, 0], feet: FEET, n: NG, f: FG, bike: [0, 44] },
+        peak1: { hip: [-3.8, 14.8], lean: 50, head: [0.4, 0], feet: FEET, n: NG, f: FG, bike: [0, 48] },
+        fall:  { hip: [-2.4, 14.6], lean: 46, head: [1.6, 0], feet: FEET, n: NG, f: FG, bike: [0, 28] },
+        land:  { hip: [-2.6, 14.0], lean: 36, head: [1.8, 0.4], feet: FEET, n: NG, f: FG, bike: [0.6, 11] },
+        slam:  { hip: [-3.4, 12.8], lean: 34, head: [1.8, 1.4], feet: FEET, n: NG, f: FG, bike: [3.4, 0] },
+        slam1: { hip: [-3.8, 12.2], lean: 36, head: [1.8, 1.8], feet: FEET, n: NG, f: FG, bike: [3.8, 0] },
+        bounce: { hip: [-3.6, 14.0], lean: 22, head: [0.8, 0], feet: FEET, n: NG, f: FG, bike: [0.4, 7] },
+        settle: { hip: [-3.4, 13.4], lean: 16, head: [0.8, 0.4], feet: FEET, n: NG, f: FG, bike: [1.8, 0] },
+        /* クリティカル: 同じ叩きつけを、もっと深く縮み、もっと高く上げて、もっと強く打つ */
+        squatX: { hip: [-4.6, 12.0], lean: 30, head: [1.6, 1.6], feet: FEET, n: NG, f: FG, bike: [4.0, 0] },
+        pullX:  { hip: [-5.8, 13.6], lean: 32, head: [0.4, 0], feet: FEET, n: NG, f: FG, bike: [1.0, 32] },
+        peakX:  { hip: [-3.8, 14.8], lean: 56, head: [0, 0], feet: FEET, n: NG, f: FG, bike: [0, 58] },
+        peakX1: { hip: [-3.2, 15.0], lean: 60, head: [0.4, 0], feet: FEET, n: NG, f: FG, bike: [0, 62] },
+        fallX:  { hip: [-2.0, 14.8], lean: 52, head: [1.8, 0], feet: FEET, n: NG, f: FG, bike: [0, 32] },
+        slamX:  { hip: [-3.4, 12.6], lean: 40, head: [2.0, 1.8], feet: FEET, n: NG, f: FG, bike: [4.4, 0] },
+        slamX1: { hip: [-3.6, 12.4], lean: 41, head: [2.0, 2.2], feet: FEET, n: NG, f: FG, bike: [4.8, 0] },
+        bounceX: { hip: [-3.6, 14.0], lean: 26, head: [0.8, 0], feet: FEET, n: NG, f: FG, bike: [0.2, 11] }
       }
     },
     battle: {
-      type: 'bike', heavy: true,
-      /* dash [走り出し, 最高の速さになる, ぶつかる, 止まる, 車輪の目印の数]。進む距離もここから決まる / burn [始まり, 終わり, 目印の数] 後輪だけの空回り
-         敵に触れたら、そこで止まる。敵を押さない */
-      /* パンチとキックは、敵の横へ少し転がって並びながら打つ（前輪が先に当たるので、真正面からは拳も足も届かない） */
-      punch: { dash: [0.02, 0.08, 0.185, 0.26, 2] }, kick: { dash: [0.04, 0.12, 0.245, 0.34, 2] },
-      attack: { keys: [[0, 'stand0'], [0.14, 'coil'], [0.28, 'coil1'], [0.36, 'dash'], [0.54, 'dash1'], [0.60, 'bang'], [0.66, 'bang1'], [0.72, 'bang1'], [0.84, 'drop'], [1.08, 'stand0']],
-        marks: { charge: 0.12, hit: 0.575 }, dash: [0.28, 0.38, 0.575, 0.70, 9], burn: [0.10, 0.34, 4] },
-      crit: { keys: [[0, 'stand0'], [0.16, 'coil'], [0.46, 'coil1'], [0.54, 'dash'], [0.74, 'dash1'], [0.80, 'bang2'], [0.87, 'bang3'], [0.96, 'bang3'], [1.10, 'drop'], [1.38, 'stand0']],
-        marks: { charge: 0.14, hit: 0.775 }, dash: [0.46, 0.55, 0.775, 0.90, 12], burn: [0.12, 0.52, 9] }
+      type: 'bike', heavy: true, punch: {}, kick: {},
+      /* burn [始まり, 終わり, 目印の数] 前輪を上げる勢いを付ける、後輪だけの空回り */
+      attack: { keys: [[0, 'stand0'], [0.16, 'squat'], [0.23, 'squat'], [0.35, 'pull'], [0.47, 'peak'], [0.55, 'peak1'], [0.61, 'fall'], [0.65, 'land'], [0.69, 'slam'], [0.76, 'slam1'], [0.88, 'bounce'], [1.00, 'settle'], [1.20, 'stand0']],
+        marks: { charge: 0.12, hit: 0.645 }, burn: [0.12, 0.44, 5] },
+      crit: { keys: [[0, 'stand0'], [0.18, 'squatX'], [0.42, 'squatX'], [0.56, 'pullX'], [0.70, 'peakX'], [0.84, 'peakX1'], [0.91, 'fallX'], [0.95, 'land'], [0.99, 'slamX'], [1.08, 'slamX1'], [1.22, 'bounceX'], [1.36, 'settle'], [1.60, 'stand0']],
+        marks: { charge: 0.14, hit: 0.945 }, burn: [0.12, 0.66, 10] }
     }
   });
 })();

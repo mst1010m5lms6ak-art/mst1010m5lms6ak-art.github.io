@@ -1,8 +1,8 @@
 /* キャラの設計図。1文字が1ドット。文字の意味は 描き方の手引き.md の表を見る。
    x, y は部品の左上の位置（コマは横32×縦48、足の裏は45行目、体の中心は x=16）。
 
-   向きは right 右 と left 左 の2つだけ。どちらも真横ではなく、少しこちらを向いた斜めの絵。
-   左右は反転せず、別々に描く。髪の分け目、髪飾り、帽子の折れる側、腰の物は、どちらから見ても本人の同じ側にある。
+   書くのは右向き right だけ。真横ではなく、少しこちらを向いた斜めの絵。左向きは、pose.js が鏡写しにする（光は左上のまま）。
+   髪の分け目や髪飾りが左右で違う人だけ、左を向いた時の髪 left を足す。これも右を向いたつもりの位置で書く。外の形は right とそろえる。
    body は普段の胴、turned は殴る・振るで腰を回し、胸が真横を向いた時の胴。
    頭は 9〜24行目、胴は 25〜31行目。目は eye.js、腕と脚は bone.js が作るので、ここには書かない。
 
@@ -16,10 +16,8 @@
 /* ===== 全員が使う顔 ===== */
 Dot.BASE = (function () {
   var s8 = 'ssssssssss';
-  return {
-    right: { face: { x: 11, y: 14, rows: ['..sssssss.', '.sssssssss', s8, s8, s8, s8, s8, s8, s8, '.ssssssss.', '....ssss..'] } },
-    left: { face: { x: 11, y: 14, rows: ['.sssssss..', 'sssssssss.', s8, s8, s8, s8, s8, s8, s8, '.ssssssss.', '..ssss....'] } }
-  };
+  /* 前（右）の縁は、目の高さからあごまで、まっすぐ下ろして、最後の1行だけ丸める。途中でくぼませると、目の下だけが前へ出て、鼻に見える */
+  return { face: { x: 11, y: 14, rows: ['..sssssss.', '.sssssssss', s8, s8, s8, s8, s8, s8, s8, '.sssssssss', '..sssssss.'] } };
 })();
 var CHARAS = (function () {
 
@@ -40,16 +38,11 @@ var CHARAS = (function () {
           [18.4, 10.6, 22.4, 11.2, 23.8, 14.8, 3.2], [18.4, 11.6, 22.6, 14, 22.4, 20.2, 2.8],
           [13.8, 11, 10.8, 14.4, 10, 20, 3.2], [14.2, 11, 12, 15.6, 11.8, 21.6, 2.8], [17.6, 10.6, 21.2, 13.6, 20.8, 18.0, 3.2], [16.8, 10.6, 18.8, 14, 18, 18.4, 3], [15.4, 10.6, 14, 14.4, 13.6, 18.4, 3.2], [16.2, 10.6, 17.0, 14.4, 15.8, 17.8, 3]] },
       body: { x: 12, y: 25, rows: ['.dddddd.', 'dddDDddd', 'eddDDdde', 'aeedddea', 'aAaeeeaa', 'aaaaaaaa', 'lllllLGl'] },
-      turned: { x: 13, y: 25, rows: ['.dddd.', 'dDDddd', 'aedddd', 'aaeeea', 'aAaaaa', 'aaaaaa', 'llllLG'] } },
-    left: {
-      hair: { cap: { x: 15.4, y: 16, rx: 7.4, ry: 7.2, to: 22, from: [9.5, 19, 16] }, locks: [
-          [17, 10.4, 20.8, 8.8, 23, 9.6, 3], [18, 11.6, 21.8, 11.4, 24.2, 13.4, 3.2], [18.6, 13, 22.6, 14.8, 24.4, 17.6, 3.2], [19, 15, 21.8, 18.2, 23.8, 20.8, 3.2], [19, 17, 20.6, 21, 21.8, 24.4, 3.2],
-          [14.4, 10.4, 12.6, 8.8, 10.8, 8.4, 3], [16.4, 10.4, 17.4, 8.6, 18.8, 7.6, 2.8], [15.4, 10.4, 15, 8.6, 14.2, 7.0, 2.8],
-          [13, 10.6, 8.8, 11.2, 7.4, 15, 3.2], [13, 11.6, 8.6, 14, 8.8, 20, 2.8],
-          [17.4, 11, 20.4, 14.4, 21.2, 20, 3.2], [17, 11, 19.4, 15.6, 19.4, 21.4, 2.8], [13.6, 10.6, 10.4, 13.2, 10.6, 17.8, 3.2], [16.6, 10.6, 18.0, 14, 17.8, 18.2, 3.2], [14.4, 10.6, 12.6, 14, 12.8, 18.4, 3], [15.6, 10.6, 15.8, 14.4, 15, 18.0, 3.2]] },
-      body: { x: 12, y: 25, rows: ['.dddddd.', 'ddDDdddd', 'edDDddde', 'aedddeea', 'aAeeeaaa', 'aaaaaaaa', 'lGLlllll'] },
-      turned: { x: 13, y: 25, rows: ['.dddd.', 'dDDddd', 'ddddea', 'aeeeaa', 'aAaaaa', 'aaaaaa', 'GLllll'] } }
+      turned: { x: 13, y: 25, rows: ['.dddd.', 'dDDddd', 'aedddd', 'aaeeea', 'aAaaaa', 'aaaaaa', 'llllLG'] } }
   };
+  /* 左を向いた時の髪。外の形は同じで、分け目だけが向こう側に見えるので、前髪が全部、後ろへ流れる */
+  kenshi.left = { hair: { cap: kenshi.right.hair.cap, locks: kenshi.right.hair.locks.slice(0, 12).concat([
+    [18.4, 10.6, 21.4, 13.4, 20.8, 18.0, 3.2], [18.2, 10.6, 18.6, 14, 16.6, 18.4, 3.2], [16.4, 10.6, 14.6, 14.2, 13.0, 18.2, 3], [17.4, 10.6, 17, 14.2, 14.8, 18.0, 3.2]]) } };
 
   /* ===== 2. 森の薬師 — まっすぐな長い髪と苔色の上着 ===== */
   var herbTop = [
@@ -76,31 +69,14 @@ var CHARAS = (function () {
           [14.6, 9.6, 13.2, 13, 13, 17.8, 3], [18.2, 9.6, 20.8, 12.6, 20.4, 18, 3], [15.4, 9.4, 15, 13, 15, 18.2, 3], [17.4, 9.4, 18.8, 13, 18.6, 18, 3], [16.4, 9.2, 16.8, 13, 16.8, 18.2, 3]],
           x: 10, y: 17, rows: ['.AA', 'AAa', '.aD'] },
       body: { x: 12, y: 25, rows: ['.DDDDDD.', 'aDDDDDDD', 'aaeDDDDe', 'aaaeDDea', 'aAaaeeaa', 'aaaaabaa', 'lLllllll'] },
-      turned: { x: 13, y: 25, rows: ['.DDDD.', 'aDDDDD', 'aaeDDD', 'aaaeed', 'aAaaaa', 'aaaaaa', 'lLllll'] } },
-    left: {
-      behind: { locks: [[19, 17, 21, 24, 19.6, 31.4, 5], [15.5, 18, 16.2, 25, 15.6, 30.6, 5], [20.4, 16, 22.6, 23, 22, 30.4, 4.4]] },
-      hair: { cap: { x: 15.4, y: 15.8, rx: 7.2, ry: 6.8, to: 22, from: [9.5, 19, 16] }, locks: [
-          [16.6, 10.6, 21, 10.6, 22.4, 18, 3.6], [13.4, 10.6, 9.2, 10.8, 8.6, 18, 3.6], [18, 12, 23, 15, 22.6, 28.6, 3.8], [12.6, 12, 8.2, 15, 8.6, 27.4, 3],
-          [17.4, 11, 21, 15, 20.4, 26.8, 3.2], [12.6, 11, 9, 14, 9.6, 23, 2.4], [17, 10.6, 19.6, 14, 19.2, 22.4, 2.4],
-          [16.4, 9.6, 17.8, 13, 18, 17.8, 3], [12.8, 9.6, 10.2, 12.6, 10.6, 18, 3], [15.8, 9.4, 16.2, 13, 16.2, 18.2, 3], [13.6, 9.4, 12.2, 13, 12.4, 18, 3], [14.8, 9.2, 14.4, 13, 14.4, 18.2, 3]] },
-      body: { x: 12, y: 25, rows: ['.DDDDDD.', 'DDDDDDDa', 'eDDDDeaa', 'aeDDeaaa', 'aAeeaaaa', 'aaabaaaa', 'lLllllll'] },
-      turned: { x: 13, y: 25, rows: ['.DDDD.', 'DDDDDa', 'DDDeaa', 'deeaaa', 'aAaaaa', 'aaaaaa', 'lLllll'] } }
+      turned: { x: 13, y: 25, rows: ['.DDDD.', 'aDDDDD', 'aaeDDD', 'aaaeed', 'aAaaaa', 'aaaaaa', 'lLllll'] } }
   };
+  kusushi.left = { hair: { cap: kusushi.right.hair.cap, locks: kusushi.right.hair.locks } };                 // 葉の髪飾りは右の耳の上だけ。左を向くと見えない
 
   /* ===== 3. 星読みの魔女 — 折れた大きな帽子と裾の長い服 ===== */
   var brim = ['...aaaaaaaaaaaaaaaa...', '.aaaAAAAAAAAAAaaaaaaa.', 'aaaaaaaaaaaaaaaaaaaaaa', '.bbbbbbbbbbbbbbbbbbbb.'];
-  /* 帽子の先は、本人の左後ろへ折れている。見る向きごとに、折れた先の見え方が違う */
-  var tipRight = [
-    '............aaa.......',
-    '..........aaaaab......',
-    '.........aaAAa.bb.....',
-    '........aaAAaab.......',
-    '........aAAaaab.......',
-    '.......aaAaaaaab......',
-    '.......aAaaaaaab......',
-    '......aaAaaaaaabb.....',
-    '......aaaaaaaaaab.....'];
-  var tipAway = [                                            // 奥へ折れて、短く見える
+  /* 帽子の先は、後ろへ折れている */
+  var tip = [
     '......................',
     '.........aaab.........',
     '........aaAaab........',
@@ -119,19 +95,12 @@ var CHARAS = (function () {
     arm: { up: 'aAaaa', lo: 'aaaad', r: 1.3 }, sway: { from: 21, much: 0.8 }, leg: 'ppppppLLlll',
     skirt: { len: 8, robe: true, wide: 3.8, narrow: 3, flare: 2.2, fold: 'aaAabaaddaabaaAba', hem: 'd' },
     right: {
-      hat: hatOf(tipAway, ['......dddDDDdddde.....', '......edddddddGGe.....']),
+      hat: hatOf(tip, ['......dddDDDdddde.....', '......edddddddGGe.....']),
       hair: { cap: { x: 15.6, y: 17, rx: 7, ry: 5, to: 21, from: [12, 21.5, 16] }, locks: [
           [12, 15, 7.4, 18, 8.4, 28.4, 4.4, 'h', 1.3], [20, 15, 23.6, 18, 22.8, 27.6, 3.4, 'h', -1.1], [12.6, 15, 9.8, 19, 11.2, 27, 3.4, 'h', -1.1], [20, 15, 22, 18, 21.4, 23.6, 2.4, 'h', 0.6],
           [13.4, 15, 11.4, 18, 11.8, 23.4, 2.6, 'h', 0.6], [14.6, 15, 13.6, 16.4, 13, 19, 2.8], [18.6, 15, 20, 16.4, 20.4, 19, 2.8], [16, 15, 15.6, 16.4, 15, 18.4, 3], [17.4, 15, 18, 16.4, 18, 18.2, 3]] },
       body: { x: 12, y: 25, rows: ['.aaaadd.', 'aaaaaddd', 'aaaaadda', 'aAaaadda', 'aAaaadda', 'aaaaadda', 'lllllGGl'] },
-      turned: { x: 13, y: 25, rows: ['.aaadd', 'aaaadd', 'aaaaad', 'aAaaad', 'aAaaad', 'aaaaad', 'lllllG'] } },
-    left: {
-      hat: hatOf(tipRight, ['......dddDDDdddde.....', '......edGGdddddee.....']),
-      hair: { cap: { x: 15.4, y: 17, rx: 7, ry: 5, to: 21, from: [9.5, 19, 16] }, locks: [
-          [19, 15, 23.6, 18, 22.6, 28.4, 4.4, 'h', -1.3], [11, 15, 7.4, 18, 8.2, 27.6, 3.4, 'h', 1.1], [18.4, 15, 21.2, 19, 19.8, 27, 3.4, 'h', 1.1], [11, 15, 9, 18, 9.6, 23.6, 2.4, 'h', -0.6],
-          [17.6, 15, 19.6, 18, 19.2, 23.4, 2.6, 'h', -0.6], [16.4, 15, 17.6, 16.4, 18.2, 19, 2.8], [12.4, 15, 11, 16.4, 10.6, 19, 2.8], [13.8, 15, 13.2, 16.4, 12.8, 18.4, 3], [15.2, 15, 15.4, 16.4, 15.8, 18.2, 3]] },
-      body: { x: 12, y: 25, rows: ['.ddaaaa.', 'dddaaaaa', 'addaaaaa', 'addAaaaa', 'addAaaaa', 'addaaaaa', 'lGGlllll'] },
-      turned: { x: 13, y: 25, rows: ['.daaa.', 'ddaaaa', 'daaaaa', 'daAaaa', 'daAaaa', 'daaaaa', 'Glllll'] } }
+      turned: { x: 13, y: 25, rows: ['.aaadd', 'aaaadd', 'aaaaad', 'aAaaad', 'aAaaad', 'aaaaad', 'lllllG'] } }
   };
 
   /* ===== 4. 鍛冶の老人 — つるりとした頭と大きなひげ ===== */
@@ -149,13 +118,7 @@ var CHARAS = (function () {
           x: 9, y: 9, rows: ['.....ssss.....', '...ssSSSsss...', '..sSSSSsssss..', '.sSSSSsssssss.', '.sSSsssssssss.', '.ssssssssssss.', '.sssssssssssss', '...sssssssssss', '....hHHHs.hHHh', '.....hhhhs.hhh'] },
       beard: { ring: [23, 25.5], locks: [[11.2, 21.4, 10.8, 25, 12.4, 28.6, 3], [21.4, 22, 21.6, 25, 20, 28.4, 2.8], [13, 22.6, 12.6, 27, 14, 31.4, 3.6], [19.6, 22.6, 20, 27, 18.4, 31.4, 3.4], [15, 23, 14.8, 28, 16.2, 33.4, 3.4], [17.6, 23, 17.8, 28, 16.6, 32.6, 3.2], [16.6, 23, 14, 22.6, 11.6, 25.4, 2.4], [17.2, 23, 19.4, 22.6, 21, 25, 2.2]] },
       body: { x: 11, y: 25, rows: ['.aaaaaaaa.', 'aAallllLla', 'aaLlllllla', 'aallllllla', 'aallllllla', 'aallllllla', 'mmmmmmGGmm'] },
-      turned: { x: 12, y: 25, rows: ['.aaaaaa', 'aAaaall', 'aAaalLl', 'aaaalll', 'aaaalll', 'aaaalll', 'mmmmmmG'] } },
-    left: {
-      hair: { ring: [15.5, 17.5], locks: [[18.4, 15.4, 22, 14.6, 25, 16.8, 3.4], [18.6, 17, 22.4, 17, 25.4, 20, 3.6], [18.6, 18.6, 21.8, 19.6, 24, 23, 3.4], [18.4, 20, 20.4, 21.6, 21.4, 24.6, 3], [9.6, 16, 8, 17, 8.4, 21.6, 2.4]],
-          x: 9, y: 9, rows: ['.....ssss.....', '...sSSSssss...', '..sSSSsssssss.', '.sSSSssssssss.', '.sSSsssssssss.', '.ssssssssssss.', 'sssssssssssss.', 'sssssssssss...', 'hHHh.sHHHh....', 'hhh.shhhh.....'] },
-      beard: { ring: [23, 25.5], locks: [[19.8, 21.4, 20.2, 25, 18.6, 28.6, 3], [9.6, 22, 9.4, 25, 11, 28.4, 2.8], [18, 22.6, 18.4, 27, 17, 31.4, 3.6], [11.4, 22.6, 11, 27, 12.6, 31.4, 3.4], [16, 23, 16.2, 28, 14.8, 33.4, 3.4], [13.4, 23, 13.2, 28, 14.4, 32.6, 3.2], [14.4, 23, 17, 22.6, 19.4, 25.4, 2.4], [13.8, 23, 11.6, 22.6, 10, 25, 2.2]] },
-      body: { x: 11, y: 25, rows: ['.aaaaaaaa.', 'alLlllllaa', 'allLlllAaa', 'alllllllaa', 'alllllllaa', 'alllllllaa', 'mmGGmmmmmm'] },
-      turned: { x: 13, y: 25, rows: ['aaaaaa.', 'llaaaaa', 'lLlaAaa', 'lllaaaa', 'lllaaaa', 'lllaaaa', 'Gmmmmmm'] } }
+      turned: { x: 12, y: 25, rows: ['.aaaaaa', 'aAaaall', 'aAaalLl', 'aaaalll', 'aaaalll', 'aaaalll', 'mmmmmmG'] } }
   };
 
   /* ===== 5. 峠の槍使い — 高く結んだ長い髪と、紅の陣羽織 ===== */
@@ -175,16 +138,7 @@ var CHARAS = (function () {
           [12.8, 14.6, 11, 17, 11.4, 22.6, 2.8], [14, 14.6, 13, 16.6, 13, 19.4, 2.6], [15.6, 14.6, 16, 16.4, 15, 18.6, 2.8], [19.4, 14.6, 20.6, 16.4, 20.4, 19.2, 2.6], [17.6, 14.6, 18.6, 16.4, 18.2, 18.2, 2.8]],
           x: 8, y: 10, rows: ['.DD............', '.Dd............', '...............', '...............', '.eDDDDDDDDDDDD.', '..eddddddddddd.'] },
       body: { x: 12, y: 25, rows: ['.DaaaaD.', 'aaDaaDaa', 'aaaDDaaa', 'aAaaDdaa', 'aAaaaaaa', 'aaaaaaaa', 'lllllGGl'] },
-      turned: { x: 13, y: 25, rows: ['.DaaaD', 'aaDaDa', 'aAaDDa', 'aAaaDd', 'aAaaaa', 'aaaaaa', 'llllGl'] } },
-    left: {
-      behind: { locks: [[20.2, 10.6, 30.4, 7.4, 30.6, 23, 4.4, 'h', 1], [20.2, 11, 27.4, 8.6, 27.2, 27.4, 4.6, 'h', -0.8], [20.2, 10.4, 29, 7.6, 29.2, 25.6, 4.8, 'h', 0.6]] },
-      hair: { cap: { x: 15.4, y: 15.6, rx: 7.2, ry: 7, to: 22, from: [9.5, 19, 16] }, locks: [
-          [18.6, 15, 21.6, 17, 21.6, 23.6, 3], [12, 15, 8.4, 17, 9, 21.4, 2.4],
-          [9.6, 13.6, 9, 9.4, 19.6, 9.6, 3.4], [12.4, 14, 12.6, 9.2, 20, 10.4, 3.4], [15.2, 14, 16, 9.6, 20.4, 11.2, 3.4], [18.4, 14.6, 19.4, 11.4, 21.4, 11.8, 3.4],
-          [18.2, 14.6, 20, 17, 19.6, 22.6, 2.8], [17, 14.6, 18, 16.6, 18, 19.4, 2.6], [11.6, 14.6, 10.4, 16.4, 10.6, 19.2, 2.6], [15.6, 14.6, 15.8, 16.4, 16.4, 18.6, 2.8], [13.6, 14.6, 12.8, 16.4, 13.4, 18.4, 2.8]],
-          x: 9, y: 10, rows: ['...........DD.', '...........dD.', '..............', '..............', '.DDDDDDDDDDDe.', '.dddddddddde..'] },
-      body: { x: 12, y: 25, rows: ['.DaaaaD.', 'aaDaaDaa', 'aaaDDaaa', 'aadDaaaa', 'aAaaaaaa', 'aaaaaaaa', 'lGGlllll'] },
-      turned: { x: 13, y: 25, rows: ['DaaaD.', 'aDaDaa', 'aDDaaa', 'dDaaaa', 'aAaaaa', 'aaaaaa', 'lGllll'] } }
+      turned: { x: 13, y: 25, rows: ['.DaaaD', 'aaDaDa', 'aAaDDa', 'aAaaDd', 'aAaaaa', 'aaaaaa', 'llllGl'] } }
   };
 
   /* ===== 6. 港の銃士 — ひさしの付いた丸い帽子と、白い長上着 ===== */
@@ -209,22 +163,7 @@ var CHARAS = (function () {
           [12, 14, 7.2, 16, 8.4, 23.4, 3.6], [12.4, 15, 8.6, 19, 10.4, 25.6, 3.6, 'h', 0.6], [19.8, 14, 23, 16, 21.8, 21.6, 2.6], [13, 15, 10.4, 18, 11.8, 23.4, 3, 'h', -0.5],
           [13.6, 14, 12.2, 16, 12.4, 20.6, 2.6], [15, 14, 14, 15.6, 13.6, 18.4, 2.8], [19.2, 14, 20.6, 16, 20.4, 19.2, 2.6], [16.2, 14, 16.4, 15.6, 15.4, 18.2, 2.8], [17.8, 14, 18.8, 15.4, 18.4, 18.2, 2.8]] },
       body: { x: 12, y: 25, rows: ['.dddddd.', 'aaddddaa', 'aaaddGaa', 'aAaaadaa', 'aAaaaGaa', 'aaaaaaaa', 'lllllGGl'] },
-      turned: { x: 13, y: 25, rows: ['.dddd.', 'aadddd', 'aAaddG', 'aAaaaa', 'aAaaaG', 'aaaaaa', 'llllGl'] } },
-    left: {
-      hat: { x: 7, y: 8, rows: [
-        '......ddddddd.....',
-        '....ddDDDddddd....',
-        '...ddDDDdddeddd...',
-        '.dddDDddddeddddd..',
-        '.dddDddddeddddddd.',
-        '.edddddddddddddde.',
-        '.eeeeGGeeeeeeeee..',
-        'dDDDdddd..........'] },
-      hair: { cap: { x: 15.4, y: 16, rx: 7, ry: 5, to: 22, from: [9.5, 19, 16] }, locks: [
-          [19, 14, 23.8, 16, 22.6, 23.4, 3.6], [18.6, 15, 22.4, 19, 20.6, 25.6, 3.6, 'h', -0.6], [11.2, 14, 8, 16, 9.2, 21.6, 2.6], [18, 15, 20.6, 18, 19.2, 23.4, 3, 'h', 0.5],
-          [17.4, 14, 18.8, 16, 18.6, 20.6, 2.6], [11.8, 14, 10.4, 16, 10.6, 19.2, 2.6], [16.4, 14, 17.2, 15.6, 17.8, 18.4, 2.8], [13.2, 14, 12.2, 15.4, 12.4, 18.2, 2.8], [14.8, 14, 14.4, 15.6, 15.2, 18.2, 2.8]] },
-      body: { x: 12, y: 25, rows: ['.dddddd.', 'aaddddaa', 'aaGddaaa', 'aadaaAaa', 'aaGaaaaa', 'aaaaaaaa', 'lGGlllll'] },
-      turned: { x: 13, y: 25, rows: ['.dddd.', 'ddddaa', 'Gddaaa', 'aaaAaa', 'Gaaaaa', 'aaaaaa', 'lGllll'] } }
+      turned: { x: 13, y: 25, rows: ['.dddd.', 'aadddd', 'aAaddG', 'aAaaaa', 'aAaaaG', 'aaaaaa', 'llllGl'] } }
   };
 
   return [kenshi, kaji, yari, kusushi, ju, majo];                 // 剣、大剣、槍、弓、銃、杖

@@ -4,7 +4,7 @@
    効果（火花、光、飛ぶ矢や弾、揺れ、土ぼこり、音）は、ここには何も無い。別に作る。
    代わりに「今、どこで、何が起きたか」を on(する事) で知らせる。知らせの中身:
      type  appear 武器が出た / vanish 武器が消えた / charge 溜め始め / shoot 放った / hit 振りが一番伸びた瞬間 / struck 敵に当たった（foe に敵、pos は当たった所）
-     who, kind   誰の、どの動きか          weapon  sword greatsword spear bow gun staff bike（突進）
+     who, kind   誰の、どの動きか          weapon  sword greatsword spear bow gun staff axe fist bike（前輪）
      pos, dir    場所 [横, 地面からの高さ, 奥行き]（16ドットで1）と、向き（1 右、-1 左）
      angle       武器の角度（上が0、右へ倒すと増える） / power 強さの目安 1 軽い 2 普通 3 重い 4 クリティカル
    当たった瞬間に止めたい時は、効果の側から freeze(秒) を呼ぶ。 */
@@ -28,17 +28,17 @@ var Walk = (function () {
     function speed(k) { return Motion.speed(k, me.ch); }
     function moving() { return name === 'walk' || name === 'run' || name.indexOf('>') > 0; }
 
-    /* 使う動きを、画面の合間に少しずつ作っておく。よく使う順 */
+    /* 使う動きを、画面の合間に少しずつ作っておく。よく使う順。左向きは右向きの鏡写しなので、右だけ作ればよい */
     function prepare() {
       plan = []; var l = ['stand', 'stand0>walk0', 'walk', 'stand0>run0', 'run']; for (var i = 0; i < 8; i++) l.push('walk' + i + '>stand0', 'run' + i + '>stand0', 'walk' + i + '>run' + i);
-      l.concat(SHOWS).forEach(function (n) { plan.push([n, 'right'], [n, 'left']); });
-      [['stand', 'right'], ['stand', 'left']].forEach(function (q) { Motion.get(me.ch, q[0], q[1]); });
+      l.concat(SHOWS).forEach(function (n) { plan.push([n, 'right']); });
+      Motion.get(me.ch, 'stand', 'right');
     }
     function bake(ms) { var end = performance.now() + ms; while (plan.length && performance.now() < end) { if (!Motion.get(me.ch, plan[0][0], plan[0][1], Math.max(0.1, end - performance.now()))) return; plan.shift(); } }
 
     /* ===== 出来事を知らせる ===== */
     function tell(type, spot, o) {
-      if (!hooks.length) return; var s = Pose.sockets(me.ch, me.clip.frames[me.frame]), v = s[spot] || s.nose || s.chest;
+      if (!hooks.length) return; var s = Pose.sockets(me.ch, me.clip.frames[me.frame]), v = s[spot] || s.nose || s.hand;
       var e = { type: type, who: me.ch.name, kind: name, weapon: s.nose && !s.tip ? 'bike' : me.ch.battle.type, dir: me.d, pos: [me.x + v[0] / 16, v[1] / 16, me.z], angle: s.angle }; for (var k in o || {}) e[k] = o[k]; hooks.slice().forEach(function (h) { h(e); });
     }
     function news(was) {
@@ -76,7 +76,7 @@ var Walk = (function () {
         else if (path.length) { var p = path[0]; if (Math.abs(p[0] - me.x) > 0.1) me.d = p[0] < me.x ? -1 : 1; set('stand0>' + (want === 'walk' || left < FAR ? 'walk0' : 'run0')); } else if (face) { me.d = face.x < me.x ? -1 : 1; face = null; }
       } else if (SHOWS.indexOf(name) >= 0) {
         var c = Motion.get(me.ch, name, dir()), x0 = me.x, r = Atari.drive(fight, was, ct, free); if (cam) cam[0] += (me.x - x0) * 0.6;
-        if (r.hit) shots.push({ foe: r.hit.foe, hit: r.hit.hit, wait: r.hit.wait, d: me.d, kind: name }); if (r.skip) ct = r.skip; if (ct >= c.dur) set('stand');
+        if (r.hit) shots.push({ foe: r.hit.foe, hit: r.hit.hit, wait: r.hit.wait, d: me.d, kind: name }); if (ct >= c.dur) set('stand');
       } else if (name === 'walk' || name === 'run') {
         var v = speed(name); tread(v * dt, dt); if (wish) { path = []; left = 0; }
         if (left <= v * (name === 'run' ? 0.06 : 0.09)) set(name + phase() + '>stand0');

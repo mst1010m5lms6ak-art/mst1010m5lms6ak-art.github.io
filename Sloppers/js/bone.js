@@ -35,6 +35,9 @@ var Bone = (function () {
   function rad(d) { return d * Math.PI / 180; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function acos(v) { return deg(Math.acos(clamp(v, -1, 1))); }
+  var GRIP = LIMIT.grip, PUSH = [0, 110], SLACK = 0.5;      // 槍のように、柄を前腕にそわせて押す武器（p.push）は、手首をまっすぐにしてよい
+  /* SLACK は、関節の範囲から何度はみ出したら無理とみなすか。手や武器が1コマに1.2ドット（6度）より速く動いている間（p.fast）だけ、35度まで見逃す。
+     速く振っている2〜4コマで角度を守らせようとすると、手が1コマごとに別の所へ逃げて震える。はみ出しは目に見えないが、震えは見える */
   function over(v, r) { return v < r[0] ? r[0] - v : v > r[1] ? v - r[1] : 0; }
 
   /* 体の向きから、前・右・上の3本の軸を作る。lean は前へ倒す角度 */
@@ -72,13 +75,13 @@ var Bone = (function () {
   }
   function armFaults(a) {
     var L = LIMIT, o = [];
-    function put(n, v) { if (v > 0.5) o.push([n, v]); }
+    function put(n, v) { if (v > SLACK) o.push([n, v]); }
     put('ひじ', over(a.elbow, L.elbow));
     put('上腕のねじれ', over(a.twist, L.twist));
     put('腕を後ろへ引きすぎ', a.back - (a.high ? L.armBackHigh : L.armBack));
     put('腕を反対側へ寄せすぎ', a.cross - L.armCross);
     put('前腕の返し', over(a.turn, L.turn));
-    if (a.grip !== null) put('手首', over(a.grip, L.grip));
+    if (a.grip !== null) put('手首', over(a.grip, GRIP));
     return o;
   }
 
@@ -100,14 +103,14 @@ var Bone = (function () {
       if (!best || cost < best.cost) best = { cost: cost, w: w, S: S, E: E, H: H, el: e, hl: hl, angles: a, faults: bad, miss: size(sub(T, H)) };
     }
     best.jump = prev ? Math.max(0, size(sub(best.el, prev.el)) - room - 0.9) : 0;
-    if (best.miss > LIMIT.reach) best.faults.push(['手が届かない', best.miss]);
+    if (best.miss > (SLACK > 1 ? 4 : LIMIT.reach)) best.faults.push(['手が届かない', best.miss]);
     return best;
   }
 
   /* ひじの通り道をならす。want は、体から見たひじの行きたい所。肩と手の場所と骨の長さは変えず、ひじだけを線のまわりに回す。
      関節の無理が増える時は、増えない所まで戻す */
-  function bendTo(a, want, F, side, thumb, body) {
-    LEN = (body || {}).len || BASE; var d = sub(a.H, a.S), n = size(d) || 0.01, ax = unit(d), k = (LEN.upper * LEN.upper - LEN.fore * LEN.fore + n * n) / (2 * n), r = Math.sqrt(Math.max(0, LEN.upper * LEN.upper - k * k)); if (r < 0.3) return a;
+  function bendTo(a, want, F, side, thumb, body, p) {
+    LEN = (body || {}).len || BASE; GRIP = p.push ? PUSH : LIMIT.grip; SLACK = p.fast ? 35 : 0.5; var d = sub(a.H, a.S), n = size(d) || 0.01, ax = unit(d), k = (LEN.upper * LEN.upper - LEN.fore * LEN.fore + n * n) / (2 * n), r = Math.sqrt(Math.max(0, LEN.upper * LEN.upper - k * k)); if (r < 0.3) return a;
     var C = add(a.S, ax, k), now = flat(sub(a.E, C), ax), g = [0, 1, 2].map(function (i) { return a.S[i] + F.f[i] * want[0] + F.r[i] * want[1] * side + F.u[i] * want[2]; }), to = flat(sub(g, C), ax), w = signed(now, to, ax), side2 = cross(ax, now);
     for (var s = 1; s > 0.1; s -= 0.25) {
       var q = rad(w * s), E = add(add(C, now, r * Math.cos(q)), side2, r * Math.sin(q)), ang = armAngles(a.S, E, a.H, F, side, thumb), bad = armFaults(ang); if (bad.length > a.faults.length) continue;
@@ -135,9 +138,9 @@ var Bone = (function () {
      p.yaw 体の向き / twist 胸だけのひねり / lean 前傾 / hip [x, z, y] 腰 / puff 息を吸って胸が上がる高さ
      p.fR, p.fL 右足と左足 [x, y, 足首を上げる高さ, かかとを上げる角度, つま先の向き]
      p.R, p.L 右手と左手 [x, y, z] / p.weapon 武器 [角度, 手前へ倒す角度]（真上が0、画面の右へ倒すと増える）
-     p.main 利き手（R か L。書かなければ R）。武器はこの手に付く
+     p.main 武器の手（R か L。書かなければ R。今は全員 R で、左向きは絵を鏡写しにする）
      p.ghost まだ見えていない武器の角度。武器が出る前と消えた後も、持っているつもりで腕を動かし、出た瞬間に手やひじが飛ばないようにする
-     p.two 両手持ちの度合い（0〜1） / p.span 利き手からもう一方の手までの長さ（正なら柄の端の側、負なら先の側） / prev 1コマ前の結果 */
+     p.two 両手持ちの度合い（0〜1） / p.span 武器の手からもう一方の手までの長さ（正なら柄の端の側、負なら先の側） / prev 1コマ前の結果 */
   function solve(p, body, prev) {
     body = body || {}; LEN = body.len || BASE;
     var yaw = p.yaw, P = frame(yaw, clamp((p.lean || 0) * 0.5, -10, 15)), C = frame(yaw + (p.twist || 0), p.lean || 0);   // 骨盤は上体の半分だけ一緒に傾く
@@ -166,13 +169,13 @@ var Bone = (function () {
   }
   /* 両腕だけを解く。手の位置を試す時に、体を解き直さなくて済む */
   function arms(p, out, body, prev) {
-    LEN = (body || {}).len || BASE; var C = out.chestFrame, chest = out.chest, sh = (body || {}).shoulder || LEN.shoulder, dir = null, held = p.weapon || p.ghost, two = held ? p.two || 0 : 0;
+    LEN = (body || {}).len || BASE; GRIP = p.push ? PUSH : LIMIT.grip; SLACK = p.fast ? 35 : 0.5; var C = out.chestFrame, chest = out.chest, sh = (body || {}).shoulder || LEN.shoulder, dir = null, held = p.weapon || p.ghost, two = held ? p.two || 0 : 0;
     if (held) {
       var a = rad(held[0]), b = rad(held[1] || 0);
       dir = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
     }
-    /* 利き手 M と、もう一方の手 O。p.main が L なら左利き。
-       p.hold が off なら、武器は利き手の反対の手（弓）。p.loose なら、もう一方の手は柄を下から支えるだけで、握りの角度は調べない（槍・銃） */
+    /* 武器の手 M と、もう一方の手 O
+       p.hold が off なら、武器は武器の手の反対の手（弓）。p.loose なら、もう一方の手は柄を下から支えるだけで、握りの角度は調べない（槍・銃） */
     var M = p.main === 'L' ? 'L' : 'R', O = M === 'L' ? 'R' : 'L', s = M === 'L' ? -1 : 1, off = p.hold === 'off';
     out['arm' + M] = arm(add(chest, C.r, sh * s), p[M], C, s, off ? null : dir, prev && prev['arm' + M]);
     var T = p[O]; if (two) { var g = add(out['arm' + M].H, dir, -(p.span || 5)); T = add(T, sub(g, T), two); }

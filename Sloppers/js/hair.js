@@ -17,11 +17,12 @@ var Hair = (function () {
 
   /* 計算用の紙。絵は1コマごとに描くので、入れ物は使い回す。GW×GH は、束が届く範囲（コマの外へも少し出る） */
   var GW = 80, GH = 90, GX = 24, GY = 24, rate = new Float32Array(GW * GH), bx = new Float32Array(GW * GH), by = new Float32Array(GW * GH), thick = new Float32Array(GW * GH), taken = new Int32Array(GW * GH);
-  /* move(t, i) は、i 番目の束の、割合 t の所が何ドットずれるか */
-  function part(def, view, move) {
+  /* back は左向き（後で鏡写しにする）。光の筋を、鏡写しにした後に左上から当たる側へ付ける
+     move(t, i) は、i 番目の束の、割合 t の所が何ドットずれるか */
+  function part(def, back, move) {
     taken.fill(0); var dots = [], K = def.locks.length, Z = def.zoom, cx = Z ? Z[0](CX) : CX, cy = Z ? Z[1](CY) : CY, rx = RX * (Z ? Z[2] : 1), ry = RY * (Z ? Z[2] : 1), ring = (def.ring || RING).map(function (v) { return Z ? Z[1](v) : v; }), i, j;      // zoom は slim.js が付ける、頭を縮める式
     function ball(x, y) { return [(x - cx + 0.5) / rx, (y - cy + 0.5) / ry]; }
-    function put(x, y, ch, nx, ny, n, dark) { var k = (y + GY) * GW + x + GX; if (taken[k] || Eye.open(view, x, y)) return; taken[k] = dots.length + 1; dots.push([x, y, ch, nx, ny, 9, n, dark]); }
+    function put(x, y, ch, nx, ny, n, dark) { var k = (y + GY) * GW + x + GX; if (taken[k] || Eye.open(x, y)) return; taken[k] = dots.length + 1; dots.push([x, y, ch, nx, ny, 9, n, dark]); }
     for (i = K - 1; i >= 0; i--) {                                       // 手前の束から置く。後から置く物は、空いている所だけに入る
       var q = def.locks[i], P = [], w = q[6] / 2, mat = q[7] || 'h', set = mat === 'h' ? 'Hhi' : mat === 'd' ? 'Dde' : mat === 'l' ? 'Llm' : 'Aab', bend = q[8] || 0;
       for (j = 0; j <= STEPS; j++) {
@@ -41,7 +42,7 @@ var Hair = (function () {
       }
       for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
         g = (y + GY) * GW + x + GX; if (rate[g] > 1 || taken[g]) continue;
-        var n = ball(x, y), lit = -(bx[g] * 0.64 + by[g] * 0.77), ch = set[1];      // lit 正なら光の当たる側
+        var n = ball(x, y), lit = -(bx[g] * (back ? -0.64 : 0.64) + by[g] * 0.77), ch = set[1];      // lit 正なら光の当たる側
         if (lit < -0.42 && thick[g] > 0.8) ch = set[2];
         else if (lit > -0.12 && lit < 0.72 && y > ring[0] + Math.abs(n[0]) * 2.4 && y < ring[1] + Math.abs(n[0]) * 2.4 && thick[g] > 0.8) ch = set[0];
         put(x, y, ch, n[0] * 0.52 + bx[g] * 0.52, Math.min(0.35, n[1]) * 0.62 + by[g] * 0.42, i, set[2]);

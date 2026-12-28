@@ -34,12 +34,12 @@ var Slim = (function () {
     var r = p.rows, n = r.length, o = r.slice(0, 3).concat([r[2], r[3], r[4]], r.slice(4, n - 1), [r[n - 1]]).slice(0, 8).concat([r[n - 1]]);
     return { x: p.x, y: p.y, rows: o.map(function (s, y) { if (!waist || y < 4) return s; var a = s.search(/[^.]/), b = s.length - 1; while (s[b] === '.') b--; return s.slice(0, a) + '.' + s.slice(a + 1, b) + '.' + s.slice(b + 1); }) };
   }
-  function side(a, name) { return { hair: head(a.hair), hat: head(a.hat), beard: head(a.beard), behind: head(a.behind), body: torso(a.body, true), turned: torso(a.turned), face: head(Dot.BASE[name].face) }; }
+  function side(a) { return { hair: head(a.hair), hat: head(a.hat), beard: head(a.beard), behind: head(a.behind), body: torso(a.body, true), turned: torso(a.turned), face: head(Dot.BASE.face) }; }
 
   function of(ch) {
     if (ch.monster || ch.slim) return ch; if (made[ch.name]) return made[ch.name];
     var c = Object.create(ch), b = {}, k; for (k in ch.body || {}) b[k] = ch.body[k]; b.len = ch.ride ? Object.assign({}, LEN, { thigh: 6.4, shin: 6.0 }) : LEN; b.shoulder = (b.shoulder || LEN.shoulder) + 0.5; c.body = b; c.name = ch.name; c.slim = RATE;
-    c.right = side(ch.right, 'right'); c.left = side(ch.left, 'left');
+    c.right = side(ch.right); if (ch.left) c.left = Object.assign({}, c.right, { hair: head(ch.left.hair) });      // 左向きで違うのは、髪だけ
     if (ch.skirt) { c.skirt = Object.assign({}, ch.skirt, { len: Math.round(ch.skirt.len * 1.3), wide: ch.skirt.wide - 0.6, flare: ch.skirt.flare + 0.9 }); }
     c.gear = (ch.gear || []).map(function (g) { return g.on === 'head' ? Object.assign({}, g, { at: g.at.map(function (a) { return [a[0] * HEAD, a[1] * HEAD, 19 + (a[2] - 19) * HEAD]; }) }) : g; });
     return made[ch.name] = c;

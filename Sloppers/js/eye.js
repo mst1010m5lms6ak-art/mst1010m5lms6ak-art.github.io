@@ -12,12 +12,11 @@ var Eye = (function () {
   'use strict';
   var NEAR = ['.EE', '.wE', '.wI'], FAR = 'EY.', TOP = 19, X = 14, XF = 19;      // 右を向いた時の、近い目の左上と、奥の目の列
   var OPEN = { x0: 13, x1: 19, y0: 19, y1: 23 };                                 // 右を向いた時に、髪をかけない四角
-  function part(view) {
-    var right = view === 'right', rows = [], x, y;
-    for (y = 0; y < 3; y++) { var s = ''; for (x = 9; x < 23; x++) { var u = right ? x : 31 - x; s += u === XF ? FAR[y] : NEAR[y][u - X] || '.'; } rows.push(s); }
+  function part() {
+    var rows = [], x, y; for (y = 0; y < 3; y++) { var s = ''; for (x = 9; x < 23; x++) s += x === XF ? FAR[y] : NEAR[y][x - X] || '.'; rows.push(s); }
     return { x: 9, y: TOP, rows: rows };
   }
   /* その場所が、目のまわりの「髪をかけない四角」の中か */
-  function open(view, x, y) { var u = view === 'right' ? x : 31 - x; return u >= OPEN.x0 && u <= OPEN.x1 && y >= OPEN.y0 && y <= OPEN.y1; }
+  function open(x, y) { return x >= OPEN.x0 && x <= OPEN.x1 && y >= OPEN.y0 && y <= OPEN.y1; }
   return { part: part, open: open, OPEN: OPEN };
 })();

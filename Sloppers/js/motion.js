@@ -8,11 +8,9 @@
    武器は攻撃の間だけ手にある。溜めの途中でぱっと出て、戻る途中でぱっと消える（出る1コマ目と消える最後の1コマだけ半分見せる）。
 
    姿勢の数字は「進む向き」で書く: [前, 手前, 高さ]。左を向く時も右を向く時も、前は進む方。
-   素手の時は手を n（手前の手）と f（奥の手）で書くので、左右どちらを向いても同じ表で済む。
-   武器の時は w（武器の手。表は右利きで書く）と o（もう一方の手）で書く。左を向くと右手は奥、右を向くと手前になり、
-   構えも踏み込む足も変わるので、LEFT と RIGHT の2枚に分ける。
-   弓・槍・銃は左肩を前にした半身で使う（battle.side が true）。手は R 右手と L 左手、数字は [前, 本人の右, 高さ]。
-   本人から見た位置なので、右を向いても左を向いても同じ表で済む。右を向くと胸が、左を向くと背中の側が少し見える。 */
+   **姿勢もコマも、右向きだけを作る。左向きは、できた右向きのコマに印を付けて返し、pose.js が鏡写しに描く**（光は左上のまま、髪だけは左向き用があればそれを使う）。
+   素手の時は手を n（手前の手）と f（奥の手）で書く。武器の時は w（武器を持つ手前の手）と o（奥の手）で書く。
+   弓・槍・銃は左肩を前にした半身で使う（battle.side が true）。手は R 右手と L 左手、数字は [前, 本人の右, 高さ]。 */
 var Motion = (function () {
   'use strict';
   var B = Bone, YAW = 42;                                     // 普段の体の向き。前を向きつつ、胸を少し見せる
@@ -20,7 +18,7 @@ var Motion = (function () {
   /* ===== 姿勢の数字の意味 =====
      hip [前, 高さ] / lean 前傾 / twist 胸のひねり（正なら胸をこちらへ開く） / head 頭のずれ [前, 下] / yaw 体の向き / puff 息を吸った胸の高さ
      feet near,far [前, 手前, 足首を上げる高さ, かかとを上げる角度（負ならつま先が上）, つま先の向き]
-     weapon [角度, 手前へ倒す角度] / roll 刃の回り / behind 武器が背中の後ろにある
+     weapon [角度, 手前へ倒す角度] / slide 武器の手が、grip から先の側へずれて握っている長さ（斧。振りながら柄をすべり下りる） / roll 刃の回り / behind 武器が背中の後ろにある
      tilt 盾の傾き（度。正なら上が前へ倒れる） / still 止まっている姿勢（重心を調べる） */
   function stand(n, f) { return { near: [n, 2, 0.4, 10, 56], far: [f, -1.5, 0, 0, 12] }; }
   function step(n, f) { return { near: [n, 2, 1, 25, 50], far: [f, -1.5, 0, 0, 5] }; }
@@ -43,81 +41,62 @@ var Motion = (function () {
     fold:   { yaw: 32, hip: [1.8, 12.9], lean: 3, twist: 8, head: [0, 0], feet: { near: [6.2, 2.4, 7.4, -12, 18], far: [2.2, -1.6, 0.2, 4, 30] }, n: [-4.0, 6.2, 15.2], f: [6.8, -2.8, 18.4] }
   };
 
-  /* ===== 2. 武器を持つ姿勢（左を向く時。武器は奥の手） ===== */
-  var LEFT = {
-    windup: { still: true, hip: [-1.6, 12.4], lean: 2, feet: stand(-5, 3.2), o: [3, 6, 16.5], w: [4.4, -3.4, 21.4], weapon: [-56] },
-    windup1: { still: true, hip: [-2.4, 11.8], lean: 0, twist: -8, feet: stand(-5, 3.2), o: [4, 5.8, 17], w: [1.0, -4.2, 21.2], weapon: [-80] },
-    swing:  { hip: [1.2, 12.0], lean: 10, twist: -6, head: [1, 0], feet: step(-6, 6), o: [-2, 5.8, 14.5], w: [12.6, -3.1, 21.0], weapon: [38] },
-    /* 斬り下ろし: 当たる瞬間に、腕を伸ばしきる（肩から手まで、腕の長さの93%）。当たった後も腕と剣をほぼ一直線に保つ。ひじが曲がったままだと、手先だけで振って見える */
-    hit:    { still: true, hip: [2.7, 11.0], lean: 21, twist: 10, head: [1, 0], feet: { near: [-6.5, 2, 1.4, 35, 45], far: [7, -1.5, 0, 0, 5] }, o: [-5, 5.4, 12.6], w: [15.3, -2, 13.2], weapon: [102] },
-    thru:   { still: true, hip: [3.1, 10.7], lean: 24, twist: 12, head: [1, 0], feet: { near: [-6.5, 2, 1.6, 40, 45], far: [7, -1.5, 0, 0, 5] }, o: [-5.6, 5.2, 12.8], w: [15.4, -1.5, 12.1], weapon: [124], roll: 25 },
-    /* クリティカル: 通常攻撃と同じ斬り下ろしを、もっと深く構え、もっと低く踏み込んで打つ */
-    windup2: { still: true, hip: [-3.0, 11.0], lean: -2, twist: -13, feet: stand(-5.4, 3.4), o: [4.4, 5.6, 16.6], w: [-0.6, -4.4, 20.4], weapon: [-92] },
-    windup3: { still: true, hip: [-3.3, 10.6], lean: -3, twist: -15, feet: stand(-5.4, 3.4), o: [4.6, 5.5, 16.4], w: [-1.4, -4.5, 19.8], weapon: [-98] },
-    smash:  { still: true, hip: [2.6, 10.0], lean: 26, twist: 10, head: [1, 0], feet: { near: [-6.6, 2, 1.8, 46, 42], far: [7.2, -1.5, 0, 0, 5] }, o: [-5.6, 5.2, 13.6], w: [15.1, -1.8, 11.2], weapon: [116] },
-    smash1: { still: true, hip: [2.8, 8.9], lean: 30, twist: 12, head: [1, 1], feet: { near: [-6.6, 2, 1.8, 50, 42], far: [7.2, -1.5, 0, 0, 5] }, o: [-6, 5, 13.4], w: [14.9, -1.5, 9.0], weapon: [130], roll: 20 }
+  /* ===== 2. 片手の武器を振る姿勢（剣・短剣の土台。人ごとの違いは、その人のファイルの battle.pose に書く） =====
+     1回の振りは、いつも同じ順に進む:
+       raise  奥の足を後ろへ引きながら、武器を上げる
+       coil   奥の足に体重を乗せ、胸をこちらへ開いて、武器を背中の後ろまで引く（coil1 はもう少し引いて、一瞬止まる所）
+       drive  手前の足を踏み出し、腰と胸が先に前へ出る。武器はまだ後ろに残る。ここで体が先に動くから、腕だけで振って見えない
+       swing  体はほとんど止まり、武器だけが一番速く動く
+       hit    腕が伸びきって当たる
+       thru   敵の中を通り抜けて、下まで振り抜く → over 勢いで少し行き過ぎる → rest 少し戻って落ち着く
+       lower  体を起こしながら、武器を下ろす
+     足: 引く時に動くのは奥の足だけ、踏み込む時に動くのは手前の足だけ。もう片方は地面に着けたまま動かさない（両方動かすと、足がすべって見える） */
+  var BACK = [-5.0, -1.5, 0, 0, 14];
+  var ARMED = {
+    raise: { still: true, hip: [-1.6, 12.8], lean: 3, twist: 8, feet: { near: [-0.6, 2, 0, 0, 44], far: BACK }, o: [6.6, -1.6, 15.6], w: [-4.2, 5.4, 20.6], weapon: [-18] },
+    coil:  { still: true, hip: [-2.7, 11.9], lean: -1, twist: 16, feet: { near: [0.2, 2, 0.6, 14, 34], far: BACK }, o: [7.4, -1.4, 17.2], w: [-6.4, 4.6, 22.6], weapon: [-58] },
+    coil1: { still: true, hip: [-3.1, 11.5], lean: -3, twist: 19, feet: { near: [0.4, 2, 0.8, 18, 32], far: BACK }, o: [7.6, -1.4, 17.4], w: [-7.2, 4.4, 22.6], weapon: [-70] },
+    drive: { hip: [0.0, 11.7], lean: 8, twist: 10, head: [1, 0], feet: { near: [5.4, 2, 1.8, -10, 20], far: [-5.0, -1.5, 0.6, 14, 12] }, o: [6.4, -2.4, 16.4], w: [-4.6, 5.2, 23.4], weapon: [-74] },
+    swing: { yaw: 34, hip: [1.7, 11.2], lean: 14, twist: -4, head: [1, 0], feet: { near: [7.6, 2, 0, 0, 15], far: [-5.0, -1.5, 1.2, 28, 10] }, o: [2.0, -4.2, 14.4], w: [6.6, 6.0, 22.0], weapon: [22] },
+    hit:   { still: true, yaw: 22, hip: [2.4, 10.7], lean: 19, twist: -16, head: [1, 0], feet: { near: [7.6, 2, 0, 0, 14], far: [-5.0, -1.5, 1.5, 38, 8] }, o: [-2.4, -4.8, 13.4], w: [13.0, 4.2, 14.2], weapon: [97] },
+    thru:  { still: true, yaw: 18, hip: [2.7, 10.2], lean: 24, twist: -22, head: [1, 0], feet: { near: [7.6, 2, 0, 0, 14], far: [-5.0, -1.5, 1.7, 42, 8] }, o: [-4.0, -5.0, 13.0], w: [12.2, 3.2, 9.4], weapon: [122] },
+    over:  { still: true, yaw: 16, hip: [2.8, 9.9], lean: 27, twist: -26, head: [1, 1], feet: { near: [7.6, 2, 0, 0, 14], far: [-5.0, -1.5, 1.8, 44, 8] }, o: [-4.8, -5.0, 13.0], w: [10.6, 2.8, 8.0], weapon: [134] },
+    rest:  { still: true, yaw: 20, hip: [2.4, 10.4], lean: 21, twist: -20, head: [1, 0], feet: { near: [7.6, 2, 0, 0, 14], far: [-5.0, -1.5, 1.4, 36, 9] }, o: [-3.4, -5.0, 12.8], w: [10.8, 3.4, 9.0], weapon: [126] },
+    lower: { still: true, yaw: 34, hip: [0.4, 12.6], lean: 9, twist: -6, head: [1, 0], feet: { near: [3.4, 2, 0, 0, 30], far: [-3.4, -1.5, 0.4, 12, 14] }, o: [2.4, -4.4, 12.4], w: [6.4, 5.6, 10.2], weapon: [122] },
+    /* クリティカル: 同じ斬り下ろしを、もっと低く深く引き、もっと低く踏み込んで打つ */
+    deep:  { still: true, hip: [-3.4, 10.4], lean: -4, twist: 22, feet: { near: [0.6, 2, 0.8, 18, 32], far: [-5.6, -1.5, 0, 0, 14] }, o: [8.0, -1.4, 16.4], w: [-8.0, 4.0, 21.4], weapon: [-80] },
+    deep1: { still: true, hip: [-3.8, 9.9], lean: -6, twist: 24, feet: { near: [0.8, 2, 0.9, 20, 32], far: [-5.6, -1.5, 0, 0, 14] }, o: [8.2, -1.4, 16.2], w: [-8.6, 3.8, 20.8], weapon: [-88] },
+    driveX: { hip: [0.4, 10.6], lean: 12, twist: 12, head: [1, 0], feet: { near: [6.4, 2, 1.8, -10, 18], far: [-5.6, -1.5, 0.8, 18, 12] }, o: [7.0, -2.4, 15.4], w: [-5.0, 5.0, 22.8], weapon: [-90] },
+    swingX: { yaw: 32, hip: [2.3, 10.2], lean: 19, twist: -6, head: [1, 0], feet: { near: [8.8, 2, 0, 0, 13], far: [-5.6, -1.5, 1.5, 36, 10] }, o: [1.6, -4.4, 13.6], w: [7.4, 6.0, 21.4], weapon: [20] },
+    smash: { still: true, yaw: 18, hip: [3.0, 9.4], lean: 26, twist: -20, head: [1, 0], feet: { near: [8.8, 2, 0, 0, 12], far: [-5.6, -1.5, 1.9, 48, 8] }, o: [-3.4, -5.0, 12.6], w: [13.6, 3.8, 12.2], weapon: [104] },
+    thruX: { still: true, yaw: 14, hip: [3.2, 8.7], lean: 32, twist: -26, head: [1, 1], feet: { near: [8.8, 2, 0, 0, 12], far: [-5.6, -1.5, 2.0, 52, 8] }, o: [-5.0, -5.0, 12.4], w: [12.4, 3.0, 8.0], weapon: [126] },
+    overX: { still: true, yaw: 12, hip: [3.2, 8.4], lean: 35, twist: -30, head: [1, 1], feet: { near: [8.8, 2, 0, 0, 12], far: [-5.6, -1.5, 2.0, 54, 8] }, o: [-5.8, -5.0, 12.6], w: [10.6, 2.6, 6.8], weapon: [138] },
+    restX: { still: true, yaw: 16, hip: [2.8, 9.0], lean: 28, twist: -24, head: [1, 1], feet: { near: [8.8, 2, 0, 0, 12], far: [-5.6, -1.5, 1.8, 46, 8] }, o: [-4.4, -5.0, 12.4], w: [10.8, 3.2, 7.6], weapon: [130] }
   };
-
-  /* ===== 右を向く時だけ変える項目（武器は手前の手） =====
-     手前の肩は体の後ろ側にあるので、当てる時は手前の足を踏み込み、右肩を前へ回して届かせる */
-  var LUNGE = { near: [6.6, 2, 0, 0, 14], far: [-4.9, -1.5, 1.4, 36, 8] };
-  var RIGHT = {
-    windup: { twist: 8, w: [-5.2, 5, 22.6], o: [6, -1, 16], weapon: [-24] },
-    windup1: { twist: 14, w: [-6.8, 4.4, 23], o: [7, -1, 17], weapon: [-54] },
-    swing:  { yaw: 30, twist: -12, w: [8.4, 6, 22.1], o: [2, -4, 14.5], weapon: [34], feet: { near: [1.5, 2, 1.6, 12, 24], far: [2.5, -1.5, 0.6, 14, 8] } },
-    hit:    { yaw: 18, twist: -16, w: [13.1, 4, 13.2], o: [-3.4, -4.8, 13], weapon: [102], feet: LUNGE },
-    thru:   { yaw: 16, twist: -20, w: [13.9, 3.4, 11.9], o: [-3.8, -5, 13], weapon: [124], feet: LUNGE },
-    windup2: { twist: 18, w: [-8.0, 4.2, 22.4], o: [7.2, -1, 16.6], weapon: [-66] },
-    windup3: { twist: 20, w: [-8.6, 4.0, 21.9], o: [7.4, -1, 16.4], weapon: [-74] },
-    smash:  { yaw: 16, twist: -18, w: [13.3, 3.9, 11.2], o: [-3.8, -4.8, 13.4], weapon: [116], feet: { near: [7.2, 2, 0, 0, 12], far: [-5.0, -1.5, 1.8, 44, 8] } },
-    smash1: { yaw: 14, twist: -22, w: [13.8, 3.4, 8.9], o: [-4.2, -5, 13], weapon: [130], feet: { near: [7.2, 2, 0, 0, 12], far: [-5.0, -1.5, 1.8, 46, 8] } }
-  };
-  /* ===== 左利き =====
-     表は右利きの分だけを書く。左利きが右を向いた姿勢は、右利きが左を向いた姿勢の、手足の位置だけを左右入れ替えた物と同じになる。
-     入れ替えるのは骨組みの数字だけ。絵は裏返さないので、髪の分け目・服の留め具・腰の物は本人の同じ側に、光は左上に残る */
-  function lefty(ch) { return (ch.hand || 'R') === 'L'; }
-  function mirror(p) {
-    function x(v) { return [-v[0]].concat(v.slice(1)); }
-    function foot(f) { return [-f[0], f[1], f[2], f[3], 180 - f[4]]; }
-    var q = {}, k; for (k in p) q[k] = p[k];
-    q.yaw = 180 - p.yaw; q.look = 180 - p.look; q.twist = -p.twist; q.tilt = -(p.tilt || 0); q.hip = x(p.hip); q.head = x(p.head);
-    q.R = x(p.L); q.L = x(p.R); q.fR = foot(p.fL); q.fL = foot(p.fR); if (p.weapon) q.weapon = x(p.weapon); q.main = 'L';
-    return q;
-  }
-  /* 表の姿勢を、画面の中の本当の位置に直す。d は 1 右、-1 左 */
-  function real(ch, name, d) { return tall(lefty(ch) ? mirror(right(ch, name, -d)) : right(ch, name, d), ch); }
+  /* 表の姿勢を、画面の中の本当の位置に直す。姿勢は右向きだけを作る。左向きは、できたコマを get が鏡写しにする */
+  function real(ch, name) { return tall(posed(ch, name), ch); }
   /* すらり頭身の人は、同じ姿勢の数字を、脚と腕の長さの割合で延ばして使う。乗り物の人は、握りと足置きの場所が決まっているので延ばさない */
   function tall(p, ch) {
     var s = ch.slim; if (!s || ch.ride) return p; var q = {}, k, S = B.LEN.spine, T = ch.body.len.spine, hx = p.hip[0] * s.step, hz = 2 + (p.hip[1] - 2) * s.leg; for (k in p) q[k] = p[k];
     function hand(v) { return [hx + (v[0] - p.hip[0]) * s.arm, v[1] * 1.04, hz + T + (v[2] - p.hip[1] - S) * s.arm]; } function foot(f) { return [f[0] * s.step, f[1], f[2] + Math.max(0, f[2] - 2.5) * (s.leg - 1), f[3], f[4]]; }
     q.hip = [hx, hz, p.hip[2] || 0]; q.R = hand(p.R); q.L = hand(p.L); q.fR = foot(p.fR); q.fL = foot(p.fL); return q;
   }
-  function right(ch, name, d) {
-    var p = {}, own = ch.battle || {}, k, free = FREE[name], tool = own.weapon || {};
-    if (ch.ride) free = true;                                 // 乗り物の人は、武器を持たない
-    if (free && !ch.ride && (own.pose || {})[name]) throw new Error('姿勢の名前「' + name + '」は、素手の動きで使っています。別の名前にしてください');
-    if (!free && own.side) return half(own, name, d);
-    (ch.ride ? [ch.ride.pose[name], null] : free ? [free, (own.free || {})[name]] : [LEFT[name], (own.pose || {})[name], d > 0 && RIGHT[name], d > 0 && (own.right || {})[name]]).forEach(function (a) { for (k in a || {}) p[k] = a[k]; });
-    if (!p.feet) throw new Error('姿勢の表に「' + name + '」がありません');
-    var near = p.feet.near, far = p.feet.far, yaw = p.yaw === undefined ? ch.ride ? ch.ride.yaw : YAW : p.yaw;
-    function turn(a) { return d > 0 ? a : 180 - a; }
-    function flat(f) { return [f[0] * d, f[1], f[2] || 0, f[3] || 0, turn(f[4])]; }
-    function at(v) { return [v[0] * d, v[1], v[2]]; }
-    var tool1 = free ? (d > 0 ? p.n : p.f) : p.w, tool2 = free ? (d > 0 ? p.f : p.n) : p.o;      // 右を向くと右手が手前
-    return { yaw: turn(yaw), look: turn(YAW), twist: (p.twist || 0) * d, lean: p.lean || 0, hip: [p.hip[0] * d, p.hip[1], 0], head: [(p.head || [0, 0])[0] * d, (p.head || [0, 0])[1]],
-      R: at(tool1), L: at(tool2), fR: flat(d > 0 ? near : far), fL: flat(d > 0 ? far : near), weapon: free ? null : [p.weapon[0] * d, p.weapon[1] || 0], roll: p.roll || 0,
-      two: !free && tool.two ? 1 : 0, span: p.span || tool.two || 5, pull: 0, tilt: (p.tilt || 0) * d, puff: p.puff || 0, still: p.still, behind: !!p.behind, hold: tool.hand, loose: tool.loose, bike: p.bike || [0, 0] };
+  function posed(ch, name) {
+    var p = {}, own = ch.battle || {}, k, tool = own.weapon || {}, free = !!FREE[name] || !!ch.ride || !own.weapon;      // 素手の動き、乗り物の人、武器を持たない人は、手を n と f で書く
+    if (FREE[name] && !ch.ride && (own.pose || {})[name]) throw new Error('姿勢の名前「' + name + '」は、素手の動きで使っています。別の名前にしてください');
+    if (!free && own.side) return half(own, name);
+    (ch.ride ? [ch.ride.pose[name]] : [free ? FREE[name] : ARMED[name], (own.pose || {})[name]]).forEach(function (a) { for (k in a || {}) p[k] = a[k]; });
+    if (!p.feet) throw new Error(ch.name + ' の姿勢の表に「' + name + '」がありません');
+    return { yaw: p.yaw === undefined ? ch.ride ? ch.ride.yaw : YAW : p.yaw, look: YAW, twist: p.twist || 0, lean: p.lean || 0, hip: [p.hip[0], p.hip[1], 0], head: (p.head || [0, 0]).slice(),
+      R: (free ? p.n : p.w).slice(), L: (free ? p.f : p.o || [0, 0, 0]).slice(), fR: p.feet.near.slice(), fL: p.feet.far.slice(), weapon: free ? null : [p.weapon[0], p.weapon[1] || 0], roll: p.roll || 0,
+      two: !free && tool.two ? 1 : 0, span: p.span || tool.two || 5, slide: p.slide || 0, pull: 0, tilt: p.tilt || 0, puff: p.puff || 0, still: p.still, behind: !!p.behind, hold: tool.hand, loose: tool.loose, bike: p.bike || [0, 0] };
   }
-  /* 半身で使う武器の姿勢。open 腰を右へ開く角度、twist そこからの胸のひねり。左を向く時に胸を開きすぎると背中しか見えなくなるので、胸は12度で止める */
-  function half(own, name, d) {
-    var p = {}, k, tool = own.weapon, base = d > 0 ? 0 : 180; [own.pose[name], d < 0 && (own.left || {})[name]].forEach(function (a) { for (k in a || {}) p[k] = a[k]; });
-    if (!p.fR) throw new Error('姿勢の表に「' + name + '」がありません');
-    function at(v) { return [v[0] * d, v[1] * d, v[2]]; }
-    function foot(f) { return [f[0] * d, f[1] * d, f[2] || 0, f[3] || 0, base + f[4]]; }
-    var turn = p.twist || 0, open = p.open; if (d < 0) { open = Math.min(30, open); turn = Math.min(12, open + turn * 0.5) - open; }
-    return { yaw: base + open, look: d > 0 ? YAW : 180 - YAW, twist: turn, lean: p.lean || 0, hip: [p.hip[0] * d, p.hip[1], 0], head: [(p.head || [0, 0])[0] * d, (p.head || [0, 0])[1]],
-      R: at(p.R), L: at(p.L || p.R), fR: foot(p.fR), fL: foot(p.fL), weapon: [p.weapon[0] * d, (p.weapon[1] || 0) * d], roll: p.roll || 0,
-      two: tool.two ? 1 : 0, span: p.span || tool.two || 5, pull: p.pull || 0, puff: 0, still: p.still, behind: d < 0 && tool.hand !== 'off', hold: tool.hand, loose: tool.loose };
+  /* 半身で使う武器の姿勢。open 腰を右（手前）へ開く角度、twist そこからの胸のひねり */
+  function half(own, name) {
+    var p = own.pose[name], tool = own.weapon; if (!p || !p.fR) throw new Error('姿勢の表に「' + name + '」がありません');
+    return { yaw: p.open, look: YAW, twist: p.twist || 0, lean: p.lean || 0, hip: [p.hip[0], p.hip[1], 0], head: (p.head || [0, 0]).slice(),
+      R: p.R.slice(), L: (p.L || p.R).slice(), fR: p.fR.slice(), fL: p.fL.slice(), weapon: [p.weapon[0], p.weapon[1] || 0], roll: p.roll || 0,
+      two: tool.two ? p.two === undefined ? 1 : p.two : 0, span: p.span || tool.two || 5, pull: p.pull || 0, puff: 0, still: p.still, behind: false, hold: tool.hand, loose: tool.loose, push: tool.push };
   }
   /* ===== 歩きと走り =====
      足が地面に着いている間は、体の進む速さと同じ速さで後ろへ送る。だから足がすべらない。
@@ -125,14 +104,14 @@ var Motion = (function () {
      time 1周の秒 / down 着いている割合 / ahead,behind 着く所と離れる所 / hip 腰の高さと上下 */
   var GAIT = {
     walk: { time: 0.88, down: 0.60, ahead: 6.0, behind: 6.0, hip: 13.2, bob: 0.55, low: 0.07, lean: 6, arm: 4.8, twist: 6, yaw: 36, head: [0, 0] },
-    run:  { time: 0.46, down: 0.50, ahead: 5.2, behind: 7.8, hip: 12.7, bob: 0.8, low: 0.12, lean: 20, arm: 5.8, twist: 9, yaw: 34, head: [1, 0.6] }
+    run:  { time: 0.48, down: 0.50, ahead: 5.8, behind: 8.6, hip: 12.6, bob: 0.9, low: 0.10, lean: 17, arm: 5.0, twist: 11, yaw: 28, head: [1, 0.4] }
   };
   function speed(kind, ch) { var g = GAIT[kind]; if (ch && ch.ride) return ch.ride.marks[kind] * Pose.WHEEL.step / g.time / 16; return (g.ahead + g.behind) / (g.down * g.time) / 16 * (ch && ch.slim ? ch.slim.step : 1); }     // 1秒に進む距離（舞台の単位）
   function rad(a) { return a * Math.PI / 180; }
   /* 浮いている足の、高さとつま先の角度。[割合, 値, 傾き] の並びを、なめらかな曲線で結ぶ。始めの値は、着いている間の終わりの値と同じにする */
   var SWING = {
     walkLift: [[0, 1.54, 3], [0.3, 2.3, 0], [0.7, 1.1, -3.4], [1, 0, -2]], walkPitch: [[0, 40, 60], [0.22, 47, 0], [0.75, -6, -70], [1, -15, 0]],
-    runLift: [[0, 2.04, 9], [0.36, 5.6, 0], [0.75, 2.9, -9], [1, 0, -6]], runPitch: [[0, 58, 90], [0.25, 74, 0], [0.75, 8, -110], [1, -8, 0]]
+    runLift: [[0, 2.04, 15], [0.32, 7.0, 0], [0.60, 5.2, -9], [0.84, 2.0, -12], [1, 0, -6]], runPitch: [[0, 58, 110], [0.28, 92, 0], [0.60, 34, -170], [0.86, -8, -40], [1, -8, 0]]
   };
   function along(q, k) {
     var i = 1; while (i < q.length - 1 && k > q[i][0]) i++; var a = q[i - 1], b = q[i], h = b[0] - a[0], u = (k - a[0]) / h, v = u * u, w = v * u;
@@ -167,20 +146,11 @@ var Motion = (function () {
     var p = real(ch, kind, d), w = Math.sin(4 * Math.PI * ph), v = Math.sin(4 * Math.PI * ph - 0.9), run = kind === 'run';
     p.bike = [p.bike[0] + (run ? 0.6 : 0.5) * w, p.bike[1]]; p.hip = [p.hip[0], p.hip[1] + (run ? 0.5 : 0.35) * v, 0]; p.still = false; return p;
   }
-  /* 突進で進む割合（0〜1）。q は [走り出し, 最高の速さになる, ぶつかる, 止まる, 車輪の目印の数]。速さは台形に変わる */
-  function travel(q, t) {
-    var up = q[1] - q[0], go = q[2] - q[1], end = q[3] - q[2], u = Math.max(0, Math.min(q[3], t) - q[0]), s;
-    s = u < up ? u * u / (2 * up) : u < up + go ? up / 2 + u - up : up / 2 + go + (u - up - go) - Math.pow(u - up - go, 2) / (2 * end);
-    return s / (up / 2 + go + end / 2);
-  }
-  /* その秒までに突進で進んだ距離（舞台の単位）。車輪の回りと同じ数字から出すので、地面とすべらない */
-  function dash(ch, name, t) { return marksOf((ch.battle || {})[name], t) * Pose.WHEEL.step / 16; }
-  function marksOf(own, t) { var q = own && own.dash; return q ? travel(q, t) * q[4] : 0; }
   /* 車輪の回り。目印の間を1と数える。繰り返しとつなぎの境目で、目印がずれないようにそろえる */
-  function spinOf(ch, name, own) {
+  function spinOf(ch, name) {
     var M = ch.ride.marks, m = name.split('>'), T = m[1] ? /run/.test(name) ? 0.12 : 0.18 : 1;
     if (M[name]) return function (t) { return t / GAIT[name].time * M[name]; };
-    if (!m[1]) return function (t) { return marksOf(own, t); };
+    if (!m[1]) return null;                                    // その場で行う攻撃では、車輪は進まない
     function mark(n) { var q = /^(walk|run)(\d)$/.exec(n); return q ? [q[2] / 8 * M[q[1]], M[q[1]] / GAIT[q[1]].time] : [0, 0]; }
     var a = mark(m[0]), b = mark(m[1]), go = (a[1] + b[1]) / 2 * T, end = b[0] + Math.max(Math.ceil(a[0] - b[0]), Math.round(a[0] + go - b[0]));
     return function (t) { var u = Math.min(1, t / T), e = !a[1] ? u * u : !b[1] ? 1 - (1 - u) * (1 - u) : u; return a[0] + (end - a[0]) * e; };
@@ -197,19 +167,20 @@ var Motion = (function () {
     /* 腕は同じ側の脚と逆に振る。歩く時は振り子、走る時はひじを曲げたまま。前では拳が胸の高さへ上がり、後ろでは腰の横に来る */
     function hand(s, side) {
       if (!run) return at(0.4 + s * g.arm, sh + 1.2, low + Math.abs(s) * 1.0 + Math.max(0, s) * 1.4, side);
-      return at(2.4 + s * g.arm, sh + 0.8 - Math.max(0, s) * 1.6, low + 3.8 + s * 3.0, side);
+      return at(1.9 + s * g.arm, sh + 0.9 - Math.max(0, s) * 2.6, low + 3.7 + s * 3.4 + Math.max(0, s) * 1.6, side);
     }
     return tall({ yaw: yaw, look: d > 0 ? YAW : 180 - YAW, twist: g.twist * c, lean: g.lean, hip: [0, hip, 0], head: [g.head[0] * d, g.head[1]],
-      fR: foot(ph, 1), fL: foot(ph + 0.5, -1), R: hand(-c, 1), L: hand(c, -1), main: lefty(ch) ? 'L' : 'R', roll: 0, two: 0, puff: 0 }, ch);
+      fR: foot(ph, 1), fL: foot(ph + 0.5, -1), R: hand(-c, 1), L: hand(c, -1), roll: 0, two: 0, puff: 0 }, ch);
   }
   /* ===== 姿勢の間を埋める ===== */
   var GROUP = [];                                             // 数字の並び。[項目, 何番目]
-  [['yaw'], ['look'], ['twist'], ['lean'], ['hip', 3], ['head', 2], ['R', 3], ['L', 3], ['fR', 5], ['fL', 5], ['weapon', 2], ['roll'], ['two'], ['span'], ['pull'], ['puff'], ['tilt'], ['bike', 2]].forEach(function (g) {
+  [['yaw'], ['look'], ['twist'], ['lean'], ['hip', 3], ['head', 2], ['R', 3], ['L', 3], ['fR', 5], ['fL', 5], ['weapon', 2], ['roll'], ['two'], ['span'], ['slide'], ['pull'], ['puff'], ['tilt'], ['bike', 2]].forEach(function (g) {
     if (!g[1]) GROUP.push([g[0], -1]); else for (var i = 0; i < g[1]; i++) GROUP.push([g[0], i]);
   });
+  var WEAPON = GROUP.findIndex(function (g) { return g[0] === 'weapon'; });
   function pack(p) { return GROUP.map(function (g) { var v = p[g[0]]; return g[1] < 0 ? v || 0 : v ? v[g[1]] || 0 : 0; }); }
   function unpack(a, like) {
-    var p = { hold: like.hold, loose: like.loose, still: like.still, main: like.main };
+    var p = { hold: like.hold, loose: like.loose, push: like.push, still: like.still, main: like.main };
     GROUP.forEach(function (g, i) { if (g[1] < 0) p[g[0]] = a[i]; else (p[g[0]] = p[g[0]] || [])[g[1]] = a[i]; });
     return p;
   }
@@ -237,7 +208,7 @@ var Motion = (function () {
     }
     /* 腰 → 胸 → 腕 → 武器の順に、少しずつ遅らせる */
     var LAG = { hip: -0.022, lean: -0.014, twist: -0.012, weapon: 0.014, L: 0.012, R: 0, head: 0.008 };
-    if (def.keys[0][1].main === 'L') { LAG.R = 0.012; LAG.L = 0; }                     // 遅れるのは、利き手ではない方の手
+    if (def.keys[0][1].main === 'L') { LAG.R = 0.012; LAG.L = 0; }                     // 遅れるのは、武器の手ではない方の手
     function rise(f) { return f[2] - (f[3] > 0 ? Math.sin(rad(f[3])) * 2.4 : 0); }
     function pose(t) {
       var a = GROUP.map(function (g, i) { return one(i, t - (def.lag ? (LAG[g[0]] || 0) * def.lag : 0)); });
@@ -251,6 +222,7 @@ var Motion = (function () {
         var u = (t - T[i]) / (next[0] - T[i]); p[f][2] += Math.min(2, far * 0.3) * Math.sin(Math.PI * Math.max(0, Math.min(1, u)));
       });
       if (def.show) p.ghost = p.weapon;
+      if (def.lag && !def.ride) { var b2 = GROUP.map(function (g, i) { return one(i, t + 1 / 60 - (LAG[g[0]] || 0) * def.lag); }), q2 = unpack(b2, like), fast = Math.abs(q2.weapon[0] - a[WEAPON]) > 6 || ['R', 'L'].some(function (n) { return Math.hypot(q2[n][0] - p[n][0], q2[n][2] - p[n][2]) > 1.2; }); p.fast = fast; }
       if (!def.show || t < def.show[0] || t >= def.show[1]) { p.weapon = null; if (!def.show) p.two = 0; }          // 武器は、出てから消えるまでの間だけ
       if (def.arrow && t >= def.arrow[1]) p.pull = 0;                                                  // 放した瞬間に、弦はまっすぐ戻る
       /* 武器を振る間に両足が浮いたら、低い方の足を地面へ下ろす。宙に浮くコマは作らない */
@@ -268,7 +240,7 @@ var Motion = (function () {
       for (var n = 1; n < keys.length; n++) {
         var w = [keys[i - n], keys[i + n]].filter(function (q) { return q && q[1].weapon; })[0], p = {}, m; if (!w) continue;
         for (m in k[1]) p[m] = k[1][m];
-        ['weapon', 'roll', 'span', 'behind'].forEach(function (n) { p[n] = w[1][n]; }); if (!tool.loose && tool.hand !== 'off') p.lent = [84, -84, w[1].weapon[0]]; return [k[0], p];
+        ['weapon', 'roll', 'span', 'slide', 'behind'].forEach(function (n) { p[n] = w[1][n]; }); if (!tool.loose && tool.hand !== 'off') p.lent = [84, -84, w[1].weapon[0]]; return [k[0], p];
       }
       return k;
     });
@@ -337,7 +309,7 @@ var Motion = (function () {
     var clip = { name: def.name, dur: def.dur, loop: !!def.loop, marks: def.marks || {}, show: def.show, frames: [], times: [] }, t, i;
     if (ch.monster) return bakeMonster(ch, def, d, clip);
     if (def.show && !ch.ride) yield* pickStart(ch, def);
-    var get = def.gen || curve(def), own = ch.ride && (ch.battle || {})[def.name], spin = ch.ride && spinOf(ch, def.name, own), burn = own && own.burn; if (ch.ride) get = (function (g) { return function (t) { return mount(g(t), d); }; })(get);
+    var get = def.gen || curve(def), own = ch.ride && (ch.battle || {})[def.name], spin = ch.ride && spinOf(ch, def.name), burn = own && own.burn; if (ch.ride) get = (function (g) { return function (t) { return mount(g(t), d); }; })(get);
     var slow = 1 / (def.rate || 60);
     for (t = 0; t < def.dur - 1e-6;) { clip.times.push(t); t += slow; }
     if (def.loop) { var n = clip.times.length; clip.times = clip.times.map(function (v, i) { return i * def.dur / n; }); }
@@ -394,7 +366,7 @@ var Motion = (function () {
       list.forEach(function (f, i) {
         var o = [0, 0, 0], sum = 0; for (var j = -3; j <= 3; j++) { var e = path[Math.max(0, Math.min(path.length - 1, i + j))], w = Math.exp(-j * j / 3.4); sum += w; for (var n = 0; n < 3; n++) o[n] += e[n] * w; }
         var held = f.p.weapon || f.p.ghost, a = rad(held[0]), b = rad(held[1] || 0), dir = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)], off = f.p.hold === 'off', mine = q[2] === main;
-        f.K[q[0]] = B.bendTo(f.K[q[0]], o.map(function (v) { return v / sum; }), f.K.chestFrame, q[1], mine ? (off ? null : dir) : off || f.p.two > 0.98 && !f.p.loose ? dir : null, ch.body);
+        f.K[q[0]] = B.bendTo(f.K[q[0]], o.map(function (v) { return v / sum; }), f.K.chestFrame, q[1], mine ? (off ? null : dir) : off || f.p.two > 0.98 && !f.p.loose ? dir : null, ch.body, f.p);
       });
     });
   }
@@ -433,7 +405,7 @@ var Motion = (function () {
   /* ===== 動きの表 ===== keys は [秒, 姿勢の名前] の並び */
   function clipOf(ch, name, dir) { var def = table(ch, name, dir); if (ch.ride) def.free = def.ride = true; return def; }
   function table(ch, name, dir) {
-    var d = dir === 'left' ? -1 : 1, own = ch.battle || {};
+    var d = dir === 'left' && ch.monster ? -1 : 1, own = ch.battle || {};
     /* 「run3」は走りの1周を8つに分けた3番目。走り出しと止まりを、どの足の時でもつなげる */
     function P(n) {
       var m = /^(walk|run)(\d)$/.exec(n); return m ? gait(ch, m[1], m[2] / 8, d) : pose(ch, n, d);
@@ -453,7 +425,7 @@ var Motion = (function () {
       /* 武器の2つ。中身は battle-chara.js に人ごとに書く */
       case 'attack': case 'crit':
         var q = own[name]; if (!q) throw new Error(ch.name + ' の ' + name + ' がありません');
-        return { dur: q.keys[q.keys.length - 1][0], keys: lend(K.apply(null, q.keys), own.weapon || {}), lag: 1, marks: q.marks, show: q.show, arrow: q.arrow };
+        return { dur: q.keys[q.keys.length - 1][0], keys: own.weapon ? lend(K.apply(null, q.keys), own.weapon) : K.apply(null, q.keys), lag: 1, marks: q.marks, show: q.show, arrow: q.arrow };
     }
     if (name.indexOf('>') > 0) {                              // 「A>B」は、2つの姿勢をつなぐ短い動き。走り出しと止まりに使う
       var a = name.split('>'), b = /run/.test(name) ? 0.12 : 0.18;
@@ -461,17 +433,14 @@ var Motion = (function () {
     }
     throw new Error('動きの表に「' + name + '」がありません');
   }
-  /* 同じ人の、利き手だけを逆にした見本。見た目も武器も元の人と同じ物を使う */
-  var others = {};
-  function otherHand(ch) {
-    if (others[ch.name]) return others[ch.name];
-    var c = Object.create(ch); c.hand = lefty(ch) ? 'R' : 'L'; c.name = ch.name + (lefty(ch) ? '（右利き）' : '（左利き）'); return others[ch.name] = c;
-  }
   /* 作ったコマは人ごとに覚えておく */
   var store = {}, making = {};
   function* make(ch, name, dir, d) { yield* warm(ch, name, d); var def = clipOf(ch, name, dir); def.name = name; return yield* bake(ch, def, d); }
+  /* 左向きは、右向きのコマの向きの印だけを変えた物。数字は右向きのまま持ち、絵にする時に pose.js が鏡写しにする。だから左右で形も動きも必ず同じになり、作る手間も半分で済む */
+  function turned(c) { var o = {}, k; for (k in c) o[k] = c[k]; o.key = c.name + '|left'; o.frames = c.frames.map(function (f) { var q = Object.create(f); q.d = -1; return q; }); return o; }
   /* ms を渡すと、その時間だけ作って途中でやめる。続きは次に呼ばれた時に作る */
   function get(ch, name, dir, ms) {
+    if (dir === 'left' && !ch.monster) { var c = get(ch, name, 'right', ms); return c && (c.back || (c.back = turned(c))); }
     var s = store[ch.name] = store[ch.name] || {}, k = name + '|' + dir; if (s[k]) return s[k];
     var m = making[ch.name] = making[ch.name] || {}, r, end = ms && performance.now() + ms;
     if (!m[k]) m[k] = make(ch, name, dir, dir === 'left' ? -1 : 1);
@@ -479,7 +448,7 @@ var Motion = (function () {
     delete m[k]; r.value.key = k; return s[k] = r.value;
   }
   /* 長さと印だけを知りたい時。コマは作らない */
-  function info(ch, name, dir) { return ((store[ch.name] || {})[name + '|' + dir]) || clipOf(ch, name, dir); }
+  function info(ch, name, dir) { return ((store[ch.name] || {})[name + '|' + (ch.monster ? dir : 'right')]) || clipOf(ch, name, dir); }
   /* 時刻 → 何番目のコマか */
   function at(clip, t) {
     if (clip.loop) t = t % clip.dur; else if (t >= clip.dur) return clip.frames.length - 1;
@@ -494,7 +463,7 @@ var Motion = (function () {
     var list = LIST.slice(), out = [];
     ['walk', 'run'].forEach(function (n) { list.push('stand0>' + n + '0'); for (var i = 0; i < 8; i++) list.push(n + i + '>stand0'); });
     for (var i = 0; i < 8; i++) list.push('walk' + i + '>run' + i);
-    list.forEach(function (c) { ['left', 'right'].forEach(function (d) { out.push([c, d]); }); });
+    list.forEach(function (c) { out.push([c, 'right']); });      // 左向きは鏡写しなので、右向きだけ調べればよい
     return out;
   }
   /* 全員の全コマで、関節・握り・重心を調べる。困った所だけを言葉で返す */
@@ -508,12 +477,12 @@ var Motion = (function () {
   }
   /* その動きの mark の瞬間に、体の中心から武器・拳・足の先まで何ドット届くか */
   function reachOf(ch, name, dir, mark) {
-    var d = dir === 'left' ? -1 : 1, c = get(ch, name, dir), f = c.frames[at(c, c.marks[mark || 'hit'] + 0.01)], s = Pose.sockets(ch, f), K = f.K;
+    var d = 1, c = get(ch, name, 'right'), f = c.frames[at(c, c.marks[mark || 'hit'] + 0.01)], s = Pose.sockets(ch, f), K = f.K;
     if (s.shield) return Math.max(s.tip ? s.tip[0] * d : 0, s.shield[0] * d + 2);      // 盾で押す時は、盾の表が届く所
-    if (s.nose && name !== 'punch' && name !== 'kick') return s.nose[0] * d;               // 突進は、前輪の先
+    if (s.nose && name !== 'punch' && name !== 'kick') return s.nose[0] * d;               // 前輪の叩きつけは、前輪の先
     return (s.tip ? s.tip[0] * d : Math.max(K.armR.H[0] * d, K.armL.H[0] * d, K.legR.A[0] * d, K.legL.A[0] * d) + 1.5);
   }
-  return { otherHand: otherHand, get: get, info: info, at: at, crawl: crawl, clear: clear, speed: speed, dash: dash, inspect: inspect, cases: cases, reachOf: reachOf, pose: pose, real: real, FREE: FREE, LEFT: LEFT, RIGHT: RIGHT, LIST: LIST };
+  return { get: get, info: info, at: at, crawl: crawl, clear: clear, speed: speed, inspect: inspect, cases: cases, reachOf: reachOf, pose: pose, real: real, FREE: FREE, ARMED: ARMED, LIST: LIST };
 })();
 
 /* 待機の絵を1枚だけ欲しい時。dir は left right */

@@ -118,9 +118,9 @@ var Dot = (function () {
   var JOIN = 2.8;          // 肩や股の付け根から、この長さ（ドット）までは、境目も影も付けず、胴の丸みとつなげる
 
   /* 部品を1枚重ねる。部品は rows（文字の設計図）か、dots（[x, y, 文字, 右向き, 下向き, 付け根からの長さ] の一覧。関節で動く腕など）。
-     o.dx,o.dy ずらす / o.flip 左右反転 / o.dim 奥の手足を暗く / o.shape 丸みの種類 / o.join 付け根を胴とつなげる /
+     o.dx,o.dy ずらす / o.flip この部品だけ左右反転 / o.dim 奥の手足を暗く / o.shape 丸みの種類 / o.join 付け根を胴とつなげる /
      o.fx,o.fy 1ドットに満たないずれ。位置は変えず、丸みの影だけを先に動かす /
-     o.cast 'down' 下に影 'all' 横にも影 / whole 敵の左向き（人は左右を描き分けるので使わない） */
+     o.cast 'down' 下に影 'all' 横にも影 / whole 絵の全体を左向きにする（人も敵も）。形は鏡写し、光は左上のまま。文字で書いた明るい所・くぼみも、左上から光が当たるように、同じ材質の中で左右を入れ替え直す */
   function stamp(buf, part, o, whole) {
     var on = {}, list = [], id = ++buf.count, w = buf.w;
     var flip = !!o.flip !== !!whole, cx = whole ? W - (o.cx || 16) : (o.cx || 16);
@@ -148,8 +148,9 @@ var Dot = (function () {
           var l = part.x + (o.dx || 0), px = l + x, pa = l + a, pb = l + b, py = part.y + y;
           if (o.shear) { var k = o.shear(y); px += k; pa += k; pb += k; }     // 前傾。行ごとに横へずらす
           if (flip) { px = W - 1 - px; var q = pa; pa = W - 1 - pb; pb = W - 1 - q; }
-          var fx = o.fx || 0;
-          dot(px, py + (o.dy || 0), r[x], shape(px - fx, py - (o.fy || 0), pa, pb, rows.length > 1 ? clamp((y - (o.fy || 0)) / (rows.length - 1), 0, 1) : 0, cx + (o.sx || 0) * (whole ? -1 : 1)));
+          var fx = (o.fx || 0) * (whole ? -1 : 1);
+          var ch = r[x]; if (whole) { var q2 = r[a + b - x], A = LETTERS[ch], C = LETTERS[q2]; if (C && A[0] === C[0] && A[0] !== 'eye' && A[1] !== 'line' && C[1] !== 'line') ch = q2; }
+          dot(px, py + (o.dy || 0), ch, shape(px - fx, py - (o.fy || 0), pa, pb, rows.length > 1 ? clamp((y - (o.fy || 0)) / (rows.length - 1), 0, 1) : 0, cx + (o.sx || 0) * (whole ? -1 : 1)));
         }
       });
     }

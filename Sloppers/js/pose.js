@@ -1,6 +1,7 @@
 /* 体を重ねて、1コマの絵にする仕組み。
    どんな姿勢かは motion.js、関節は bone.js が決める。ここは「何を、どの順に重ねるか」だけ。
-   向きは左と右だけ。どちらも立体の位置からそのまま描き、反転は使わない（敵だけは反転し、はさみの前後を入れ替える）。
+   向きは左と右だけ。右向きを立体の位置から描き、左向きは鏡写しにする。光はどちらも左上から当て直す。
+   髪の分け目や髪飾りのように、左右で違う物がある人だけ、左向きの髪（ch.left）を別に描く。
    振った跡や光など、体から離れた効果はここでは一切描かない。体と武器の形だけで力を見せる。 */
 var Pose = (function () {
   'use strict';
@@ -125,7 +126,7 @@ var Pose = (function () {
   }
   /* ===== 乗り物 =====
      車輪は軸の無い輪。外から、タイヤ、光る帯の付いた縁、空洞。目印（帯の切れ目）が回って見える。
-     車体は横から見た設計図。右から見た絵と左から見た絵を別に描き、傾けた分だけ、後ろの車輪の軸を中心に回す */
+     車体は横から見た設計図。右から見た絵だけを描き、傾けた分だけ、後ろの車輪の軸を中心に回す */
   var WHEEL = { r: 7.5, rear: -14.5, front: 16.5, marks: 5 }; WHEEL.step = 2 * Math.PI * WHEEL.r / WHEEL.marks;      // step 目印から目印までの、地面の上の長さ
   WHEEL.tip = function (a) { return a < 0 ? (WHEEL.front - WHEEL.rear) * Math.sin(-a * Math.PI / 180) : 0; };      // 前のめりの時に、後輪が浮く高さ
   function wheel(cx, cy, turn) {
@@ -138,7 +139,7 @@ var Pose = (function () {
     return { dots: dots };
   }
   function bikeParts(ch, fr) {
-    var R = ch.ride, d = fr.d, b = fr.p.bike || [0, 0], a = b[1] * Math.PI / 180 * d, c = Math.cos(a), s = Math.sin(a), art = R[d > 0 ? 'artR' : 'artL'], dots = [], turn = (fr.spin || 0) * d;
+    var R = ch.ride, d = 1, b = fr.p.bike || [0, 0], a = b[1] * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), art = R.art, dots = [], turn = (fr.spin || 0) * d;
     var px = 15.5 + WHEEL.rear * d, base = 45.5 - WHEEL.r, py = base - Math.round(WHEEL.tip(b[1])), sink = Math.round(b[0]), long = (WHEEL.front - WHEEL.rear) * d;
     for (var y = -34; y < 30; y++) for (var x = -46; x < 47; x++) {
       var u = Math.round(px + x * c - y * s) - art.x, v = Math.round(base + x * s + y * c) - art.y, r = art.rows[v], l = r && r[u]; if (!l || l === '.') continue;
@@ -155,7 +156,7 @@ var Pose = (function () {
      どの組に入るかは、手足の奥行きから毎コマ計算する。1本ずつ人が決めない。
      1本の中では 二の腕 → 前腕 → 武器 → 握った指。指が柄の上に来るので、握って見える */
   function build(ch, fr) {
-    var p = fr.p, K = fr.K, d = fr.d, side = d > 0 ? 'right' : 'left', art = ch[side], turned = facing(p.yaw + (p.twist || 0), d) <= TURNED;
+    var p = fr.p, K = fr.K, d = 1, back = fr.d < 0, art = back && ch.left ? ch.left : ch.right, turned = facing(p.yaw + (p.twist || 0), d) <= TURNED;
     var torso = turned ? art.turned : art.body, L = [], C = K.chest, N = K.chestFrame.f, w = ch.battle && ch.battle.weapon, flow = fr.flow || 0, hem = fr.hem || [0, 0];
     var groups = { back: [], front: [], top: [] };
     function push(part, kind, o) { if (part) { o = o || {}; o.shape = kind; L.push([part, o]); } }
@@ -185,18 +186,18 @@ var Pose = (function () {
       groups[g2].push({ y: y, k: 3, part: fingers(H, arms.glove), o: { shape: 'limb', dim: dim, edge: 'all', grp: 'arm' + hand } });
       return { layer: g2, y: y, H: H, H3: A.H };
     }
-    /* R は武器を使う手（利き手）、Lf はもう一方の手。左利きなら入れ替わる */
+    /* R は武器の手、Lf はもう一方の手 */
     var main = p.main === 'L' ? 'L' : 'R', other = main === 'L' ? 'R' : 'L', R = limbOf(K['arm' + main], main), Lf = limbOf(K['arm' + other], other), hx = K.hip[0], order = { back: 0, front: 1, top: 2 };
     var form = fr.form === undefined ? 1 : fr.form;
     if (K.dir && w && w.bow) {
-      /* 弓は利き手の反対の手。弦と矢は利き手の側に置く。体の向こうを通る分は、体に隠れる */
+      /* 弓は武器の手の反対の手。弦と矢は武器の手の側に置く。体の向こうを通る分は、体に隠れる */
       var aim = [K.dir[2] * d, 0, -K.dir[0] * d], art2 = bow(w, Lf.H, R.H, aim, p.pull || 0, form);
       groups[Lf.layer].push({ y: Lf.y, k: 2, part: art2.wood, o: { shape: 'limb' } });
       groups[R.layer].push({ y: Math.min(R.y, 90), k: 1.5, part: art2.string, o: { shape: 'limb' } });
       if (fr.arrow) groups[R.layer].push({ y: R.y, k: 2, part: { dots: line([R.H[0], R.H[1]], [R.H[0] + aim[0] * w.bow.arrow, R.H[1] - aim[2] * w.bow.arrow], 'DdlllllllllllVV') }, o: { shape: 'limb' } });
     } else if (K.dir && w) {
       /* 両手持ちは、手前の手と同じ組に入れる。奥の手の指も武器の上に出す。behind の武器だけは、必ず体の後ろ */
-      var g = p.two > 0.5 && order[Lf.layer] > order[R.layer] ? Lf : R, tool = weapon(w, R.H, K.dir, p.roll, d, form);
+      var g = p.two > 0.5 && order[Lf.layer] > order[R.layer] ? Lf : R, sl = p.slide || 0, tool = weapon(w, sl ? [R.H[0] - K.dir[0] * sl, R.H[1] + K.dir[2] * sl] : R.H, K.dir, p.roll, d, form);
       groups[p.behind ? 'back' : g.layer].push({ y: p.behind ? -99 : g.y, k: 2, part: tool, o: { shape: 'limb' } });
       if (g !== R && !p.behind) groups[g.layer].push({ y: g.y, k: 3, part: fingers(R.H, (ch['arm' + main] || ch.arm).glove), o: { shape: 'limb' } });
     }
@@ -230,7 +231,7 @@ var Pose = (function () {
     }
     /* 束の髪。短い束はほとんど動かず、長い束ほど、毛先が遅れて大きく動く */
     function tufts(h) { if (!h.locks) return null;
-      return Hair.part(h, side, function (t, i, q) {
+      return Hair.part(h, back, function (t, i, q) {
         var long = Math.min(1.5, Math.max(0, Math.hypot(q[4] - q[0], q[5] - q[1]) - 4) / 8), k = Math.pow(t, 1.6) * long * sway.much, beat = (fr.beat || 0) - i * 0.9;
         return [k * (flow * 0.95 + (fr.wave || 0) * Math.sin(beat - t * 2) * 1.2), k * (-Math.abs(flow) * 0.22 + hem[1] * 0.35)];
       });
@@ -244,7 +245,7 @@ var Pose = (function () {
     legs.forEach(function (l, i) {
       if (i && ch.ride) bikeParts(ch, fr).forEach(function (q) { push(q[0], 'limb', q[1]); });      // またがっているので、車体は両脚の間
       function o() { return { dim: i ? 0 : 0.2, cast: i ? 'all' : '', edge: i ? 'all' : '', join: true, grp: 'leg' + i }; }
-      l.high = l.A[2] > 8 && !(ch.ride && !i);                // 腰の近くまで上げた脚。裾の下には隠れない。乗り物では、奥の脚はいつも車体の向こう
+      l.high = l.A[2] > 8 && !(ch.ride && !i) && (!!ch.ride || l.K[2] > l.J[2] - 3.2);      // ひざを腰の近くまで上げた脚。裾の下には隠れない（走りで後ろへ蹴り上げた足は、裾の下を通る）。乗り物では、奥の脚はいつも車体の向こう
       var parts = [[rod([screen(l.J), screen(l.K), screen(l.A, true)], ch[l === K.legR ? 'legR' : 'legL'] || ch.leg || 'ppppppLll', [1.55, 1.2]), 'limb', o()], [shoe(l, d, ch.boot), 'limb', o()]];
       if (l.high) {                                           // 長い服なら、上げた脚はすねの途中まで布で包む
         if (ch.skirt && ch.skirt.robe) { var s = screen(l.K), e = screen(l.A, true); parts.push([rod([screen(l.J), s, [s[0] + (e[0] - s[0]) * 0.5, s[1] + (e[1] - s[1]) * 0.5]], 'aaAaaabaad', 2.1), 'limb', o()]); }
@@ -256,12 +257,12 @@ var Pose = (function () {
     late.forEach(function (q) { push(q[0], q[1], q[2]); });
     push(torso, 'body', { dy: dy, shear: bend, cast: 'down', fx: cx - Math.round(cx), fy: top - dy });
     flush(groups.front);
-    push(art.face || Dot.BASE[side].face, 'face', atHead({ cast: 'down', edge: 'down', grp: 'head', dim: -0.2 }));       // 顔は、どちらを向いても明るく保つ
+    push(art.face || Dot.BASE.face, 'face', atHead({ cast: 'down', edge: 'down', grp: 'head', dim: -0.2 }));       // 顔は、どちらを向いても明るく保つ
     if (art.beard) push(art.beard.locks ? tufts(art.beard) : art.beard, 'ball', atHead({ cast: 'down', edge: 'down', grp: 'head', shear: art.beard.locks ? null : hang(art.beard) }));
     push(tufts(art.hair), 'head', atHead({ cast: 'down', edge: 'down', grp: 'head' }));
     if (art.hair.rows) push(art.hair, 'head', atHead({ cast: 'down', edge: 'down', grp: 'head', shear: hang(art.hair) }));
     /* 目は前髪より手前。小さい絵では、目が隠れると顔が読めない */
-    if (!ch.plain) push(Eye.part(side), 'face', atHead({ grp: 'head' }));
+    if (!ch.plain) push(Eye.part(), 'face', atHead({ grp: 'head' }));
     push(art.hat, 'hat', atHead({ cast: 'down', edge: 'down', grp: 'head' }));
     flush(groups.top);
     L.forEach(function (q) { q[1].cx = 16; q[1].sx = q[1].dx || 0; });
@@ -273,7 +274,7 @@ var Pose = (function () {
     o = o || {};
     var opt = { w: SIZE.w, h: SIZE.h, ox: SIZE.ox, oy: SIZE.oy, stage: o.stage, raw: o.raw };
     if (ch.monster) { opt.flip = fr.d < 0; opt.clear = ch.clear; return Dot.render(ch.layers(fr.m, limb, fr.d < 0), ch.colors, opt); }
-    return Dot.render(build(ch, fr), ch.colors, opt);
+    opt.flip = fr.d < 0; return Dot.render(build(ch, fr), ch.colors, opt);      // 左向きは、右向きの絵の鏡写し。光だけは左上のまま当て直す
   }
   /* 動いている絵の1コマ。1秒60コマで動かすと、斜めの手足や影の境目で「1コマだけ色が変わって、すぐ戻る」ドットが出て、細かくちらついて見える。
      前と次のコマが同じ色で、このコマだけ違うドットを、前後の色に合わせる。手や武器が速く動いている所（2コマで5ドットより速い）では、残像が消えてしまうので何もしない。
@@ -295,16 +296,16 @@ var Pose = (function () {
     if (!out) return o; var w = o.color.width, h = o.color.height; return { color: new ImageData(new Uint8ClampedArray(out.buffer), w, h), normal: new ImageData(new Uint8ClampedArray(on.buffer), w, h) };
   }
   /* 効果を付ける場所。足元の真ん中を [0, 0] とした [右が正, 上が正]（ドット）。効果そのものはここでは描かない。
-     tip 武器の先（弓は矢の出る所、銃は銃口）、right 右手、left 左手、hand 利き手、shield 盾（無ければ null）、chest 胸、head 頭、angle 武器の向き（度。0 が真上）
+     tip 武器の先（弓は矢の出る所、銃は銃口）、right 右手、left 左手、hand 武器の手、shield 盾（無ければ null）、chest 胸、head 頭、angle 武器の向き（度。0 が真上）
      乗り物の人だけ: nose 前輪の先、back 後輪が地面に着く所 */
   function sockets(ch, fr) {
-    var K = fr.K, w = ch.battle && ch.battle.weapon, o = {}, left = fr.p.main === 'L', main = left ? K.armL : K.armR, other = left ? K.armR : K.armL;
-    function at(v) { return [v[0], v[2]]; }
-    o.right = at(K.armR.H); o.left = at(K.armL.H); o.hand = at(main.H); o.chest = at(K.chest); o.head = [K.head[0], K.head[2] + 8]; o.tip = null; o.angle = 0; o.shield = K.dir && ch.battle && ch.battle.shield ? at(other.H) : null;
+    var K = fr.K, w = ch.battle && ch.battle.weapon, o = {}, main = K.armR, other = K.armL;
+    function at(v) { return [v[0] * fr.d, v[2]]; }
+    o.right = at(K.armR.H); o.left = at(K.armL.H); o.hand = at(main.H); o.chest = at(K.chest); o.head = [K.head[0] * fr.d, K.head[2] + 8]; o.tip = null; o.angle = 0; o.shield = K.dir && ch.battle && ch.battle.shield ? at(other.H) : null;
     if (ch.ride) { var b = (fr.p.bike || [0, 0])[1], q = b * Math.PI / 180, W = WHEEL, up = W.tip(b), L = W.front - W.rear; o.nose = [(W.rear + L * Math.cos(q) + W.r) * fr.d, W.r + L * Math.sin(q) + up]; o.back = [W.rear * fr.d, up]; }
     if (K.dir && w) {
-      var h = w.bow ? other.H : main.H, u = w.bow ? [K.dir[2] * fr.d, 0, -K.dir[0] * fr.d] : K.dir, n = w.reach || w.grip[1];
-      o.tip = [h[0] + u[0] * n, h[2] + u[2] * n]; o.angle = Math.atan2(u[0], u[2]) * 180 / Math.PI;
+      var h = w.bow ? other.H : main.H, u = w.bow ? [K.dir[2], 0, -K.dir[0]] : K.dir, n = (w.reach || w.grip[1]) - (fr.p.slide || 0);
+      o.tip = [(h[0] + u[0] * n) * fr.d, h[2] + u[2] * n]; o.angle = Math.atan2(u[0], u[2]) * 180 / Math.PI * fr.d;
     }
     return o;
   }

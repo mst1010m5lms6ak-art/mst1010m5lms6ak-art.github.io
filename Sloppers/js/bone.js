@@ -9,7 +9,7 @@ var Bone = (function () {
   'use strict';
 
   /* 骨の長さ。姿勢で変えない。変えると腕や脚が伸び縮みして見える */
-  var LEN = { upper: 5.0, fore: 4.8, thigh: 6.2, shin: 5.8, ankle: 2, spine: 6.5, shoulder: 3.9, hip: 1.8 };
+  var BASE = { upper: 5.0, fore: 4.8, thigh: 6.2, shin: 5.8, ankle: 2, spine: 6.5, shoulder: 3.9, hip: 1.8 }, LEN = BASE;      // LEN は今解いている人の長さ。body.len があればそれを使う（slim.js）
 
   /* 関節の動く範囲（度）。手首・ひじ・ひざ・股は資料の値、肩のねじれ等は自分で決めた値。
      どれがどちらかは 描き方の手引き.md の表に書いてある */
@@ -104,6 +104,18 @@ var Bone = (function () {
     return best;
   }
 
+  /* ひじの通り道をならす。want は、体から見たひじの行きたい所。肩と手の場所と骨の長さは変えず、ひじだけを線のまわりに回す。
+     関節の無理が増える時は、増えない所まで戻す */
+  function bendTo(a, want, F, side, thumb, body) {
+    LEN = (body || {}).len || BASE; var d = sub(a.H, a.S), n = size(d) || 0.01, ax = unit(d), k = (LEN.upper * LEN.upper - LEN.fore * LEN.fore + n * n) / (2 * n), r = Math.sqrt(Math.max(0, LEN.upper * LEN.upper - k * k)); if (r < 0.3) return a;
+    var C = add(a.S, ax, k), now = flat(sub(a.E, C), ax), g = [0, 1, 2].map(function (i) { return a.S[i] + F.f[i] * want[0] + F.r[i] * want[1] * side + F.u[i] * want[2]; }), to = flat(sub(g, C), ax), w = signed(now, to, ax), side2 = cross(ax, now);
+    for (var s = 1; s > 0.1; s -= 0.25) {
+      var q = rad(w * s), E = add(add(C, now, r * Math.cos(q)), side2, r * Math.sin(q)), ang = armAngles(a.S, E, a.H, F, side, thumb), bad = armFaults(ang); if (bad.length > a.faults.length) continue;
+      var o = {}, m; for (m in a) o[m] = a[m]; o.E = E; o.el = local(sub(E, a.S), F, side); o.angles = ang; return o;
+    }
+    return a;
+  }
+
   /* 脚1本。J 股、A 足首、toe つま先の向き。ひざは必ずつま先の側へ曲がる */
   function leg(J, A, toe, F, side, pitch) {
     var T = LEN.thigh, N = LEN.shin, d = sub(A, J), n = size(d), ax = unit(d), len = Math.min(n, (T + N) * 0.998);
@@ -124,9 +136,10 @@ var Bone = (function () {
      p.fR, p.fL 右足と左足 [x, y, 足首を上げる高さ, かかとを上げる角度, つま先の向き]
      p.R, p.L 右手と左手 [x, y, z] / p.weapon 武器 [角度, 手前へ倒す角度]（真上が0、画面の右へ倒すと増える）
      p.main 利き手（R か L。書かなければ R）。武器はこの手に付く
+     p.ghost まだ見えていない武器の角度。武器が出る前と消えた後も、持っているつもりで腕を動かし、出た瞬間に手やひじが飛ばないようにする
      p.two 両手持ちの度合い（0〜1） / p.span 利き手からもう一方の手までの長さ（正なら柄の端の側、負なら先の側） / prev 1コマ前の結果 */
   function solve(p, body, prev) {
-    body = body || {};
+    body = body || {}; LEN = body.len || BASE;
     var yaw = p.yaw, P = frame(yaw, clamp((p.lean || 0) * 0.5, -10, 15)), C = frame(yaw + (p.twist || 0), p.lean || 0);   // 骨盤は上体の半分だけ一緒に傾く
     var hip = [p.hip[0], p.hip[2] || 0, p.hip[1]], out = { faults: [] };
     var legs = [['R', 1], ['L', -1]].map(function (s) {
@@ -153,9 +166,9 @@ var Bone = (function () {
   }
   /* 両腕だけを解く。手の位置を試す時に、体を解き直さなくて済む */
   function arms(p, out, body, prev) {
-    var C = out.chestFrame, chest = out.chest, sh = (body || {}).shoulder || LEN.shoulder, dir = null, two = p.weapon ? p.two || 0 : 0;
-    if (p.weapon) {
-      var a = rad(p.weapon[0]), b = rad(p.weapon[1] || 0);
+    LEN = (body || {}).len || BASE; var C = out.chestFrame, chest = out.chest, sh = (body || {}).shoulder || LEN.shoulder, dir = null, held = p.weapon || p.ghost, two = held ? p.two || 0 : 0;
+    if (held) {
+      var a = rad(held[0]), b = rad(held[1] || 0);
       dir = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
     }
     /* 利き手 M と、もう一方の手 O。p.main が L なら左利き。
@@ -164,7 +177,7 @@ var Bone = (function () {
     out['arm' + M] = arm(add(chest, C.r, sh * s), p[M], C, s, off ? null : dir, prev && prev['arm' + M]);
     var T = p[O]; if (two) { var g = add(out['arm' + M].H, dir, -(p.span || 5)); T = add(T, sub(g, T), two); }
     out['arm' + O] = arm(add(chest, C.r, -sh * s), T, C, -s, off ? dir : two > 0.98 && !p.loose ? dir : null, prev && prev['arm' + O]);
-    out.dir = dir; return out;
+    out.dir = p.weapon ? dir : null; return out;
   }
   function judge(p, out) {
     var hip = out.hip, chest = out.chest, yaw = p.yaw; out.faults = [];
@@ -186,5 +199,8 @@ var Bone = (function () {
     return out;
   }
 
-  return { LEN: LEN, LIMIT: LIMIT, solve: solve, arms: arms, judge: judge, frame: frame, add: add, sub: sub, dot: dot, unit: unit };
+  /* 靴の一番低い所が、地面から何ドット浮いているか。かかとを上げている分は浮きに数えない */
+  function lift(l) { return l.A[2] - LEN.ankle - (l.pitch > 0 ? Math.sin(rad(l.pitch)) * 2.4 : 0); }
+
+  return { lift: lift, bendTo: bendTo, LEN: BASE, LIMIT: LIMIT, solve: solve, arms: arms, judge: judge, frame: frame, add: add, sub: sub, dot: dot, unit: unit };
 })();

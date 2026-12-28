@@ -69,8 +69,9 @@ var Dot = (function () {
     // 肌の影だけは青へ寄せず、赤みへ寄せる。青へ寄せると顔色が悪く見える
     p.skin[1] = hsb(sk[0] - 14, sk[1] / 100 + 0.26, sk[2] / 100 * 0.60);
     p.skin[2] = hsb(sk[0] - 7, sk[1] / 100 + 0.14, sk[2] / 100 * 0.83);
-    var ey = colors.eye;                                    // 瞳は上から 濃い → 中 → 明るい。一番下が明るいと、小さくても瞳の色が読める
-    p.eye = { E: hsb(lean(ey[0], 265, 20), 0.55, 0.13), Y: hsb(lean(ey[0], 265, 8), ey[1] / 100 * 1.2 + 0.14, 0.40), y: hsb(ey[0], ey[1] / 100 + 0.12, 0.62), I: hsb(lean(ey[0], 180, 8), ey[1] / 100 * 0.72, 0.90), w: [246, 246, 244] };
+    /* 目。E まつげと瞳の上（髪の濃い色へ寄せる）、Y 奥の瞳、y 敵だけが使う中間の瞳、I 瞳の明るい所、w 白目 */
+    var ey = colors.eye, hr = colors.hair || ey, dark = hsb(lean(hr[0], 345, 12), 0.5, 0.16);
+    p.eye = { E: dark, Y: hsb(ey[0], Math.min(1, ey[1] / 100 * 0.9 + 0.18), 0.40), y: hsb(ey[0], ey[1] / 100 + 0.12, 0.62), I: hsb(ey[0], Math.min(1, ey[1] / 100 * 0.85 + 0.12), 0.84), w: [246, 246, 246] };
     return p;
   }
 
@@ -250,15 +251,14 @@ var Dot = (function () {
       putNormal(nrm, i, normalOf(buf, from));
     }
   }
-  function putNormal(nrm, i, n) { put(nrm, i, [n[0] * 127 + 128, n[1] * 127 + 128, n[2] * 127 + 128]); }
+  function putNormal(nrm, i, n) { var d = nrm.data, k = i * 4; d[k] = n[0] * 127 + 128; d[k + 1] = n[1] * 127 + 128; d[k + 2] = n[2] * 127 + 128; d[k + 3] = 255; }
 
-  /* 重ねる部品の一覧 [[部品, 重ね方], ...] から絵を作る。o.w,h,ox,oy で余白、o.flip で全体を左向き（敵だけ） */
+  /* 重ねる部品の一覧 [[部品, 重ね方], ...] から絵を作る。o.w,h,ox,oy で余白、o.flip で全体を左向き（敵だけ）。
+     o.raw なら、画用紙を作らずに点の並びのまま { color, normal } を返す（舞台へ直接送る時。速くて、画面の部品も増えない） */
   function render(list, colors, o) {
-    var stage = o.stage || 6, buf = newBuf(o), pal = palette(colors);
+    var stage = o.stage || 6, buf = newBuf(o), pal = Dot.palette(colors);
     list.forEach(function (p) { stamp(buf, p[0], p[1], o.flip); });
-    var cv = document.createElement('canvas'), nc = document.createElement('canvas');
-    cv.width = nc.width = buf.w; cv.height = nc.height = buf.h;
-    var T = tones(buf, stage), g = cv.getContext('2d'), img = g.createImageData(buf.w, buf.h), nrm = g.createImageData(buf.w, buf.h);
+    var T = tones(buf, stage), img = new ImageData(buf.w, buf.h), nrm = new ImageData(buf.w, buf.h);
     for (var i = 0; i < buf.w * buf.h; i++) {
       var m = buf.mat[i]; if (!m) continue;
       putNormal(nrm, i, normalOf(buf, i));
@@ -267,7 +267,12 @@ var Dot = (function () {
       else put(img, i, pal[m][T[i]]);
     }
     if (stage >= 6) outline(buf, pal, img, nrm);
-    g.putImageData(img, 0, 0); nc.getContext('2d').putImageData(nrm, 0, 0);
+    /* 透ける物は、街灯や日の光で面ごとに明暗が割れない。面の向きを、ほとんど正面にそろえておく */
+    if (o.clear) for (i = 0; i < nrm.data.length; i += 4) if (nrm.data[i + 3]) { nrm.data[i] = 128 + (nrm.data[i] - 128) * 0.2; nrm.data[i + 1] = 128 + (nrm.data[i + 1] - 128) * 0.2; nrm.data[i + 2] = 250; }
+    if (o.raw) return { color: img, normal: nrm };
+    var cv = document.createElement('canvas'), nc = document.createElement('canvas');
+    cv.width = nc.width = buf.w; cv.height = nc.height = buf.h;
+    cv.getContext('2d').putImageData(img, 0, 0); nc.getContext('2d').putImageData(nrm, 0, 0);
     cv.normal = nc;
     return cv;
   }

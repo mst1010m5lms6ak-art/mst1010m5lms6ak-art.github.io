@@ -154,7 +154,7 @@ var Pose = (function () {
        → 胸の前へ出た腕と武器 → 顔・髪・目・帽子 → 頭より手前の腕と武器
      どの組に入るかは、手足の奥行きから毎コマ計算する。1本ずつ人が決めない。
      1本の中では 二の腕 → 前腕 → 武器 → 握った指。指が柄の上に来るので、握って見える */
-  function build(ch, fr, lid) {
+  function build(ch, fr) {
     var p = fr.p, K = fr.K, d = fr.d, side = d > 0 ? 'right' : 'left', art = ch[side], turned = facing(p.yaw + (p.twist || 0), d) <= TURNED;
     var torso = turned ? art.turned : art.body, L = [], C = K.chest, N = K.chestFrame.f, w = ch.battle && ch.battle.weapon, flow = fr.flow || 0, hem = fr.hem || [0, 0];
     var groups = { back: [], front: [], top: [] };
@@ -221,19 +221,26 @@ var Pose = (function () {
     /* 1本の腕の中の順（二の腕→前腕→武器→指）が、奥行きの並べ替えで崩れないようにする */
     ['back', 'front', 'top'].forEach(function (n) { groups[n].forEach(function (q) { q.y += q.k * 0.001; }); });
 
-    var top = screen(C)[1] - 26.5, dy = Math.round(top), tx = K.head[0], ty = screen(K.head)[1] - 26.5, headX = Math.round(tx), headY = Math.round(ty);
+    var top = screen(C)[1] - 26.5, dy = Math.round(top - 0.17), tx = K.head[0], ty = screen(K.head)[1] - 26.5, headX = Math.round(tx), headY = Math.round(ty + 0.17);      // 胴と頭が1ドット動くコマをずらす。同じコマに全部が動くと、カクッと見える
     var fx = tx - headX, fy = ty - headY;                     // 1ドットに満たないずれは、影の動きで見せる
     var sway = ch.sway || { from: 22, much: 0 };
     function hang(part) { if (!part) return null;                                    // 髪は下へ行くほど遅れて動く
       var end = part.y + part.rows.length - 1, span = Math.max(1, end - sway.from);
       return function (j) { var k = (part.y + j - sway.from) / span; return k <= 0 ? 0 : Math.round(flow * sway.much * Math.pow(k, 1.3) + (fr.wave || 0) * sway.much * Math.sin(k * 3 - (fr.beat || 0))); };
     }
+    /* 束の髪。短い束はほとんど動かず、長い束ほど、毛先が遅れて大きく動く */
+    function tufts(h) { if (!h.locks) return null;
+      return Hair.part(h, side, function (t, i, q) {
+        var long = Math.min(1.5, Math.max(0, Math.hypot(q[4] - q[0], q[5] - q[1]) - 4) / 8), k = Math.pow(t, 1.6) * long * sway.much, beat = (fr.beat || 0) - i * 0.9;
+        return [k * (flow * 0.95 + (fr.wave || 0) * Math.sin(beat - t * 2) * 1.2), k * (-Math.abs(flow) * 0.22 + hem[1] * 0.35)];
+      });
+    }
     function atHead(o) { o.dx = headX; o.dy = headY; o.fx = fx; o.fy = fy; return o; }
-    if (art.behind) push(art.behind, 'flat', atHead({ dim: 0.2, shear: hang(art.behind) }));
+    if (art.behind) push(art.behind.locks ? tufts(art.behind) : art.behind, 'flat', atHead(art.behind.locks ? { dim: 0.22 } : { dim: 0.2, shear: hang(art.behind) }));
     flush(groups.back);
     var legs = [K.legR, K.legL].sort(function (a, b) { return a.J[1] - b.J[1] || a.A[1] - b.A[1]; }), late = [];
     /* 奥の足だけで立つ瞬間は、奥の足を少し上に描く決まりを使わず、地面の行にそろえる */
-    var ground = Math.max(sole(legs[0]), sole(legs[1])); if (!fr.air && !ch.ride && ground < Dot.FOOT) legs.forEach(function (l) { if (sole(l) === ground) l.drop = Dot.FOOT - ground; });
+    var ground = Math.max(sole(legs[0]), sole(legs[1])); if (!ch.ride && ground < Dot.FOOT) legs.forEach(function (l) { if (sole(l) === ground) l.drop = Dot.FOOT - ground; });
     legs.forEach(function (l, i) {
       if (i && ch.ride) bikeParts(ch, fr).forEach(function (q) { push(q[0], 'limb', q[1]); });      // またがっているので、車体は両脚の間
       function o() { return { dim: i ? 0 : 0.2, cast: i ? 'all' : '', edge: i ? 'all' : '', join: true, grp: 'leg' + i }; }
@@ -249,37 +256,57 @@ var Pose = (function () {
     late.forEach(function (q) { push(q[0], q[1], q[2]); });
     push(torso, 'body', { dy: dy, shear: bend, cast: 'down', fx: cx - Math.round(cx), fy: top - dy });
     flush(groups.front);
-    push(Dot.BASE[side].face, 'face', atHead({ cast: 'down', edge: 'down', grp: 'head', dim: -0.2 }));       // 顔は、どちらを向いても明るく保つ
-    push(art.beard, 'ball', atHead({ cast: 'down', edge: 'down', grp: 'head', shear: hang(art.beard) }));
-    push(art.hair, 'head', atHead({ cast: 'down', edge: 'down', grp: 'head', shear: hang(art.hair) }));
-    /* 目は前髪より手前。小さい絵では、目が隠れると顔が読めない。まばたきは、目を開けている時だけ */
-    if (!ch.plain) push(Eye.part(side, lid && !(p.lid > 0.5 && p.lid < 2.5) ? lid : Math.round(p.lid || 0), ch.eye), 'face', atHead({ grp: 'head' }));
+    push(art.face || Dot.BASE[side].face, 'face', atHead({ cast: 'down', edge: 'down', grp: 'head', dim: -0.2 }));       // 顔は、どちらを向いても明るく保つ
+    if (art.beard) push(art.beard.locks ? tufts(art.beard) : art.beard, 'ball', atHead({ cast: 'down', edge: 'down', grp: 'head', shear: art.beard.locks ? null : hang(art.beard) }));
+    push(tufts(art.hair), 'head', atHead({ cast: 'down', edge: 'down', grp: 'head' }));
+    if (art.hair.rows) push(art.hair, 'head', atHead({ cast: 'down', edge: 'down', grp: 'head', shear: hang(art.hair) }));
+    /* 目は前髪より手前。小さい絵では、目が隠れると顔が読めない */
+    if (!ch.plain) push(Eye.part(side), 'face', atHead({ grp: 'head' }));
     push(art.hat, 'hat', atHead({ cast: 'down', edge: 'down', grp: 'head' }));
     flush(groups.top);
     L.forEach(function (q) { q[1].cx = 16; q[1].sx = q[1].dx || 0; });
     return L;
   }
 
-  /* 1コマを絵にする。fr は motion.js が作ったコマ。o.lid まばたき（1 半分、2 閉じる）、o.stage 描く途中の段階 */
+  /* 1コマを絵にする。fr は motion.js が作ったコマ。o.stage 描く途中の段階 */
   function render(ch, fr, o) {
     o = o || {};
-    var opt = { w: SIZE.w, h: SIZE.h, ox: SIZE.ox, oy: SIZE.oy, stage: o.stage };
-    if (ch.monster) { opt.flip = fr.d < 0; return Dot.render(ch.layers(fr.m, limb, fr.d < 0), ch.colors, opt); }
-    return Dot.render(build(ch, fr, o.lid), ch.colors, opt);
+    var opt = { w: SIZE.w, h: SIZE.h, ox: SIZE.ox, oy: SIZE.oy, stage: o.stage, raw: o.raw };
+    if (ch.monster) { opt.flip = fr.d < 0; opt.clear = ch.clear; return Dot.render(ch.layers(fr.m, limb, fr.d < 0), ch.colors, opt); }
+    return Dot.render(build(ch, fr), ch.colors, opt);
+  }
+  /* 動いている絵の1コマ。1秒60コマで動かすと、斜めの手足や影の境目で「1コマだけ色が変わって、すぐ戻る」ドットが出て、細かくちらついて見える。
+     前と次のコマが同じ色で、このコマだけ違うドットを、前後の色に合わせる。手や武器が速く動いている所（2コマで5ドットより速い）では、残像が消えてしまうので何もしない。
+     描いた下描きは24枚まで覚えておくので、人と敵が交互に動いていても、順に見ていく間は1コマにつき1回しか描かない */
+  var near = [];
+  function draft(ch, clip, i) {
+    for (var j = 0; j < near.length; j++) if (near[j].clip === clip && near[j].i === i) return near[j].o;
+    var o = render(ch, clip.frames[i], { raw: true }); near.unshift({ clip: clip, i: i, o: o }); if (near.length > 24) near.pop(); return o;
+  }
+  function quick(a, b) {
+    var A = a.K, C = b.K, most = 0; if (!A || !C) return false;
+    [[A.armR.H, C.armR.H], [A.armL.H, C.armL.H], [A.legR.A, C.legR.A], [A.legL.A, C.legL.A]].forEach(function (q) { most = Math.max(most, Math.hypot(q[0][0] - q[1][0], q[0][2] - q[1][2])); });
+    return most > 5 || a.p.weapon && b.p.weapon && Math.abs(a.p.weapon[0] - b.p.weapon[0]) > 14;
+  }
+  function steady(ch, clip, i) {
+    var F = clip.frames, n = F.length, p = clip.loop ? (i + n - 1) % n : i - 1, q = clip.loop ? (i + 1) % n : i + 1, o = draft(ch, clip, i); if (n < 3 || p < 0 || q >= n || quick(F[p], F[q])) return o;
+    var A = draft(ch, clip, p), C = draft(ch, clip, q), a = new Uint32Array(A.color.data.buffer), c = new Uint32Array(C.color.data.buffer), b = new Uint32Array(o.color.data.buffer), an = new Uint32Array(A.normal.data.buffer), bn = new Uint32Array(o.normal.data.buffer), out = null, on = null;
+    for (var k = 0; k < b.length; k++) if (a[k] === c[k] && b[k] !== a[k]) { if (!out) { out = new Uint32Array(b); on = new Uint32Array(bn); } out[k] = a[k]; on[k] = an[k]; }
+    if (!out) return o; var w = o.color.width, h = o.color.height; return { color: new ImageData(new Uint8ClampedArray(out.buffer), w, h), normal: new ImageData(new Uint8ClampedArray(on.buffer), w, h) };
   }
   /* 効果を付ける場所。足元の真ん中を [0, 0] とした [右が正, 上が正]（ドット）。効果そのものはここでは描かない。
      tip 武器の先（弓は矢の出る所、銃は銃口）、right 右手、left 左手、hand 利き手、shield 盾（無ければ null）、chest 胸、head 頭、angle 武器の向き（度。0 が真上）
      乗り物の人だけ: nose 前輪の先、back 後輪が地面に着く所 */
   function sockets(ch, fr) {
-    var K = fr.K, w = ch.battle && ch.battle.weapon, air = fr.air || 0, o = {}, left = fr.p.main === 'L', main = left ? K.armL : K.armR, other = left ? K.armR : K.armL;
-    function at(v) { return [v[0], v[2] + air]; }
-    o.right = at(K.armR.H); o.left = at(K.armL.H); o.hand = at(main.H); o.chest = at(K.chest); o.head = [K.head[0], K.head[2] + 8 + air]; o.tip = null; o.angle = 0; o.shield = K.dir && ch.battle && ch.battle.shield ? at(other.H) : null;
-    if (ch.ride) { var b = (fr.p.bike || [0, 0])[1], q = b * Math.PI / 180, W = WHEEL, up = W.tip(b) + air, L = W.front - W.rear; o.nose = [(W.rear + L * Math.cos(q) + W.r) * fr.d, W.r + L * Math.sin(q) + up]; o.back = [W.rear * fr.d, up]; }
+    var K = fr.K, w = ch.battle && ch.battle.weapon, o = {}, left = fr.p.main === 'L', main = left ? K.armL : K.armR, other = left ? K.armR : K.armL;
+    function at(v) { return [v[0], v[2]]; }
+    o.right = at(K.armR.H); o.left = at(K.armL.H); o.hand = at(main.H); o.chest = at(K.chest); o.head = [K.head[0], K.head[2] + 8]; o.tip = null; o.angle = 0; o.shield = K.dir && ch.battle && ch.battle.shield ? at(other.H) : null;
+    if (ch.ride) { var b = (fr.p.bike || [0, 0])[1], q = b * Math.PI / 180, W = WHEEL, up = W.tip(b), L = W.front - W.rear; o.nose = [(W.rear + L * Math.cos(q) + W.r) * fr.d, W.r + L * Math.sin(q) + up]; o.back = [W.rear * fr.d, up]; }
     if (K.dir && w) {
       var h = w.bow ? other.H : main.H, u = w.bow ? [K.dir[2] * fr.d, 0, -K.dir[0] * fr.d] : K.dir, n = w.reach || w.grip[1];
-      o.tip = [h[0] + u[0] * n, h[2] + u[2] * n + air]; o.angle = Math.atan2(u[0], u[2]) * 180 / Math.PI;
+      o.tip = [h[0] + u[0] * n, h[2] + u[2] * n]; o.angle = Math.atan2(u[0], u[2]) * 180 / Math.PI;
     }
     return o;
   }
-  return { SIZE: SIZE, WHEEL: WHEEL, screen: screen, render: render, sockets: sockets };
+  return { SIZE: SIZE, WHEEL: WHEEL, screen: screen, render: render, steady: steady, sockets: sockets };
 })();

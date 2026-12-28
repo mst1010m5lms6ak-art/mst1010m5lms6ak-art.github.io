@@ -5,15 +5,17 @@
    軽くする工夫
      ・草木は1枚の絵に詰め、奥から手前の順に並べて置いておく。人と敵の間で区切るだけで、数回で全部描ける
      ・地形は、同じ高さで続くますを横につないでから1回で描く
-     ・ぼかしは縦横半分の絵で作り、最後に混ぜる
-     ・描く細かさに上限を付け、それでも遅い端末では、測りながら自動で下げる
+     ・ぼかしは縦横3分の1の絵で作り、最後に混ぜる
+     ・描く細かさに上限（点の数と、画面の倍率の両方）を付け、それでも遅い端末では、測りながら自動で下げる
+     ・人と敵のコマは、描いた物を大きな1枚に588コマまで取っておく。同じ動きを2回目に見せる時は、もう描かない
+     ・1コマごとに新しい入れ物を作らない（作ると、片付けのたびに画面が引っかかる）
    外部の部品は使わない（WebGL2 だけ）。 */
 var Stage = (function () {
   'use strict';
   var PPU = 16;                                                // 1単位 = 16ドット。地面も人も同じ荒さにそろえる
   /* 見下ろす角度、画角（狭いほど端がゆがまない）、横に必ず見える幅、縦に見える高さの下限と上限 */
-  var V = { pitch: 28 * Math.PI / 180, fov: 20 * Math.PI / 180, wide: 9.4, low: 10.5, high: 20.5 };
-  var TALL = 1 / Math.cos(V.pitch), MAXH = 1700, LAMPS = 4;
+  var V = { pitch: 28 * Math.PI / 180, fov: 20 * Math.PI / 180, wide: 13.4, low: 15, high: 29 };
+  var TALL = 1 / Math.cos(V.pitch), MAXDPR = 2, MAXDOT = 2.1e6, LAMPS = 4;
   var TIMES = {
     day:   { amb: [0.58, 0.63, 0.74], sun: [0.50, 0.45, 0.30], dir: [0.46, -0.34], from: [-0.55, 0.58, 0.60], shadow: 0.40, glow: 0,    self: 0.10, far: [0.62, 0.74, 0.78], water: [0.20, 0.44, 0.56], shine: [0.80, 0.93, 0.95], cloud: 0.34 },
     dusk:  { amb: [0.50, 0.42, 0.56], sun: [0.56, 0.36, 0.17], dir: [1.10, -0.24], from: [-0.88, 0.25, 0.40], shadow: 0.42, glow: 0.4,  self: 0.12, far: [0.80, 0.50, 0.40], water: [0.34, 0.30, 0.46], shine: [1.00, 0.76, 0.50], cloud: 0.25 },
@@ -176,18 +178,18 @@ var Stage = (function () {
 
     /* ===== 人の絵の置き場 =====
        使うコマだけをその場で描いて1枚の大きな絵へ書き足し、いっぱいになったら、いちばん長く使っていない所へ上書きする */
-    var BS = Pose.SIZE, COLS = 10, ROWS = 16, MOST = 9, colorT = tex(BS.w * COLS, BS.h * ROWS, null), normalT = tex(BS.w * COLS, BS.h * ROWS, null), slots = [], place = {}, tick = 0;
-    function cell(ch, clip, i, lid) {
-      var k = ch.name + '|' + clip.key + '|' + i + '|' + lid, n = place[k]; tick++;
+    var BS = Pose.SIZE, COLS = 21, ROWS = 28, MOST = 9, colorT = tex(BS.w * COLS, BS.h * ROWS, null), normalT = tex(BS.w * COLS, BS.h * ROWS, null), slots = [], place = {}, tick = 0;
+    function cell(ch, clip, i) {
+      var k = ch.name + '|' + clip.key + '|' + i, n = place[k]; tick++;
       if (n === undefined) {
         if (slots.length < COLS * ROWS) { n = slots.length; slots.push({}); }
         else { n = 0; for (var s = 1; s < slots.length; s++) if (slots[s].used < slots[n].used) n = s; delete place[slots[n].key]; }
-        var c = Pose.render(ch, clip.frames[i], { lid: lid }), x = n % COLS * BS.w, y = Math.floor(n / COLS) * BS.h;
+        var c = Pose.steady(ch, clip, i), x = n % COLS * BS.w, y = Math.floor(n / COLS) * BS.h;
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        [[colorT, c], [normalT, c.normal]].forEach(function (q) { use(0, q[0]); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, q[1]); });
+        use(0, colorT); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, c.color); use(0, normalT); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, c.normal);
         slots[n].key = k; place[k] = n;
       }
-      slots[n].used = tick; return [n % COLS * BS.w, Math.floor(n / COLS) * BS.h];
+      slots[n].used = tick; return n;
     }
     function forget() { slots = []; place = {}; }
     var one = buffer(new Float32Array(24 * MOST), gl.DYNAMIC_DRAW), full = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
@@ -200,9 +202,9 @@ var Stage = (function () {
       if (deep) { o.d = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, o.d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, o.d); }
     }
     function resize() {
-      var r = Math.min(window.devicePixelRatio || 1, 3, MAXH / Math.max(1, cv.clientHeight)) * scale, w = Math.max(2, Math.round(cv.clientWidth * r)), h = Math.max(2, Math.round(cv.clientHeight * r));
+      var r = Math.min(window.devicePixelRatio || 1, MAXDPR, Math.sqrt(MAXDOT / Math.max(1, cv.clientWidth * cv.clientHeight))) * scale, w = Math.max(2, Math.round(cv.clientWidth * r)), h = Math.max(2, Math.round(cv.clientHeight * r));
       if (w === size[0] && h === size[1]) return;
-      cv.width = w; cv.height = h; size = [w, h]; board('main', w, h, true); board('a', w + 1 >> 1, h + 1 >> 1); board('b', w + 1 >> 1, h + 1 >> 1);
+      cv.width = w; cv.height = h; size = [w, h]; board('main', w, h, true); var bw = Math.ceil(w / 3), bh = Math.ceil(h / 3); board('a', bw, bh); board('b', bw, bh);
     }
     /* 見る場所。端では、地図の外が映らない所で止める */
     function aim(x, y, z) {
@@ -228,11 +230,15 @@ var Stage = (function () {
 
     /* ===== 1コマ描く ===== */
     var time = 'day', clock = 0;
+    var L = new Float32Array(LAMPS * 4), lampX = 1e9, lampList = F.lamps.slice();
     function lights() {
-      var l = F.lamps.map(function (p) { return [p[0], p[1], p[2], Math.abs(p[0] - cam.x)]; }).sort(function (a, b) { return a[3] - b[3]; }).slice(0, LAMPS), out = [];
-      l.forEach(function (p) { out.push(p[0], p[1], p[2], Math.max(0, Math.min(1, (24 - p[3]) / 6))); }); return new Float32Array(out);
+      if (Math.abs(cam.x - lampX) > 0.5) { lampX = cam.x; lampList.sort(function (a, b) { return Math.abs(a[0] - lampX) - Math.abs(b[0] - lampX); }); }      // 近い順に並べ直すのは、見る場所が動いた時だけ
+      for (var i = 0; i < LAMPS; i++) { var p = lampList[i]; if (!p) { L[i * 4 + 3] = 0; continue; } L[i * 4] = p[0]; L[i * 4 + 1] = p[1]; L[i * 4 + 2] = p[2]; L[i * 4 + 3] = Math.max(0, Math.min(1, (26 - Math.abs(p[0] - cam.x)) / 6)); }
     }
-    var L = null;
+    /* 画面に入る人と敵。入れ物は使い回す */
+    var data = new Float32Array(24 * MOST), all = [];
+    function byDepth(p, q) { return p.z - q.z; }
+    function fill(at, p, y, c, foot, glow) { data[at] = p.x; data[at + 1] = y; data[at + 2] = p.z; data[at + 3] = 0; data[at + 4] = BS.w / 2 / PPU; data[at + 5] = (BS.h - foot) / PPU; data[at + 6] = -foot / PPU; data[at + 7] = glow; var u = c % COLS * BS.w, v = Math.floor(c / COLS) * BS.h; data[at + 8] = u; data[at + 9] = v; data[at + 10] = u + BS.w; data[at + 11] = v + BS.h; }
     function common(p, T) {
       gl.useProgram(p.p); var u = p.u;
       gl.uniformMatrix4fv(u.vp, false, eye); gl.uniform3fv(u.amb, T.amb); gl.uniform3fv(u.sun, T.sun); gl.uniform3fv(u.far, T.far); gl.uniform4fv(u.lamps, L); gl.uniform1f(u.glow, T.glow);
@@ -242,15 +248,17 @@ var Stage = (function () {
     function row(b, from, to) { if (to <= from) return; gl.bindBuffer(gl.ARRAY_BUFFER, b); for (var i = 0; i < 3; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, from * 48 + i * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from); }
     function sheet(t, round) { use(0, t); gl.uniform2f(card.u.size, t.w, t.h); gl.uniform1f(card.u.round, round ? 1 : 0); }
 
-    /* me は { ch, clip, frame, lid, x, y 地面からの高さ, z }。foes は敵の一覧で、書き方は me と同じ。画面に入る物だけを描く */
+    /* me は { ch, clip, frame, x, y 地面からの高さ, z }。foes は敵の一覧で、書き方は me と同じ。画面に入る物だけを描く */
     function render(me, dt, foes) {
-      resize(); clock += dt; if (clock > 3600) clock -= 3600; L = lights();
+      render.me = me; render.foes = foes; resize(); clock += dt; if (clock > 3600) clock -= 3600; lights();
       var T = TIMES[time], g = F.height(me.x, me.z), foot = BS.h - 1 - Dot.FOOT - BS.oy, half = cam.view / 2 / Math.sin(V.pitch), z0 = cam.z - half * 1.6 - 4, z1 = cam.z + half + 9;
-      var x = Math.round(me.x * PPU) / PPU, y = g + Math.round(me.y * PPU) / PPU, a = green.z, from = first(a, z0), to = first(a, z1), side = cam.view * size[0] / size[1] / 2 + 3;
+      /* 場所は1ドット単位に丸めない。丸めると、歩くたびに体だけが細かく震えて見える（ドットの境目は CRISP がきれいに保つ） */
+      var x = me.x, y = g + me.y, a = green.z, from = first(a, z0), to = first(a, z1), side = cam.view * size[0] / size[1] / 2 + 3;
       /* 奥にいる順に並べ、草木と交互に描く。one の前半が姿、後半が影（地面に置く） */
-      var all = [me].concat((foes || []).filter(function (f) { return Math.abs(f.x - cam.x) < side && f.z > z0 && f.z < z1; }).slice(0, MOST - 1)).sort(function (p, q) { return p.z - q.z; }), N = all.length, data = new Float32Array(24 * N);
-      all.forEach(function (p, i) { var c = cell(p.ch, p.clip, p.frame, p.lid), h = F.height(p.x, p.z), v = [Math.round(p.x * PPU) / PPU, h + Math.round(p.y * PPU) / PPU, p.z, 0, BS.w / 2 / PPU, (BS.h - foot) / PPU, -foot / PPU, T.self, c[0], c[1], c[0] + BS.w, c[1] + BS.h]; p.ground = h; data.set(v, i * 12); v[1] = h; data.set(v, (N + i) * 12); });
-      gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+      all.length = 0; all.push(me); for (var k = 0; foes && k < foes.length && all.length < MOST; k++) { var f = foes[k]; if (Math.abs(f.x - cam.x) < side && f.z > z0 && f.z < z1) all.push(f); }
+      all.sort(byDepth); var N = all.length;
+      for (k = 0; k < N; k++) { f = all[k]; var c = cell(f.ch, f.clip, f.frame); f.ground = F.height(f.x, f.z); fill(k * 12, f, f.ground + (f.y || 0), c, foot, T.self); fill((N + k) * 12, f, f.ground, c, foot, T.self); }
+      gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, 24 * N);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb.main.f); gl.viewport(0, 0, size[0], size[1]); gl.stencilMask(255); gl.depthMask(true); gl.clearColor(T.far[0], T.far[1], T.far[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       use(3, fog); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); for (var i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 0); } gl.disableVertexAttribArray(2);
 
@@ -276,27 +284,31 @@ var Stage = (function () {
 
       gl.uniform1i(u.mode, 0); all.forEach(function (p, i) { var m = Math.max(from, first(a, p.z)); if (m > from) { sheet(atlas); row(green.b, from, m); from = m; } sheet(colorT, true); row(one, i, i + 1); }); sheet(atlas); row(green.b, from, to);
 
-      /* ぼかし。半分の大きさで横と縦に1回ずつ、もう1回重ねて広げる */
+      /* ぼかし。3分の1の大きさで横と縦に1回ずつ、もう1回重ねて広げる */
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.vertexAttribDivisor(0, 0); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_STENCIL_ATTACHMENT]);
       gl.bindBuffer(gl.ARRAY_BUFFER, full); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.useProgram(blur.p); gl.uniform1i(blur.u.t, 0); gl.viewport(0, 0, fb.a.w, fb.a.h);
       var px = fb.a.h / 620; [['a', 'main', px, 0], ['b', 'a', 0, px], ['a', 'b', px * 2, 0], ['b', 'a', 0, px * 2]].forEach(function (p) { gl.bindFramebuffer(gl.FRAMEBUFFER, fb[p[0]].f); use(0, fb[p[1]].t); gl.uniform2f(blur.u.step, p[2] / fb.a.w, p[3] / fb.a.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); });
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, size[0], size[1]); gl.useProgram(last.p); use(0, fb.main.t); use(1, fb.b.t); gl.uniform1i(last.u.t, 0); gl.uniform1i(last.u.soft, 1); gl.uniform1f(last.u.focus, (s[1] + 1) / 2); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
-    /* 遅い端末では、描く細かさを1段ずつ下げる。下げても速くならない時（電池の節約で、端末の側が遅くしている時）は、元の細かさに戻してそのままにする */
-    var sum = 0, count = 0, was = 0, fixed = false;
+    /* 遅い端末では、描く細かさを1段ずつ下げる（一番下でも 0.64）。
+       ただし、画面がゆっくりなだけで、描く仕事そのものは速く終わっている時がある（電池の節約で、端末の側が回数を減らしている時）。
+       その時に細かさを下げても、ぼやけるだけで速くならない。だから、下げる前に1回だけ、描き終わるまでの時間を実際に測る */
+    var sum = 0, count = 0, fixed = false, probe = new Uint8Array(4);
+    function cost() { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe); var t = performance.now(); if (render.me) render(render.me, 0, render.foes); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe); return performance.now() - t; }
     function pace(ms) {
-      if (fixed) return; sum += ms; if (++count < 60) return; var a = sum / count; sum = count = 0;
-      if (was && a > was * 0.88) { scale = Math.min(1, scale / 0.8); fixed = true; } else if (a > 22 && scale > 0.55) { was = a; scale *= 0.8; } else was = 0;
+      if (fixed) return; sum += ms; if (++count < 60) return; var a = sum / count; sum = count = 0; if (a < 21) return;
+      if (cost() < 11 || scale < 0.7) fixed = true; else scale *= 0.8;
     }
 
-    var api = { render: render, aim: aim, pick: pick, screen: screen, pace: pace, forget: forget, time: function (t) { time = t; }, info: function () { return { size: size.slice(), scale: scale, cards: green.n, triangles: (ground.n + cliff.n + extra.n) / 3 }; } };
+    function again() { sum = count = 0; fixed = false; }
+    var api = { render: render, aim: aim, pick: pick, screen: screen, pace: pace, again: again, forget: forget, time: function (t) { time = t; }, info: function () { return { size: size.slice(), scale: scale, cards: green.n, kept: slots.length, triangles: (ground.n + cliff.n + extra.n) / 3 }; } };
     /* 地面を塗る間も画面が固まらないよう、少しずつ進める */
-    var data = new Uint8Array(F.W * F.D * PPU * PPU * 4), job = F.paintGround(data);
+    var paint = new Uint8Array(F.W * F.D * PPU * PPU * 4), job = F.paintGround(paint);
     (function go() {
       var end = performance.now() + 24, r; do r = job.next(); while (!r.done && performance.now() < end);
       if (!r.done) { tell(r.value); setTimeout(go, 0); return; }
-      soil = tex(F.W * PPU, F.D * PPU, data); data = null; resize(); aim(F.start[0], 1, F.start[1]); tell(1); ready(api);
+      soil = tex(F.W * PPU, F.D * PPU, paint); paint = null; resize(); aim(F.start[0], 1, F.start[1]); tell(1); ready(api);
     })();
     return api;
   }

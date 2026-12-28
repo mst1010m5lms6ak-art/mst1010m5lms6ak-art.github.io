@@ -6,10 +6,10 @@
      size    { wide, tall } 立っている時の、体の横幅と高さ（ドット）。当たりの計算（atari.js）も、この横幅を使う
      colors  人と同じ書き方の色
      rest    姿勢の数字の、普段の値
-     moves   決めの姿勢。rest から変える数字だけを書く。数字の名前は自由（up 浮く高さ、shut 目を閉じる、だけは共通）
+     moves   決めの姿勢。rest から変える数字だけを書く。数字の名前は自由（up 浮く高さ、shut 目を閉じる、だけは共通。up が効くのは fly: true と書いた、いつも飛んでいる敵だけ）
      soft    ばねで遅れて揺れる数字
-     clips   stand 待機 / move 移動 / attack 攻撃 / hurt 当たった / down 倒れて起きる。keys は [秒, 姿勢の名前]。
-             move の go は [進み始め, 進み終わり, 進む距離（16ドットで1）]。attack の marks.hit は当たる瞬間。
+     clips   stand 待機 / move 移動 / attack 攻撃 / hurt 被弾 の4つ。keys は [秒, 姿勢の名前]。rate は1秒のコマ数（書かなければ30）
+             move の go は { far 1回で進む距離（16ドットで1）, beats [[進み始め, 進み終わり], ...] }。attack の marks.hit は当たる瞬間。
              step は、その間に足や羽を動かす回数。layers の m.step が 0 からその数まで増える
      layers  function (m, limb, left)。その時の数字 m から、重ねる部品の一覧を返す。右向きだけを書く。左向きは自動で裏返る。left は左向きの時に true
    決まり: 口・鼻・頬の点を描かない。火花・光・跡を描かない。光はいつも画面の左上から（裏返しても、丸みの影は自動で左上になる） */
@@ -31,7 +31,7 @@ var Teki = (function () {
     function half(u) { var b = Math.max(0, 1 - u / 0.16); return W * Math.sqrt(Math.max(0, 1 - Math.pow(u, top))) * (1 - tuck * b * b) * (1 + (o.bulge || 0) * (1 - 2 * u)); }
     function mid(u) { return o.x + lean * Math.pow(Math.max(0, u), 1.4); }
     for (var y = Math.floor(FOOT - z0 - H); y <= FOOT - z0; y++) {
-      var u = (FOOT - z0 - y) / H; if (u <= 0 || u >= 1) continue; var w = half(u), c = mid(u);
+      var u = (FOOT - z0 - y) / H; if (u <= 0 || u >= 1) continue; var w = half(u), c = mid(u); if (u > 0.9 && w < 1.6) continue;      // てっぺんに1ドットだけ飛び出すのを防ぐ
       for (var x = Math.ceil(c - w); x <= c + w; x++) {
         var n = (x - c) / (w + 0.35), l = o.letter ? o.letter(n, u) : 'a'; if (!l) continue;
         if (o.tone) { var g = GAIN[o.tone(n * side, u)]; dots.push([x, y, l, -0.643 * g * side, -0.766 * g]); }

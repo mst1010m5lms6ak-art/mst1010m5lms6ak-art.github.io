@@ -35,7 +35,6 @@ h2{font-size:17px;font-weight:600;margin:0}
 #people .list canvas{width:64px;height:64px}
 #people .list button[aria-pressed=true]{background:rgba(217,164,65,.24);box-shadow:inset 0 0 0 2px #d9a441}
 #acts .list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#acts a{display:block;color:#d6dccb;padding:14px 0 6px}
 #mark{position:fixed;left:-24px;top:-12px;width:48px;height:24px;pointer-events:none;border:3px solid #fff3cf;border-radius:50%;opacity:0;will-change:transform,opacity}
 #hint{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 76px);text-align:center;pointer-events:none;text-shadow:0 0 4px #101715,0 1px 2px #101715;transition:opacity .4s}
 #wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#1c2a26;padding:24px;text-align:center}
@@ -61,18 +60,17 @@ h2{font-size:17px;font-weight:600;margin:0}
 <section id="acts" class="sheet" role="dialog" aria-label="その場で動きを見る" hidden>
   <div class="top"><h2>その場で動きを見る</h2><button data-close>閉じる</button></div>
   <div class="list">
-    <button class="ink" data-a="punch">パンチ</button><button class="ink" data-a="kick">キック</button><button class="ink" data-a="attack">攻撃</button>
-    <button class="ink" data-a="crit">クリティカル</button><button class="ink" data-a="leap">ジャンプ攻撃</button><button class="ink" data-a="turn">向きを変える</button>
+    <button class="ink" data-a="attack">通常攻撃</button><button class="ink" data-a="crit">クリティカル</button><button class="ink" data-a="turn">向きを変える</button>
   </div>
-  <a href="kensa.html">1コマずつ見る（検査のページ）</a>
 </section>
 <div id="wait"><div id="say">野原を作っています</div><div class="bar"><i></i></div></div>
 <script src="js/dot.js"></script>
 <script src="js/bone.js"></script>
 <script src="js/eye.js"></script>
 <script src="js/chara.js"></script>
-<script src="js/sotai.js"></script>
+<script src="js/hair.js"></script>
 <script src="js/pose.js"></script>
+<script src="js/slim.js"></script>
 <script src="js/motion.js"></script>
 <script src="js/battle-chara.js"></script>
 <script src="js/chara-kishi.js"></script>
@@ -92,6 +90,7 @@ h2{font-size:17px;font-weight:600;margin:0}
   /* 選んだ人と時刻だけ覚えておく。覚えられない端末でも、そのまま遊べる */
   var KEY = 'minichara-sanpo', keep = {}; try { keep = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { keep = {}; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { } }
+  Slim.all(CHARAS);
   var now = Math.max(0, CHARAS.findIndex(function (c) { return c.name === keep.who; })), walk = null, cv = $('field');
 
   function face(c, ch) { var g = c.getContext('2d'); g.clearRect(0, 0, 26, 26); g.drawImage(Dot.draw(ch, 'right', 'stand'), ch.ride ? -31 : -35, ch.ride ? -25 : -31); }
@@ -105,7 +104,7 @@ h2{font-size:17px;font-weight:600;margin:0}
     var l = $('people').querySelector('.list');
     if (!l.children.length) CHARAS.forEach(function (ch, i) {
       var b = document.createElement('button'), c = document.createElement('canvas'), s = document.createElement('span'); c.width = c.height = 26; c.className = 'face'; s.textContent = ch.name; b.append(c, s); l.append(b);
-      b.onclick = function () { choose(i); open(null); }; setTimeout(function () { face(c, ch); }, 0);
+      b.onclick = function () { choose(i); open(null); }; setTimeout(function () { face(c, CHARAS[i]); }, 0);
     });
     Array.prototype.forEach.call(l.children, function (b, i) { b.setAttribute('aria-pressed', i === now); }); open('people');
   };

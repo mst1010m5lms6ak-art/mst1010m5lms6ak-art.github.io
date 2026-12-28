@@ -3,7 +3,7 @@
 
    効果（火花、光、飛ぶ矢や弾、揺れ、土ぼこり、音）は、ここには何も無い。別に作る。
    代わりに「今、どこで、何が起きたか」を on(する事) で知らせる。知らせの中身:
-     type  appear 武器が出た / vanish 武器が消えた / charge 溜め始め / shoot 放った / hit 振りや拳が一番伸びた瞬間 / off 踏み切り / land 着地 / struck 敵に当たった（foe に敵、pos は当たった所）
+     type  appear 武器が出た / vanish 武器が消えた / charge 溜め始め / shoot 放った / hit 振りが一番伸びた瞬間 / struck 敵に当たった（foe に敵、pos は当たった所）
      who, kind   誰の、どの動きか          weapon  sword greatsword spear bow gun staff bike（突進）
      pos, dir    場所 [横, 地面からの高さ, 奥行き]（16ドットで1）と、向き（1 右、-1 左）
      angle       武器の角度（上が0、右へ倒すと増える） / power 強さの目安 1 軽い 2 普通 3 重い 4 クリティカル
@@ -11,19 +11,19 @@
 var Walk = (function () {
   'use strict';
   var FAR = 4.2, DEEP = 0.82;                                  // これより遠ければ走る。奥行きへ進む速さは、縮んで見える分だけ遅くする
-  var SHOWS = ['punch', 'kick', 'attack', 'crit', 'leap'];
+  var SHOWS = ['attack', 'crit'];                              // 散歩で使う攻撃。パンチとキックは作ってあるが、使わない（kensa.html で見られる）
   var HERD = [[-7, 0.6], [-19, 3], [16, 1.6], [25, -2], [-7, 12]];      // 敵を置く所。歩き始める所からの [横, 奥行き]
   /* 進めるか。歩けない所と段差では止まる */
   function free(x, z, x0, z0) { return Field.walkable(x, z) && Math.abs(Field.height(x, z) - Field.height(x0, z0)) <= 0.36; }
-  /* 敵が跳ね回れる、平らで広い所を近くから探す */
+  /* 敵がはい回れる、平らで広い所を近くから探す */
   function herd() {
     function open(x, z) { for (var i = -3; i <= 3; i++) for (var j = -1; j <= 1; j++) if (!free(x + i, z + j * 0.8, x, z)) return false; return Math.abs(x - Field.start[0]) > 4 || Math.abs(z - Field.start[1]) > 2; }
     return HERD.map(function (p, n) { for (var r = 0; r < 60; r++) { var a = r * 2.4, k = Math.sqrt(r) * 0.8, x = Field.start[0] + p[0] + Math.cos(a) * k, z = Field.start[1] + p[1] + Math.sin(a) * k; if (open(x, z)) return Atari.born(TEKI[n % TEKI.length], x, z, p[0] < 0 ? 1 : -1); } return null; }).filter(Boolean);
   }
 
   function create(stage, first) {
-    var me = { ch: first, x: Field.start[0], z: Field.start[1], y: 0, d: 1, clip: null, frame: 0, lid: 0 }, hooks = [], extra = [];
-    var name = 'stand', ct = 0, blink = 2, path = [], left = 0, want = null, wish = null, hold = 0, plan = [], cam = null, calm = 0, finger = false, foes = herd(), fight = null, shots = [], face = null;
+    var me = { ch: first, x: Field.start[0], z: Field.start[1], y: 0, d: 1, clip: null, frame: 0 }, hooks = [], extra = [];
+    var name = 'stand', ct = 0, path = [], left = 0, want = null, wish = null, hold = 0, plan = [], cam = null, calm = 0, finger = false, foes = herd(), fight = null, shots = [], face = null;
     function dir() { return me.d < 0 ? 'left' : 'right'; }
     function speed(k) { return Motion.speed(k, me.ch); }
     function moving() { return name === 'walk' || name === 'run' || name.indexOf('>') > 0; }
@@ -42,11 +42,10 @@ var Walk = (function () {
       var e = { type: type, who: me.ch.name, kind: name, weapon: s.nose && !s.tip ? 'bike' : me.ch.battle.type, dir: me.d, pos: [me.x + v[0] / 16, v[1] / 16, me.z], angle: s.angle }; for (var k in o || {}) e[k] = o[k]; hooks.slice().forEach(function (h) { h(e); });
     }
     function news(was) {
-      var c = me.clip, m = c.marks, heavy = me.ch.battle.heavy, power = name === 'crit' ? 4 : name === 'punch' ? 1 : heavy || name === 'leap' ? 3 : 2;
+      var c = me.clip, m = c.marks, power = name === 'crit' ? 4 : me.ch.battle.heavy ? 3 : 2;
       function now(t) { return t !== undefined && was < t && ct >= t; }
       if (c.show) { if (now(c.show[0])) tell('appear', 'tip'); if (now(c.show[1])) tell('vanish', 'hand'); }
-      ['charge', 'off', 'land', 'shoot'].forEach(function (k) { if (now(m[k])) tell(k, k === 'off' || k === 'land' ? 'foot' : k === 'charge' && me.ch.ride ? 'back' : 'tip', k === 'charge' ? null : { power: power }); });
-      ['hit', 'cut', 'cut2', 'smash'].forEach(function (k) { if (now(m[k])) tell('hit', name === 'punch' || name === 'kick' ? 'chest' : 'tip', { power: k.indexOf('cut') === 0 ? 1 : power }); });
+      if (now(m.charge)) tell('charge', me.ch.ride ? 'back' : 'tip'); if (now(m.shoot)) tell('shoot', 'tip', { power: power }); if (now(m.hit)) tell('hit', 'tip', { power: power });
     }
 
     /* ===== 進む ===== */
@@ -66,19 +65,18 @@ var Walk = (function () {
       if (!Motion.get(me.ch, n, dir(), 5)) return; var p = Atari.plan(me.ch, n, dir()), q = Atari.seek(me, foes, p); if (q && q.turn) { me.d = -me.d; return; }
       fight = Atari.begin(me, n, q && q.foe, p); set(n); wish = null; face = null; path = []; left = 0;
     }
-    function land(s) { Atari.strike(s.foe, s.hit, s.d); hooks.slice().forEach(function (h) { h({ type: 'struck', who: me.ch.name, kind: s.kind, foe: s.foe, dir: s.d, power: s.hit.power, pos: [s.foe.x - s.d * Atari.half(s.foe), 1.1, s.foe.z], angle: 0 }); }); }
+    function land(s) { Atari.strike(s.foe, s.d); hooks.slice().forEach(function (h) { h({ type: 'struck', who: me.ch.name, kind: s.kind, foe: s.foe, dir: s.d, power: s.hit.power, pos: [s.foe.x - s.d * Atari.half(s.foe), 1.1, s.foe.z], angle: 0 }); }); }
     function set(n) { name = n; ct = 0; }
     function phase() { var g = Motion.info(me.ch, name, dir()).dur; return Math.round(ct / g % 1 * 8) % 8; }
 
     function advance(dt) {
-      blink -= dt; if (blink < 0) blink = 1.8 + Math.random() * 3.6; me.lid = blink < 0.05 ? 1 : blink < 0.11 ? 2 : blink < 0.15 ? 1 : 0;      // 開く → 半分 → 閉じる → 半分
       var was = ct; ct += dt;
       if (name === 'stand') {
         if (wish) begin(wish);
         else if (path.length) { var p = path[0]; if (Math.abs(p[0] - me.x) > 0.1) me.d = p[0] < me.x ? -1 : 1; set('stand0>' + (want === 'walk' || left < FAR ? 'walk0' : 'run0')); } else if (face) { me.d = face.x < me.x ? -1 : 1; face = null; }
       } else if (SHOWS.indexOf(name) >= 0) {
         var c = Motion.get(me.ch, name, dir()), x0 = me.x, r = Atari.drive(fight, was, ct, free); if (cam) cam[0] += (me.x - x0) * 0.6;
-        r.hits.forEach(function (h) { shots.push({ foe: h.foe, hit: h.hit, wait: h.wait, d: me.d, kind: name }); }); if (r.skip) ct = r.skip; if (ct >= c.dur) set('stand');
+        if (r.hit) shots.push({ foe: r.hit.foe, hit: r.hit.hit, wait: r.hit.wait, d: me.d, kind: name }); if (r.skip) ct = r.skip; if (ct >= c.dur) set('stand');
       } else if (name === 'walk' || name === 'run') {
         var v = speed(name); tread(v * dt, dt); if (wish) { path = []; left = 0; }
         if (left <= v * (name === 'run' ? 0.06 : 0.09)) set(name + phase() + '>stand0');
@@ -88,10 +86,10 @@ var Walk = (function () {
         var q = name.split('>'), a = /walk|run/.exec(q[0]), b = /walk|run/.exec(q[1]), len = Motion.info(me.ch, name, dir()).dur, u = Math.min(1, ct / len);
         tread(((a ? speed(a[0]) * (1 - u) : 0) + (b ? speed(b[0]) * u : 0)) * dt, dt); if (ct >= len) { set(b ? b[0] : 'stand'); if (b) ct = q[1].slice(-1) / 8 * Motion.info(me.ch, name, dir()).dur; else if (!path.length) path = []; }
       }
-      me.clip = Motion.get(me.ch, name, dir()); me.frame = Motion.at(me.clip, me.clip.loop ? ct : Math.min(ct, me.clip.dur - 1e-4)); me.y = (me.clip.frames[me.frame].air || 0) / 16;
+      me.clip = Motion.get(me.ch, name, dir()); me.frame = Motion.at(me.clip, me.clip.loop ? ct : Math.min(ct, me.clip.dur - 1e-4));
       if (SHOWS.indexOf(name) >= 0) news(was);
       shots = shots.filter(function (s) { s.wait -= dt; if (s.wait > 0) return true; land(s); return false; });
-      foes.forEach(function (f) { if (f === face) f.wait = Math.max(f.wait, 1); Atari.live(f, dt, me, free); }); Atari.spread(foes, me, dt, free);      // 向かっている敵は、待っていてくれる
+      var others = foes.concat(me); foes.forEach(function (f) { if (f === face) f.wait = Math.max(f.wait, 1); Atari.live(f, dt, me, function (x, z, x0, z0) { return free(x, z, x0, z0) && Atari.clear(f, others, x, z); }); });      // 向かっている敵は、待っていてくれる
     }
 
     function follow(dt) {
@@ -100,14 +98,18 @@ var Walk = (function () {
     }
 
     /* ===== 毎コマ =====
-       何もしていない時は、画面を描く回数を半分にして電池を節約する */
-    var last = 0, skip = false;
+       1秒に60回より多くは描かない（120回の画面でも60回）。動きのコマも60回分しか無いので、それより多く描いても熱くなるだけ。
+       何もしていない時は30回に落とす。別の画面へ移っている間は、完全に止める */
+    var last = 0, due = 0, asleep = false;
     function frame(now) {
-      requestAnimationFrame(frame); calm = moving() || finger || SHOWS.indexOf(name) >= 0 ? 0 : calm + 1; skip = calm > 120 && !plan.length && !skip; if (skip) return;
-      var gap = now - last, dt = Math.min(0.05, gap / 1000 || 0); last = now; if (calm < 100 && gap < 200) stage.pace(gap);
+      if (document.hidden) { asleep = true; return; }
+      requestAnimationFrame(frame); if (now < due - 3) return;
+      var rest = calm > 180 && !plan.length, slot = rest ? 1000 / 30 : 1000 / 60; due = Math.max(due + slot, now - 4); calm = moving() || finger || SHOWS.indexOf(name) >= 0 ? 0 : calm + 1;
+      var gap = now - last, dt = Math.min(0.05, gap / 1000 || 0); last = now; if (!rest && gap < 200) stage.pace(gap);
       if (hold > 0) hold -= dt; else advance(dt);
       follow(dt); stage.render(me, dt, foes); extra.forEach(function (f) { f(dt); }); bake(4);
     }
+    document.addEventListener('visibilitychange', function () { if (document.hidden || !asleep) return; asleep = false; last = performance.now(); due = 0; stage.again(); requestAnimationFrame(frame); });
     prepare(); advance(0); follow(0); requestAnimationFrame(frame);
 
     return {

@@ -28,16 +28,16 @@ button:focus-visible{outline:2px solid #ffd27a;outline-offset:-2px}
 #now span{font-size:13px}
 #team{padding:0 18px}
 canvas.face{image-rendering:pixelated;background:#7c8f73}
-.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;padding:14px calc(env(safe-area-inset-right) + 14px) calc(max(env(safe-area-inset-bottom),10px) + 8px) calc(env(safe-area-inset-left) + 14px);background:rgba(22,32,30,.94)}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;padding:14px calc(env(safe-area-inset-right) + 14px) calc(max(env(safe-area-inset-bottom),10px) + 8px) calc(env(safe-area-inset-left) + 14px);background:rgba(22,32,30,.94);display:flex;flex-direction:column;max-height:calc(100vh - 72px);max-height:calc(100dvh - env(safe-area-inset-top) - 72px)}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 h2{font-size:17px;font-weight:600;margin:0}
-#people .list{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#people .list{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #people .list button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 0;font-size:11px;line-height:1.3}
 #people .list canvas{width:52px;height:52px}
 #people .list button[aria-pressed=true]{background:rgba(217,164,65,.24);box-shadow:inset 0 0 0 2px #d9a441}
 #people .list button[aria-pressed=false] canvas{opacity:.55}
 #people .say{margin:0 0 8px;font-size:14px}
-#go{width:100%;margin-top:10px;background:#d9a441;color:#1c2018;font-weight:600}
+#go{flex:none;width:100%;margin-top:10px;background:#d9a441;color:#1c2018;font-weight:600}
 #go:disabled{background:rgba(241,236,221,.14);color:rgba(241,236,221,.55);cursor:default}
 .bar1{position:fixed;left:0;top:0;width:42px;height:7px;margin-left:-21px;background:#3a1d1a;border:2px solid #101715;pointer-events:none;opacity:0;will-change:transform,opacity}
 .bar1 i{display:block;height:100%;width:100%;background:#8fe07a;transform-origin:0 50%}
@@ -79,10 +79,19 @@ h2{font-size:17px;font-weight:600;margin:0}
 <script src="js/chara-bike2.js"></script>
 <script src="js/chara-kikori.js"></script>
 <script src="js/chara-kobushi.js"></script>
+<script src="js/chara-shinwa.js"></script>
+<script src="js/chara-sf.js"></script>
+<script src="js/chara-gakuen.js"></script>
+<script src="js/chara-ranobe.js"></script>
 <script src="js/teki.js"></script>
 <script src="js/teki-slime.js"></script>
+<script src="js/teki-ryu.js"></script>
+<script src="js/teki-robo.js"></script>
+<script src="js/teki-ika.js"></script>
+<script src="js/teki-tako.js"></script>
 <script src="js/atari.js"></script>
 <script src="js/field.js"></script>
+<script src="js/rittai.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/butai.js"></script>
 <script>
@@ -94,7 +103,7 @@ h2{font-size:17px;font-weight:600;margin:0}
   var KEY = 'minichara-dot', keep = {}; try { keep = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { keep = {}; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { } }
   Slim.all(CHARAS);
-  var NINE = 9, FIRST = [0, 1, 2, 3, 4, 5, 8, 11, 12], sim = null, cv = $('field');      // 始めの9人は、武器がなるべく重ならないように選んである
+  var NINE = 9, FIRST = [0, 3, 8, 11, 13, 15, 17, 19, 20], sim = null, cv = $('field');      // 始めの9人は、武器がなるべく重ならないように選んである
   function saved() { var l = [].concat(keep.team || []).map(function (n) { return CHARAS.findIndex(function (c) { return c.name === n; }); }).filter(function (i, k, a) { return i >= 0 && a.indexOf(i) === k; }); return l.length === NINE ? l : FIRST; }
   var team = saved(), pick = team.slice();
   function people(l) { return l.map(function (i) { return CHARAS[i]; }); }

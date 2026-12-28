@@ -9,7 +9,7 @@
     body: { shoulder: 4.1 },
     arm: { up: 'ggggo', lo: 'gGggg', pad: 'GGggo', r: 1.25 }, leg: 'ppppgGggggg', glove: 'Gg', boot: 'Gg',
     skirt: { len: 6, wide: 4.1, narrow: 3.2, flare: 1.1, fold: 'aAabaaDDaabaAab', hem: 'D' },
-    gear: [{ on: 'head', at: [[1.5, 0, 36.5], [-1.5, 0, 40], [-6, 0, 41], [-10.5, 0, 38.5], [-13, 0, 34]], letters: 'baAAaaaaabb', r: [1.2, 2.0], sway: 0.6, under: true }],   // 兜の飾り羽根
+    gear: [{ on: 'head', at: [[1.5, 0, 36.5], [-1.5, 0, 40], [-6, 0, 41], [-10.5, 0, 38.5], [-13, 0, 34]], letters: 'baAAaaaaabb', r: [1.2, 2.0], sway: 0.26, lift: 0.3, under: true }],   // 兜の飾り羽根
     right: {
       hair: { x: 6, y: 8, rows: [
         '......gggggg......',
@@ -40,10 +40,10 @@
       shield: { grip: [4, 5], face: ['GGGGGGGGg', 'GAaDADaag', 'GAaDADaag', 'GDDDDDDDg', 'GAaDADaag', 'GAaDADaag', 'gDDDDDDDg', '.gaDaDag.', '.gaDaDbg.', '..gaDbg..', '...ggg...'],
         back: ['ggggggggg', 'glllLlllo', 'glllLlllo', 'gmmmmmmmo', 'glllLlllo', 'glllLlllo', 'gmmmmmmmo', '.gllLllo.', '.gllLllo.', '..glLlo..', '...ooo...'] },
       pose: {
-        raise: { o: [8.0, -1.8, 15.0], tilt: 4, w: [-4.8, 5.4, 18.8], weapon: [-34] }, coil: { hip: [-2.6, 12.0], o: [8.8, -1.6, 16.6], tilt: 6, w: [-7.0, 4.6, 20.2], weapon: [-68] }, coil1: { hip: [-3.0, 11.7], o: [9.0, -1.6, 16.8], tilt: 7, w: [-7.6, 4.4, 20.2], weapon: [-78] },
-        drive: { o: [9.0, -2.0, 16.0], tilt: 4, w: [-5.4, 5.0, 21.4], weapon: [-80] }, swing: { o: [8.0, -3.4, 15.0] }, hit: { o: [6.8, -4.4, 14.0], tilt: -8 }, thru: { o: [6.4, -4.6, 13.4], tilt: -10 }, over: { o: [6.2, -4.6, 13.0], tilt: -12 }, rest: { o: [6.8, -4.4, 13.6], tilt: -6 }, lower: { o: [6.8, -3.8, 13.6], tilt: 0 },
+        raise: { o: [8.0, -1.8, 15.0], tilt: 4, w: [-6.8, 5.0, 17.8], weapon: [-50] }, coil: { hip: [-2.6, 12.0], o: [8.8, -1.6, 16.6], tilt: 6, w: [-7.0, 4.6, 20.2], weapon: [-68] }, coil1: { hip: [-3.0, 11.7], o: [9.0, -1.6, 16.8], tilt: 7, w: [-7.6, 4.4, 20.2], weapon: [-78] },
+        drive: { o: [9.0, -2.0, 16.0], tilt: 4, w: [-5.4, 5.0, 21.4], weapon: [-80] }, swing: { o: [9.8, -2.8, 16.4], tilt: 2 }, hit: { twist: -10, o: [11.0, -3.4, 17.4], tilt: 4 }, thru: { twist: -14, o: [11.4, -3.6, 17.2], tilt: 4 }, over: { twist: -16, o: [11.4, -3.6, 17.0], tilt: 5 }, rest: { twist: -13, o: [10.8, -3.6, 16.8], tilt: 4 }, lower: { o: [6.8, -3.8, 13.6], tilt: 0 },
         deep: { hip: [-3.3, 10.8], o: [8.6, -1.6, 15.6], tilt: 8, w: [-8.0, 4.2, 19.4], weapon: [-86] }, deep1: { hip: [-3.6, 10.4], o: [8.4, -1.6, 15.4], tilt: 9, w: [-8.4, 4.0, 19.0], weapon: [-92] },
-        driveX: { o: [9.0, -2.0, 15.0], tilt: 4, w: [-5.6, 5.0, 20.8], weapon: [-92] }, swingX: { o: [7.8, -3.4, 14.0] }, smash: { o: [6.4, -4.4, 12.6], tilt: -8 }, thruX: { o: [6.0, -4.6, 11.8], tilt: -12 }, overX: { o: [5.8, -4.6, 11.6], tilt: -14 }, restX: { o: [6.4, -4.4, 12.2], tilt: -8 }
+        driveX: { o: [9.0, -2.0, 15.0], tilt: 4, w: [-5.6, 5.0, 20.8], weapon: [-92] }, swingX: { o: [10.2, -2.8, 15.6], tilt: 2 }, smash: { twist: -12, o: [12.0, -3.4, 16.4], tilt: 4 }, thruX: { twist: -16, o: [12.6, -3.6, 15.8], tilt: 5 }, overX: { twist: -18, o: [12.6, -3.6, 15.6], tilt: 6 }, restX: { twist: -15, o: [11.8, -3.6, 15.6], tilt: 4 }
       },
       attack: { keys: [[0, 'stand0'], [0.15, 'raise'], [0.28, 'coil'], [0.36, 'coil1'], [0.41, 'drive'], [0.45, 'swing'], [0.485, 'hit'], [0.53, 'thru'], [0.60, 'over'], [0.73, 'rest'], [0.88, 'rest'], [1.06, 'lower'], [1.24, 'stand0']],
         show: [0.08, 1.13], marks: { hit: 0.48 } },

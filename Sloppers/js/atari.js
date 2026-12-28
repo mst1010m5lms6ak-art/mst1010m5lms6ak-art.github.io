@@ -108,11 +108,12 @@ var Atari = (function () {
   function clear(f, others, x, z) {
     return others.every(function (o) { if (o === f || o.ch.monster && !up(o)) return true; var w = half(f) + (o.ch.monster ? half(o) : o.ch.ride ? 1.0 : 0.5), a = Math.abs(x - o.x); return a >= w || Math.abs(z - o.z) >= (o.ch.monster ? 1.3 : 0.6) || a >= Math.abs(f.x - o.x) && Math.abs(z - o.z) >= Math.abs(f.z - o.z); });
   }
-  /* 歩いて敵を踏まないよう、敵のまわりを回り込む。進めない時は false */
-  function around(me, foes, dt, free) {
+  /* 歩いて敵を踏まないよう、敵のまわりを回り込む。進めない時は false。
+     x0 は動く前の場所。敵と水や崖の間にはさまって、押し出す先が無い時も、敵から横へ離れる動きだけは通す。止めると、敵が動くまで一歩も出られない */
+  function around(me, foes, dt, free, x0) {
     return foes.every(function (f) {
       if (!up(f)) return true; var u = (me.x - f.x) / (half(f) + (me.ch.ride ? 1.0 : 0.55)); if (Math.abs(u) >= 1) return true; var need = 0.62 * Math.sqrt(1 - u * u), v = me.z - f.z; if (Math.abs(v) >= need) return true;
-      var to = f.z + (v < 0 ? -need : need), z = me.z + Math.max(-3 * dt, Math.min(3 * dt, to - me.z)); if (!free(me.x, z, me.x, me.z)) return false; me.z = z; return true;
+      var to = f.z + (v < 0 ? -need : need), z = me.z + Math.max(-3 * dt, Math.min(3 * dt, to - me.z)); if (!free(me.x, z, me.x, me.z)) return Math.abs(me.x - f.x) > Math.abs(x0 - f.x) + 1e-4; me.z = z; return true;
     });
   }
 
@@ -121,12 +122,13 @@ var Atari = (function () {
      bite 当たった瞬間に、先が敵の縁へ入ったドット数 / over 体の中心が、敵の縁を越えた最大のドット数 / ahead 打つ人が前へ進んだドット数（バイクはいつも 0） / pass 敵の中心を越えたか / moved 敵の居場所が動いたドット数（いつも 0） / up 敵が浮いた高さ（いつも 0） */
   function trial(ch, name, dir, foeCh, dist, off) {
     var d = dir === 'left' ? -1 : 1, me = { ch: ch, x: 0, z: 0, y: 0, d: d }, f = { ch: foeCh, x: d * dist, z: off || 0, y: 0, d: -d, home: [0, 0], name: 'stand', ct: 0, wait: 99 }, free = function () { return true; }, p = plan(ch, name, dir), c = Motion.get(ch, name, dir), q = seek(me, [f], p);
-    var S = begin(me, name, q && q.foe, p), ct = 0, wait = [], out = { who: ch.name, target: !!q, hits: 0, want: 1, bites: [], over: -99, pass: false, moved: 0, up: 0, log: [], jump: 0, ahead: 0 }, fx = f.x, fz = f.z; show(f);
+    var S = begin(me, name, q && q.foe, p), ct = 0, wait = [], out = { who: ch.name, target: !!q, hits: 0, want: 1, bites: [], over: -99, pass: false, moved: 0, up: 0, log: [], jump: 0, ahead: 0 }, fx = f.x, fz = f.z, float = Math.max.apply(null, Motion.get(f.ch, 'stand', 'right').frames.map(function (k) { return k.air || 0; }));      // float は、いつも飛んでいる敵が、待機で漂う一番高い所。打たれて、これより上がったら「浮いた」
+    show(f);
     while (ct < c.dur) {
       var was = ct, x = me.x; ct = Math.min(c.dur, ct + 1 / 60); var r = drive(S, was, ct, free); out.jump = Math.max(out.jump, Math.abs(me.x - x) * 16); out.ahead = Math.max(out.ahead, me.x * d * 16);
       if (r.hit) { out.hits++; if (!r.hit.hit.shot) out.bites.push((r.hit.hit.reach - (f.x - me.x) * d + half(f)) * 16); wait.push(r.hit); }
       wait = wait.filter(function (h) { h.wait -= 1 / 60; if (h.wait > 0) return true; strike(h.foe, d); return false; });
-      live(f, 1 / 60, null, free); out.moved = Math.max(out.moved, Math.abs(f.x - fx) * 16, Math.abs(f.z - fz) * 16); out.up = Math.max(out.up, f.clip.frames[f.frame].air || 0);
+      live(f, 1 / 60, null, free); out.moved = Math.max(out.moved, Math.abs(f.x - fx) * 16, Math.abs(f.z - fz) * 16); out.up = Math.max(out.up, (f.clip.frames[f.frame].air || 0) - float);
       var i = Motion.at(c, Math.min(ct, c.dur - 1e-4)), s = Pose.sockets(ch, c.frames[i]), e = -((f.x - me.x) * d - half(f)) * 16; out.over = Math.max(out.over, e); if ((f.x - me.x) * d <= 0) out.pass = true;
       out.log.push({ t: ct, x: me.x, z: me.z, clip: c, i: i, fx: f.x, fz: f.z, fclip: f.clip, fi: f.frame });
     }

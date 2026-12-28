@@ -101,11 +101,22 @@ var Butai = (function () {
     function busy(u) { return u.name === 'hurt' || HITS.indexOf(u.name) >= 0; }
     function speed(u, k) { return Motion.speed(k, u.ch); }
     function phase(u) { return Math.round(u.ct / Motion.info(u.ch, u.name, dir(u)).dur % 1 * 8) % 8; }
+    /* 行き先が、敵のちょうど真向こう（奥と手前）にある時の、回り道。まっすぐ向かうと、敵の体に押し返されて、その場で足踏みし続ける。
+       近い方の端まで横へ出てから、向こう側へ抜ける。返り値は途中の点。じゃまが無ければ null */
+    function detour(u, g) {
+      var out = null, near = 99; foes.forEach(function (f) {
+        var a = u.z - f.z, b = g.z - f.z, w = Atari.half(f) + (u.ch.ride ? 1.05 : 0.6), r = Math.abs(a); if (!Atari.up(f) || a * b >= 0 || r > near) return;
+        var x = u.x + (g.x - u.x) * a / (a - b), here = Math.abs(u.x - f.x); if (Math.abs(x - f.x) >= w || r > 1.6 || here > w + 0.5) return;
+        if (here >= w - 0.02) { near = r; out = [u.x, f.z + (b < 0 ? -0.66 : 0.66)]; return; }      // もう端にいる。向こう側へ抜ける
+        var best = null; [-1, 1].forEach(function (s) { var X = f.x + s * w, k = Math.abs(X - u.x) + Math.abs(X - g.x); if (free(X, u.z, u.x, u.z) && Field.walkable(X, g.z) && (!best || k < best[0])) best = [k, X]; });
+        if (best) { near = r; out = [best[1], u.z]; }
+      }); return out;
+    }
     /* 道を決める。まっすぐ行ければまっすぐ。だめなら道を探す（1秒に4回まで） */
     function steer(u, g, dt) {
       u.look -= dt; if (u.look < 0 || !u.goal || gap(u.goal[0], u.goal[1], g.x, g.z) > 1.2) { u.look = rnd(0.2, 0.3); u.goal = [g.x, g.z]; u.path = Field.straight([u.x, u.z], [g.x, g.z]) ? null : Field.route(u.x, u.z, g.x, g.z); }
       while (u.path && u.path.length && gap(u.x, u.z, u.path[0][0], u.path[0][1]) < 0.08) u.path.shift(); if (u.path && !u.path.length) u.path = null;
-      if (!u.path) return { x: g.x, z: g.z, left: gap(u.x, u.z, g.x, g.z) };
+      if (!u.path) { var q = state === 'fight' && detour(u, g); return q ? { x: q[0], z: q[1], left: gap(u.x, u.z, q[0], q[1]) + gap(q[0], q[1], g.x, g.z) } : { x: g.x, z: g.z, left: gap(u.x, u.z, g.x, g.z) }; }
       var s = 0, x = u.x, z = u.z; u.path.forEach(function (p) { s += gap(x, z, p[0], p[1]); x = p[0]; z = p[1]; }); return { x: u.path[0][0], z: u.path[0][1], left: s };
     }
     /* len だけ、w の方へ進む。敵は回り込み、仲間とは少し離れる */
@@ -114,7 +125,7 @@ var Butai = (function () {
       team.forEach(function (o) { if (o === u) return; var a = u.x - o.x, b = (u.z - o.z) / 0.6, r = Math.hypot(a, b), need = u.ch.ride || o.ch.ride ? 1.3 : 0.95; if (r < need) { var s = (need - r) / need; if (r < 0.05) { a = u === team[0] ? 1 : -1; r = 1; } px += a / r * s; pz += b / r * s; } });
       var room = Math.min(1, far / 0.8), nx = u.x + dx * k + lim(px, -1, 1) * len * 0.45 * room, nz = u.z + dz * k + lim(pz, -1, 1) * len * 0.6 * room;
       if (free(nx, nz, x0, z0)) { u.x = nx; u.z = nz; } else if (free(x0 + dx * k, z0 + dz * k, x0, z0)) { u.x = x0 + dx * k; u.z = z0 + dz * k; } else if (free(x0 + dx * k, z0, x0, z0)) u.x = x0 + dx * k; else if (free(x0, z0 + dz * k, x0, z0)) u.z = z0 + dz * k; else u.look = 0;
-      if (!Atari.around(u, foes, dt, free)) { u.x = x0; u.z = z0; }
+      if (!Atari.around(u, foes, dt, free, x0)) { u.x = x0; u.z = z0; }
       var want = dx < 0 ? -1 : 1; if (want !== u.d && Math.abs(dx) > Math.abs(dz) * 0.18) { u.flip += dt; if (u.flip > 0.07) { u.d = want; u.flip = 0; } } else u.flip = 0;
       return gap(x0, z0, u.x, u.z);
     }
@@ -145,7 +156,7 @@ var Butai = (function () {
     /* 誰と、どこで戦うか。立てる所を全部並べて、近くて、仲間と重ならない所を選ぶ */
     function choose(u, away) {                                // away は、交代して下がる時
       var best = null, far = u.ch.battle.far, L = live(); u.plan = rnd(0.7, 1.1);
-      function offer(f, x, z, side, s, waits) { if (!Field.walkable(x, z) || !Field.straight([x, z], [f.x, f.z]) || L.some(function (o) { return o !== f && Math.abs(o.x - x) < Atari.half(o) + 0.5 && Math.abs(o.z - z) < 0.62; })) return; if (taken(u, x, z)) { if (!waits) return; s += 6; } s += gap(u.x, u.z, x, z); if (!best || s < best.s) best = { s: s, foe: f, side: side, x: x, z: z, waits: !!waits }; }
+      function offer(f, x, z, side, s, waits) { if (!Field.walkable(x, z) || !Field.straight([x, z], [f.x, f.z]) || L.some(function (o) { return o !== f && Math.abs(o.x - x) < Atari.half(o) + (u.ch.ride ? 1.02 : 0.57) && Math.abs(o.z - z) < 0.64; })) return; if (taken(u, x, z)) { if (!waits) return; s += 6; } s += gap(u.x, u.z, x, z); if (!best || s < best.s) best = { s: s, foe: f, side: side, x: x, z: z, waits: !!waits }; }
       L.forEach(function (f) {
         var on = team.filter(function (o) { return o !== u && o.foe === f; }).length, st = Atari.stand(u.ch, f);
         [-1, 1].forEach(function (side) {

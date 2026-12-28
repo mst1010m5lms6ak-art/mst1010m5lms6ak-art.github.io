@@ -107,7 +107,7 @@ var CHARAS = (function () {
   var kaji = {
     name: '鍛冶の老人',
     colors: { hair: [40, 10, 90], skin: [22, 44, 86], main: [34, 34, 76], sub: [8, 62, 64],
-      pants: [212, 24, 42], leather: [24, 58, 54], metal: [44, 56, 84], eye: [30, 50, 50] },
+      pants: [212, 24, 42], leather: [24, 58, 54], metal: [44, 56, 84], eye: [206, 62, 78] },
     body: { shoulder: 4.3 },
     arm: { up: 'aAabs', lo: 'ssssd', r: 1.45 }, leg: 'ppppppppLll',
     skirt: { len: 6, wide: 4.4, narrow: 3.4, flare: 0.8, fold: 'alllmlllLlla', hem: 'm' },

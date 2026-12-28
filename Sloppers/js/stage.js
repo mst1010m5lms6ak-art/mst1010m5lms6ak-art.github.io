@@ -27,15 +27,19 @@ var Stage = (function () {
   var LIGHT = 'uniform vec3 amb, sun, far; uniform vec4 lamps[' + LAMPS + ']; uniform float glow, fogZ, clock, cloud; uniform sampler2D nz, lm; uniform vec2 area;' +
     'vec2 lit(vec2 g){ return texture(lm, g / area).rg; }' +
     'float shade(vec2 g){ float c = texture(nz, (g + clock * vec2(0.55, 0.18)) / 44.0).r; return 1.0 - cloud * (1.0 - smoothstep(0.40, 0.56, c)); }' +
-    'float lamp(vec3 w){ float s = 0.0; for (int i = 0; i < ' + LAMPS + '; i++) { vec3 d = lamps[i].xyz - w; s += lamps[i].w / (1.0 + dot(d, d) * 0.17); } return s * glow; }' +
+    'float lamp(vec3 w){ float s = 0.0; for (int i = 0; i < ' + LAMPS + '; i++) { vec3 d = lamps[i].xyz - w; s += lamps[i].w / (1.0 + dot(d, d) * 0.17); } s *= glow; return s / (1.0 + s * 0.38); }' +
     'vec3 mist(vec3 c, float z, float a){ return mix(c, far * a, smoothstep(9.0, 40.0, fogZ - z) * 0.72); }';
   /* ドットの境目だけを1画素分なめらかにする。拡大率が半端でもドットの大きさがそろって見える */
   var CRISP = 'vec2 crisp(vec2 q){ vec2 s = floor(q + 0.5); return s + clamp((q - s) / max(fwidth(q), vec2(1e-5)), -0.5, 0.5); }';
   var HEAD = '#version 300 es\nprecision highp float; precision highp int;';
 
   var LAND_VS = HEAD + 'layout(location=0) in vec3 p; layout(location=1) in vec3 uv; uniform mat4 vp; out vec3 v, w; void main(){ v = uv; w = p; gl_Position = vp * vec4(p, 1.0); }';
-  var LAND_FS = HEAD + 'in vec3 v, w; out vec4 o; uniform sampler2D t; uniform vec2 size;' + LIGHT + CRISP +
-    'void main(){ vec4 c = texture(t, crisp(v.xy) / size); if (c.a < 0.5) discard; vec2 q = lit(w.xz + vec2(0.0, v.z < 0.99 ? 0.3 : 0.0)); vec3 l = amb * q.g * mix(1.0, v.z, 0.7) + sun * shade(w.xz) * q.r * v.z + vec3(1.0, 0.66, 0.30) * lamp(w);' +
+  var LAND_FS = HEAD + 'in vec3 v, w; out vec4 o; uniform sampler2D t; uniform vec2 size; uniform vec3 spots[' + HERO + ']; uniform float hole, grain;' + LIGHT + CRISP +
+    // 人の手前に来た背の高い立体は、その人のまわりだけ、網目に抜く
+    'void main(){ if (hole > 0.0) { float m = 9.0; for (int i = 0; i < ' + HERO + '; i++) if (w.z > spots[i].z + 0.3) m = min(m, distance(gl_FragCoord.xy, spots[i].xy) / hole); ivec2 e = ivec2(gl_FragCoord.xy / grain) & 1; float a = mix(0.10, 1.0, smoothstep(0.55, 1.0, m)); if (a < (float((e.x ^ e.y) * 2 + e.y) + 0.5) / 4.0) discard; }' +
+    ' vec4 c = texture(t, crisp(v.xy) / size); if (c.a < 0.5) discard; vec3 n = normalize(cross(dFdx(w), dFdy(w)) + vec3(0.0, 1e-6, 0.0)); vec2 q = lit(w.xz + (abs(n.y) < 0.8 ? n.xz * 0.35 : vec2(0.0))); if (n.y < 0.5) q = max(q, vec2(0.22, 0.80)); vec3 l = amb * q.g * mix(1.0, v.z, 0.7) + sun * shade(w.xz) * q.r * v.z + vec3(1.0, 0.66, 0.30) * lamp(w);' +
+    // 光の強さが 1.5 を超える面は、街灯の窓。自分で光る
+    ' if (v.z > 1.5) l = vec3(1.0 + glow * 0.25);' +
     ' o = vec4(mist(min(c.rgb * l, vec3(1.15)), w.z, 1.0), 1.0); }';
 
   /* 水。ドットの大きさにそろえてから、流れる筋と、岸の白い縁を描く。v.z が 1 なら滝 */
@@ -140,7 +144,7 @@ var Stage = (function () {
     function buffer(a, kind) { var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, a, kind || gl.STATIC_DRAW); return b; }
 
     /* ===== 地形を三角形にする ===== */
-    var F = Field, tops = [], walls = [], flats = [], airs = [], pack = F.pack();
+    var F = Field, tops = [], walls = [], flats = [], airs = [], pack = F.pack(), rigid = Rittai.build(pack.at, TALL);
     function quad(list, a, b, c, d) { list.push.apply(list, a.concat(b, c, c, b, d)); }
     (function () {
       var GW = F.GW, T = F.top, C = F.CELL, i, j, k;
@@ -165,12 +169,11 @@ var Stage = (function () {
       }
       /* 橋、飛び石、水草。草木と同じ1枚の絵から切り取る */
       function lay(n, x0, x1, z0, z1, y, light) { var q = pack.at[n]; quad(flats, [x0, y, z0, q[0], q[1], light], [x1, y, z0, q[0] + q[2], q[1], light], [x0, y, z1, q[0], q[1] + q[3], light], [x1, y, z1, q[0] + q[2], q[1] + q[3], light]); }
-      function stand(n, x0, x1, z, y1, y0, light) { var q = pack.at[n]; quad(flats, [x0, y1, z, q[0], q[1], light], [x1, y1, z, q[0] + q[2], q[1], light], [x0, y0, z, q[0], q[1] + q[3], light], [x1, y0, z, q[0] + q[2], q[1] + q[3], light]); }
-      F.BRIDGES.forEach(function (B, n) { for (x = B[0]; x < B[1] - 0.01; x += 2) { var w = Math.min(2, B[1] - x); for (var z = B[2]; z < B[3] - 0.01; z += 2) lay('plank', x, x + w, z, Math.min(B[3], z + 2), B[4], 1); stand('beam', x, x + w, B[3], B[4], B[4] - 0.42, 0.85); } });
+      F.BRIDGES.forEach(function (B, n) { for (x = B[0]; x < B[1] - 0.01; x += 2) { var w = Math.min(2, B[1] - x); for (var z = B[2]; z < B[3] - 0.01; z += 2) lay(B[1] - B[0] < 4 ? 'plankX' : 'plank', x, x + w, z, Math.min(B[3], z + 2), B[4], 1); } });
       for (i = 0; i < 1500; i++) { x = 80 + F.hash(i, 1) * 40; z = 62 + F.hash(i, 2) * 15; if (F.waterAt(x, z) > 0.7 && !F.bridge(x, z) && F.noise(x / 2.4, z / 2) > 0.60) lay('pad', x - 0.42, x + 0.42, z - 0.36, z + 0.36, F.WATER + 0.012 + i * 1e-5, 1); }
     })();
     function mesh(list) { var o = { n: list.length / 6, b: buffer(new Float32Array(list)) }; return o; }
-    var ground = mesh(tops), cliff = mesh(walls), extra = mesh(flats), pond = (function () {
+    var ground = mesh(tops), cliff = mesh(walls), extra = mesh(flats), works = mesh(rigid.works), low = mesh(rigid.low.list), high = mesh(rigid.high.list), pond = (function () {
       var l = [], W = F.WATER, z, end = F.FALLS[F.FALLS.length - 1];
       quad(l, [46, W, end, 0, 0, 0], [126, W, end, 0, 0, 0], [46, W, F.D, 0, 0, 0], [126, W, F.D, 0, 0, 0]);
       for (z = 0; z < end; z++) { var y = F.base(z) + W, a = F.riverX(z), b = F.riverX(z + 1), r = F.riverR(z) + 1.2; quad(l, [a - r, y, z, 0, 0, 0], [a + r, y, z, 0, 0, 0], [b - r, y, z + 1, 0, 0, 0], [b + r, y, z + 1, 0, 0, 0]); }
@@ -189,12 +192,16 @@ var Stage = (function () {
     /* ===== 草木を並べておく ===== */
     function cards(list) {
       var a = new Float32Array(list.length * 12);
-      list.forEach(function (p, i) { var q = pack.at[p[0]]; a.set([p[1], F.height(p[1], p[2]), p[2], p[3], q[2] / 2 / PPU, q[3] / PPU, 0, p[0] === 'lamp' ? 2 : 0, q[0], q[1], q[0] + q[2], q[1] + q[3]], i * 12); });
+      list.forEach(function (p, i) { var q = pack.at[p[0]]; a.set([p[1], F.height(p[1], p[2]) + (p[6] || 0) * TALL, p[2], p[3], q[2] / 2 / PPU, q[3] / PPU, 0, p[0] === 'lamp' ? 2 : 0, q[0], q[1], q[0] + q[2], q[1] + q[3]], i * 12); });
       return { n: list.length, b: buffer(a), z: list.map(function (p) { return p[2]; }) };
     }
     var rails = []; F.BRIDGES.forEach(function (B) { if (B[1] - B[0] < 4) return; for (var rx = B[0]; rx < B[1] - 0.1; rx += 2) [[B[2] + 0.05], [B[3] - 0.03]].forEach(function (z) { rails.push(['rail', Math.min(rx, B[1] - 2) + 1, z[0], 0]); }); });
-    var all = F.props.concat(rails).sort(function (a, b) { return a[2] - b[2]; }), green = cards(all), solid = cards(all.filter(function (p) { return p[5]; }));
-    var mirror = cards(all.filter(function (p) { return p[0] === 'rail' || pack.at[p[0]][3] > 20 && [[0, 0.6], [0, 1.6], [0, 3], [1.5, 1.5], [-1.5, 1.5]].some(function (o) { return p[2] > F.FALLS[1] && F.height(p[1], p[2]) < 1 && F.waterAt(p[1] + o[0], p[2] + o[1]) > 0; }); }));
+    /* 木の葉は、奥行きの違う板に分ける。[絵, 横, 高さ, 奥行き]。前と後ろのかたまりが少しずつずれて動き、厚みが見える */
+    var LEAVES = { oak: [['cOak', 0.75, 2.9, -0.7], ['cOak', -0.6, 1.8, 0.55]], elm: [['cElm', -0.6, 2.5, -0.6], ['cElm', 0.5, 1.6, 0.5]], ash: [['cAsh', 0.8, 3.0, -0.7], ['cAsh', -0.55, 2.0, 0.6]], gold: [['cGold', -0.7, 2.6, -0.6], ['cGold', 0.5, 1.65, 0.5]], amber: [['cAmber', 0.6, 2.3, -0.6], ['cAmber', -0.5, 1.45, 0.5]],
+      great: [['greatC', 0, 0, 0], ['cGreat', -2.6, 5.0, -1.5], ['cGreat', 2.4, 5.6, -1.7], ['cGreat', -1.9, 3.5, 1.0], ['cGreat', 2.3, 3.9, 0.8]], blossom: [['blossomC', 0, 0, 0], ['cBlossom', 1.7, 3.2, -1.0], ['cBlossom', -1.8, 2.2, 0.7], ['cBlossom', 1.5, 2.5, 0.8]] };
+    var plants = []; F.props.forEach(function (p) { if (!rigid.shown(p[0])) plants.push(p); (LEAVES[p[0]] || []).forEach(function (l, i) { var s = F.hash(Math.round(p[1] * 7), i + 3) > 0.5 && l[3] ? -1 : 1; plants.push([l[0], p[1] + l[1] * s, p[2] + l[3], p[3], 0, false, l[2] + (l[3] ? (F.hash(i + 5, Math.round(p[2] * 9)) - 0.5) * 0.7 : 0)]); }); }); plants.sort(function (a, b) { return a[2] - b[2]; });
+    var all = F.props.concat(rails).sort(function (a, b) { return a[2] - b[2]; }), green = cards(plants), solid = cards(all.filter(function (p) { return p[5]; }));
+    var mirror = cards(all.filter(function (p) { return p[0] === 'rail' && p[2] > F.FALLS[1] || pack.at[p[0]][3] > 20 && [[0, 0.6], [0, 1.6], [0, 3], [1.5, 1.5], [-1.5, 1.5]].some(function (o) { return p[2] > F.FALLS[1] && F.height(p[1], p[2]) < 1 && F.waterAt(p[1] + o[0], p[2] + o[1]) > 0; }); }));
     function first(a, z) { var lo = 0, hi = a.length; while (lo < hi) { var m = (lo + hi) >> 1; if (a[m] < z) lo = m + 1; else hi = m; } return lo; }
 
     var atlas = tex(0, 0, null, { canvas: pack.canvas }); atlas.w = pack.canvas.width; atlas.h = pack.canvas.height;
@@ -206,34 +213,38 @@ var Stage = (function () {
 
     /* ===== 人の絵の置き場 =====
        使うコマだけをその場で描いて1枚の大きな絵へ書き足し、いっぱいになったら、いちばん長く使っていない所へ上書きする */
-    var BS = Pose.SIZE, LITTLE = 48, SHEET = 4032, MOST = 20, colorT = tex(SHEET, SHEET, null), normalT = tex(SHEET, SHEET, null, { two: true }), slots = [], place = {}, tick = 0, late = 0, drawn = 0, rg = new Uint8Array(BS.w * BS.h * 2);
-    /* 置き場は、半分を大きいます（武器を振るコマとバイク）、半分を小さいます（立ち・歩き・走りなど、体だけのコマ）に分ける。小さいますなら、同じ広さに3倍入る */
-    var big = { list: [], w: BS.w, h: BS.h, cols: SHEET / BS.w, top: 0, max: SHEET / BS.w * 28 }, small = { list: [], w: LITTLE, h: LITTLE, cols: SHEET / LITTLE, top: BS.h * 28, max: SHEET / LITTLE * 42 };
-    function fits(a) {                                        // 小さいますに収まるか。はみ出すドットが1つも無ければ true
-      var l = (BS.w - LITTLE) / 2 + 1, r = BS.w - l, t = BS.h - LITTLE + 1, x, y; for (y = 0; y < BS.h; y++) for (x = 0; x < BS.w; x++) if ((y < t || y > BS.h - 2 || x < l || x >= r) && a[(y * BS.w + x) * 4 + 3]) return false; return true;
+    var BS = Pose.SIZE, SHEET = 4032, MOST = 20, colorT = tex(SHEET, SHEET, null), normalT = tex(SHEET, SHEET, null, { two: true }), slots = [], place = {}, tick = 0, late = 0, drawn = 0, rg = new Uint8Array(BS.w * BS.h * 2);
+    /* 置き場は、大（96×72 長い武器を振るコマと竜）504、中（64×56 バイク、いか、たこ、短めの武器）1,512、小（48×48 体だけのコマ）3,192 に分ける。
+       入る中で一番小さいますに置く。大きさの違う絵を同じますに入れると、置き場がすぐいっぱいになり、消しては描き直す事になる */
+    function shelf(w, h, rows, top) { return { list: [], w: w, h: h, cols: SHEET / w, top: top, max: SHEET / w * rows }; }
+    var big = shelf(BS.w, BS.h, 12, 0), mid = shelf(64, 56, 24, 864), small = shelf(48, 48, 38, 2208), home = {};
+    function fits(a, P) {                                     // このますに収まるか。はみ出すドットが1つも無ければ true
+      var l = (BS.w - P.w) / 2 + 1, r = BS.w - l, t = BS.h - P.h + 1, x, y; for (y = 0; y < BS.h; y++) for (x = 0; x < BS.w; x++) if ((y < t || y > BS.h - 2 || x < l || x >= r) && a[(y * BS.w + x) * 4 + 3]) return false; return true;
     }
     /* 歩きと走り以外は、コマを1つおきに置く。大勢の時に、描く手間と置き場が半分で済む。歩きと走りは、足が地面に着いて見えるように全部のコマを使う */
     function thin(clip, i) { return clip.name === 'walk' || clip.name === 'run' ? i : i & ~1; }
     var spent = 0, BUDGET = 5;                                  // 自分で描く時、1回の画面で使ってよい時間（ミリ秒）
     /* 描く係（ekaki.js）。FLY は、1度に頼んでおく数。急ぎの物（今と、すぐ後のコマ）を先に、空いていれば、先の分も頼む */
-    var hand = null, FLY = 10, flying = {}, sent = 0, urgent = [], came = [];
-    try { if (HERE && /^https?:/.test(location.protocol)) { hand = new Worker(HERE + 'ekaki.js'); hand.onmessage = function (e) { sent--; delete flying[e.data.key]; came.push(e.data); if (sent < 4) feed(); }; hand.onerror = function (e) { console.warn('絵を描く係を使えないので、自分で描きます', e.message); hand = null; }; } } catch (e) { hand = null; }
-    /* 動きを作る係。できた動きは、自分でも覚え、絵の係にも渡す。make は、もうできていれば true */
+    var load = [0, 0], making = 0;                                // それぞれの係に頼んである絵の数と、作っている途中の動きの数
+    function got(d, n) { sent--; load[n]--; delete flying[d.key]; came.push(d); if (sent < 6) feed(); }
+    var hand = null, FLY = 14, flying = {}, sent = 0, urgent = [], came = [];
+    try { if (HERE && /^https?:/.test(location.protocol)) { hand = new Worker(HERE + 'ekaki.js'); hand.onmessage = function (e) { got(e.data, 0); }; hand.onerror = function (e) { console.warn('絵を描く係を使えないので、自分で描きます', e.message); hand = null; }; } } catch (e) { hand = null; }
+    /* 動きを作る係。できた動きは、自分でも覚え、絵の係にも渡す。作る物が無い間は、絵も手伝う。make は、もうできていれば true */
     var smith = null, made = {};
-    try { if (hand) { smith = new Worker(HERE + 'ekaki.js'); smith.onmessage = function (e) { var d = e.data, ch = CHARAS.filter(function (c) { return c.name === d.who; })[0]; Motion.give(ch, d.name, d.clip); if (hand) hand.postMessage(d); }; smith.onerror = function () { smith = null; }; } } catch (e) { smith = null; }
+    try { if (hand) { smith = new Worker(HERE + 'ekaki.js'); smith.onmessage = function (e) { var d = e.data; if (d.key) { got(d, 1); return; } making--; var ch = CHARAS.filter(function (c) { return c.name === d.who; })[0]; Motion.give(ch, d.name, d.clip); if (hand) hand.postMessage(d); }; smith.onerror = function () { smith = null; making = 0; sent -= load[1]; load[1] = 0; flying = {}; }; } } catch (e) { smith = null; }
     function make(ch, name, ms) {
       if (Motion.has(ch, name)) return true; if (!smith) return !!Motion.get(ch, name, 'right', ms);
-      var k = ch.name + '|' + name; if (!made[k]) { made[k] = 1; smith.postMessage({ make: true, who: ch.name, name: name }); } return false;
+      var k = ch.name + '|' + name; if (!made[k]) { made[k] = 1; making++; smith.postMessage({ make: true, who: ch.name, name: name }); } return false;
     }
     function keyOf(ch, clip, i) { return ch.name + '|' + clip.key + '|' + i; }
-    function ask(ch, clip, i, k) { flying[k] = 1; sent++; hand.postMessage({ key: k, who: ch.name, name: clip.name, dir: clip.key.split('|')[1], i: i }); }
+    function ask(ch, clip, i, k) { flying[k] = 1; sent++; var n = smith && !making && load[1] < load[0] ? 1 : 0; load[n]++; (n ? smith : hand).postMessage({ key: k, who: ch.name, name: clip.name, dir: clip.key.split('|')[1], i: i }); }
     function feed() { while (hand && sent < FLY && urgent.length) { var q = urgent.shift(); if (place[q[3]] === undefined && !flying[q[3]]) ask(q[0], q[1], q[2], q[3]); } }
     /* 1コマを置き場に置く。空きが無ければ、一番長く使っていない所へ */
     function put(k, color, normal) {
-      var P = fits(color.data) ? small : big, L = P.list, n = slots.length, s = 0, w = P.w, h = P.h, sx = (BS.w - w) / 2, sy = BS.h - h, x, y;
+      var P = fits(color.data, small) ? small : fits(color.data, mid) ? mid : big, L = P.list, n = slots.length, s = 0, w = P.w, h = P.h, sx = (BS.w - w) / 2, sy = BS.h - h, x, y;
       if (L.length < P.max) { slots.push({ x: L.length % P.cols * w, y: P.top + Math.floor(L.length / P.cols) * h, w: w, h: h }); L.push(n); }
       else { n = L[0]; for (s = 1; s < L.length; s++) if (slots[L[s]].used < slots[n].used) n = L[s]; delete place[slots[n].key]; }
-      var im = color, nm = normal; if (P === small) { im = new ImageData(w, h); nm = new Uint8Array(w * h * 2); for (y = 0; y < h; y++) { var a = ((y + sy) * BS.w + sx); im.data.set(color.data.subarray(a * 4, (a + w) * 4), y * w * 4); nm.set(normal.subarray(a * 2, (a + w) * 2), y * w * 2); } }
+      var im = color, nm = normal; home[k.replace(/\|\d+$/, '')] = P; if (P !== big) { im = new ImageData(w, h); nm = new Uint8Array(w * h * 2); for (y = 0; y < h; y++) { var a = ((y + sy) * BS.w + sx); im.data.set(color.data.subarray(a * 4, (a + w) * 4), y * w * 4); nm.set(normal.subarray(a * 2, (a + w) * 2), y * w * 2); } }
       x = slots[n].x; y = slots[n].y; use(0, colorT); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, im);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); use(0, normalT); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RG, gl.UNSIGNED_BYTE, nm);
       slots[n].key = k; slots[n].used = tick; place[k] = n; drawn++; return n;
@@ -247,12 +258,13 @@ var Stage = (function () {
       if (n === undefined) { if (p && (hand || spent > BUDGET) && slots[p.slot] && slots[p.slot].key === p.slotKey) { slots[p.slot].used = tick; late++; return p.slot; } n = self(ch, clip, i, k); }
       slots[n].used = tick; if (p) { p.slot = n; p.slotKey = k; } return n;
     }
+    function filled(P) { return P.list.length >= P.max - (P === big ? 40 : 120); }
     /* 手の空いた時に、これから使うコマを1つ描いておく。今は忙しければ false（後でもう1度頼む） */
     function ahead(ch, clip, i) {
-      var k = keyOf(ch, clip, i); if (thin(clip, i) !== i || place[k] !== undefined || flying[k] || (/^(attack|crit)/.test(clip.name) || ch.ride ? big.list.length >= big.max - 40 : small.list.length >= small.max - 200)) return true;
-      if (!hand) { self(ch, clip, i, k); return true; } if (sent >= 6 || urgent.length) return false; ask(ch, clip, i, k); return true;
+      var k = keyOf(ch, clip, i); if (thin(clip, i) !== i || place[k] !== undefined || flying[k] || filled(home[k.replace(/\|\d+$/, '')] || small)) return true;
+      if (!hand) { self(ch, clip, i, k); return true; } if (sent >= (smith && !making ? 10 : 6) || urgent.length) return false; ask(ch, clip, i, k); return true;
     }
-    function forget() { slots = []; place = {}; big.list = []; small.list = []; }
+    function forget() { slots = []; place = {}; big.list = []; mid.list = []; small.list = []; home = {}; }
     var one = buffer(new Float32Array(24 * MOST), gl.DYNAMIC_DRAW), full = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
 
     /* ===== 画面の大きさ ===== */
@@ -311,6 +323,7 @@ var Stage = (function () {
       gl.uniform1f(u.fogZ, cam.z); gl.uniform1f(u.clock, clock); gl.uniform1f(u.cloud, T.cloud); gl.uniform1i(u.nz, 3); gl.uniform1i(u.lm, 4); gl.uniform2f(u.area, F.W, F.D); if (u.t) gl.uniform1i(u.t, 0);
     }
     function shape(m, t) { if (t) { use(0, t); gl.uniform2f(land.u.size, t.w, t.h); } gl.bindBuffer(gl.ARRAY_BUFFER, m.b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12); gl.drawArrays(gl.TRIANGLES, 0, m.n); }
+    function solids(m, k, z0, z1) { var a = k.from[first(k.z, z0)], b = k.from[first(k.z, z1)]; if (b <= a) return; gl.bindBuffer(gl.ARRAY_BUFFER, m.b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12); gl.drawArrays(gl.TRIANGLES, a, b - a); }
     function row(b, from, to) { if (to <= from) return; gl.bindBuffer(gl.ARRAY_BUFFER, b); for (var i = 0; i < 3; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, from * 48 + i * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from); }
     function sheet(t, round) { use(0, t); gl.uniform2f(card.u.size, t.w, t.h); gl.uniform1f(card.u.round, round ? 1 : 0); }
 
@@ -324,7 +337,7 @@ var Stage = (function () {
       /* 奥にいる順に並べ、草木と交互に描く。one の前半が姿、後半が影（地面に置く） */
       all.length = 0; for (var k = 0; k < list.length && all.length < MOST; k++) { var f = list[k]; if (Math.abs(f.x - cam.x) < side && f.z > z0 && f.z < z1) all.push(f); }
       all.sort(byDepth); var N = all.length;
-      for (k = 0; k < N; k++) { f = all[k]; var c = cell(f.ch, f.clip, f.frame, f); f.ground = F.height(f.x, f.z); fill(k * 12, f, f.ground + (f.y || 0), c, foot, T.self); fill((N + k) * 12, f, f.ground, c, foot, T.self); }
+      for (k = 0; k < N; k++) { f = all[k]; var c = cell(f.ch, f.clip, f.frame, f); f.ground = F.tread(f.x, f.z); fill(k * 12, f, f.ground + (f.y || 0), c, foot, T.self); fill((N + k) * 12, f, f.ground, c, foot, T.self); }
       urgent.sort(function (a, b) { return a[4] - b[4]; }); feed(); gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, 24 * N);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb.main.f); gl.viewport(0, 0, size[0], size[1]); gl.stencilMask(255); gl.depthMask(true); gl.clearColor(T.far[0], T.far[1], T.far[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       use(3, fog); use(4, bright); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); for (var i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 0); } gl.disableVertexAttribArray(2);
@@ -345,7 +358,9 @@ var Stage = (function () {
       sheet(atlas); row(mirror.b, first(mirror.z, z0), first(mirror.z, z1)); sheet(colorT, true); all.forEach(function (p, i) { if (p.ground < 1) row(one, i, i + 1); });
       gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
 
-      gl.disable(gl.BLEND); for (i = 0; i < 3; i++) gl.vertexAttribDivisor(i, 0); gl.disableVertexAttribArray(2); gl.useProgram(land.p); shape(extra, atlas); gl.enable(gl.BLEND);
+      gl.disable(gl.BLEND); for (i = 0; i < 3; i++) gl.vertexAttribDivisor(i, 0); gl.disableVertexAttribArray(2); gl.useProgram(land.p); shape(extra, atlas);
+      /* 立体。画面に入る奥行きの分だけを描く */
+      shape(works, atlas); solids(low, rigid.low, z0, z1); gl.uniform3fv(land.u.spots, heads); gl.uniform1f(land.u.hole, size[1] / cam.view * 1.9); gl.uniform1f(land.u.grain, Math.max(1, Math.round(size[1] / 620))); solids(high, rigid.high, z0, z1); gl.uniform1f(land.u.hole, 0); gl.enable(gl.BLEND);
       /* 影: 同じ絵を地面に寝かせる。重なった所が二重に暗くならないよう、1画素1回だけ塗る */
       gl.enableVertexAttribArray(2); for (i = 0; i < 3; i++) gl.vertexAttribDivisor(i, 1); gl.useProgram(card.p);
       gl.enable(gl.STENCIL_TEST); gl.stencilMask(127); gl.stencilFunc(gl.EQUAL, 0, 127); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.depthMask(false); gl.uniform1i(u.mode, 1); gl.uniform1f(u.dark, T.shadow);
@@ -375,7 +390,7 @@ var Stage = (function () {
     }
 
     function again() { sum = count = 0; fixed = false; }
-    var api = { render: render, aim: aim, pick: pick, screen: screen, pace: pace, again: again, forget: forget, ahead: ahead, make: make, time: function (t) { time = t; dawn(t); }, info: function () { return { size: size.slice(), scale: scale, cards: green.n, kept: slots.length, big: big.list.length, small: small.list.length, drawn: drawn, late: late, sent: sent, alone: !hand, spent: spent, seen: all.length, triangles: (ground.n + cliff.n + extra.n) / 3 }; } };
+    var api = { render: render, aim: aim, pick: pick, screen: screen, pace: pace, again: again, forget: forget, ahead: ahead, make: make, time: function (t) { time = t; dawn(t); }, info: function () { return { size: size.slice(), scale: scale, cards: green.n, kept: slots.length, big: big.list.length, mid: mid.list.length, small: small.list.length, drawn: drawn, late: late, sent: sent, alone: !hand, spent: spent, seen: all.length, triangles: (ground.n + cliff.n + extra.n) / 3 }; } };
     /* 地面を塗る間も画面が固まらないよう、少しずつ進める */
     var paint = new Uint8Array(F.W * F.D * PPU * PPU * 4), job = F.paintGround(paint);
     (function go() {

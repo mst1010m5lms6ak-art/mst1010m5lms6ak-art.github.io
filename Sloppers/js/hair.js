@@ -44,7 +44,7 @@ var Hair = (function () {
         g = (y + GY) * GW + x + GX; if (rate[g] > 1 || taken[g]) continue;
         var n = ball(x, y), lit = -(bx[g] * (back ? -0.64 : 0.64) + by[g] * 0.77), ch = set[1];      // lit 正なら光の当たる側
         if (lit < -0.42 && thick[g] > 0.8) ch = set[2];
-        else if (lit > -0.12 && lit < 0.72 && y > ring[0] + Math.abs(n[0]) * 2.4 && y < ring[1] + Math.abs(n[0]) * 2.4 && thick[g] > 0.8) ch = set[0];
+        else if (lit > -0.40 && y > ring[0] + Math.abs(n[0]) * 2.4 && y < ring[1] + Math.abs(n[0]) * 2.4 && thick[g] > 0.8) ch = set[0];
         put(x, y, ch, n[0] * 0.52 + bx[g] * 0.52, Math.min(0.35, n[1]) * 0.62 + by[g] * 0.42, i, set[2]);
       }
     }

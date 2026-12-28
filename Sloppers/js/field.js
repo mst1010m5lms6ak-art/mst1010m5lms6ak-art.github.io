@@ -21,6 +21,7 @@ var Field = (function () {
   var LAKE = [100, 70, 19, 6.6], POOL = [66.5, 31.6, 5.4, 3.4], WOODS = [21, 27, 23, 19], BLOOM = [27, 66, 19, 10.5];
   /* 坂と階段 [左, 右, 上の z, 下の z, 何段目へ上がるか, stone なら石の階段] */
   var RAMPS = [[20, 25, 34.4, 38.6, 1], [51.6, 56.4, 31.4, 35.4, 1], [49.6, 54.4, 25.2, 29.2, 2], [77.6, 82.4, 31.4, 35.4, 1], [80, 84.8, 25.2, 29.2, 2], [104.5, 112.5, 42, 46, 1, 'stone'], [105.5, 111.5, 30, 34, 2, 'stone']];
+  var STAIRS = 12;                                             // 石段1つの段の数。絵（rittai.js）も、人の足の高さ（tread）も、これで決まる
   function smooth(k) { k = k < 0 ? 0 : k > 1 ? 1 : k; return k * k * (3 - 2 * k); }
   function riverX(z) { return 66 + 1.7 * Math.sin(z / 8 + 0.9) + 15 * smooth((z - 46) / 19); }
   function riverR(z) { return z < 14 ? 1.7 : z < 28 ? 2.0 : 2.2 + 0.4 * Math.sin(z / 5); }
@@ -101,6 +102,11 @@ var Field = (function () {
     var q = bridge(x, z); if (q) return q[4];
     var k = cellOf(x, z) * 4, v = clamp(z * CELL - Math.floor(z * CELL), 0, 1); return top[k] + (top[k + 2] - top[k]) * v;
   }
+  /* 人と敵の足が乗る高さ。石段の上では、1段ずつ上がる */
+  function tread(x, z) {
+    for (var i = 0; i < RAMPS.length; i++) { var r = RAMPS[i]; if (r[5] && x > r[0] && x < r[1] && z > r[2] && z < r[3]) { var L = r[3] - r[2]; return r[4] * STEP - STEP * Math.floor((z - r[2]) / L * STAIRS) / STAIRS; } }
+    return height(x, z);
+  }
   function fine(a, x, z) {
     var u = clamp(x * FINE - 0.5, 0, FW - 1.001), v = clamp(z * FINE - 0.5, 0, FD - 1.001), i = u | 0, j = v | 0, k = j * FW + i; u -= i; v -= j;
     return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + FW] * (1 - u) + a[k + FW + 1] * u) * v;
@@ -134,7 +140,7 @@ var Field = (function () {
         var wx = (x + 0.5) / PPU, k = cellOf(wx, z) * 4, h = top[k], wa = fine(water, wx, z); q = (y * PW + x) * 4;
         /* 水の中は塗らずに抜く。下の水面が、抜いた所から見える */
         if (wa > 0 && h < base(z) * STEP + 0.1) { data[q + 3] = 0; continue; }
-        if (!(x & 7)) name = zone(wx, z + (hash(x >> 3, y >> 3) - 0.5) * 0.5);
+        if (!(x & 1)) name = zone(wx + (noise(x / 22 + 70, y / 17) - 0.5) * 4.2 + (hash(x >> 1, y >> 1) - 0.5) * 0.35, z + (noise(x / 19, y / 21 + 33) - 0.5) * 2.4);
         var n = noise(x / 11, y / 8) * 0.62 + noise(x / 4 + 90, y / 3) * 0.38, big = noise(x / 74, y / 52 + 50) + (n - 0.5) * 0.18, edge = (noise(x / 5 + 31, y / 4 + 7) - 0.5) * 0.8, ro = fine(road, wx, z) + edge, c, g = grass[name][big > 0.55 ? 1 : 0];
         var built = name === 'ruin' && ruin(wx, z) && n + big * 0.6 < 0.98 - Math.max(0, Math.abs(wx - 108.5) - 8.5) * 0.07, stair = null;
         if (top[k] !== top[k + 2]) stair = z > 41 && wx > 100 || z > 29 && z < 35 && wx > 100 ? 'stone' : 'earth';
@@ -207,7 +213,7 @@ var Field = (function () {
     if (trunk) {
       function limb(x0, y0, x1, y1, r0, r1) { var L = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (var k = 0; k <= L; k++) { var u = k / L, r = r0 + (r1 - r0) * u, cx = x0 + (x1 - x0) * u + Math.sin(u * 5 + seed) * 0.7, cy = y0 + (y1 - y0) * u; for (var e = -Math.ceil(r); e <= r; e++) { var v = e / r; if (Math.abs(v) <= 1) set(Math.round(cx + e), Math.round(cy), 8 + (v > 0.45 ? 1 : v > 0.05 ? 2 : hash(Math.round(cx + e) + seed, Math.round(cy) >> 2) > 0.6 ? 2 : v < -0.5 ? 4 : 3)); } } }
       blobs.forEach(function (b, k) { if (k % 2 === 0) limb(mid, fh + 2, b[0], b[1] + b[2] * 0.4, thick * 0.6, 1); });
-      for (y = Math.floor(fh * 0.55); y < h; y++) { var r = thick + Math.max(0, y - h + 7) * 0.55 + (y < fh ? 0 : 0.2); for (x = Math.floor(mid - r - 1); x <= mid + r + 1; x++) { var e = (x + 0.5 - mid - Math.sin(y / 9) * 0.8) / r; if (Math.abs(e) < 1 && !(y > h - 3 && hash(x, seed) > 0.6)) set(x, y, 8 + (y < fh + 3 ? 1 : e > 0.5 ? 1 : e > 0.1 ? 2 : hash(x + seed, y >> 3) > 0.68 ? 2 : e < -0.55 ? 4 : 3)); } }
+      if (!o.bare) for (y = Math.floor(fh * 0.55); y < h; y++) { var r = thick + Math.max(0, y - h + 7) * 0.55 + (y < fh ? 0 : 0.2); for (x = Math.floor(mid - r - 1); x <= mid + r + 1; x++) { var e = (x + 0.5 - mid - Math.sin(y / 9) * 0.8) / r; if (Math.abs(e) < 1 && !(y > h - 3 && hash(x, seed) > 0.6)) set(x, y, 8 + (y < fh + 3 ? 1 : e > 0.5 ? 1 : e > 0.1 ? 2 : hash(x + seed, y >> 3) > 0.68 ? 2 : e < -0.55 ? 4 : 3)); } }
     }
     blobs.forEach(function (b, k) {
       var A = b[2], H = A * 0.84, cnt = Math.round(A * H * 0.62), list = [];
@@ -281,7 +287,9 @@ var Field = (function () {
   function letters(rows, sets) { return canvasOf(rows[0].length, rows.length, function (x, y) { return sets[rows[y][x]] || null; }); }
   function repeat(r, n) { return new Array(n).fill(r); }
   function pictures() {
-    var m = Dot.ramp([230, 18, 40]), wd = Dot.ramp([28, 40, 52]), cap = Dot.ramp([8, 62, 72]), pad = Dot.ramp([130, 44, 50]), st = Dot.ramp(STONE), iron = { '0': m[0], m: m[2], M: m[4], f: [214, 128, 44], F: [238, 190, 92], W: [238, 230, 180] }, wood = { '0': wd[0], a: wd[2], b: wd[3], c: wd[4], d: wd[1] };
+    var K = Dot.ramp(STONE), G = Dot.ramp([92, 40, 48]), rk = Dot.ramp([36, 12, 58]), wt = Dot.ramp([212, 16, 46]), tk = Dot.ramp([24, 38, 46]), m = Dot.ramp([230, 18, 40]), wd = Dot.ramp([28, 40, 52]), cap = Dot.ramp([8, 62, 72]), pad = Dot.ramp([130, 44, 50]), st = Dot.ramp(STONE), iron = { '0': m[0], m: m[2], M: m[4], f: [214, 128, 44], F: [238, 190, 92], W: [238, 230, 180] }, wood = { '0': wd[0], a: wd[2], b: wd[3], c: wd[4], d: wd[1] };
+    /* 橋の板1枚。木目は板の長い向きに流す。くぎは両はしに */
+    function board(x, y, k, l) { var g = noise(l * 0.9 + k * 7, y / 9 + k * 3), b = mix(wd[2], wd[4], 0.35 + hash(k, 61) * 0.35); return l === 0 ? mix(wd[1], wd[0], 0.3) : l === 1 ? mix(b, wd[4], 0.7) : (y & 31) === 3 && (l === 3 || l === 5) ? wd[1] : g > 0.68 ? mix(b, wd[4], 0.5) : g < 0.32 ? mix(b, wd[2], 0.6) : b; }
     var arch = function (x, y) { var dx = x - 38, r = Math.hypot(dx, y < 40 ? (y - 40) * 1.02 : 0); if (y > 12 + 5 * Math.sin(x / 9) * (x > 52 ? 1 : 0) + (x > 58 ? (x - 58) * 1.4 : 0) && y < 40 && r > 21 && r < 37) return true; return y >= 40 && Math.abs(dx) > 21 && Math.abs(dx) < 37 && (dx < 0 || y > 40) || y > 76 && Math.abs(dx) > 19; };
     return {
       great: tree(23, 176, 178, 44, [104, 44, 44], { thick: 11 }), blossom: tree(77, 128, 116, 28, [336, 34, 58], { thick: 6.5, bloom: [342, 36, 94] }),
@@ -295,6 +303,24 @@ var Field = (function () {
       pillar: pillar(3, 20, 70), pillarB: pillar(5, 20, 44, true), pillarC: pillar(9, 20, 26, true),
       arch: masonry(7, 76, 84, arch), obelisk: masonry(12, 34, 104, function (x, y) { var d = Math.abs(x - 16.5); return y > 94 ? d < 15 : y > 86 ? d < 12.5 : y > 8 ? d < 5.5 + (y - 8) * 0.045 : d < (y - 1) * 0.8; }),
       wall: masonry(17, 52, 30, function (x, y) { return y > 6 + 6 * noise(x / 6, 4) + (x > 34 ? (x - 34) * 0.7 : 0); }), block: masonry(21, 24, 18, function (x, y) { return y > 3 && x > 1 && x < 22; }),
+      /* 立体に貼る絵。1 につき 16ドット。まわりの線は引かない（角の明るさは、rittai.js が面ごとに付ける） */
+      sStone: canvasOf(72, 72, function (x, y) { var a = noise(x / 5 + 3, y / 4), b = hash(x + 9, y + 4), e = noise(x / 11, y / 9 + 40); return b > 0.985 ? mix(K[2], K[3], 0.4) : a > 0.72 ? mix(K[3], K[4], 0.6) : a < 0.27 ? mix(K[2], K[3], 0.72) : e > 0.70 ? mix(K[3], G[3], 0.55) : K[3]; }),
+      sMoss: canvasOf(72, 72, function (x, y) { var a = noise(x / 3.4 + 8, y / 3), b = hash((x >> 1) + 2, y); return a < 0.33 ? K[3] : a < 0.40 ? G[2] : b > 0.86 ? mix(G[3], G[4], 0.4) : a > 0.60 ? G[3] : mix(G[2], G[3], 0.6); }),
+      sFlute: canvasOf(48, 80, function (x, y) { var s = x % 4, a = noise(x / 6 + 2, y / 9), j = y % 20 === 0; return j ? K[2] : y % 20 === 1 ? K[4] : a > 0.70 ? G[3] : a > 0.67 ? G[2] : s === 0 ? mix(K[2], K[3], 0.25) : s === 1 ? K[4] : K[3]; }),
+      sRune: canvasOf(17, 84, function (x, y) { var a = noise(x / 4 + 5, y / 5 + 9), u = x - 8, r = (y - 6) % 12, k = Math.floor((y - 6) / 12), on = y > 6 && y < 78 && Math.abs(u) < 5 && r < 9 && (r === 0 || r === 8 ? Math.abs(u) < 3 : u === 0 ? hash(k, 71) > 0.35 : Math.abs(u) === 3 ? hash(k + (r >> 2) * 7, 72) > 0.45 : r === 4 && hash(k, 73) > 0.4); return x === 1 || x === 15 ? K[4] : on ? K[1] : a > 0.72 ? G[3] : a < 0.3 ? mix(K[2], K[3], 0.5) : K[3]; }),
+      sStep: canvasOf(132, 24, function (x, y) { var a = noise(x / 5 + 21, y / 3), j = (x + (y >> 3) * 9) % 27 === 0; return j ? K[2] : a > 0.84 ? G[3] : a > 0.62 ? mix(K[3], K[4], 0.6) : a < 0.22 ? mix(K[2], K[3], 0.75) : mix(K[3], K[4], 0.3); }),
+      sRock: canvasOf(96, 96, function (x, y) { var a = noise(x / 6 + 60, y / 5), b = noise((x + y) / 9, (y - x) / 4 + 90), c = hash(x + 31, y + 7); return b > 0.745 ? mix(rk[2], rk[3], 0.62) : a > 0.70 ? mix(rk[3], rk[4], 0.4) : a < 0.28 ? mix(rk[2], rk[3], 0.65) : c > 0.985 ? mix(rk[3], rk[4], 0.5) : rk[3]; }),
+      sWet: canvasOf(96, 96, function (x, y) { var a = noise(x / 6 + 60, y / 5), b = noise((x + y) / 9, (y - x) / 4 + 90); return b > 0.745 ? mix(wt[2], wt[3], 0.6) : a > 0.70 ? wt[4] : a < 0.28 ? mix(wt[2], wt[3], 0.45) : wt[3]; }),
+      sWood: canvasOf(132, 24, function (x, y) { var g = noise(x / 14, y * 0.9 + 12), k = hash(x >> 1, y + 90); return g > 0.68 ? wd[4] : g < 0.30 ? wd[2] : k > 0.97 ? wd[1] : mix(wd[3], wd[2], 0.25); }),
+      sBark: canvasOf(48, 48, function (x, y) { var g = noise(x * 0.8 + 5, y / 9 + 30), s = (x + Math.floor(noise(3, y / 6) * 3)) % 6; return s === 0 ? wd[1] : g > 0.64 ? wd[4] : g < 0.34 ? wd[2] : mix(wd[2], wd[3], 0.6); }),
+      sTrunk: canvasOf(110, 84, function (x, y) { var g = noise(x * 0.5 + 15, y / 12 + 60), s = (x + Math.floor(noise(9, y / 7) * 5)) % 9, m = noise(x / 6 + 50, y / 8); return m > 0.70 && y > 30 ? (m > 0.76 ? G[3] : G[2]) : s === 0 ? tk[1] : s === 1 ? tk[4] : g > 0.66 ? tk[4] : g < 0.34 ? tk[2] : tk[3]; }),
+      sRing: canvasOf(16, 16, function (x, y) { var r = Math.hypot(x - 7.5, y - 7.5) + (hash(x, y) - 0.5) * 0.5; return r > 7 ? wd[2] : r % 2.4 < 0.8 ? wd[3] : mix(wd[4], wd[5], 0.35); }),
+      sSign: canvasOf(18, 7, function (x, y) { return y === 0 || y === 6 || x === 0 || x === 17 ? wd[2] : y === 2 && x > 2 && x < 14 && x % 4 !== 1 || y === 4 && x > 2 && x < 11 && x % 5 !== 0 ? wd[1] : wd[4]; }),
+      sIron: canvasOf(16, 40, function (x, y) { return mix(m[1], m[3], 0.55); }),
+      sGlass: canvasOf(6, 8, function (x, y) { return x === 0 || x === 5 || y === 0 || y === 7 ? [150, 78, 30] : x > 1 && x < 4 && y > 1 && y < 6 ? [250, 232, 176] : [240, 186, 90]; }),
+      /* 木を厚く見せる、幹の無い葉のかたまり。本体の前と後ろに置く */
+      cOak: tree(111, 44, 34, 0, [98, 48, 48]), cElm: tree(137, 38, 32, 0, [112, 44, 42]), cAsh: tree(171, 46, 36, 0, [80, 50, 54]), cGold: tree(153, 40, 32, 0, [46, 58, 72]), cAmber: tree(159, 36, 30, 0, [28, 58, 68]), cGreat: tree(123, 92, 66, 0, [104, 44, 44]), cBlossom: tree(177, 62, 46, 0, [336, 34, 58], { bloom: [342, 36, 94] }),
+      greatC: tree(23, 176, 178, 44, [104, 44, 44], { thick: 11, bare: true }), blossomC: tree(77, 128, 116, 28, [336, 34, 58], { thick: 6.5, bare: true, bloom: [342, 36, 94] }),
       shroom: letters(['..000..', '.0ccc0.', '0ccwcc0', '0cwccd0', '.0sss0.', '..0s0..', '..000..'], { '0': cap[0], c: cap[3], w: [240, 230, 214], d: cap[2], s: [222, 206, 180] }),
       stump: letters(['...000000...', '.00cccccc00.', '0ccbbccbbcc0', '0bccccccccb0', '0ab000000ba0', '0abbabbabaa0', '0abbabbabaa0', '0abbabbbaad0', '0aabbabaadd0', '000000000000'], wood),
       log: letters(['..00000000000000000000...', '.0ccccccccccccccccc0cc0..', '0cbbbbcbbbbbbcbbbb0cbbc0.', '0bbabbbbbabbbbbabb0bcab0.', '0babbbbabbbbabbbba0bacb0.', '0aabaaabbaaaabaaaa0cbbc0.', '.0dddaaadddaaadddd00cc0..', '..000000000000000000000..'], wood),
@@ -302,17 +328,18 @@ var Field = (function () {
       fence: letters(['.0000...........................0000.', '.0cb0...........................0cb0.', '.0cb00000000000000000000000000000cb0.', '.0cbccccccccccccccccccccccccccccccb0.', '.0cbbbbbbabbbbbbbbbbabbbbbbbbbabbcb0.', '.0ca00000000000000000000000000000ca0.', '.0ca0...........................0ca0.', '.0ca00000000000000000000000000000ca0.', '.0cabbbbbbbbbabbbbbbbbbbbbabbbbbbca0.', '.0ca00000000000000000000000000000ca0.', '.0ca0...........................0ca0.', '.0aa0...........................0aa0.'], wood),
       lamp: letters(['....00000....', '...0mmmmm0...', '..0mMMMMMm0..', '..000000000..', '..0fFFFFFf0..', '..0fFWWWFf0..', '..0fFWWWFf0..', '..0fFWWWFf0..', '..0ffFFFff0..', '..000000000..', '...0mmmmm0...', '....00000....'].concat(repeat('.....0M0.....', 32), repeat('...0mmmmm0...', 4)), iron),
       pad: canvasOf(16, 14, function (x, y) { var u = (x - 7.5) / 7.5, v = (y - 6.5) / 6.5, r = u * u + v * v; return r > 1 || Math.abs(u - 0.1) < v * 0.45 && v > 0 ? null : r > 0.78 ? pad[2] : u < -0.1 ? pad[4] : pad[3]; }),
-      plank: canvasOf(32, 32, function (x, y) { var k = x >> 3, l = x & 7; return l === 0 ? wd[1] : l === 7 ? wd[2] : l === 1 ? wd[4] : hash(k * 5 + (y >> 3), k) > 0.8 ? wd[2] : mix(wd[3], wd[4], hash(k, 61) * 0.5); }),
+      plank: canvasOf(32, 32, function (x, y) { var k = x >> 3, l = x & 7; return board(x, y, k, l); }),
+      plankX: canvasOf(32, 32, function (x, y) { return board(y, x, (y >> 3) + 5, y & 7); }),
       beam: canvasOf(32, 8, function (x, y) { return y === 0 ? wd[4] : y > 5 ? wd[0] : (x & 15) === 0 ? wd[1] : wd[2]; }),
       rail: letters(['00000000000000000000000000000000', 'cccccccccccccccccccccccccccccccc', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', '00000000000000000000000000000000'].concat(repeat('.0cba0..........0cba0...........', 10)), wood)
     };
   }
   /* 絵を1枚の大きな絵に詰める。描く回数を減らすため */
   function pack() {
-    var P = pictures(), names = Object.keys(P).sort(function (a, b) { return P[b].height - P[a].height; }), S = 1024, c = document.createElement('canvas'), g, x = 2, y = 2, row = 0, at = {};
-    c.width = c.height = S; g = c.getContext('2d');
+    var P = pictures(), names = Object.keys(P).sort(function (a, b) { return P[b].height - P[a].height; }), S = 1024, T = 2048, c = document.createElement('canvas'), g, x = 2, y = 2, row = 0, at = {};
+    c.width = S; c.height = T; g = c.getContext('2d');
     names.forEach(function (n) { var p = P[n]; if (x + p.width + 2 > S) { x = 2; y += row + 2; row = 0; } g.drawImage(p, x, y); at[n] = [x, y, p.width, p.height]; x += p.width + 2; row = Math.max(row, p.height); });
-    if (y + row > S) throw new Error('草木の絵が1枚に入りきりません'); return { canvas: c, at: at };
+    if (y + row > T) throw new Error('草木の絵が1枚に入りきりません'); return { canvas: c, at: at };
   }
 
   /* ===== 置き場所 =====
@@ -323,7 +350,9 @@ var Field = (function () {
   (function () {
     var R = rnd(4711), x, z, i, j;
     function dry(x, z, r) { return fine(road, x, z) > r && fine(water, x, z) < -0.45 && !bridge(x, z); }
-    function flat(x, z, r) { var h = height(x, z); return [[r, 0], [-r, 0], [0, r], [0, -r]].every(function (o) { return Math.abs(height(x + o[0], z + o[1]) - h) < 0.1; }); }
+    function flat(x, z, r) { var h = height(x, z); return [[r, 0], [-r, 0], [0, r], [0, -r]].every(function (o) { return Math.abs(height(x + o[0], z + o[1]) - h) < 0.05; }); }
+    /* 大きな物どうしが、めり込まないだけ離れているか */
+    function clear(x, z, r) { return props.every(function (p) { return !p[4] || Math.hypot(p[1] - x, (p[2] - z) * 1.2) > p[4] + r; }); }
     function arena(x, z, m) { return PLACES.some(function (p) { return Math.pow((x - p[1]) / (p[3] + m), 2) + Math.pow((z - p[2]) / (p[4] + m * 0.7), 2) < 1; }); }
     function put(name, x, z, sway, r, shadow) { props.push([name, x, z, sway, r, shadow]); }
     function pick(l) { return l[Math.floor(R() * l.length)]; }
@@ -338,13 +367,13 @@ var Field = (function () {
     for (j = 0; j < D / 2; j++) for (i = 0; i < W / 2; i++) {
       x = i * 2 + R() * 2; z = j * 2 + R() * 2; var h = height(x, z), n = zone(x, z), rim = z < 17 || z > 86 || x < 5 || x > W - 5, by = z < 72 && (x < 8 || x > W - 8), p = z > 70 && z < 87 ? 0 : rim ? 0.86 : by ? 0.6 : { woods: 0.52, falls: 0.10, ruin: 0.05, bloom: 0.02, lake: 0.05, open: 0.055 }[n];
       if (R() > p || !dry(x, z, 1.3) || !flat(x, z, 0.7) || arena(x, z, 1.4) || Math.hypot(x - 22.6, z - 24.6) < 5 || Math.hypot(x - 31.5, z - 60.6) < 4 || Math.hypot(x - 108.5, z - 24) < 7) continue;
-      if (z < 40 && Math.abs(x - 66) < 7 && !rim) continue;                                          // 滝の前は、何も立てない
+      if (z < 40 && Math.abs(x - 66) < 7 && !rim || n === 'ruin' && ruin(x, z)) continue;                                          // 滝の前は、何も立てない
       put(pick(n === 'woods' || rim && x < 92 ? ['pineA', 'pineB', 'pineC', 'pineA', 'elm', 'oak'] : n === 'ruin' || rim && z < 40 ? ['gold', 'amber', 'gold', 'pineB'] : n === 'falls' ? ['pineA', 'pineB', 'elm'] : n === 'lake' ? ['ash', 'elm'] : ['oak', 'ash', 'elm', 'ash']), x, z, 0.9, 0.5, true);
     }
     /* 手前（南）の端は、背の低い茂みと岩だけで囲う。高い木を立てると、その向こうの広場が隠れる */
-    for (i = 0; i < 150; i++) { x = R() * W; z = 78.5 + R() * 8; if (dry(x, z, 0.7)) put(x < 48 ? pick(['bushP', 'bushA', 'bushP']) : pick(['bushA', 'bushB', 'bushC', 'rockA']), x, z, 0.4, 0.45, true); }
-    for (i = 0; i < 300; i++) { x = R() * W; z = 15 + R() * 62; n = zone(x, z); if (dry(x, z, 0.7) && flat(x, z, 0.5) && !arena(x, z, 0.6) && (n !== 'bloom' || R() < 0.5)) put(n === 'woods' ? pick(['bushC', 'bushC', 'bushA']) : n === 'bloom' ? 'bushP' : pick(['bushA', 'bushB', 'bushB']), x, z, 0.4, 0.45, true); }
-    for (i = 0; i < 170; i++) { x = R() * W; z = 15 + R() * 64; n = zone(x, z); if (dry(x, z, 0.6) && flat(x, z, 0.4) && !arena(x, z, 0.5) && n !== 'bloom') { var k = pick(['rockA', 'rockB', 'rockB', 'rockC']); put(n === 'ruin' ? 'block' : k, x, z, 0, k === 'rockC' ? 0.9 : k === 'rockA' ? 0.65 : 0.45, true); } }
+    for (i = 0; i < 150; i++) { x = R() * W; z = 78.5 + R() * 8; if (dry(x, z, 0.7) && clear(x, z, 0.75)) put(x < 48 ? pick(['bushP', 'bushA', 'bushP']) : pick(['bushA', 'bushB', 'bushC', 'rockA']), x, z, 0.4, 0.45, true); }
+    for (i = 0; i < 300; i++) { x = R() * W; z = 15 + R() * 62; n = zone(x, z); if (dry(x, z, 0.7) && flat(x, z, 0.5) && !arena(x, z, 0.6) && (n !== 'bloom' || R() < 0.5) && clear(x, z, 0.75)) put(n === 'woods' ? pick(['bushC', 'bushC', 'bushA']) : n === 'bloom' ? 'bushP' : pick(['bushA', 'bushB', 'bushB']), x, z, 0.4, 0.45, true); }
+    for (i = 0; i < 170; i++) { x = R() * W; z = 15 + R() * 64; n = zone(x, z); if (dry(x, z, 0.6) && flat(x, z, 0.4) && !arena(x, z, 0.5) && n !== 'bloom') { var k = pick(['rockA', 'rockB', 'rockB', 'rockC']); var kr = n === 'ruin' ? 0.8 : k === 'rockC' ? 1.1 : k === 'rockA' ? 0.8 : 0.5; if (clear(x, z, kr + 0.4)) put(n === 'ruin' ? 'block' : k, x, z, 0, kr, true); } }
     /* 草と花。場所ごとに種類を変え、むらの濃い所へ寄せる。戦う広場の中は、低い草だけを少し */
     var GRASS = { open: ['tuftA', 'tuftB', 'tuftC', 'tuftB'], woods: ['fern', 'tuftD', 'fern', 'tuftD', 'tuftC'], bloom: ['tuftA', 'tuftC'], lake: ['tuftB', 'wheat', 'tuftA'], ruin: ['tuftA', 'wheat', 'tuftC'], falls: ['tuftD', 'fern', 'tuftA'] };
     for (i = 0; i < 5200; i++) { x = R() * W; z = 9 + R() * 80; n = zone(x, z); var g = noise(x / 3.4 + 7, z / 2.6); if (!dry(x, z, 0.15) || !flat(x, z, 0.3) || g < 0.40 && R() < 0.8) continue; if (n === 'ruin' && ruin(x, z) && R() < 0.72) continue; if (arena(x, z, 0) && R() < 0.72) continue; put(arena(x, z, 0) ? pick(['tuftC', 'tuftA']) : pick(GRASS[n]), x, z, 0.35, 0, false); }
@@ -366,6 +395,7 @@ var Field = (function () {
       if (!p[4]) return; var r = p[4]; for (var j = Math.floor((p[2] - r) * CELL); j <= (p[2] + r) * CELL; j++) for (var i = Math.floor((p[1] - r) * CELL); i <= (p[1] + r) * CELL; i++) if (i >= 0 && j >= 0 && i < GW && j < GD && Math.hypot((i + 0.5) / CELL - p[1], (j + 0.5) / CELL - p[2]) < r + 0.1) walk[j * GW + i] = 0;
     });
     [106.5, 110.5].forEach(function (x) { for (var i = -1; i < 1; i++) for (var j = -1; j < 1; j++) walk[cellOf(x + i * 0.5, 28.6 + j * 0.5)] = 0; });      // 門の両足
+    RAMPS.forEach(function (r) { for (var z = r[2] + 1.25; z < r[3] - 0.5; z += 0.5) { walk[cellOf(r[0] - 0.25, z)] = 0; walk[cellOf(r[1] + 0.25, z)] = 0; } });      // 階段の両わきの石
   })();
 
   /* ===== 光の地図 =====
@@ -374,6 +404,8 @@ var Field = (function () {
   function bake(dir) {
     var out = new Uint8Array(FW * FD * 4), H = new Float32Array(FW * FD), i, j, k, x, z, L = Math.hypot(dir[0], dir[1]), ux = dir[0] / L, uz = dir[1] / L;
     for (j = 0; j < FD; j++) for (i = 0; i < FW; i++) H[j * FW + i] = height((i + 0.5) / FINE, (j + 0.5) / FINE);
+    /* 石段の両わきの手すり（rittai.js）も、影を作り、光を受ける */
+    RAMPS.forEach(function (r) { if (!r[5]) return; for (var j = Math.floor(r[2] * FINE); j < r[3] * FINE; j++) for (var i = Math.floor((r[0] - 0.5) * FINE); i < (r[1] + 0.5) * FINE; i++) { var x = (i + 0.5) / FINE, z = (j + 0.5) / FINE; if (x < r[0] || x > r[1]) H[j * FW + i] = height((r[0] + r[1]) / 2, z) + 0.3; } });
     function at(x, z) { return H[clamp(Math.floor(z * FINE), 0, FD - 1) * FW + clamp(Math.floor(x * FINE), 0, FW - 1)]; }
     /* 林の濃さ。木のまわりを丸く足し合わせる */
     var shade = new Float32Array(FW * FD); props.forEach(function (p) {
@@ -384,7 +416,7 @@ var Field = (function () {
       for (s = 0.3; s < 7; s += 0.3) { var up = s / L, d = at(x - ux * s, z - uz * s) - h - up; if (d > 0) { sun = 0; break; } if (d > -0.18) sun = Math.min(sun, -d / 0.18); if (up > 5) break; }
       for (s = 0; s < 8; s++) { var c = [[0.5, 0], [-0.5, 0], [0, -0.5], [0.4, -0.4], [-0.4, -0.4], [0, -1.1], [0.9, 0], [-0.9, 0]][s]; ao += clamp(at(x + c[0], z + c[1]) - h, 0, 1.6); }
       var leaf = Math.min(0.92, shade[k]), gap = noise(x / 1.15 + 9, z / 0.95) * 0.65 + noise(x / 0.5, z / 0.42 + 31) * 0.35; leaf *= 1 - smooth((gap - 0.56) / 0.10) * 0.85;      // 葉のすき間から落ちる光
-      out[k * 4] = 255 * sun * (1 - leaf); out[k * 4 + 1] = 255 * (1 - Math.min(0.55, ao * 0.085)) * (1 - Math.min(0.30, shade[k] * 0.22)); out[k * 4 + 3] = 255;
+      out[k * 4] = 255 * sun * (1 - leaf); out[k * 4 + 1] = 255 * (1 - Math.min(0.42, ao * 0.085)) * (1 - Math.min(0.30, shade[k] * 0.22)); out[k * 4 + 3] = 255;
     }
     return out;
   }
@@ -430,6 +462,6 @@ var Field = (function () {
     while (list.length) { var c = list.pop(); [c - 1, c + 1, c - GW, c + GW].forEach(function (n) { if (n >= 0 && n < GW * GD && !seen[n] && linked(c, n)) { seen[n] = 1; list.push(n); } }); }
     for (var i = 0; i < seen.length; i++) if (!seen[i]) walk[i] = 0;
   })();
-  return { W: W, D: D, GW: GW, GD: GD, CELL: CELL, PPU: PPU, FW: FW, FD: FD, WATER: WATER, STEP: STEP, FALLS: FALLS, BRIDGES: BRIDGES, PLACES: PLACES, LAKE: LAKE, top: top, water: water, road: road, props: props, lamps: lamps, beams: beams, start: start,
+  return { W: W, D: D, GW: GW, GD: GD, CELL: CELL, PPU: PPU, FW: FW, FD: FD, WATER: WATER, STEP: STEP, FALLS: FALLS, BRIDGES: BRIDGES, RAMPS: RAMPS, STAIRS: STAIRS, tread: tread, PLACES: PLACES, LAKE: LAKE, top: top, water: water, road: road, props: props, lamps: lamps, beams: beams, start: start,
     height: height, base: function (z) { return base(z) * STEP; }, bridge: bridge, zone: zone, built: function (x, z) { return ruin(x, z - 0.3) && z > 27; }, waterAt: function (x, z) { return fine(water, x, z); }, riverX: riverX, riverR: riverR, noise: noise, hash: hash, walkable: function (x, z) { return !!walk[cellOf(x, z)]; }, route: route, straight: clear, paintGround: paintGround, paintCliff: paintCliff, pack: pack, bake: bake };
 })();

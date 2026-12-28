@@ -26,8 +26,8 @@ var Motion = (function () {
   /* ===== 1. 素手の共通の動き。全員同じ ===== */
   var FREE = {
     /* 待機。ひざを伸ばしてまっすぐ立ち、腕は力を抜いて下ろす。動くのは息をする胸と、それに乗る頭と腕だけ。脚と腰は動かさない */
-    stand0: { still: true, hip: [-0.6, 13.75], lean: 5, head: [0.6, 0], feet: { near: [-2.5, 1.9, 0, 0, 54], far: [2.3, -1.6, 0, 0, 14] }, n: [-4.4, 6.0, 11.4], f: [6.0, -3.8, 11.6] },
-    stand1: { still: true, hip: [-0.6, 13.75], lean: 4, head: [0.6, 0], puff: 1.0, feet: { near: [-2.5, 1.9, 0, 0, 54], far: [2.3, -1.6, 0, 0, 14] }, n: [-4.7, 6.2, 12.2], f: [6.2, -4.0, 12.4] },
+    stand0: { still: true, hip: [-0.6, 13.75], lean: 5, head: [0.6, 0], feet: { near: [-2.9, 1.9, 0, 0, 54], far: [2.4, -1.6, 0, 0, 14] }, n: [-3.4, 5.4, 11.0], f: [4.4, -3.9, 11.9] },
+    stand1: { still: true, hip: [-0.6, 13.75], lean: 4, head: [0.6, 0], puff: 1.0, feet: { near: [-2.9, 1.9, 0, 0, 54], far: [2.4, -1.6, 0, 0, 14] }, n: [-3.7, 5.6, 11.8], f: [4.6, -4.1, 12.7] },
     /* パンチ: 後ろ足へ体重を乗せ、手前の拳を引く → 腰と肩を回し、体ごと1発だけ打ち抜く */
     load:   { still: true, hip: [-1.9, 12.0], lean: 7, twist: 14, head: [0, 1], feet: { near: [-4.4, 2, 0, 0, 58], far: [2.8, -1.5, 0, 0, 12] }, n: [-6.4, 5.6, 16.2], f: [6.4, -2.4, 17.4] },
     straight:  { still: true, yaw: 20, hip: [3.0, 11.2], lean: 20, twist: -22, head: [1, 0], feet: { near: [-5.8, 2, 1.9, 46, 24], far: [6.8, -1.5, 0, 0, 5] }, n: [15.6, 2, 17.6], f: [0.2, -5, 14.6] },
@@ -41,9 +41,9 @@ var Motion = (function () {
     fold:   { yaw: 32, hip: [1.8, 12.9], lean: 3, twist: 8, head: [0, 0], feet: { near: [6.2, 2.4, 7.4, -12, 18], far: [2.2, -1.6, 0.2, 4, 30] }, n: [-4.0, 6.2, 15.2], f: [6.8, -2.8, 18.4] },
     /* ひるみ（打たれた時）。胸から後ろへ押され、頭と腕が遅れて付いてくる → 後ろ足で踏みとどまり、腰を落とす → 前へ戻る。
        足は手前の足だけを後ろへ引き、奥の足は動かさない。居場所も動かない。目は閉じない（まばたきの絵は無い） */
-    flinch:  { still: true, yaw: 48, hip: [-1.8, 12.9], lean: -9, twist: 10, head: [-0.6, 0.2], feet: { near: [-4.4, 2, 0.8, 16, 56], far: [2.3, -1.6, 0.8, -14, 14] }, n: [-0.8, 6.6, 15.8], f: [6.4, -3.6, 17.2] },
-    flinch1: { still: true, yaw: 48, hip: [-2.5, 12.2], lean: -4, twist: 12, head: [0.8, 1.2], feet: { near: [-5.4, 2, 0, 0, 58], far: [2.3, -1.6, 0.3, -6, 14] }, n: [-2.0, 6.8, 14.4], f: [5.4, -3.8, 15.6] },
-    brace:   { still: true, yaw: 44, hip: [-1.6, 12.4], lean: 10, twist: 6, head: [1.2, 1.0], feet: { near: [-5.4, 2, 0, 0, 58], far: [2.3, -1.6, 0, 0, 14] }, n: [-3.4, 6.4, 12.4], f: [6.4, -3.6, 13.4] }
+    flinch:  { yaw: 50, hip: [-2.6, 12.6], lean: -9.5, twist: 14, head: [-2.2, 0.6], feet: { near: [-4.6, 2, 0.6, 12, 56], far: [2.4, -1.6, 1.0, -18, 14] }, n: [1.4, 7.0, 14.0], f: [6.4, -4.4, 18.4] },
+    flinch1: { yaw: 50, hip: [-3.6, 11.5], lean: -6, twist: 15, head: [1.6, 1.8], feet: { near: [-6.4, 2, 0, 0, 58], far: [2.4, -1.6, 0.5, -10, 14] }, n: [-0.6, 7.2, 13.2], f: [5.0, -4.2, 15.8] },
+    brace:   { still: true, yaw: 44, hip: [-2.4, 11.7], lean: 15, twist: 6, head: [1.6, 1.4], feet: { near: [-6.4, 2, 0, 0, 58], far: [2.4, -1.6, 0, 0, 14] }, n: [-2.6, 6.6, 11.8], f: [6.0, -3.8, 12.6] }
   };
 
   /* ===== 2. 片手の武器を振る姿勢（剣・短剣の土台。人ごとの違いは、その人のファイルの battle.pose に書く） =====
@@ -58,7 +58,7 @@ var Motion = (function () {
      足: 引く時に動くのは奥の足だけ、踏み込む時に動くのは手前の足だけ。もう片方は地面に着けたまま動かさない（両方動かすと、足がすべって見える） */
   var BACK = [-5.0, -1.5, 0, 0, 14];
   var ARMED = {
-    raise: { still: true, hip: [-1.6, 12.8], lean: 3, twist: 8, feet: { near: [-0.6, 2, 0, 0, 44], far: BACK }, o: [6.6, -1.6, 15.6], w: [-4.2, 5.4, 20.6], weapon: [-18] },
+    raise: { still: true, hip: [-1.6, 12.8], lean: 3, twist: 8, feet: { near: [-0.6, 2, 0, 0, 44], far: BACK }, o: [6.6, -1.6, 15.6], w: [-6.6, 5.0, 18.2], weapon: [-40] },
     coil:  { still: true, hip: [-2.7, 11.9], lean: -1, twist: 16, feet: { near: [0.2, 2, 0.6, 14, 34], far: BACK }, o: [7.4, -1.4, 17.2], w: [-6.4, 4.6, 22.6], weapon: [-58] },
     coil1: { still: true, hip: [-3.1, 11.5], lean: -3, twist: 19, feet: { near: [0.4, 2, 0.8, 18, 32], far: BACK }, o: [7.6, -1.4, 17.4], w: [-7.2, 4.4, 22.6], weapon: [-70] },
     drive: { hip: [0.0, 11.7], lean: 8, twist: 10, head: [1, 0], feet: { near: [5.4, 2, 1.8, -10, 20], far: [-5.0, -1.5, 0.6, 14, 12] }, o: [6.4, -2.4, 16.4], w: [-4.6, 5.2, 23.4], weapon: [-74] },
@@ -113,7 +113,7 @@ var Motion = (function () {
      down を 0.5 より小さくすると、両足が浮く瞬間ができて、跳ねて進んで見える。走りでも 0.5 より小さくしない。
      time 1周の秒 / down 着いている割合 / ahead,behind 着く所と離れる所 / hip 腰の高さと上下 */
   var GAIT = {
-    walk: { time: 0.88, down: 0.60, ahead: 6.0, behind: 6.0, hip: 13.2, bob: 0.55, low: 0.07, lean: 6, arm: 4.8, twist: 6, yaw: 36, head: [0, 0] },
+    walk: { time: 0.88, down: 0.60, ahead: 6.5, behind: 6.5, hip: 13.1, bob: 0.65, low: 0.07, lean: 6, arm: 4.3, twist: 6, yaw: 36, head: [0, 0] },
     run:  { time: 0.48, down: 0.50, ahead: 5.8, behind: 8.6, hip: 12.6, bob: 0.9, low: 0.10, lean: 17, arm: 5.0, twist: 11, yaw: 28, head: [1, 0.4] }
   };
   function speed(kind, ch) { var g = GAIT[kind]; if (ch && ch.ride) return ch.ride.marks[kind] * Pose.WHEEL.step / g.time / 16; return (g.ahead + g.behind) / (g.down * g.time) / 16 * (ch && ch.slim ? ch.slim.step : 1); }     // 1秒に進む距離（舞台の単位）
@@ -176,7 +176,7 @@ var Motion = (function () {
     var hip = g.hip - g.bob * Math.cos(4 * Math.PI * (ph - g.low)), low = hip + B.LEN.spine - 9.6;
     /* 腕は同じ側の脚と逆に振る。歩く時は振り子、走る時はひじを曲げたまま。前では拳が胸の高さへ上がり、後ろでは腰の横に来る */
     function hand(s, side) {
-      if (!run) return at(0.4 + s * g.arm, sh + 1.2, low + Math.abs(s) * 1.0 + Math.max(0, s) * 1.4, side);
+      if (!run) return at(0.2 + s * g.arm, sh + 1.0 - Math.max(0, s) * 1.2, low - 0.7 + Math.abs(s) * 0.7 + Math.max(0, s) * 0.8, side);
       return at(1.9 + s * g.arm, sh + 0.9 - Math.max(0, s) * 2.6, low + 3.7 + s * 3.4 + Math.max(0, s) * 1.6, side);
     }
     return tall({ yaw: yaw, look: d > 0 ? YAW : 180 - YAW, twist: g.twist * c, lean: g.lean, hip: [0, hip, 0], head: [g.head[0] * d, g.head[1]],

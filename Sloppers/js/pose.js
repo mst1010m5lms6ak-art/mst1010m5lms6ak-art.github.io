@@ -168,9 +168,10 @@ var Pose = (function () {
       if (chest && m[2] > 20 && m[1] - K.head[1] > 0.5) return 'top';
       return q[1] > -1.5 || chest ? 'front' : 'back';
     }
-    function fingers(H, glove) {
-      /* 拳は3×3。実際より大きくすると、小さい画面でも手の動きが読める */
-      var o = []; for (var y = -1; y < 2; y++) for (var x = -1; x < 2; x++) o.push([Math.round(H[0]) + x, Math.round(H[1]) + y, (glove || ch.glove || 'Ss')[x < 1 && y < 0 ? 0 : 1], x * 0.55, y * 0.5]);
+    function fingers(H, glove, rest) {
+      /* 握った拳は3×3。実際より大きくすると、小さい画面でも手の動きが読める。
+         腕を下へ垂らしている時だけは、力を抜いた手（横2×縦3）にする。いつも拳だと、棒の先に玉が付いた人形に見える */
+      var o = [], calm = rest && !K.dir && !ch.ride; for (var y = -1; y < 2; y++) for (var x = calm ? 0 : -1; x < 2; x++) o.push([(calm ? Math.floor(H[0]) : Math.round(H[0])) + x, Math.round(H[1]) + y, (glove || ch.glove || 'Ss')[x < 1 && y < 0 ? 0 : 1], x * 0.55, y * 0.5]);
       return { dots: o };
     }
     function limbOf(A, hand) {
@@ -183,7 +184,7 @@ var Pose = (function () {
       /* 肩当て。肩からひじの半分までをおおう、丸い金具 */
       if (arms.pad) groups[g1].push({ y: (A.S[1] + A.E[1]) / 2, k: 0.5, part: rod([[S[0], S[1] - 0.4], [S[0] + (E[0] - S[0]) * 0.36, S[1] + (E[1] - S[1]) * 0.36]], arms.pad, [2.2, 1.9]), o: { shape: 'limb', dim: dim, cast: 'down', edge: 'down', grp: 'pad' + hand } });
       groups[g2].push({ y: y, k: 1, part: rod([E, H], arms.lo, [r, r * 0.9]), o: { shape: 'limb', dim: dim, cast: 'all', edge: 'all', grp: 'arm' + hand } });
-      groups[g2].push({ y: y, k: 3, part: fingers(H, arms.glove), o: { shape: 'limb', dim: dim, edge: 'all', grp: 'arm' + hand } });
+      groups[g2].push({ y: y, k: 3, part: fingers(H, arms.glove, A.E[2] - A.H[2] > 4.2), o: { shape: 'limb', dim: dim, edge: 'all', grp: 'arm' + hand } });
       return { layer: g2, y: y, H: H, H3: A.H };
     }
     /* R は武器の手、Lf はもう一方の手 */
@@ -212,7 +213,7 @@ var Pose = (function () {
       var pts = q.at.map(function (a, i) {
         var head = q.on === 'head', up = head || a[2] > 15, F = head ? B.frame(p.look, 0) : up ? K.chestFrame : K.pelvisFrame, v = B.add(B.add(B.add(head ? K.head : up ? K.chest : K.hip, F.f, a[0]), F.r, a[1]), F.u, a[2] - (up ? 19 : 12.5));
         if (q.sway) { v[0] += (head && flow * d > 0 ? 0.25 : 1) * flow * i * 0.75 * (+q.sway);      // 結んだ髪は、前へはほとんど回り込まない（頭の裏に消えるため）
-          v[2] += Math.min(3, Math.abs(flow) * i * 0.45) + Math.max(0, hem[1]) * i * 0.6 + (fr.wave || 0) * Math.sin((fr.beat || 0) - i * 1.7) * i * 0.8; }
+          v[2] += (Math.min(3, Math.abs(flow) * i * 0.45) + Math.max(0, hem[1]) * i * 0.6 + (fr.wave || 0) * Math.sin((fr.beat || 0) - i * 1.7) * i * 0.8) * (q.lift === undefined ? 1 : q.lift); }
         return v;
       });
       var a = pts[0], b = pts[pts.length - 1], my = (a[1] + b[1]) / 2 - (q.at[0][2] > 15 ? C[1] : K.hip[1]);

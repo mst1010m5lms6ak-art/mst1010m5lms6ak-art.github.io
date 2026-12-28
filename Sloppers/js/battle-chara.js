@@ -36,7 +36,7 @@
     type: 'staff', far: true, speed: 15,
     weapon: { grip: [2, 15], rows: ['..G..', '.GGg.', 'GGVgo', '.Ggo.', '.g.o.', '..l..'].concat(repeat('..l..', 18)) },
     pose: {
-      raise: { w: [-4.6, 5.2, 18.6], weapon: [-22] }, coil: { hip: [-2.4, 12.2], w: [-6.8, 4.4, 20.2], weapon: [-54] }, coil1: { hip: [-2.8, 11.9], w: [-7.4, 4.2, 20.2], weapon: [-64] },
+      raise: { w: [-6.8, 5.0, 16.8], weapon: [-46] }, coil: { hip: [-2.4, 12.2], w: [-6.8, 4.4, 20.2], weapon: [-54] }, coil1: { hip: [-2.8, 11.9], w: [-7.4, 4.2, 20.2], weapon: [-64] },
       drive: { hip: [-0.4, 12.0], lean: 4, w: [-5.0, 5.0, 21.4], weapon: [-62], feet: { near: [4.4, 2, 1.6, -8, 20], far: [-5.0, -1.5, 0.4, 10, 12] } },
       swing: { hip: [1.4, 11.8], lean: 9, w: [5.6, 5.6, 21.6], weapon: [6], feet: { near: [6.0, 2, 0, 0, 15], far: [-5.0, -1.5, 1.0, 24, 10] } },
       point: { still: true, yaw: 22, hip: [2.0, 11.6], lean: 11, twist: -14, head: [1, 0], feet: { near: [6.0, 2, 0, 0, 15], far: [-5.0, -1.5, 1.1, 28, 10] }, o: [-3.4, -4.8, 13], w: [12.2, 4, 16.6], weapon: [72] },
@@ -63,7 +63,7 @@
     type: 'greatsword', heavy: true,
     weapon: { two: 4, grip: [3, 24], rows: ['...V...', '..VVz..', '.VVvzz.'].concat(repeat('.VvzVz.', 18), ['.VvzVz.', 'GGGGggo', '...l...', '...l...', '...l...', '...l...', '...l...', '...l...', '..Ggo..']) },
     pose: {
-      raise: { hip: [-1.4, 12.4], lean: 5, twist: 6, w: [-2.4, 5.6, 18.6], weapon: [-26] },
+      raise: { hip: [-1.4, 12.4], lean: 3, twist: 8, w: [-5.0, 5.6, 17.4], weapon: [-46] },
       coil:  { hip: [-2.8, 11.6], lean: -2, twist: 14, w: [-5.6, 5.4, 19.8], weapon: [-58] }, coil1: { hip: [-3.3, 11.1], lean: -5, twist: 17, w: [-6.2, 5.2, 19.6], weapon: [-72] },
       drive: { hip: [0.0, 11.6], lean: 6, twist: 10, w: [-4.0, 5.4, 21.6], weapon: [-76] },
       swing: { hip: [1.8, 11.2], lean: 14, w: [5.4, 5.0, 22.4], weapon: [12] },

@@ -3,7 +3,7 @@
    ここにある光は、背景の一部（日の光、雲の影、街灯、水の照り返し）だけ。攻撃の効果は何も描かない。
 
    軽くする工夫
-     ・草木は1枚の絵に詰め、奥から手前の順に並べて置いておく。人の前と後ろの、2回だけで全部描ける
+     ・草木は1枚の絵に詰め、奥から手前の順に並べて置いておく。人と敵の間で区切るだけで、数回で全部描ける
      ・地形は、同じ高さで続くますを横につないでから1回で描く
      ・ぼかしは縦横半分の絵で作り、最後に混ぜる
      ・描く細かさに上限を付け、それでも遅い端末では、測りながら自動で下げる
@@ -60,7 +60,8 @@ var Stage = (function () {
     '  p += vec3(s * box.x + d.x * y + sway, 0.03, -d.x * d.y * 0.35 * box.x * s + d.y * y); }' +
     ' else { p.x += s * box.x + sway; p.y += y * tall; if (mode == 2) p.y = 2.0 * wet - p.y; }' +
     ' w = p; base = at.xyz; self = box.w; gl_Position = vp * vec4(p, 1.0);' +
-    ' if (mode == 0) { gl_Position.z -= 0.0012 * gl_Position.w; if (at.z > who.y + 0.3 && at.z < who.y + 9.0 && box.y > 1.4 && box.x > 0.6) gap = 0.0; }' +
+    // 自分で光る割合（box.w）が 0 か 2 なら草木や街灯、その間なら人と敵。敵は、人が真後ろに隠れた時だけ全体を薄くする
+    ' if (mode == 0) { gl_Position.z -= 0.0012 * gl_Position.w; bool thing = box.w < 0.01 || box.w > 1.5; if (at.z > who.y + 0.3 && at.z < who.y + 9.0) { if (thing) { if (box.y > 1.4 && box.x > 0.6) gap = 0.0; } else if (at.z < who.y + 1.6) str = mix(0.55, 1.0, smoothstep(0.6, 1.1, abs(at.x - who.x))); } }' +
     ' }';
   var CARD_FS = HEAD + 'in vec2 v; in vec3 w; flat in vec3 base; flat in float self; in float gap, str; out vec4 o; uniform sampler2D t, nt; uniform vec2 size, spot; uniform vec3 sunDir, tint; uniform float dark, round, hole; uniform int mode;' + LIGHT + CRISP +
     'void main(){ vec2 q = v; if (mode == 2) q.x += floor(sin(floor(w.y * 16.0) * 0.9 + clock * 2.2) * 0.9 + 0.5);' +
@@ -72,7 +73,7 @@ var Stage = (function () {
     ' vec3 l = amb + sun * ks * shade(base.xz) + vec3(1.0, 0.66, 0.30) * lamp(w) * kl; l = mix(l, vec3(1.0), min(self, 1.0) * step(self, 1.5));' +
     // 街灯の窓は、暗くなっても紙の色のまま光る
     ' if (self > 1.5 && c.r > 0.72 && c.r > c.b * 1.2) l = vec3(1.0 + glow * 0.25);' +
-    ' vec3 r = mist(min(c.rgb * l, vec3(c.a)), base.z, c.a); float a = 1.0;' +
+    ' vec3 r = mist(min(c.rgb * l, vec3(c.a)), base.z, c.a); float a = str;' +
     ' if (mode == 2) { r = mix(r, tint * c.a, 0.45); a = 0.42; }' +
     // 人の手前に来た木は、人のまわりだけ透かす
     ' else if (gap < 1.0) a = mix(0.16, 1.0, smoothstep(hole * 0.55, hole, distance(gl_FragCoord.xy, spot)));' +
@@ -175,7 +176,7 @@ var Stage = (function () {
 
     /* ===== 人の絵の置き場 =====
        使うコマだけをその場で描いて1枚の大きな絵へ書き足し、いっぱいになったら、いちばん長く使っていない所へ上書きする */
-    var BS = Pose.SIZE, COLS = 10, ROWS = 12, colorT = tex(BS.w * COLS, BS.h * ROWS, null), normalT = tex(BS.w * COLS, BS.h * ROWS, null), slots = [], place = {}, tick = 0;
+    var BS = Pose.SIZE, COLS = 10, ROWS = 16, MOST = 9, colorT = tex(BS.w * COLS, BS.h * ROWS, null), normalT = tex(BS.w * COLS, BS.h * ROWS, null), slots = [], place = {}, tick = 0;
     function cell(ch, clip, i, lid) {
       var k = ch.name + '|' + clip.key + '|' + i + '|' + lid, n = place[k]; tick++;
       if (n === undefined) {
@@ -189,7 +190,7 @@ var Stage = (function () {
       slots[n].used = tick; return [n % COLS * BS.w, Math.floor(n / COLS) * BS.h];
     }
     function forget() { slots = []; place = {}; }
-    var one = buffer(new Float32Array(12), gl.DYNAMIC_DRAW), full = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
+    var one = buffer(new Float32Array(24 * MOST), gl.DYNAMIC_DRAW), full = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
 
     /* ===== 画面の大きさ ===== */
     var fb = {}, size = [0, 0], scale = 1, cam = { x: F.start[0], y: 0, z: F.start[1], view: 12 };
@@ -241,12 +242,15 @@ var Stage = (function () {
     function row(b, from, to) { if (to <= from) return; gl.bindBuffer(gl.ARRAY_BUFFER, b); for (var i = 0; i < 3; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, from * 48 + i * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from); }
     function sheet(t, round) { use(0, t); gl.uniform2f(card.u.size, t.w, t.h); gl.uniform1f(card.u.round, round ? 1 : 0); }
 
-    /* me は { ch, clip, frame, lid, x, y 地面からの高さ, z } */
-    function render(me, dt) {
+    /* me は { ch, clip, frame, lid, x, y 地面からの高さ, z }。foes は敵の一覧で、書き方は me と同じ。画面に入る物だけを描く */
+    function render(me, dt, foes) {
       resize(); clock += dt; if (clock > 3600) clock -= 3600; L = lights();
-      var T = TIMES[time], g = F.height(me.x, me.z), c = cell(me.ch, me.clip, me.frame, me.lid), foot = BS.h - 1 - Dot.FOOT - BS.oy, half = cam.view / 2 / Math.sin(V.pitch), z0 = cam.z - half * 1.6 - 4, z1 = cam.z + half + 9;
-      var x = Math.round(me.x * PPU) / PPU, y = g + Math.round(me.y * PPU) / PPU, a = green.z, from = first(a, z0), to = first(a, z1), mid = first(a, me.z);
-      gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array([x, y, me.z, 0, BS.w / 2 / PPU, (BS.h - foot) / PPU, -foot / PPU, T.self, c[0], c[1], c[0] + BS.w, c[1] + BS.h]));
+      var T = TIMES[time], g = F.height(me.x, me.z), foot = BS.h - 1 - Dot.FOOT - BS.oy, half = cam.view / 2 / Math.sin(V.pitch), z0 = cam.z - half * 1.6 - 4, z1 = cam.z + half + 9;
+      var x = Math.round(me.x * PPU) / PPU, y = g + Math.round(me.y * PPU) / PPU, a = green.z, from = first(a, z0), to = first(a, z1), side = cam.view * size[0] / size[1] / 2 + 3;
+      /* 奥にいる順に並べ、草木と交互に描く。one の前半が姿、後半が影（地面に置く） */
+      var all = [me].concat((foes || []).filter(function (f) { return Math.abs(f.x - cam.x) < side && f.z > z0 && f.z < z1; }).slice(0, MOST - 1)).sort(function (p, q) { return p.z - q.z; }), N = all.length, data = new Float32Array(24 * N);
+      all.forEach(function (p, i) { var c = cell(p.ch, p.clip, p.frame, p.lid), h = F.height(p.x, p.z), v = [Math.round(p.x * PPU) / PPU, h + Math.round(p.y * PPU) / PPU, p.z, 0, BS.w / 2 / PPU, (BS.h - foot) / PPU, -foot / PPU, T.self, c[0], c[1], c[0] + BS.w, c[1] + BS.h]; p.ground = h; data.set(v, i * 12); v[1] = h; data.set(v, (N + i) * 12); });
+      gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb.main.f); gl.viewport(0, 0, size[0], size[1]); gl.stencilMask(255); gl.depthMask(true); gl.clearColor(T.far[0], T.far[1], T.far[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       use(3, fog); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); for (var i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 0); } gl.disableVertexAttribArray(2);
 
@@ -260,17 +264,17 @@ var Stage = (function () {
       gl.uniform1i(u.nt, 1); use(1, normalT); gl.uniform1f(u.wet, F.WATER); gl.uniform1f(u.tall, TALL); gl.uniform2f(u.dir, T.dir[0], T.dir[1]); gl.uniform1f(u.night, T.glow > 1 ? 1 : 0); gl.uniform3fv(u.sunDir, T.from); gl.uniform3fv(u.tint, T.water);
       gl.uniform2f(u.who, x, me.z); gl.uniform2f(u.spot, (s[0] + 1) / 2 * size[0], (s[1] + 1) / 2 * size[1]); gl.uniform1f(u.hole, size[1] / cam.view * 2.3);
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.stencilFunc(gl.EQUAL, 128, 128); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.uniform1i(u.mode, 2);
-      sheet(atlas); row(mirror.b, first(mirror.z, z0), first(mirror.z, z1)); if (g < 1) { sheet(colorT, true); row(one, 0, 1); }
+      sheet(atlas); row(mirror.b, first(mirror.z, z0), first(mirror.z, z1)); sheet(colorT, true); all.forEach(function (p, i) { if (p.ground < 1) row(one, i, i + 1); });
       gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
 
       gl.disable(gl.BLEND); for (i = 0; i < 3; i++) gl.vertexAttribDivisor(i, 0); gl.disableVertexAttribArray(2); gl.useProgram(land.p); shape(extra, atlas); gl.enable(gl.BLEND);
       /* 影: 同じ絵を地面に寝かせる。重なった所が二重に暗くならないよう、1画素1回だけ塗る */
       gl.enableVertexAttribArray(2); for (i = 0; i < 3; i++) gl.vertexAttribDivisor(i, 1); gl.useProgram(card.p);
       gl.enable(gl.STENCIL_TEST); gl.stencilMask(127); gl.stencilFunc(gl.EQUAL, 0, 127); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.depthMask(false); gl.uniform1i(u.mode, 1); gl.uniform1f(u.dark, T.shadow);
-      sheet(colorT); gl.bindBuffer(gl.ARRAY_BUFFER, one); gl.bufferSubData(gl.ARRAY_BUFFER, 4, new Float32Array([g])); row(one, 0, 1); gl.bufferSubData(gl.ARRAY_BUFFER, 4, new Float32Array([y]));
+      sheet(colorT); row(one, N, 2 * N);
       sheet(atlas); row(solid.b, first(solid.z, z0 + 4), first(solid.z, z1)); gl.disable(gl.STENCIL_TEST); gl.depthMask(true);
 
-      gl.uniform1i(u.mode, 0); sheet(atlas); row(green.b, from, Math.max(from, mid)); sheet(colorT, true); row(one, 0, 1); sheet(atlas); row(green.b, Math.max(from, mid), to);
+      gl.uniform1i(u.mode, 0); all.forEach(function (p, i) { var m = Math.max(from, first(a, p.z)); if (m > from) { sheet(atlas); row(green.b, from, m); from = m; } sheet(colorT, true); row(one, i, i + 1); }); sheet(atlas); row(green.b, from, to);
 
       /* ぼかし。半分の大きさで横と縦に1回ずつ、もう1回重ねて広げる */
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.vertexAttribDivisor(0, 0); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_STENCIL_ATTACHMENT]);

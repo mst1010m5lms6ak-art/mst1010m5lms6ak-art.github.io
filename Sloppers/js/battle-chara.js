@@ -42,7 +42,7 @@
     type: 'staff', far: true, speed: 15,
     weapon: { grip: [2, 15], rows: ['..G..', '.GGg.', 'GGVgo', '.Ggo.', '.g.o.', '..l..'].concat(repeat('..l..', 18)) },
     pose: {
-      windup: { w: [-1.6, -4.6, 15.8], weapon: [-84] }, windup1: { w: [-3.0, -4.8, 14.2], weapon: [-100] }, swing: { weapon: [16] },
+      windup: { w: [-1.6, -4.6, 15.8], weapon: [-84] }, windup1: { w: [-3.0, -4.8, 14.2], weapon: [-100] }, swing: { w: [11, -3, 20.5], weapon: [16] },
       point: POINT, point1: Object.assign({}, POINT, { hip: [2.5, 11.7], w: [12.2, -2, 16.4], weapon: [70] }),
       /* クリティカル: 両足をそろえて杖を高く掲げる → 大きく前へ振り下ろし、低い姿勢で指す */
       cast: Object.assign({}, POINT, { hip: [2.9, 10.4], lean: 17, feet: { near: [-6.4, 2, 1.6, 42, 45], far: [7, -1.5, 0, 0, 5] }, w: [12.8, -2, 15.4], weapon: [80] }),
@@ -53,7 +53,7 @@
       soft: { still: true, hip: [0.8, 10.2], lean: 15, twist: 4, head: [1, 1], feet: { near: [-4.0, 2, 0.8, 22, 50], far: [3.6, -1.5, 0, 0, 10] }, o: [-4.0, 5.8, 14], w: [10.6, -2, 13], weapon: [72], lid: 0 }
     },
     right: {
-      windup: { weapon: [-30] }, windup1: { w: [-7.0, 4.4, 20.4], weapon: [-60] }, swing: { weapon: [18] },
+      windup: { weapon: [-30] }, windup1: { w: [-7.0, 4.4, 20.4], weapon: [-60] }, swing: { w: [6.4, 5.5, 21], weapon: [18] },
       point: { yaw: 20, twist: -14, w: [11.8, 4, 17.2], o: [-3.4, -4.8, 13], feet: { near: [5.6, 2, 0, 0, 16], far: [-4.4, -1.5, 1.0, 28, 10] } },
       point1: { yaw: 19, twist: -16, w: [12.0, 4, 16.4], o: [-3.4, -4.8, 13], feet: { near: [5.6, 2, 0, 0, 16], far: [-4.4, -1.5, 1.0, 28, 10] } },
       cast: { yaw: 18, twist: -17, w: [12.6, 4, 15.4], o: [-3.6, -4.8, 13], feet: { near: [6.8, 2, 0, 0, 14], far: [-5.0, -1.5, 1.5, 38, 8] } },

@@ -47,7 +47,7 @@ h2{font-size:17px;font-weight:600;margin:0}
 <body>
 <canvas id="field" aria-label="野原。触った所へ歩きます"></canvas>
 <div id="mark"></div>
-<p id="hint" hidden>触った所へ歩きます。押したまま動かすと付いて来ます。</p>
+<p id="hint" hidden>触った所へ歩きます。押したまま動かすと付いて来ます。<br>敵を触ると、打てる所まで歩いて向き合います。</p>
 <div id="times" class="ink" role="group" aria-label="時刻" hidden>
   <button data-t="day" aria-pressed="true">昼</button><button data-t="dusk" aria-pressed="false">夕</button><button data-t="night" aria-pressed="false">夜</button>
 </div>
@@ -78,6 +78,9 @@ h2{font-size:17px;font-weight:600;margin:0}
 <script src="js/chara-kishi.js"></script>
 <script src="js/chara-yubin.js"></script>
 <script src="js/chara-bike.js"></script>
+<script src="js/teki.js"></script>
+<script src="js/teki-slime.js"></script>
+<script src="js/atari.js"></script>
 <script src="js/field.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/walk.js"></script>

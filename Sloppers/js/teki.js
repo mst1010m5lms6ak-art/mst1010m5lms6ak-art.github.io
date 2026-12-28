@@ -1,0 +1,59 @@
+/* 敵の共通の道具。敵は1匹につき1つのファイル（js/teki-名前.js）に全部書き、TEKI に足す。
+   新しい敵の作り方は 描き方の手引き.md の18章。見本は teki-slime.js。
+
+   1匹に書く物
+     name, monster: true
+     size    { wide, tall } 立っている時の、体の横幅と高さ（ドット）。当たりの計算（atari.js）も、この横幅を使う
+     colors  人と同じ書き方の色
+     rest    姿勢の数字の、普段の値
+     moves   決めの姿勢。rest から変える数字だけを書く。数字の名前は自由（up 浮く高さ、shut 目を閉じる、だけは共通）
+     soft    ばねで遅れて揺れる数字
+     clips   stand 待機 / move 移動 / attack 攻撃 / hurt 当たった / down 倒れて起きる。keys は [秒, 姿勢の名前]。
+             move の go は [進み始め, 進み終わり, 進む距離（16ドットで1）]。attack の marks.hit は当たる瞬間。
+             step は、その間に足や羽を動かす回数。layers の m.step が 0 からその数まで増える
+     layers  function (m, limb, left)。その時の数字 m から、重ねる部品の一覧を返す。右向きだけを書く。左向きは自動で裏返る。left は左向きの時に true
+   決まり: 口・鼻・頬の点を描かない。火花・光・跡を描かない。光はいつも画面の左上から（裏返しても、丸みの影は自動で左上になる） */
+var TEKI = [];
+var Teki = (function () {
+  'use strict';
+  var GAIN = [0, -0.61, -0.40, 0.06, 0.55];                   // 段ごとの、面を光へ向ける割合（dot.js の段の切れ目に合わせてある）
+  var FOOT = 45.5;                                            // 地面。設計図の行で数えた、足の裏の線
+
+  /* 丸い体。ゼリー、袋、岩、玉、傘など。1ドットずつ、体の中の位置から文字と丸みを決める。
+     o.x 真ん中 / o.wide, o.tall 横幅と高さ / o.z 地面からの高さ / o.squash 縦の伸び（1 が普段。横は同じだけ逆に変わるので、面積が変わらない）
+     o.lean 上の端が前へ倒れる長さ / o.bulge 正なら下ぶくれ、負なら上ぶくれ / o.top 頭の平たさ（2 で丸、大きいほど箱に近い） / o.tuck 裾のすぼみ
+     o.letter(n, u) 文字を返す。n は左端 -1〜右端 1、u は下 0〜上 1（書かなければ全部 a）。'' を返した所は抜ける。影は丸みから自動で付く
+     o.tone(n, u) 透ける物・光る物だけに使う。丸みの影をやめて、明るさの段を 1（深い影）2（影）3（普段）4（明るい）で直接決める。
+                  o.left に layers の left を渡すと、n はいつも「画面の」左 -1〜右 1 になる
+     返り値の at(n, u) は、体の中の場所を [x, y] で返す。目や模様をここに置けば、体と一緒に伸び縮みする */
+  function blob(o) {
+    var s = o.squash || 1, H = o.tall * s, W = o.wide / 2 / s, lean = o.lean || 0, z0 = o.z || 0, top = o.top || 2.3, side = o.left ? -1 : 1, tuck = o.tuck === undefined ? 0.12 : o.tuck, dots = [];
+    function half(u) { var b = Math.max(0, 1 - u / 0.16); return W * Math.sqrt(Math.max(0, 1 - Math.pow(u, top))) * (1 - tuck * b * b) * (1 + (o.bulge || 0) * (1 - 2 * u)); }
+    function mid(u) { return o.x + lean * Math.pow(Math.max(0, u), 1.4); }
+    for (var y = Math.floor(FOOT - z0 - H); y <= FOOT - z0; y++) {
+      var u = (FOOT - z0 - y) / H; if (u <= 0 || u >= 1) continue; var w = half(u), c = mid(u);
+      for (var x = Math.ceil(c - w); x <= c + w; x++) {
+        var n = (x - c) / (w + 0.35), l = o.letter ? o.letter(n, u) : 'a'; if (!l) continue;
+        if (o.tone) { var g = GAIN[o.tone(n * side, u)]; dots.push([x, y, l, -0.643 * g * side, -0.766 * g]); }
+        else dots.push([x, y, l, n * 0.95, u > 0.34 ? -(u - 0.34) / 0.66 * 0.86 : (0.34 - u) / 0.34 * 0.5]);
+      }
+    }
+    return { dots: dots, at: function (n, u) { return [mid(u) + n * half(u), FOOT - z0 - u * H]; } };
+  }
+  /* 平たい物。羽、葉、花びら、ひれ、耳など。a 付け根 / b 先 / wide 一番広い所の幅 / belly 一番広い所（0 付け根〜1 先。書かなければ 0.62）
+     letter(t, n) 文字を返す。t は付け根 0〜先 1、n は幅の -1〜1。筋や縁の色に使う（書かなければ全部 a）。'' を返した所は抜ける */
+  function leaf(a, b, wide, letter, belly) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.max(1, Math.hypot(dx, dy)), ux = dx / L, uy = dy / L, k = Math.log(0.5) / Math.log(belly || 0.62), dots = [], R = Math.ceil(L + wide);
+    for (var y = Math.round(a[1]) - R; y <= a[1] + R; y++) for (var x = Math.round(a[0]) - R; x <= a[0] + R; x++) {
+      var t = ((x - a[0]) * ux + (y - a[1]) * uy) / L; if (t < 0 || t > 1) continue; var h = wide / 2 * Math.pow(Math.sin(Math.PI * Math.pow(t, k)), 0.7) + 0.6, n = ((x - a[0]) * -uy + (y - a[1]) * ux) / h; if (Math.abs(n) > 1) continue;
+      var l = letter ? letter(t, n) : 'a'; if (l) dots.push([x, y, l, -uy * n * 0.45, ux * n * 0.45 - 0.35]);
+    }
+    return { dots: dots };
+  }
+  /* 足の運び。step は m.step、n は何本目か（奇数と偶数で半歩ずれる）、long は歩幅。返り値 [前後のずれ, 上げる高さ]。step が無い時は [0, 0] */
+  function pace(step, n, long) { if (step === null) return [0, 0]; var a = 2 * Math.PI * (step + (n % 2) / 2); return [Math.cos(a) * long, Math.max(0, -Math.sin(a)) * long * 0.9]; }
+  /* 文字の設計図を、置きたい場所 p を真ん中にして置く */
+  function stick(rows, p) { return { x: Math.round(p[0] - (rows[0].length - 1) / 2), y: Math.round(p[1] - (rows.length - 1) / 2), rows: rows, shape: 'flat' }; }
+
+  return { blob: blob, leaf: leaf, stick: stick, pace: pace, FOOT: FOOT };
+})();

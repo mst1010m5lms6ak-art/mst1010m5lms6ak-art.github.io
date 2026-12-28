@@ -237,7 +237,7 @@ var Pose = (function () {
     legs.forEach(function (l, i) {
       if (i && ch.ride) bikeParts(ch, fr).forEach(function (q) { push(q[0], 'limb', q[1]); });      // またがっているので、車体は両脚の間
       function o() { return { dim: i ? 0 : 0.2, cast: i ? 'all' : '', edge: i ? 'all' : '', join: true, grp: 'leg' + i }; }
-      l.high = l.A[2] > 8;                                    // 腰の近くまで上げた脚。裾の下には隠れない
+      l.high = l.A[2] > 8 && !(ch.ride && !i);                // 腰の近くまで上げた脚。裾の下には隠れない。乗り物では、奥の脚はいつも車体の向こう
       var parts = [[rod([screen(l.J), screen(l.K), screen(l.A, true)], ch[l === K.legR ? 'legR' : 'legL'] || ch.leg || 'ppppppLll', [1.55, 1.2]), 'limb', o()], [shoe(l, d, ch.boot), 'limb', o()]];
       if (l.high) {                                           // 長い服なら、上げた脚はすねの途中まで布で包む
         if (ch.skirt && ch.skirt.robe) { var s = screen(l.K), e = screen(l.A, true); parts.push([rod([screen(l.J), s, [s[0] + (e[0] - s[0]) * 0.5, s[1] + (e[1] - s[1]) * 0.5]], 'aaAaaabaad', 2.1), 'limb', o()]); }

@@ -80,6 +80,28 @@ textarea{width:100%;height:430px;font:14px/1.15 Consolas,Menlo,monospace;letter-
   <h2>描く順番</h2>
   <div class="steps" id="steps"></div>
 
+  <h2>敵を見る</h2>
+  <p>隣の人は、上で選んだ人です。大きさの目安にします。敵の動きは5つです。攻撃は、野原ではまだ使っていません。左向きは右向きの裏返しですが、光はいつも左上から当たります。</p>
+  <div class="bar"><label>敵 <select id="foe"></select></label><span id="fmoves"></span></div>
+  <div class="play">
+    <figure><canvas id="foeL"></canvas><figcaption>左向き</figcaption></figure>
+    <figure><canvas id="foeR"></canvas><figcaption>右向き</figcaption></figure>
+  </div>
+  <div class="sheet"><canvas id="fframes"></canvas></div>
+  <p id="finfo" role="status"></p>
+
+  <h2>攻撃が敵に当たるかの検査</h2>
+  <p>上で選んだ人が、上で選んだ敵を打ちます。野原と同じ計算です。武器や前輪の先が敵の縁へ少しだけ入り、突進が敵を突き抜けなければ合格です。</p>
+  <div class="bar" id="dmoves"></div>
+  <div class="bar">
+    <label>向き <select id="ddir"><option value="right">右</option><option value="left">左</option></select></label>
+    <label>始める距離 <select id="dfar"><option value="0">目の前</option><option value="0.5">半分</option><option value="1" selected>届く限り遠く</option></select></label>
+    <button id="dslow" aria-pressed="true">ゆっくり</button>
+    <button id="dall">全員の攻撃を調べる</button>
+  </div>
+  <div class="sheet"><canvas id="duel"></canvas></div>
+  <p id="dinfo" role="status"></p>
+
   <h2>関節と持ち方の検査</h2>
   <p>ひじとひざの曲がる向き、手首と前腕の角度、手が届くか、重心が足の上にあるかを、起動するたびに全部のコマで計算しています。</p>
   <p id="joint" role="status"></p>
@@ -109,6 +131,9 @@ textarea{width:100%;height:430px;font:14px/1.15 Consolas,Menlo,monospace;letter-
 <script src="js/chara-kishi.js"></script>
 <script src="js/chara-yubin.js"></script>
 <script src="js/chara-bike.js"></script>
+<script src="js/teki.js"></script>
+<script src="js/teki-slime.js"></script>
+<script src="js/atari.js"></script>
 <script>
 (function () {
   'use strict';
@@ -235,7 +260,7 @@ textarea{width:100%;height:430px;font:14px/1.15 Consolas,Menlo,monospace;letter-
   /* 全部のコマの色を順に読み、人ごとに8文字の印（FNV-1a）にする */
   $('stamp').onclick = function () {
     var b = this, list = [], out = {}, n = 0; b.disabled = true;
-    CHARAS.forEach(function (c) { out[c.name] = 2166136261; Motion.LIST.forEach(function (m) { ['right', 'left'].forEach(function (d) { list.push([c, m, d, 0]); }); }); });
+    CHARAS.concat(TEKI).forEach(function (c) { out[c.name] = 2166136261; (c.monster ? FM.map(function (m) { return m[0]; }) : Motion.LIST).forEach(function (m) { ['right', 'left'].forEach(function (d) { list.push([c, m, d, 0]); }); }); });
     (function go() {
       var end = performance.now() + 12;
       while (list.length && performance.now() < end) {
@@ -244,15 +269,60 @@ textarea{width:100%;height:430px;font:14px/1.15 Consolas,Menlo,monospace;letter-
         for (var i = 0; i < v.length; i++) h = Math.imul(h ^ v[i], 16777619);
         out[q[0].name] = h;
       }
-      $('stamps').textContent = list.length ? n + 'コマまで計算しました。' : CHARAS.map(function (c) { return c.name + ' ' + ('0000000' + (out[c.name] >>> 0).toString(16)).slice(-8); }).join(' / ');
+      $('stamps').textContent = list.length ? n + 'コマまで計算しました。' : CHARAS.concat(TEKI).map(function (c) { return c.name + ' ' + ('0000000' + (out[c.name] >>> 0).toString(16)).slice(-8); }).join(' / ');
       if (list.length) setTimeout(go, 0); else b.disabled = false;
     })();
   };
-  var before = 0;
-  (function loop(t) {
+  /* ===== 敵を見る ===== */
+  var FM = [['stand', '待機'], ['move', '移動'], ['attack', '攻撃'], ['hurt', '当たった'], ['down', '倒れて起きる']], F = { name: 'stand', t: 0 }, DM = MOVES.slice(3), D = { name: 'attack', t: 0, rate: 0.35, log: null };
+  function foe() { return TEKI[+$('foe').value || 0]; }
+  function buttons(box, list, on) { list.forEach(function (m) { var b = document.createElement('button'); b.textContent = m[1]; b.setAttribute('aria-pressed', m[0] === on); b.onclick = function () { Array.prototype.forEach.call(box.children, function (e) { e.setAttribute('aria-pressed', e === b); }); box.pick(m[0]); }; box.appendChild(b); }); }
+  function drawFoe() {
+    [['foeL', 'left'], ['foeR', 'right']].forEach(function (q) {
+      var c = $(q[0]), g = c.getContext('2d'), k = Motion.get(foe(), F.name, q[1]), i = Motion.at(k, F.t), W = SZ.w + 34, s = Motion.get(CHARAS[now], 'stand', q[1]); c.width = W; c.height = SZ.h + UP; g.fillStyle = '#5d6b59'; g.fillRect(0, UP + 70, W, 1);
+      g.drawImage(picture(CHARAS[now], s, 0), q[1] === 'left' ? 34 : 0, UP); g.drawImage(picture(foe(), k, i), q[1] === 'left' ? -4 : 38, UP - Math.round(k.frames[i].air || 0));
+    });
+  }
+  function foeSheet() {
+    var L = ['left', 'right'].map(function (d) { return Motion.get(foe(), F.name, d); }), c = $('fframes'), g = c.getContext('2d'), n = L[0].frames.length, H = SZ.h + UP, edge = 0;
+    c.width = SZ.w * n; c.height = H * 2;
+    L.forEach(function (k, y) { k.frames.forEach(function (f, i) { var p = picture(foe(), k, i), v = p.getContext('2d').getImageData(0, 0, SZ.w, SZ.h).data, j, hit = false; for (j = 0; j < SZ.w; j++) hit = hit || v[j * 4 + 3]; for (j = 0; j < SZ.h; j++) hit = hit || v[j * SZ.w * 4 + 3] || v[(j * SZ.w + SZ.w - 1) * 4 + 3]; if (hit) edge++; g.drawImage(p, i * SZ.w, H * y + UP - Math.round(f.air || 0)); }); });
+    $('finfo').textContent = foe().name + '　' + n + 'コマ　' + L[0].dur.toFixed(2) + '秒　絵が端に触れるコマ ' + edge + '件'; drawFoe();
+  }
+  $('fmoves').pick = function (n) { F.name = n; F.t = 0; foeSheet(); }; buttons($('fmoves'), FM, 'stand');
+  TEKI.forEach(function (t, i) { $('foe').add(new Option(t.name, i)); }); $('foe').onchange = function () { foeSheet(); duel(); };
+
+  /* ===== 攻撃が敵に当たるか ===== */
+  function far(ch, m, d, k) { var a = Atari.stand(ch, { ch: foe() }), b = Atari.plan(ch, m, d).range + Atari.half({ ch: foe() }); return a + (Math.max(a, b) - a) * k; }
+  function verdict(r) { var deep = Math.max.apply(0, [0].concat(r.bites)); return !r.target ? '狙えない' : r.hits < r.want ? '当たらない' : r.pass ? '通り過ぎた' : deep > foe().size.wide * 0.75 ? 'めり込みすぎ' : ''; }
+  function duel() {
+    var ch = CHARAS[now], d = $('ddir').value, r = Atari.trial(ch, D.name, d, foe(), far(ch, D.name, d, +$('dfar').value), 0), bad = verdict(r); D.log = r.log; D.t = 0;
+    $('dinfo').textContent = (bad || '合格') + '。当たり ' + r.hits + ' / ' + r.want + '回' + (r.bites.length ? '、敵の縁へ入った長さ ' + r.bites.map(function (b) { return b.toFixed(0); }).join('、') + 'ドット' : '（離れて撃つので、縁の計算はありません）');
+  }
+  function drawDuel() {
+    var c = $('duel'), g = c.getContext('2d'), W = 300, i = 0, L = D.log, l, sign = $('ddir').value === 'left' ? -1 : 1, last = L[L.length - 1], mid = (last.x + last.fx + L[0].fx) / 3 * 16; while (i < L.length - 1 && L[i].t < D.t) i++; l = L[i];
+    c.width = W; c.height = SZ.h + UP; g.fillStyle = '#5d6b59'; g.fillRect(0, UP + 70, W, 1); for (var x = -20; x < 40; x++) g.fillRect(Math.round(W / 2 + x * 16 - mid), UP + 71, 1, 2);
+    function put(o, k, n, px, up) { g.drawImage(picture(o, k, n), Math.round(W / 2 - 48 + px * 16 - mid), Math.round(UP - (k.frames[n].air || 0) - up)); }
+    function a() { put(CHARAS[now], l.clip, l.i, l.x, 0); } function b() { put(foe(), l.fclip, l.fi, l.fx, (l.z - l.fz) * 7.5); } if (l.z >= l.fz) { b(); a(); } else { a(); b(); }
+  }
+  $('dmoves').pick = function (n) { D.name = n; duel(); }; buttons($('dmoves'), DM, 'attack'); $('ddir').onchange = $('dfar').onchange = duel;
+  $('dslow').onclick = function () { D.rate = D.rate === 1 ? 0.35 : 1; this.setAttribute('aria-pressed', D.rate !== 1); };
+  $('dall').onclick = function () {
+    var b = this, list = [], n = 0, bad = []; b.disabled = true;
+    CHARAS.forEach(function (c) { DM.forEach(function (m) { ['right', 'left'].forEach(function (d) { [0, 0.5, 1].forEach(function (k) { [0, 0.7].forEach(function (z) { list.push([c, m, d, k, z]); }); }); }); }); });
+    (function go() {
+      var end = performance.now() + 12; while (list.length && performance.now() < end) { var q = list.shift(), s = verdict(Atari.trial(q[0], q[1][0], q[2], foe(), far(q[0], q[1][0], q[2], q[3]), q[4])); n++; if (s) bad.push(q[0].name + ' ' + q[1][1] + ' ' + q[2] + ' ' + s); }
+      $('dinfo').textContent = list.length ? n + '通りまで調べました。' : CHARAS.length + '人の攻撃 ' + n + '通りを調べて、当たらない・めり込みすぎ・通り過ぎは' + bad.length + '件です。' + bad.slice(0, 5).join(' / '); if (list.length) setTimeout(go, 0); else b.disabled = false;
+    })();
+  };
+  var before = 0;  (function loop(t) {
     var dt = Math.min(0.05, (t - before) / 1000 || 0); before = t;
     if (P.seen && P.go && drawnOnce) {
       var c = Motion.get(CHARAS[now], P.name, 'left'); P.t += dt * P.rate; if (P.t > c.dur + (c.loop ? 0 : 0.5)) P.t = c.loop ? P.t % c.dur : 0; draw2();
+    }
+    if (drawnOnce && P.go) {
+      F.t += dt; var fk = Motion.get(foe(), F.name, 'left'); if (F.t > fk.dur + (fk.loop ? 0 : 0.4)) F.t = 0; drawFoe();
+      if (D.log) { D.t += dt * D.rate; if (D.t > D.log[D.log.length - 1].t + 0.4) D.t = 0; drawDuel(); }
     }
     if (tests.length) test();
     requestAnimationFrame(loop);
@@ -283,7 +353,7 @@ textarea{width:100%;height:430px;font:14px/1.15 Consolas,Menlo,monospace;letter-
   function pick(i) {
     now = i;
     Array.prototype.forEach.call($('who').children, function (b, n) { b.setAttribute('aria-pressed', n === i); });
-    drawAll(); fillParts(); fillColors(); drawnOnce = true;
+    drawAll(); fillParts(); fillColors(); foeSheet(); duel(); drawnOnce = true;
   }
 
   CHARAS.forEach(function (c, i) {

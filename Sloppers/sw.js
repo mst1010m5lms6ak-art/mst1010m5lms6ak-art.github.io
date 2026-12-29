@@ -1,19 +1,13 @@
-/* 電波が無くても開けるように、使う物を全部、端末にしまっておく。外のサイトとは一切やり取りしない。
-   ファイルを1つでも直したら VERSION を1つ増やす。増やさないと、入れてある端末に新しい絵が届かない。
-   自分のパソコン（localhost）で開いた時だけは、いつも新しい方を先に読み、読めない時にしまった物を使う。 */
+/* 一度開いた後は、端末に置いた物だけで動くようにする。中身を変えたら、NAME の数字を上げる */
 'use strict';
-var VERSION = 10, NAME = 'minichara-dot-' + VERSION, HOME = self.location.hostname === 'localhost';
-var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/dot.js', 'js/bone.js', 'js/eye.js', 'js/chara.js', 'js/hair.js', 'js/pose.js', 'js/slim.js', 'js/motion.js', 'js/battle-chara.js', 'js/chara-kishi.js', 'js/chara-yubin.js', 'js/chara-bike.js', 'js/chara-bike2.js', 'js/chara-kikori.js', 'js/chara-kobushi.js', 'js/chara-shinwa.js', 'js/chara-sf.js', 'js/chara-gakuen.js', 'js/chara-ranobe.js', 'js/teki.js', 'js/teki-slime.js', 'js/teki-ryu.js', 'js/teki-robo.js', 'js/teki-ika.js', 'js/teki-tako.js', 'js/atari.js', 'js/field.js', 'js/rittai.js', 'js/stage.js', 'js/ekaki.js', 'js/butai.js'];
-
-self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(NAME).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
-});
-self.addEventListener('activate', function (e) {
-  e.waitUntil(caches.keys().then(function (l) { return Promise.all(l.filter(function (n) { return /^minichara-(sanpo|dot)-/.test(n) && n !== NAME; }).map(function (n) { return caches.delete(n); })); }).then(function () { return self.clients.claim(); }));
-});
+var NAME = 'sloppers-2';
+var JS = ['dot', 'bone', 'eye', 'chara', 'hair', 'pose', 'slim', 'motion', 'battle-chara', 'chara-kishi', 'chara-yubin', 'chara-bike', 'chara-bike2', 'chara-kikori', 'chara-kobushi', 'chara-shinwa', 'chara-sf', 'chara-gakuen', 'chara-ranobe', 'teki', 'teki-slime', 'atari', 'ekaki',
+  'kiso', 'moji', 'chiri', 'keshiki', 'katachi', 'tsuchi', 'daichi', 'stage', 'suuchi', 'sodachi', 'ikusa', 'tabi', 'kouka', 'kiroku', 'gamen', 'heya-chizu', 'heya-nakama', 'heya-hoka', 'hajime'];
+var FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'].concat(JS.map(function (n) { return 'js/' + n + '.js'; }));
+self.addEventListener('install', function (e) { e.waitUntil(caches.open(NAME).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); })); });
+/* 消すのは、自分の名前の古い物と、前にここへ置いていたドットシミュレーターの物だけ。ほかの物の分には触らない */
+self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (l) { return Promise.all(l.filter(function (k) { return /^(sloppers|minichara-dot|minichara-sanpo)-/.test(k) && k !== NAME; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener('fetch', function (e) {
-  var u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
-  function kept() { return caches.open(NAME).then(function (c) { return c.match(e.request, { ignoreSearch: true }); }); }
-  e.respondWith(HOME ? fetch(e.request).catch(function () { return kept().then(function (r) { return r || Response.error(); }); }) : kept().then(function (r) { return r || fetch(e.request); }));
+  var r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || u.href.indexOf(self.registration.scope) !== 0) return;
+  e.respondWith(caches.open(NAME).then(function (c) { return c.match(r, { ignoreSearch: true }).then(function (m) { return m || fetch(r).catch(function (x) { if (r.mode === 'navigate') return c.match('index.html'); throw x; }); }); }));
 });

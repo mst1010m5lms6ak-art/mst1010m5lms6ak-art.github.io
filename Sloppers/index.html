@@ -2,179 +2,35 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ドットシミュレーター</title>
-<meta name="theme-color" content="#1c2a26">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types sloppers">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sloppers</title>
+<meta name="theme-color" content="#1d2224">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="ドットシミュレーター">
+<meta name="apple-mobile-web-app-title" content="Sloppers">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#1c2a26;color:#f1ecdd;font:16px/1.5 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#field{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
-[hidden]{display:none!important}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;min-width:48px;min-height:48px;cursor:pointer;touch-action:manipulation}
-button:focus-visible{outline:2px solid #ffd27a;outline-offset:-2px}
-.ink{background:rgba(22,32,30,.78);border:2px solid #101715;box-shadow:inset 0 0 0 2px rgba(241,236,221,.16)}
-#times{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 10px);display:flex}
-#times button[aria-pressed=true]{background:#d9a441;color:#1c2018}
-#foot{position:fixed;left:calc(env(safe-area-inset-left) + 10px);right:calc(env(safe-area-inset-right) + 10px);bottom:calc(max(env(safe-area-inset-bottom),6px) + 4px);display:flex;justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none}
-#foot>*{pointer-events:auto}
-#now{padding:8px 14px;min-width:0;line-height:1.35;pointer-events:none}
-#now b{display:block;font-weight:600}
-#now span{font-size:13px}
-#team{padding:0 18px}
-canvas.face{image-rendering:pixelated;background:#7c8f73}
-.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;padding:14px calc(env(safe-area-inset-right) + 14px) calc(max(env(safe-area-inset-bottom),10px) + 8px) calc(env(safe-area-inset-left) + 14px);background:rgba(22,32,30,.94);display:flex;flex-direction:column;max-height:calc(100vh - 72px);max-height:calc(100dvh - env(safe-area-inset-top) - 72px)}
-.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
-h2{font-size:17px;font-weight:600;margin:0}
-#people .list{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
-#people .list button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 0;font-size:11px;line-height:1.3}
-#people .list canvas{width:52px;height:52px}
-#people .list button[aria-pressed=true]{background:rgba(217,164,65,.24);box-shadow:inset 0 0 0 2px #d9a441}
-#people .list button[aria-pressed=false] canvas{opacity:.55}
-#people .say{margin:0 0 8px;font-size:14px}
-#go{flex:none;width:100%;margin-top:10px;background:#d9a441;color:#1c2018;font-weight:600}
-#go:disabled{background:rgba(241,236,221,.14);color:rgba(241,236,221,.55);cursor:default}
-.bar1{position:fixed;left:0;top:0;width:42px;height:7px;margin-left:-21px;background:#3a1d1a;border:2px solid #101715;pointer-events:none;opacity:0;will-change:transform,opacity}
-.bar1 i{display:block;height:100%;width:100%;background:#8fe07a;transform-origin:0 50%}
-#mark{position:fixed;left:-24px;top:-12px;width:48px;height:24px;pointer-events:none;border:3px solid #fff3cf;border-radius:50%;opacity:0;will-change:transform,opacity}
-#hint{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 76px);text-align:center;pointer-events:none;text-shadow:0 0 4px #101715,0 1px 2px #101715;transition:opacity .4s}
-#wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#1c2a26;padding:24px;text-align:center}
-#wait .bar{width:180px;height:8px;background:#101715}
-#wait .bar i{display:block;height:100%;width:0;background:#d9a441}
-@media(prefers-reduced-motion:reduce){#hint{transition:none}}
-</style>
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="field" aria-label="9人が自分で歩いて戦う野原。触った所へ寄り道します"></canvas>
-<div id="mark"></div>
-<p id="hint" hidden>9人が自分で歩いて戦います。<br>触った所へ寄り道させる事もできます。</p>
-<div id="times" class="ink" role="group" aria-label="時刻" hidden>
-  <button data-t="day" aria-pressed="true">昼</button><button data-t="dusk" aria-pressed="false">夕</button><button data-t="night" aria-pressed="false">夜</button>
+<div id="app">
+  <section id="stage" aria-label="戦場"><canvas id="field"></canvas><div id="boss"><p></p><div class="bar hp"><i class="late"></i><i class="now"></i></div><div class="bar gd"><i></i></div></div><div id="place"><b></b><i></i></div><div id="curtain"></div></section>
+  <div id="band"></div>
+  <div id="party"></div>
+  <main id="panel"></main>
+  <nav id="nav"></nav>
 </div>
-<div id="foot" hidden>
-  <div id="now" class="ink" role="status"><b></b><span></span></div>
-  <button id="team" class="ink" aria-haspopup="dialog">編成</button>
-</div>
-<section id="people" class="sheet" role="dialog" aria-label="9人の編成" hidden>
-  <div class="top"><h2>9人の編成</h2><button data-close>閉じる</button></div><p class="say"></p><div class="list"></div><button id="go">この9人で行く</button>
-</section>
-<div id="wait"><div id="say">野原を作っています</div><div class="bar"><i></i></div></div>
-<script src="js/dot.js"></script>
-<script src="js/bone.js"></script>
-<script src="js/eye.js"></script>
-<script src="js/chara.js"></script>
-<script src="js/hair.js"></script>
-<script src="js/pose.js"></script>
-<script src="js/slim.js"></script>
-<script src="js/motion.js"></script>
-<script src="js/battle-chara.js"></script>
-<script src="js/chara-kishi.js"></script>
-<script src="js/chara-yubin.js"></script>
-<script src="js/chara-bike.js"></script>
-<script src="js/chara-bike2.js"></script>
-<script src="js/chara-kikori.js"></script>
-<script src="js/chara-kobushi.js"></script>
-<script src="js/chara-shinwa.js"></script>
-<script src="js/chara-sf.js"></script>
-<script src="js/chara-gakuen.js"></script>
-<script src="js/chara-ranobe.js"></script>
-<script src="js/teki.js"></script>
-<script src="js/teki-slime.js"></script>
-<script src="js/teki-ryu.js"></script>
-<script src="js/teki-robo.js"></script>
-<script src="js/teki-ika.js"></script>
-<script src="js/teki-tako.js"></script>
-<script src="js/atari.js"></script>
-<script src="js/field.js"></script>
-<script src="js/rittai.js"></script>
-<script src="js/stage.js"></script>
-<script src="js/butai.js"></script>
-<script>
-(function () {
-  'use strict';
-  function $(id) { return document.getElementById(id); }
-  function each(q, fn) { Array.prototype.forEach.call(document.querySelectorAll(q), fn); }
-  /* 編成と時刻だけ覚えておく。覚えられない端末でも、そのまま動く */
-  var KEY = 'minichara-dot', keep = {}; try { keep = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { keep = {}; }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { } }
-  Slim.all(CHARAS);
-  var NINE = 9, FIRST = [0, 3, 8, 11, 13, 15, 17, 19, 20], sim = null, cv = $('field');      // 始めの9人は、武器がなるべく重ならないように選んである
-  function saved() { var l = [].concat(keep.team || []).map(function (n) { return CHARAS.findIndex(function (c) { return c.name === n; }); }).filter(function (i, k, a) { return i >= 0 && a.indexOf(i) === k; }); return l.length === NINE ? l : FIRST; }
-  var team = saved(), pick = team.slice();
-  function people(l) { return l.map(function (i) { return CHARAS[i]; }); }
-  /* 動きと絵を裏で作ってもらい、そろったら then。それまでは前の9人のまま。長くても9秒待ったら、残りは自分で作る */
-  function call(l, then) { var n = 0; Stage.prepare(l, Butai.BASE.concat('attack', 'hurt'), Butai.EARLY); (function wait() { if (n++ < 300 && (l.some(Stage.waiting) || Stage.painting())) setTimeout(wait, 30); else then(); })(); }
-
-  function face(c, ch) { var g = c.getContext('2d'); g.clearRect(0, 0, 26, 26); g.drawImage(Dot.draw(ch, 'right', 'stand'), ch.ride ? -31 : -35, ch.ride ? -23 : -27); }
-  function time(t) { keep.time = t; save(); sim.time(t); each('#times button', function (b) { b.setAttribute('aria-pressed', b.dataset.t === t); }); }
-
-  /* 編成。下から出る一覧。開いている間も、戦いは進む */
-  function open(on) { $('people').hidden = !on; $('foot').hidden = on; }
-  function count() {
-    var n = pick.length, l = $('people').querySelector('.list').children; Array.prototype.forEach.call(l, function (b, i) { b.setAttribute('aria-pressed', pick.indexOf(i) >= 0); });
-    $('people').querySelector('.say').textContent = n < NINE ? '今 ' + n + '人。あと ' + (NINE - n) + '人選んでください。' : n > NINE ? '今 ' + n + '人。' + (n - NINE) + '人外してください。' : '9人そろいました。触ると外れます。'; $('go').disabled = n !== NINE;
-  }
-  $('team').onclick = function () {
-    var l = $('people').querySelector('.list');
-    if (!l.children.length) CHARAS.forEach(function (ch, i) {
-      var b = document.createElement('button'), c = document.createElement('canvas'), s = document.createElement('span'); c.width = c.height = 26; c.className = 'face'; s.textContent = ch.name; b.append(c, s); l.append(b);
-      b.onclick = function () { var k = pick.indexOf(i); if (k >= 0) pick.splice(k, 1); else pick.push(i); count(); }; setTimeout(function () { face(c, ch); }, 0);
-    });
-    pick = team.slice(); count(); open(true);
-  };
-  $('go').onclick = function () { if (pick.length !== NINE) return; team = pick.slice(); keep.team = team.map(function (i) { return CHARAS[i].name; }); save(); var now = team; open(false); call(people(now), function () { if (now === team) sim.swap(people(now)); }); };
-  each('[data-close]', function (b) { b.onclick = function () { open(false); }; });
-  each('[data-t]', function (b) { b.onclick = function () { time(b.dataset.t); }; });
-  addEventListener('keydown', function (e) { if (e.key === 'Escape') open(false); });
-
-  /* 触った所へ寄り道する */
-  var goal = null, age = 9;
-  cv.addEventListener('click', function (e) { if (!sim) return; if (!$('people').hidden) return open(false); goal = sim.touch(e.clientX, e.clientY); age = 0; $('hint').style.opacity = 0; });
-  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
-
-  /* 今の様子の文字、寄り道の印、傷ついた敵の体力 */
-  var bars = [], shown = '', look = 9;
-  function tick(dt) {
-    age += dt; look += dt; if (age > 0.9 && look > 8 && $('hint').style.opacity !== '0' && tick.t > 9) $('hint').style.opacity = 0; tick.t = (tick.t || 0) + dt;
-    var m = $('mark'), o = Math.max(0, 1 - age / 0.9); m.style.opacity = o; if (o && goal) { var p = sim.screen([goal[0], 0, goal[1]]); m.style.transform = 'translate(' + p[0].toFixed(1) + 'px,' + p[1].toFixed(1) + 'px) scale(' + (0.6 + 0.4 * Math.min(1, age * 5)).toFixed(2) + ')'; }
-    var i = sim.info, a = i.state === 'fight' ? i.place + 'で戦っています' : i.state === 'rest' ? '敵を全部倒しました' : i.place + 'へ向かっています', b = i.state === 'fight' ? '敵 あと' + i.left + '匹' : '倒した敵 ' + i.downs + '匹'; if (a + b !== shown) { shown = a + b; $('now').firstChild.textContent = a; $('now').lastChild.textContent = b; }
-    var n = 0; sim.foes.forEach(function (f) {
-      var full = f.ch.hp; if (f.hp >= full || f.hp <= 0) return; var e = bars[n]; if (!e) { e = document.createElement('div'); e.className = 'bar1'; e.append(document.createElement('i')); document.body.insertBefore(e, $('times')); bars.push(e); }
-      var s = sim.screen([f.x, 0, f.z]); e.style.opacity = 1; e.style.transform = 'translate(' + s[0].toFixed(1) + 'px,' + (s[1] - (f.ch.size.tall + 5) * s[2]).toFixed(1) + 'px)'; e.firstChild.style.transform = 'scaleX(' + (f.hp / full).toFixed(3) + ')'; n++;
-    });
-    for (; n < bars.length; n++) bars[n].style.opacity = 0;
-  }
-
-  function fail(s) { $('wait').hidden = false; $('say').textContent = s; $('wait').querySelector('.bar').hidden = true; }
-  function part(k) { $('wait').querySelector('i').style.width = Math.round(k * 100) + '%'; }
-  try {
-    var late = 0; Stage.prepare(people(team), Butai.BASE, Butai.EARLY, ['stand', 'rise']);
-    var ok = Stage.start(cv, function (k) { part(k * 0.6); }, function (stage) {
-      /* 9人の歩きと走りは、野原を作る間に、裏で作ってある（call）。まだの物だけ、1人ずつ作る。武器の動きは、最初の敵の所へ行く間に作る */
-      var l = people(team), i = 0; $('say').textContent = '9人を呼んでいます';
-      (function next() {
-        if (i < l.length && Stage.waiting(l[i]) && late++ < 200) return setTimeout(next, 30);
-        if (i < l.length) { Butai.warm(l[i++]); part(0.6 + 0.1 * i / l.length); return setTimeout(next, 0); }
-        if (!sim) { sim = Butai.create(stage, l); sim.paused = true; time(keep.time || 'day'); i = l.length + 1; }
-        /* 立ちと走りの絵がそろうまで、長くても5秒だけ待つ */
-        if (sim.drawn < 1 && i++ < 100) { part(0.7 + 0.3 * sim.drawn); return setTimeout(next, 50); }
-        sim.paused = false; sim.each(tick); $('wait').hidden = true; $('times').hidden = $('foot').hidden = $('hint').hidden = false; window.DOTSIM = { sim: sim, stage: stage };
-      })();
-    });
-    if (!ok) fail('この端末では野原を表示できません（WebGL2 が必要です）。');
-  } catch (e) { console.error(e); fail('野原を作れませんでした。開き直してください。'); }
-  /* 端末が絵の置き場を取り上げた時は、作り直す */
-  cv.addEventListener('webglcontextlost', function () { fail('表示が止まりました。作り直します。'); setTimeout(function () { location.reload(); }, 600); });
-
-  /* 電波が無くても開けるようにする。直接ダブルクリックで開いた時は要らない */
-  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('オフライン用の保存は使えません', e); });
-})();
-</script>
+<div id="load"><canvas width="78" height="26"></canvas><p></p></div>
+<script src="js/dot.js"></script><script src="js/bone.js"></script><script src="js/eye.js"></script><script src="js/chara.js"></script><script src="js/hair.js"></script><script src="js/pose.js"></script><script src="js/slim.js"></script><script src="js/motion.js"></script>
+<script src="js/battle-chara.js"></script><script src="js/chara-kishi.js"></script><script src="js/chara-yubin.js"></script><script src="js/chara-bike.js"></script><script src="js/chara-bike2.js"></script><script src="js/chara-kikori.js"></script><script src="js/chara-kobushi.js"></script><script src="js/chara-shinwa.js"></script><script src="js/chara-sf.js"></script><script src="js/chara-gakuen.js"></script><script src="js/chara-ranobe.js"></script>
+<script src="js/teki.js"></script><script src="js/teki-slime.js"></script><script src="js/atari.js"></script>
+<script src="js/kiso.js"></script><script src="js/moji.js"></script><script src="js/chiri.js"></script><script src="js/keshiki.js"></script><script src="js/daichi.js"></script><script src="js/stage.js"></script>
+<script src="js/suuchi.js"></script><script src="js/sodachi.js"></script><script src="js/ikusa.js"></script><script src="js/tabi.js"></script><script src="js/kouka.js"></script><script src="js/kiroku.js"></script>
+<script src="js/gamen.js"></script><script src="js/heya-chizu.js"></script><script src="js/heya-nakama.js"></script><script src="js/heya-hoka.js"></script><script src="js/hajime.js"></script>
 </body>
 </html>

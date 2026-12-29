@@ -3,7 +3,7 @@
    絵の係は、頼まれた「誰の、どの動きの、何番目のコマか」を描いて、色と面の向きを返す。返した物を置き場に置くのは stage.js。
    index.html を直接ダブルクリックで開いた時などは、この係を呼べない。その時は stage.js が自分で描く */
 'use strict';
-importScripts('dot.js', 'bone.js', 'eye.js', 'chara.js', 'hair.js', 'pose.js', 'slim.js', 'motion.js', 'battle-chara.js', 'chara-kishi.js', 'chara-yubin.js', 'chara-bike.js', 'chara-bike2.js', 'chara-kikori.js', 'chara-kobushi.js', 'chara-shinwa.js', 'chara-sf.js', 'chara-gakuen.js', 'chara-ranobe.js', 'teki.js', 'teki-slime.js', 'teki-ryu.js', 'teki-robo.js', 'teki-ika.js', 'teki-tako.js');
+importScripts('dot.js', 'bone.js', 'eye.js', 'chara.js', 'hair.js', 'pose.js', 'slim.js', 'motion.js', 'battle-chara.js', 'chara-kishi.js', 'chara-yubin.js', 'chara-bike.js', 'chara-bike2.js', 'chara-kikori.js', 'chara-kobushi.js', 'chara-shinwa.js', 'chara-sf.js', 'chara-gakuen.js', 'chara-ranobe.js', 'teki.js', 'teki-slime.js');
 Slim.all(CHARAS);
 var WHO = {}; CHARAS.concat(TEKI).forEach(function (c) { WHO[c.name] = c; });
 onmessage = function (e) {
